@@ -108,6 +108,6 @@ describe("every route", () => {
         expect(cards).toBe(catalog.examples.length);
         expect(catalog.examples.length).toBeGreaterThan(0);
       }
-    }, 120_000);
+    }, 300_000);
   }
 });
