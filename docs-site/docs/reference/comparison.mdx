@@ -1,0 +1,69 @@
+---
+title: Comparison
+description: An honest architectural comparison of Barq vs Solid 2.0, Solid 1.9, and React across reactivity, props, flushing, styling, routing, diagnostics, and UI ecosystem.
+---
+
+# Comparison: Barq vs Solid 2.0, Solid 1.9, and React
+
+Barq shares its reactive engine (`@solidjs/signals`) with Solid 2.0, its router and server-function ergonomics with TanStack Router/Start, and its UI aesthetic with shadcn/ui and React Aria — while making deliberate architectural choices to unify the stack under one Rust compiler.
+
+## High-level matrix
+
+| Dimension | Barq | Solid 2.0 | Solid 1.9 | React 19 |
+| --- | --- | --- | --- | --- |
+| **Execution model** | Run-once components, fine-grained DOM bindings | Run-once components, fine-grained DOM bindings | Run-once components, fine-grained DOM bindings | Re-run components, virtual DOM reconciliation |
+| **Reactivity engine** | `@solidjs/signals` (`@barqjs/core`) | `@solidjs/signals` (`solid-js`) | Solid 1.x signals (`solid-js`) | Hooks (`useState`, `useMemo`, `useEffect`) + React Compiler |
+| **Prop destructuring** | **Supported & reactive** (Cell-based compiler rewrite) | Discouraged / warns (getter read once) | Discouraged (getter read once) | Supported (component re-runs) |
+| **Write timing** | Batched, applied on next microtask or `flush()` | Batched, applied on next microtask or `flush()` | Synchronous unless wrapped in `batch()` | Asynchronous queued re-render |
+| **Two-way form binding** | Built-in `bind:value`, `bind:checked`, `bind:group`, `bind:files`, `bind:open`, `bind:this` (caret-preserving) | Manual `value` + `onInput` | Manual `value` + `onInput` | Controlled `value` + `onChange` |
+| **Built-in styling** | Zero-runtime nested + atomic CSS (`@barqjs/css`) in same compiler pass | Bring your own | Bring your own | Bring your own |
+| **Compiler** | Native Rust (Oxc + napi-rs): JSX, CSS, routes, RPC, diagnostics | Native compiler (`@solidjs/compiler`) | Babel (`babel-preset-solid`) | Optional React Compiler (Babel) |
+| **Compile-time diagnostics** | **32 active `BARQ` codes** + auto-fix (`barq check --fix`) | Runtime dev warnings primarily | ESLint plugin (`eslint-plugin-solid`) | ESLint hooks rules |
+| **Full-stack routing & RPC** | Built-in `@barqjs/router` + `@barqjs/start` (TanStack design) | SolidStart | SolidStart | External (Next.js, TanStack Start, React Router) |
+| **First-party UI stack** | 3-tier: `@barqjs/aria` -> `@barqjs/ui` -> `@barqjs/arc` | Community (Kobalte, Ark UI) | Community (Kobalte, Corvu) | Rich ecosystem (React Aria, Radix, shadcn/ui) |
+
+---
+
+## Coming from Solid 2.0
+
+Because Barq's `@barqjs/core` re-exports `@solidjs/signals` under Solid 2.0's own names, most Solid 2.0 code reads identically. Here are Barq's **deliberate differences** (documented in `packages/core/docs/solid-2.0.md`):
+
+1. **Props may be destructured**: Solid passes a getter per prop, so destructuring reads each prop once and breaks reactivity. Barq passes a **Cell** (zero-argument function) per prop and rewrites every read in a component (`props.title` or `{ title, tone = "warm", ...rest }`) to `readProp(...)`. Passing `{...props}` or `omit(props, "title")` evaluates nothing and needs no Proxy.
+2. **`useContext` returns an accessor**: Call `useContext(Theme)()` to read the value. Storing provided values as Cells allows a changing provider `value` to update consumers without rebuilding children. `createContext(defaultValue, "Name")` also accepts a plain string as its second argument.
+3. **One home per export**: `@barqjs/web` does not re-export `@barqjs/core`'s control flow (`Show`, `For`) or reactivity (`createMemo`, `untrack`), and SSR entry points (`renderToString`, `renderToStream`) live in `@barqjs/server` rather than `@barqjs/web`.
+4. **Events & two-way bindings**: Both `onClick` and lowercase `onclick` bind the `click` event; `onKeyDownCapture` binds capture phase; `bind:value` / `bind:group` / `bind:this` provide caret-preserving two-way form bindings compiled directly to DOM channels.
+5. **Compile-time checks for runtime mistakes**: Mistakes that Solid 2.0 catches only at runtime in development — early returns on a signal (`BARQ018`), writes inside an owned scope (`BARQ019`), destructured stores (`BARQ020`), reads after `await` (`BARQ021`) — are caught **before anything runs** by `@barqjs/compiler` and `barq check`.
+6. **Integrated styling & routing**: `@barqjs/css`, `@barqjs/router`, and `@barqjs/start` are compiled in the same Rust pass, enabling `<Link to>` route checking (`BARQ013`), zero-runtime CSS folding into static HTML templates, and build-time route-to-server-function middleware verification (`start.verify`).
+7. **Server & streaming refinements**: `LATE_HEADER_WRITE` reports as a dev diagnostic instead of throwing; `renderToStream` renders its shell synchronously with per-boundary `timeout`; `<Portal mount>` accepts a CSS selector string in addition to a DOM node; `lazy()` adds `ready()` and `loaded()` helpers for router coordination.
+
+---
+
+## Coming from Solid 1.9
+
+Like Solid 2.0, Barq removes deprecated Solid 1.x APIs in favor of cleaner primitives (and reports leftover 1.x spellings at compile time with `BARQ022`–`BARQ025` and `--fix`):
+
+| Solid 1.9 API | Barq Replacement |
+| --- | --- |
+| `<Suspense>`, `<SuspenseList>`, `<ErrorBoundary>` | `<Loading>`, `<Reveal>`, `<Errored>` |
+| `<Index>`, `indexArray` | `<For keyed={false}>`, `mapArray` with `keyed: false` |
+| `createResource` | Async `createMemo` under `<Loading>` + `refresh()` |
+| `startTransition`, `useTransition` | Built-in async transitions + `isPending()` + `createOptimistic` |
+| `batch()` | Automatic write batching + `flush()` when immediate application is needed |
+| `onMount`, `on()` | `onSettled()`, split `createEffect(compute, apply, { defer: true })` |
+| `produce()`, `unwrap()` | Draft callback `setStore((draft) => ...)` and `snapshot()` |
+| `mergeProps`, `splitProps` | `merge()` and `omit()` (or standard prop destructuring `{ a, ...rest }`) |
+| `<Ctx.Provider>` | `<Ctx value={...}>` (caught by `BARQ022`) |
+| `classList={{ on: x() }}` | `class={{ on: x() }}` or `class={["base", { on: x() }]}` (caught by `BARQ023`) |
+| `on:`, `oncapture:`, `attr:`, `bool:`, `style:`, `class:`, `use:` | `onClick`, plain attributes, `style`/`class` values, `ref={directive(opts)}` (caught by `BARQ024`) |
+| `<Dynamic component={C} />` | Hoisted `const View = dynamic(() => C)` then `<View />` (caught by `BARQ025`) |
+
+---
+
+## Coming from React
+
+React engineers feel productive in Barq quickly, with three mental-model upgrades to keep in mind:
+
+- **Components run once**: There are no stale closures over render snapshots, no `useCallback`/`useMemo` dependency arrays, and no rules of hooks. Side effects go in `createEffect(compute, apply)` or `onSettled(() => { ... return cleanup; })`.
+- **Props destructure naturally**: Unlike older fine-grained frameworks, you can keep writing `function Card({ title, tone = "warm", ...rest }: CardProps)` — the compiler keeps every binding live automatically.
+- **Signals are getters (`count()`), stores are proxies (`state.user.name`)**: Call signal accessors where you read them (if you forget, `BARQ001`–`BARQ003` catch it immediately and `barq check --fix` adds the `()`), and avoid destructuring stores (`BARQ020`).
+- **Familiar full-stack & UI ecosystem**: If you know TanStack Router, TanStack Start, TanStack Query/Form/Table/Virtual/DB, React Aria, shadcn/ui, Lexical, Excalidraw, or React Three Fiber, Barq's official packages preserve those exact mental models without React's virtual DOM overhead.

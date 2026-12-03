@@ -1,0 +1,189 @@
+---
+title: Full-Stack & Start
+description: Build streaming SSR apps, typed server functions, server frames, middleware, sealed sessions, static prerendering, SPA shell mode, and multi-runtime deployments with @barqjs/start and @barqjs/server.
+---
+
+# Full-Stack & Start
+
+Barq's full-stack runtime splits cleanly across two packages:
+
+- **`@barqjs/server`**: Low-level HTML rendering (`renderToString`, `renderToStream`), seroval hydration seeds, per-boundary streaming timeouts, `createSSRResponse`, and request/trace primitives.
+- **`@barqjs/start`**: Typed server functions (`createServerFn`), server-rendered frames (`Slot`, `BindingSlot`, `live`), request and function middleware (`createMiddleware`, `createStart`), WebCrypto sealed sessions (`useSession`), rate limiting, WebSockets, proxying, prerendering, and the standalone server (`srvx`).
+
+Both integrate seamlessly through `barq({ ssr: true, start: true })` from `@barqjs/vite` (or `pluginBarq({ ssr: true, start: true })` from `@barqjs/rsbuild`).
+
+## Server functions (`createServerFn`)
+
+Instead of relying on an implicit `"use server"` pragma, Barq defines RPC endpoints explicitly with `createServerFn` (following TanStack Start's builder API). The Rust compiler strips the handler body and server-only imports from browser chunks and replaces each export with a lightweight client stub targeting `/_barq/fn/<id>`:
+
+```ts
+// src/server/posts.ts
+import { createServerFn, setResponseHeader } from "@barqjs/start";
+import { z } from "zod";
+import { db } from "./db.server.ts";
+
+export const listPosts = createServerFn() // GET by default
+  .handler(async () => {
+    setResponseHeader("cache-control", "private, max-age=30");
+    return db.posts.findMany();
+  });
+
+export const createPost = createServerFn({ method: "POST" })
+  .validator(z.object({ title: z.string().min(1), body: z.string() }))
+  .handler(async ({ data, signal }) => {
+    return db.posts.insert(data, { signal });
+  });
+```
+
+Call them from any client component, route loader, or `action` like ordinary async functions:
+
+```tsx
+const post = await createPost({ data: { title: "Hello Barq", body: "..." } });
+```
+
+### Built-in safety guarantees
+
+- **Zero-trust input by default**: A server function without `.validator(...)` accepts **no arguments**. Pass any Standard Schema validator (Zod, Valibot, ArkType), a validation function, or `.validator("unchecked")` to opt out explicitly.
+- **Wire-type checking**: Input and return values are statically checked against Barq's `seroval` wire codec (`Date`, `Map`, `Set`, `bigint`, `Error`, `Promise`, typed arrays, and plain objects cross; functions, symbols, and class instances with methods are caught at compile time unless covered by `createSerializationAdapter`).
+- **CSRF & method enforcement**: `GET` server functions require Barq's `x-barq-fn` header and pass an origin check (so links and `<img>` tags cannot trigger them). `POST` functions accept JSON or progressive-enhancement `<form action={createPost}>` (`FormData`) submissions.
+- **Safe error redaction**: In production, unhandled errors return a generic message unless explicitly marked with `markSafeError(err)` from `@barqjs/core`, or thrown as a `Response` (`throw new Response("Unauthorized", { status: 401 })`).
+- **Build skew detection**: `@barqjs/vite` stamps every build with an ID; calls from stale tabs receive `409` (or `404` for unknown IDs) and reject with `error.unknownFunction = true`.
+- **Single-purpose server-fn modules**: Exporting server functions alongside non-server-function runtime values in one module is caught at compile time by [`BARQ012`](/compiler/diagnostics).
+
+### Streaming responses and server frames
+
+- **Streaming generators**: Return an `async function*` or `ReadableStream` from `.handler()` to stream typed chunks directly to the caller via `for await (...)`.
+- **Server-rendered frames**: Return a JSX component from `.handler()` to render server markup into a `<barq-frame>` without shipping that component's code to the browser. Compose client islands inside server frames with `Slot` and `BindingSlot`, refresh mounted frames atomically on mutation via `invalidateFrames(fn)`, and subscribe to real-time server pushes with `live(fn)` (with optional `broadcast: true` for fan-out sharing).
+
+## Middleware and build-time route verification
+
+Middleware chains are end-to-end typed via `next({ context })` and execute **before** input validation:
+
+```ts
+// src/server/auth.ts
+import { createMiddleware, useSession } from "@barqjs/start";
+
+const sessionConfig = {
+  password: process.env.SESSION_PASSWORD!, // at least 32 characters
+  cookie: { secure: true },
+};
+
+export const requireSession = createMiddleware().server(async ({ next }) => {
+  const session = await useSession<{ userId: string }>(sessionConfig);
+  if (!session.data.userId) {
+    throw new Response("Sign in required", { status: 401 });
+  }
+  return next({ context: { userId: session.data.userId } });
+});
+```
+
+Attach middleware to a server function with `.middleware([requireSession])` so `context.userId` is typed inside `.handler({ data, context })`.
+
+Global middleware, custom serialization adapters, and default SSR modes live in `src/start.ts`:
+
+```ts
+// src/start.ts
+import { createMiddleware, createStart } from "@barqjs/start";
+
+const requestLogger = createMiddleware({ type: "request" }).server(
+  async ({ next, request, pathname }) => {
+    const start = performance.now();
+    const response = await next({ context: { requestId: crypto.randomUUID() } });
+    console.log(request.method, pathname, `${(performance.now() - start).toFixed(1)}ms`);
+    return response;
+  },
+);
+
+export const startInstance = createStart(() => ({
+  requestMiddleware: [requestLogger],
+  functionMiddleware: [],
+}));
+```
+
+### Route-to-action middleware verification (`verify: true`)
+
+Because every server function is its own HTTP endpoint, putting auth middleware only on a route leaves its server functions exposed to direct calls. Enable `start: { verify: true }` in `@barqjs/vite`:
+
+```ts
+barq({ ssr: true, start: { verify: true } });
+```
+
+During `vite build`, Barq walks the client module graph from every route declaring `middleware: [requireSession]` to every server function it can reach and **fails the build** if any reachable server function omits the route's middleware chain.
+
+## Request context, cookies, sessions, and rate limiting
+
+`@barqjs/start` runs every request inside `AsyncLocalStorage`, so loaders, API routes, middleware, and server functions share ambient helpers safely under concurrency:
+
+- **Request & response helpers**: `getRequest`, `getRequestHeader`, `setCookie`, `deleteCookie`, `setResponseHeader`, `appendResponseHeader`, `setResponseStatus` (plus isomorphic `getRequestEvent`, `httpStatus`, `httpHeader`, `getTraceContext` from `@barqjs/web`).
+- **Sealed sessions (`useSession`)**: Stateless AES-GCM encrypted cookies via WebCrypto (`b2.` envelope format, binding cookie name and expiry into the authenticated payload). `session.data` is read-only and `session.update(patch)` returns a new session handle.
+- **Rate limiting (`rateLimit`)**: Composable middleware using `byIP({ xForwardedFor: { trustedProxies: 1 } })` (or a custom user-ID key function) and `memoryStore()` or a custom atomic Redis store.
+- **WebSockets & proxying**: Return `upgradeWebSocket(request, hooks)` (powered by `crossws`) or `proxyRequest(request, upstreamUrl)` directly from any API route's handler. `createWebSocketRooms()` ships an end-to-end-encrypted collaboration room server out of the box.
+
+## Streaming SSR (`@barqjs/server`)
+
+`renderToStream` renders the synchronous shell immediately and flushes `<Loading>` boundaries out-of-order as `<template>` patches as their promises resolve:
+
+- **Per-boundary `timeout`**: If a boundary does not settle in time, it keeps its fallback without blocking the rest of the page.
+- **Streaming error recovery**: A throw after the shell flushes swaps in the nearest `<Errored>` fallback from the stream.
+- **Memo SSR controls**: `createMemo(fn, { deferStream: true })` holds the shell until the memo settles; `ssrSource: "client"` skips server execution and renders a `loadingValue` (or `<Loading>` fallback) until hydration; `ssrSource: "hybrid"` seeds on the server and resumes an async iterable in the browser.
+
+## Environment boundaries & typed env vars
+
+- **Isomorphic/single-side functions**: `createServerOnlyFn`, `createClientOnlyFn`, and `createIsomorphicFn` from `@barqjs/start` are rewritten by the compiler per target bundle so secrets never enter browser chunks.
+- **File & import boundaries**: `.server.ts` / `.client.ts` files and `import "server-only"` / `import "client-only"` are enforced at build time by `@barqjs/vite` and `@barqjs/rsbuild`.
+- **Typed `env.ts`**: Export `{ server, client }` Standard Schema maps from `env.ts` at the project root to get type-safe `virtual:env/client` (validated at build time) and `virtual:env/server` (validated at server boot, forbidden in browser chunks).
+
+## Static prerendering and SPA shell mode
+
+### Static prerendering (`start.prerender`)
+
+Mark individual routes with `prerender: true` and configure seed paths in `vite.config.ts`:
+
+```ts
+barq({
+  ssr: true,
+  start: {
+    prerender: {
+      routes: ["/", "/404"],
+      retryCount: 2,
+      retryDelay: 500,
+      sitemap: { host: "https://example.com" },
+    },
+  },
+});
+```
+
+During `vite build`, Barq renders the seed routes, crawls same-origin links matching `prerender: true` routes, emits `404.html` and `sitemap.xml`, and pairs cleanly with `staticFunctionMiddleware` from `@barqjs/start/client` to bake `GET` server function results into `/_barq/static/<key>.json` for static-only hosts.
+
+### SPA shell mode (`start.spa`)
+
+Render the root shell once at build time and handle all page routing in the browser while keeping server functions and API routes active:
+
+```ts
+barq({
+  ssr: true,
+  start: {
+    spa: {
+      enabled: true,
+      maskPath: "/",
+      prerender: { outputPath: "/_shell.html" },
+    },
+  },
+});
+```
+
+## Build output and deployment adapters
+
+`vite build` produces two cleanly separated directories powered by [`srvx`](https://github.com/h3js/srvx):
+
+```text
+dist/
+├── client/          # Hashed browser assets (immutable cache) + prerendered HTML
+└── server/
+    ├── server.js    # Importable handler module (no auto-listen side effects)
+    ├── serve.js     # Standalone executable server: `bun dist/server/serve.js` or `node dist/server/serve.js`
+    └── index.js     # Standard `{ fetch }` export for edge/serverless runtimes
+```
+
+- **Bun, Node.js, and Deno**: Run `dist/server/serve.js` directly, or mount `dist/server/index.js` on your own host. Use `start.server.headers` for path-based response headers, `start.server.setup` (`defineServerSetup`) for startup/shutdown hooks, and `start.server.trustProxy` behind TLS-terminating reverse proxies.
+- **Cloudflare Workers & Nitro**: When `@cloudflare/vite-plugin` or Nitro owns Vite's `ssr` environment, `@barqjs/vite` automatically detects it, delegates dev and server builds to the host plugin, and exposes the standard `{ fetch }` entry at `dist/server/index.js`.

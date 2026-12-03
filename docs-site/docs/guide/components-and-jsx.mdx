@@ -1,0 +1,227 @@
+---
+title: Components & JSX
+description: How Barq components run once, destructurable Cell-backed props, reactive JSX expressions, two-way bindings, event delegation, Portal, render, hydrate, and SSR.
+---
+
+# Components & JSX
+
+In Barq, a component is a plain TypeScript function that executes **once** to build its DOM template and wire reactive bindings. There is no virtual DOM, no diffing pass, and no rules of hooks.
+
+## Destructurable reactive props (Cells)
+
+In most fine-grained frameworks, destructuring `props` breaks reactivity because getters are evaluated eagerly. Barq solves this at the compiler level: every prop passed to a component is carried as a **Cell** (a zero-argument function), and the compiler rewrites each read to `readProp(...)` where it is used.
+
+As a result, both member access and destructuring stay reactive:
+
+```tsx
+interface GreetingProps {
+  name: string;
+  tone?: "warm" | "cool";
+  class?: string;
+}
+
+function Greeting({ name, tone = "warm", ...rest }: GreetingProps) {
+  return (
+    <p class={tone} {...rest}>
+      Hello, {name.toUpperCase()}!
+    </p>
+  );
+}
+```
+
+- When the parent updates `name`, only the text node `{name.toUpperCase()}` updates — `Greeting` never re-runs.
+- Defaults (`tone = "warm"`) apply whenever the prop evaluates to `undefined`, and reference defaults (like `items = []`) are allocated once per component instance.
+- Passing `{...rest}` or `omit(props, "name")` copies no values and needs no Proxy — it simply forwards the underlying Cell entries.
+- Props are read-only; assigning to a prop is a compile-time error ([`BARQ030`](/compiler/diagnostics)), and patterns the compiler cannot keep live (like defaults nested inside a destructured object) report [`BARQ031`](/compiler/diagnostics).
+
+### Working with props in non-component helpers
+
+The compiler applies prop rewriting to `.jsx`/`.tsx` functions that are components (capitalized names returning JSX, default exports returning JSX, or inline route `component` options). If you write a lowercase helper hook that accepts props:
+
+- Passing `props` to a lowercase helper automatically provides a view that reads each Cell on access.
+- Call `cells(props)` from `@barqjs/core` (typed `Incoming<P>`) when writing a library hook that wants the raw Cell functions (`props.title()`) directly without reading them.
+
+## Reactive JSX expressions
+
+Inside JSX, the compiler wraps dynamic expressions in fine-grained render effects automatically:
+
+```tsx
+function Badge(props: { count: number; active: boolean }) {
+  return (
+    <span
+      class={["badge", { active: props.active }]}
+      style={{ opacity: props.active ? 1 : 0.6 }}
+    >
+      {props.count > 99 ? "99+" : props.count}
+    </span>
+  );
+}
+```
+
+- **`class` arrays and objects**: Barq supports strings, objects (`{ active: isOn() }`), and arbitrarily nested arrays (`["card", { active: isOn() }]`) natively on `class`. There is no `classList` attribute (using `classList` is [`BARQ023`](/compiler/diagnostics)).
+- **Accessors directly in JSX**: Passing `{count}` or `{count()}` in JSX text is reactive. Using an uncalled accessor in arithmetic or template strings (`count + 1` or `` `${count}` ``) is caught by [`BARQ001`](/compiler/diagnostics).
+- **Avoid non-boolean `&&` over JSX**: `{items().length && <List />}` renders `0` when empty and cannot be memoized cleanly; prefer `<Show when={items().length > 0}>` (flagged by [`BARQ035`](/compiler/diagnostics)).
+- **`prop:` prefix**: Use `prop:value` to force setting a DOM property rather than an HTML attribute. Solid 1.x namespaces (`on:`, `oncapture:`, `attr:`, `bool:`, `style:`, `class:`, `use:`) are rejected with [`BARQ024`](/compiler/diagnostics).
+
+## Two-way form binding (`bind:`)
+
+Barq includes compiler-backed two-way bindings for DOM form controls via `bind:`:
+
+```tsx
+import { createSignal } from "@barqjs/core";
+
+function ProfileForm() {
+  const [name, setName] = createSignal("Ada");
+  const agreed = createSignal(false);
+  const [size, setSize] = createSignal("m");
+  let inputEl: HTMLInputElement | undefined;
+
+  return (
+    <form>
+      <input type="text" bind:value={[name, setName]} bind:this={inputEl} />
+      <input type="checkbox" bind:value={agreed} />
+      <input type="radio" name="size" value="s" bind:group={[size, setSize]} />
+      <input type="radio" name="size" value="m" bind:group={[size, setSize]} />
+    </form>
+  );
+}
+```
+
+Why `bind:` is compiler syntax instead of a helper:
+
+1. **Compile-time channel resolution**: `bind:value` picks the exact DOM property and event from the tag and `type` (`value`/`input` for text, `checked`/`change` for checkbox, `valueAsNumber` for number, `valueAsDate` for date, `textContent` for `contenteditable`).
+2. **Caret preservation**: Updating `value` preserves cursor selection, direction, and focus.
+3. **Invariant enforcement**: If a setter normalizes or rejects input, the element is re-synced before paint so the DOM never drifts from the signal.
+
+## Event delegation and refs
+
+```tsx
+<button
+  type="button"
+  onClick={(e) => console.log("bubbled click", e.currentTarget)}
+  onKeyDownCapture={(e) => console.log("capture phase", e.key)}
+  ref={(el) => {
+    el.focus();
+    return () => console.log("detached");
+  }}
+>
+  Action
+</button>
+```
+
+- **Root-scoped delegation**: Common bubbling events (`onClick`, `onInput`, `onKeyDown`, etc.) are delegated on the container passed to `render()` or `hydrate()` and automatically removed when the root disposes. Both camelCase (`onClick`) and lowercase (`onclick`) bind the event handler.
+- **Capture phase**: Append `Capture` (for example `onKeyDownCapture`) to attach a capture-phase listener.
+- **Refs**: Pass a callback `(el) => cleanup?`, a `{ current }` object, or an array `ref={[a, b]}` to compose multiple refs/directives.
+
+## Dynamic components, `clientOnly`, and `Portal`
+
+`@barqjs/web` exports the document-aware components and factories:
+
+### `dynamic(source)`
+
+Use the `dynamic()` factory (hoisted outside JSX) when the tag or component changes reactively:
+
+```tsx
+import { createSignal } from "@barqjs/core";
+import { dynamic } from "@barqjs/web";
+
+const [rich, setRich] = createSignal(false);
+const Field = dynamic(() => (rich() ? RichEditor : "textarea"));
+
+function Editor() {
+  return <Field rows={4} />;
+}
+```
+
+:::info
+Barq follows Solid 2.0 and does not export `<Dynamic component={...}>` (caught at compile time by [`BARQ025`](/compiler/diagnostics)). Always create the component once with `dynamic()`.
+:::
+
+### `clientOnly(load)`
+
+Defer a browser-only component so its module is never imported during SSR:
+
+```tsx
+import { clientOnly } from "@barqjs/web";
+
+const MapWidget = clientOnly(() => import("./MapWidget.tsx"));
+
+<MapWidget fallback={<div style={{ height: "320px" }} />} />;
+```
+
+### `Portal`
+
+Render children into another DOM node (or CSS selector) while preserving the **lexical reactive scope and context chain**:
+
+```tsx
+import { Portal } from "@barqjs/web";
+
+<Portal mount="#modal-root">
+  <ModalDialog />
+</Portal>
+```
+
+Because Barq mounts portalled content inside a `<div style="display: contents">` registered with the originating render root, delegated events bubble cleanly out of the `<Portal>` to enclosing JSX handlers.
+
+## Mounting, hydration, and SSR
+
+### Client rendering and hydration (`@barqjs/web`)
+
+```tsx
+import { hydrate, render } from "@barqjs/web";
+import { App } from "./App.tsx";
+
+// Client-only render (returns a disposer that runs every onCleanup)
+const dispose = render(() => <App />, document.getElementById("app")!);
+
+// Hydrate server-rendered HTML (claims existing DOM nodes in place)
+const disposeHydrated = hydrate(() => <App />, document.getElementById("app")!, {
+  renderId: "app",
+});
+```
+
+If a hydration mismatch occurs at runtime, Barq detects it, reports `HYDRATION_MISMATCH` in development, and automatically recovers by falling back to a clean client render instead of leaving a broken DOM tree.
+
+### Server rendering (`@barqjs/server`)
+
+Server-side rendering entry points live in `@barqjs/server` (not `@barqjs/web`), while isomorphic request/head helpers (`getRequestEvent`, `httpStatus`, `httpHeader`, `useHead`, `isServer`, `isClient`) live in `@barqjs/web`:
+
+```tsx
+import { renderToStream, renderToString } from "@barqjs/server";
+import { App } from "./App.tsx";
+
+// Synchronous string render
+const html = renderToString(() => <App />);
+
+// Streaming SSR (sends shell immediately, streams <Loading> boundaries as they resolve)
+const stream = renderToStream(() => <App />, {
+  timeout: 5000,
+  onError: (err, { handling }) => console.error(handling, err),
+});
+
+const response = new Response(stream.readable, {
+  headers: { "content-type": "text/html; charset=utf-8" },
+});
+```
+
+## How the compiler lowers JSX templates
+
+When you write:
+
+```tsx
+function Counter() {
+  const [count, setCount] = createSignal(0);
+  return (
+    <button type="button" onClick={() => setCount((n) => n + 1)}>
+      Clicked {count} times
+    </button>
+  );
+}
+```
+
+The Rust compiler splits the tree into two layers:
+
+1. **A hoisted static skeleton**: `const _tmpl$1 = /* @__PURE__ */ template('<button type="button">Clicked <!----> times</button>');` — cloned with a single `cloneNode(true)` call per instance.
+2. **A fused patch program**: direct DOM child walks (`firstChild`/`nextSibling`), event delegation wiring, and a single fused render effect per template for all dynamic attributes, classes, styles, and text holes.
+
+When compiled with `ssr: true`, the exact same IR targets `@barqjs/server` and emits pre-escaped HTML string concatenation instead of DOM calls. Learn more in [How the Compiler Works](/compiler/how-it-works).

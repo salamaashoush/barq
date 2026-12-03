@@ -1,0 +1,28 @@
+{
+  "name": "@barqjs/docs-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Official documentation site and editorial landing page for Barq (Rspress v2).",
+  "scripts": {
+    "dev": "rspress dev --port 4300",
+    "build": "rspress build",
+    "preview": "rspress preview",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run scripts/check-docs.ts"
+  },
+  "dependencies": {
+    "@rspress/core": "^2.0.10",
+    "mermaid": "^12.4.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@rspress/plugin-llms": "^2.0.10",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "rspress-plugin-devkit": "^1.0.1",
+    "typescript": "^5.8.0"
+  }
+}

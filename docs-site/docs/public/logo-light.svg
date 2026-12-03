@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 32" fill="none" role="img" aria-label="Barq">
+  <defs>
+    <linearGradient id="bq-light-bolt" x1="6" y1="3" x2="26" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#0f172a"/>
+  <path d="M18.2 5.2L9.4 17.1H15.4L13.5 26.8L22.6 14.9H16.6L18.2 5.2Z" fill="url(#bq-light-bolt)"/>
+  <path d="M18.2 5.2L13 14.9H16.6L18.2 5.2Z" fill="#fde68a" fill-opacity="0.45"/>
+  <text x="40" y="22.5" font-family="'Space Grotesk', system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.04em" fill="#0f172a">barq</text>
+</svg>

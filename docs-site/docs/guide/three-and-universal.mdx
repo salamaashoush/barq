@@ -1,0 +1,161 @@
+---
+title: Three.js & Universal Renderers
+description: Build custom non-DOM renderers with @barqjs/universal and reactive 3D scenes with @barqjs/three using Barq's universal compiler target and renderer boundaries.
+---
+
+# Three.js & Universal Renderers
+
+Because `@barqjs/core` has zero DOM dependency and `@barqjs/compiler` compiles JSX through a target-independent IR, Barq can render fine-grained reactive trees onto **any** host — canvas scene graphs, WebGL/WebGPU 3D engines, terminal UIs, or native view hierarchies.
+
+## Custom renderers with `@barqjs/universal`
+
+`@barqjs/universal` takes your host's node operations and returns the exact runtime surface the compiler's `universal` target imports (`render`, `createElement`, `createTextNode`, `insertNode`, `setProp`, `insert`, `spread`, `branch`, `each`, `boundary`, `island`, `reveal`, `portal`, `dynamic`, and `Portal`).
+
+```bash
+bun add @barqjs/core @barqjs/universal
+```
+
+### 1. Define your host renderer
+
+```ts
+// src/scene/renderer.ts
+import { createRenderer } from "@barqjs/universal";
+
+export const {
+  render,
+  createElement,
+  createTextNode,
+  insertNode,
+  setProp,
+  insert,
+  spread,
+  branch,
+  each,
+  boundary,
+  island,
+  reveal,
+  portal,
+  dynamic,
+  Portal,
+} = createRenderer<SceneNode>({
+  createElement: (tag) => new SceneNode(tag),
+  createTextNode: (value) => new SceneText(value),
+  replaceText: (node, value) => {
+    (node as SceneText).value = value;
+  },
+  isTextNode: (node) => node instanceof SceneText,
+  setProperty: (node, name, value) => node.set(name, value),
+  insertNode: (parent, node, anchor) => parent.insertBefore(node, anchor),
+  removeNode: (parent, node) => parent.removeChild(node),
+  getParentNode: (node) => node.parent,
+  getFirstChild: (node) => node.firstChild,
+  getNextSibling: (node) => node.nextSibling,
+});
+```
+
+Optional host hooks supported by `createRenderer`:
+
+- `createSentinel()` / `createContainer()` — customize range anchor nodes and offscreen containers.
+- `attachRef(node, deliver)` — defer ref delivery until a host constructs an underlying object (for example, after constructor `args` arrive).
+- `placed(parent)` — notified once after a batch of insertions under `parent` finishes.
+
+### 2. Configure the compiler
+
+You can target a custom renderer in three ways:
+
+1. **Per-file globs (`compiler.renderers`)**: Keep normal pages on `@barqjs/web` while compiling `src/scene/**` for your custom renderer:
+
+```ts
+// vite.config.ts
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [
+    barq({
+      compiler: {
+        renderers: [
+          {
+            include: ["src/scene/**"],
+            target: "universal",
+            moduleSource: "/src/scene/renderer.ts",
+          },
+        ],
+      },
+    }),
+  ],
+});
+```
+
+2. **Whole project**: Set `compiler: { target: "universal", moduleSource: "/src/renderer.ts" }`.
+3. **Inline renderer boundaries & claimed intrinsics**: Publish `"barq": { "boundaries": [...], "intrinsics": [...] }` in your renderer package's `package.json` so users can embed your host component (like `<Canvas>`) directly inside ordinary HTML `.tsx` files with **zero Vite config**.
+
+:::info
+In universal-compiled modules, DOM-only constructs like `bind:` and form `action` are caught as [`BARQ027`](/compiler/diagnostics), and combining `target: "universal"` with `ssr` or `hydratable` on the same module is caught as [`BARQ028`](/compiler/diagnostics). Two renderers claiming the same intrinsic tag warns with [`BARQ029`](/compiler/diagnostics).
+:::
+
+---
+
+## Reactive 3D scenes with `@barqjs/three`
+
+`@barqjs/three` is Barq's official Three.js renderer (following React Three Fiber's tag, prop, `args`, `attach`, event, and hook conventions) built on `@barqjs/universal`. Because `@barqjs/three` declares `<Canvas>` as a compiler boundary and claims Three.js intrinsic tags in its `package.json`, you can mix HTML pages and 3D scenes in the same `.tsx` file with zero extra plugin config.
+
+```bash
+bun add @barqjs/core @barqjs/web @barqjs/three three
+bun add -d @types/three
+```
+
+### A spinning interactive scene
+
+```tsx
+import { createSignal } from "@barqjs/core";
+import { Canvas, Html, useFrame } from "@barqjs/three";
+
+function SpinningBox(props: { position: [number, number, number] }) {
+  const [hovered, setHovered] = createSignal(false);
+  const [angle, setAngle] = createSignal(0);
+
+  useFrame((_, delta) => setAngle((a) => a + delta));
+
+  return (
+    <mesh
+      position={props.position}
+      rotation-y={angle()}
+      onPointerOver={() => setHovered(true)}
+      onPointerOut={() => setHovered(false)}
+    >
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial color={hovered() ? "hotpink" : "orange"} />
+      <Html position={[0, 0.9, 0]} center>
+        <span>{hovered() ? "Hovered" : "Box"}</span>
+      </Html>
+    </mesh>
+  );
+}
+
+export function ScenePage() {
+  return (
+    <div style={{ width: "100%", height: "480px" }}>
+      <Canvas camera={{ position: [0, 0, 5] }}>
+        <ambientLight intensity={0.5} />
+        <directionalLight position={[2, 2, 5]} />
+        <SpinningBox position={[-1.2, 0, 0]} />
+        <SpinningBox position={[1.2, 0, 0]} />
+      </Canvas>
+    </div>
+  );
+}
+```
+
+### Key `@barqjs/three` features
+
+- **Direct Three.js class mapping**: Every Three.js class maps to a camelCase tag (`<mesh>` -> `THREE.Mesh`, `<boxGeometry>` -> `THREE.BoxGeometry`). The four tags that collide with HTML/SVG use a `three` prefix: `<threeLine>`, `<threeAudio>`, `<threeSource>`, and `<threePath>`.
+- **Zero-allocation property writes**: Math props (`position={[1, 2, 3]}`, `scale={2}`, `color="hotpink"`) copy into existing Three.js vectors/colors without allocating new instances. Dashed names pierce nested properties (`position-x={x()}`, `material-color="red"`).
+- **Constructor `args` & automatic disposal**: Pass constructor parameters via `args={[...]}`; updating `args` rebuilds the object while preserving children, attachment, and handlers. Unmounting automatically calls `.dispose()` unless `dispose={null}` is set.
+- **Demand frameloop by default**: Every reactive signal write, insert, or remove automatically schedules a frame (`invalidate()`), so static scenes use 0% GPU/CPU when idle. Subscribing with `useFrame` drives continuous rendering; `frameloop="always"` and `frameloop="never"` (with `advance(ts)`) are also supported.
+- **Hooks & helpers**:
+  - `useThree(selector?)` — reactive access to `gl`, `scene`, `camera`, `raycaster`, `size`, `viewport`, `pointer`, `clock`, `invalidate`, `setDpr`.
+  - `useFrame((state, delta, xrFrame) => ..., priority?)` — frame loop callbacks; signal writes inside `useFrame` render in the same frame.
+  - `useLoader(LoaderClass, url)` — cached, `<Loading>`-compatible async asset loader (`useLoader.preload`, `useLoader.clear`).
+  - `useGraph(object)`, `extend({ OrbitControls })`, `createPortal`, `applyProps`, `<primitive object={gltf.scene} />`, and `<Html>` (nested DOM boundary inside a 3D scene).
+- **SSR safe**: On the server, `<Canvas>` renders a `<div><canvas></canvas></div>` shell and strips its 3D children completely; the scene mounts cleanly in the browser.

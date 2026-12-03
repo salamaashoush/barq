@@ -1,0 +1,314 @@
+---
+title: Data, Tables & Forms
+description: Official fine-grained Barq adapters for TanStack Query (@barqjs/query), TanStack DB (@barqjs/db), TanStack Form (@barqjs/form), TanStack Table (@barqjs/table), and TanStack Virtual (@barqjs/virtual).
+---
+
+# Data, Tables & Forms
+
+Barq ships first-party, fine-grained adapters over the entire TanStack core ecosystem. Because Barq components run once and track individual fields via signals and stores, every adapter shares two core idioms:
+
+1. **Reactive options as an accessor**: Pass `() => ({ ... })` so changing signals automatically re-run queries, update table state, or resize virtual lists — no dependency arrays.
+2. **Field-level reactivity**: Results are fine-grained stores or tracked getters, so updating `isFetching` never re-renders a node that only reads `data`.
+
+## Async caching & mutations (`@barqjs/query`)
+
+`@barqjs/query` wraps `@tanstack/query-core` with store-backed query results, `<Loading>` / `<Errored>` integration, and zero-boilerplate SSR seeding:
+
+```bash
+bun add @barqjs/query
+```
+
+```tsx
+import { For, Loading } from "@barqjs/core";
+import { queryOptions, useMutation, useSuspenseQuery } from "@barqjs/query";
+
+const todosQuery = queryOptions({
+  queryKey: ["todos"],
+  queryFn: () => fetch("/api/todos").then((r) => r.json() as Promise<{ id: string; title: string }[]>),
+});
+
+function TodoList() {
+  const todos = useSuspenseQuery(() => todosQuery);
+  const addTodo = useMutation(() => ({
+    mutationFn: (title: string) =>
+      fetch("/api/todos", { method: "POST", body: JSON.stringify({ title }) }),
+  }));
+
+  return (
+    <Loading fallback={<p>Loading todos…</p>}>
+      <ul>
+        <For each={todos.data} keyed={(t) => t.id}>
+          {(todo) => <li>{todo().title}</li>}
+        </For>
+      </ul>
+      <button type="button" onClick={() => addTodo.mutate("Ship docs")}>
+        Add
+      </button>
+    </Loading>
+  );
+}
+```
+
+### Router SSR integration (`@barqjs/query/router`)
+
+Connect `@barqjs/query` to `@barqjs/router` in `src/router.ts` so loaders warm the cache on the server and hydrate the browser automatically (including streaming late queries):
+
+```ts
+// src/router.ts
+import { QueryClient } from "@barqjs/query";
+import { setupRouterSsrQueryIntegration } from "@barqjs/query/router";
+import { createRouter } from "@barqjs/router";
+import { routeTree } from "./routeTree.gen.ts";
+
+export function getRouter() {
+  const queryClient = new QueryClient();
+  const router = createRouter({ routeTree, context: { queryClient } });
+  setupRouterSsrQueryIntegration({ router, queryClient });
+  return router;
+}
+```
+
+Additional subpaths: `@barqjs/query/persist` (`PersistQueryClientProvider`) and `@barqjs/query/devtools` (`BarqQueryDevtools`).
+
+## Local-first reactive collections (`@barqjs/db`)
+
+`@barqjs/db` integrates `@tanstack/db` collections with Barq's signals and SSR pipeline. Define collections once (using adapters like `@tanstack/query-db-collection`) and run incremental live queries without dependency arrays:
+
+```bash
+bun add @barqjs/db
+```
+
+```tsx
+import { For, Show } from "@barqjs/core";
+import { eq, useLiveInfiniteQuery } from "@barqjs/db";
+
+function ChannelFeed(props: { channelId: string }) {
+  const feed = useLiveInfiniteQuery(
+    (q) =>
+      q
+        .from({ message: messagesCollection })
+        .where(({ message }) => eq(message.channel_id, props.channelId))
+        .orderBy(({ message }) => message.created_at, "desc"),
+    { pageSize: 50 },
+  );
+
+  return (
+    <>
+      <For each={feed.data} keyed={(m) => m.id}>
+        {(m) => <p>{m().text}</p>}
+      </For>
+      <Show when={feed.hasNextPage}>
+        <button type="button" onClick={() => feed.fetchNextPage()}>
+          Load older
+        </button>
+      </Show>
+    </>
+  );
+}
+```
+
+- **Key hooks**: `useLiveQuery`, `useLiveInfiniteQuery`, `useLiveSuspenseQuery`, `useLiveQueryEffect` (`onEnter`/`onUpdate`/`onExit`/`onBatch`), `usePacedMutations`, `DbProvider`, and `HydrationBoundary`.
+- **Automatic SSR**: On the server, live queries preload their collections, park `<Loading>`, and seed the initial rows so hydration renders without a loading flash.
+
+:::warning
+Do not destructure the result of `useLiveQuery` or `useQuery` at the top of a component (`const { data } = useLiveQuery(...)`). Read `query.data` inside JSX, memos, or effects so each property remains reactive.
+:::
+
+## Typed reactive forms (`@barqjs/form`)
+
+`@barqjs/form` adapts `@tanstack/form-core` with fine-grained field subscriptions, async debounced validators, Standard Schema validation, array fields, and reusable form hook factories:
+
+```bash
+bun add @barqjs/form
+```
+
+```tsx
+import { createForm } from "@barqjs/form";
+
+export function SignUpForm() {
+  const form = createForm(() => ({
+    defaultValues: { name: "", email: "" },
+    onSubmit: async ({ value }) => {
+      await fetch("/api/signup", { method: "POST", body: JSON.stringify(value) });
+    },
+  }));
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.Field
+        name="name"
+        validators={{
+          onChange: ({ value }) => (value.length < 2 ? "Name is too short" : undefined),
+        }}
+      >
+        {(field) => (
+          <label>
+            Name
+            <input
+              value={field().state.value}
+              onInput={(e) => field().handleChange(e.currentTarget.value)}
+              onBlur={() => field().handleBlur()}
+            />
+            <em>{field().state.meta.errors.join(", ")}</em>
+          </label>
+        )}
+      </form.Field>
+
+      <form.Subscribe selector={(s) => ({ canSubmit: s.canSubmit, isSubmitting: s.isSubmitting })}>
+        {(state) => (
+          <button type="submit" disabled={!state().canSubmit}>
+            {state().isSubmitting ? "Saving…" : "Sign up"}
+          </button>
+        )}
+      </form.Subscribe>
+    </form>
+  );
+}
+```
+
+- **Array fields**: Combine `<form.Field name="items" mode="array">` with `<For each={field().state.value} keyed={false}>`.
+- **Reusable form kits**: Build typed field/form component libraries with `createFormHookContexts()` and `createFormHook()` (this is what `@barqjs/arc`'s `useArcForm` uses under the hood).
+- **Server errors**: Feed server error payloads back into the form reactively using `transform` + `mergeForm`.
+
+## Headless data tables (`@barqjs/table`)
+
+`@barqjs/table` wraps `@tanstack/table-core` v9 (modular `tableFeatures`) with tracked state reads so sorting a column updates only the affected cells and headers:
+
+```bash
+bun add @barqjs/table
+```
+
+```tsx
+import { For, createSignal } from "@barqjs/core";
+import {
+  FlexRender,
+  createSortedRowModel,
+  createTable,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  type ColumnDef,
+  type SortingState,
+} from "@barqjs/table";
+
+type Person = { id: string; name: string; age: number };
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns,
+});
+
+const columns: Array<ColumnDef<typeof features, Person>> = [
+  { accessorKey: "name", header: "Name" },
+  { accessorKey: "age", header: "Age" },
+];
+
+export function PeopleTable(props: { data: Person[] }) {
+  const [sorting, setSorting] = createSignal<SortingState>([]);
+
+  const table = createTable(() => ({
+    features,
+    columns,
+    data: props.data,
+    getRowId: (row) => row.id,
+    state: { sorting: sorting() },
+    onSortingChange: setSorting,
+  }));
+
+  return (
+    <table>
+      <thead>
+        <For each={table.getHeaderGroups()}>
+          {(group) => (
+            <tr>
+              <For each={group.headers}>
+                {(header) => (
+                  <th onClick={header.column.getToggleSortingHandler()}>
+                    <FlexRender header={header} />
+                  </th>
+                )}
+              </For>
+            </tr>
+          )}
+        </For>
+      </thead>
+      <tbody>
+        <For each={table.getRowModel().rows} keyed={(r) => r.id}>
+          {(row) => (
+            <tr>
+              <For each={row().getAllCells()}>
+                {(cell) => (
+                  <td>
+                    <FlexRender cell={cell} />
+                  </td>
+                )}
+              </For>
+            </tr>
+          )}
+        </For>
+      </tbody>
+    </table>
+  );
+}
+```
+
+`createTableHook` is also exported for composing app-wide reusable table components (`AppTable`, `AppCell`, `AppHeader`, `AppFooter`).
+
+## Virtualized lists & grids (`@barqjs/virtual`)
+
+`@barqjs/virtual` wraps `@tanstack/virtual-core` (`createVirtualizer` and `createWindowVirtualizer`) with key-reconciled virtual item stores and automatic microtask measurement:
+
+```bash
+bun add @barqjs/virtual
+```
+
+```tsx
+import { For } from "@barqjs/core";
+import { createVirtualizer, type VirtualItem } from "@barqjs/virtual";
+
+export function VirtualContacts(props: { items: { id: number; name: string }[] }) {
+  let scroller: HTMLDivElement | null = null;
+
+  const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>(() => ({
+    count: props.items.length,
+    getScrollElement: () => scroller,
+    estimateSize: () => 48,
+    getItemKey: (index) => props.items[index]!.id,
+    overscan: 5,
+  }));
+
+  return (
+    <div ref={(el) => (scroller = el)} style={{ height: "400px", overflow: "auto" }}>
+      <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+        <For each={virtualizer.getVirtualItems()} keyed={(item: VirtualItem) => item.key}>
+          {(item) => (
+            <div
+              data-index={item().index}
+              ref={virtualizer.measureElement}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${item().start}px)`,
+              }}
+            >
+              {props.items[item().index]!.name}
+            </div>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}
+```
+
+- `getVirtualItems()`, `getTotalSize()`, `isScrolling`, and `range` are all reactive reads.
+- Dynamic row heights work out of the box with `ref={virtualizer.measureElement}` — the adapter defers measurement to a microtask when the node is not yet attached.
+- On the server, pass `initialRect` and `initialOffset` to SSR the initial viewport cleanly with no `window` access.

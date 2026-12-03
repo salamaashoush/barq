@@ -1,0 +1,245 @@
+---
+title: Styling & Atomic CSS
+description: Write zero-runtime scoped blocks, deterministic atomic styles, design tokens, themes, variants, cascade layers, and strict CSS builds with @barqjs/css.
+---
+
+# Styling & Atomic CSS
+
+`@barqjs/css` is Barq's zero-runtime CSS-in-JS system. You write scoped CSS blocks and typed atomic style objects right beside your components, and the Rust compiler folds them into static class name strings and emits a deterministic stylesheet in the same pass as JSX lowering.
+
+## Scoped blocks, keyframes, and global rules
+
+```tsx
+import type { ParentProps } from "@barqjs/core";
+import { css, globalCss, keyframes } from "@barqjs/css";
+
+globalCss`
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+  }
+`;
+
+const fadeIn = keyframes`
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+`;
+
+const card = css`
+  padding: 16px;
+  border-radius: 12px;
+  background: #1e293b;
+  animation: ${fadeIn} 200ms ease-out;
+
+  &:hover {
+    background: #334155;
+  }
+
+  @media (min-width: 640px) {
+    padding: 24px;
+  }
+`;
+
+export function Card({ children }: ParentProps) {
+  return <div class={card}>{children}</div>;
+}
+```
+
+- Because CSS extraction runs **before** JSX template lowering, `class={card}` folds directly into the static HTML template (`<div class="b1n4k2p0"></div>`) with no runtime class binding or render effect.
+- In development builds, class names include the variable binding name (`card_1n4k2p0`) for readable DevTools inspection.
+- Resolution is by Oxc `SymbolId` — renaming an import (`import { css as style } from "@barqjs/css"`) still compiles, while an unrelated local function named `css` is never touched.
+- `css` and `keyframes` are content-hashed: identical blocks in two modules automatically deduplicate to one rule.
+
+## Atomic CSS (`atoms` and `create`)
+
+Concatenating multi-declaration class blocks lets bundler stylesheet order decide which rule wins. `@barqjs/css` solves composition with **`atoms()`** — one class per CSS declaration, merged deterministically by passing order (there is no `cx` or `clsx` helper needed):
+
+```tsx
+import { atoms, create } from "@barqjs/css";
+
+const styles = create({
+  base: {
+    display: "flex",
+    padding: "8px 16px",
+    borderRadius: 8,
+    backgroundColor: "#0f172a",
+    color: "#f8fafc",
+  },
+  active: {
+    backgroundColor: "#2563eb",
+    paddingTop: 12, // replaces only padding-top from the shorthand above!
+  },
+});
+
+// Later arguments always win per property and condition:
+<button class={atoms(styles.base, isActive() && styles.active)} />;
+```
+
+### Conditions, states, and responsive breakpoints
+
+`atoms()` supports pseudo-classes, pseudo-elements, media queries, container queries, and custom selectors right inside the property map or as top-level keys:
+
+```tsx
+import { atoms, defineConditions, firstThatWorks } from "@barqjs/css";
+
+export const when = defineConditions({
+  md: "@media (min-width: 768px)",
+  dark: "[data-theme=dark] &",
+});
+
+const panel = atoms({
+  position: firstThatWorks("sticky", "-webkit-sticky", "fixed"),
+  padding: {
+    default: 12,
+    [when.md]: 24,
+  },
+  color: {
+    default: "#0f172a",
+    ":hover": "#2563eb",
+    [when.dark]: { default: "#f8fafc", ":hover": "#60a5fa" },
+  },
+  "::placeholder": {
+    color: "#94a3b8",
+  },
+  "--panel-gap": "12px",
+});
+```
+
+- Pass `null` to explicitly remove a property applied by an earlier argument: `atoms(styles.base, { backgroundColor: null })`. Passing `false` or `undefined` leaves the previous value intact.
+- **Deterministic cascade ordering**: Within a tier, pseudo-classes are ordered in a fixed interaction hierarchy (`:link` -> `:visited` -> `:focus-within` -> `:hover` -> `:focus` -> `:focus-visible` -> `:active` -> `:disabled`), and at-rules follow base rules. If a single object writes two conditions in an order the stylesheet reverses, the compiler emits [`BARQ033`](/compiler/diagnostics).
+- **Safe shorthands**: Positional shorthands (`margin`, `padding`, `inset`, `borderRadius`, etc.) expand into longhands so `marginTop` overrides just the top side. Ambiguous shorthands like `border: "1px solid red"` are intentionally kept whole rather than guessed, and mixing them with a longhand warns via [`BARQ032`](/compiler/diagnostics).
+
+## Dynamic runtime values (`dynamic` and `props`)
+
+When a CSS value truly varies per frame or comes from user data, use `dynamic()` and `props()` instead of interpolating into `css`:
+
+```tsx
+import { create, dynamic, props } from "@barqjs/css";
+
+const styles = create({
+  swatch: { width: 32, height: 32, borderRadius: 6 },
+});
+
+const fill = dynamic((color: string, hover: string) => ({
+  backgroundColor: { default: color, ":hover": hover },
+}));
+
+export function Swatch(p: { color: string; hover: string }) {
+  return <div {...props(styles.swatch, fill(p.color, p.hover))} />;
+}
+```
+
+`dynamic()` generates a fixed class pointing at a registered `@property --... { syntax: "*"; inherits: false }` custom property. Updating `p.color` updates a single inline CSS variable with **zero new stylesheet rules** and no style recalculation across descendants. When all arguments to `props()` are statically visible, the compiler lowers the call to lightweight `mergeStyles()`, tree-shaking the runtime style walker out of your bundle.
+
+## Variants and slots (`variants`)
+
+Build typed component variant systems (including multi-part `slots`) over compiled classes:
+
+```tsx
+import { atoms, variants, type VariantProps } from "@barqjs/css";
+
+const button = variants({
+  base: atoms({ border: 0, cursor: "pointer", borderRadius: 8, fontWeight: 500 }),
+  variants: {
+    size: {
+      sm: atoms({ padding: "4px 10px", fontSize: 13 }),
+      lg: atoms({ padding: "10px 18px", fontSize: 16 }),
+    },
+    tone: {
+      primary: atoms({ backgroundColor: "#2563eb", color: "#fff" }),
+      ghost: atoms({ backgroundColor: "transparent", color: "#0f172a" }),
+    },
+  },
+  defaults: { size: "sm", tone: "primary" },
+  compound: [
+    {
+      when: { size: "lg", tone: "primary" },
+      use: atoms({ fontWeight: 600 }),
+    },
+  ],
+});
+
+type ButtonVariants = VariantProps<typeof button>;
+// <button class={button({ size: "lg" })} />
+```
+
+`variants()` uses atomic merging (not naive string concatenation), so variant overrides always replace conflicting base atoms cleanly.
+
+## Design tokens and themes (`defineVars`, `globalVars`, `createTheme`)
+
+```ts
+import { createTheme, defineVars, globalVars } from "@barqjs/css";
+
+// Scoped hashed tokens (private contract — collision-free)
+export const theme = defineVars({
+  surface: "#ffffff",
+  ink: "#0f172a",
+  brand: "#2563eb",
+});
+// -> { surface: "var(--surface-1a2b3c)", ... }
+
+// Override tokens for any subtree by applying the returned class name
+export const darkTheme = createTheme(theme, {
+  surface: "#090d16",
+  ink: "#f8fafc",
+  brand: "#60a5fa",
+});
+
+// Unhashed global tokens (public contract, e.g. shadcn-compatible CSS vars)
+export const tokens = globalVars({
+  radius: "0.5rem",
+  space: { sm: "4px", md: "8px", lg: "16px" },
+});
+// -> :root { --radius: 0.5rem; --space-sm: 4px; ... }
+```
+
+Token objects are plain records of `var(--...)` strings, so they cross module boundaries cleanly and fold at build time across imports (including barrel re-exports) via `@barqjs/vite` and `@barqjs/rsbuild`.
+
+## Cascade layers (`layer`)
+
+Libraries and design systems can place all of their atomic rules into a named CSS `@layer` so that unlayered application styles always win without `!important`:
+
+```ts
+import { layer } from "@barqjs/css";
+
+const ui = layer("barq.ui");
+
+export const shared = ui.create({
+  ring: { outlineWidth: "2px", outlineStyle: "solid" },
+});
+
+export const card = ui(shared.ring, { padding: 16, borderRadius: 8 });
+```
+
+`ui(...)`, `ui.create(...)`, `ui.props(...)`, and `ui.dynamic(...)` all fold statically at compile time. Barq's design system declares one ordered layer stack:
+
+```css
+@layer barq.reset, barq.base, barq.theme, barq.ui, barq.style, barq.arc;
+```
+
+## Strict CSS mode (`strictCss: true`)
+
+If a `css` block interpolates a runtime value (`BARQ015`), an `atoms` call has multiple conditional arguments (`BARQ016`), or a dynamic style object cannot be read statically (`BARQ017`), the compiler falls back to the tiny `@barqjs/css` runtime (emitting `r`-prefixed classes instead of `b`-prefixed compiled classes) and prints a note.
+
+To guarantee **strictly zero-runtime CSS** in production and fail CI if any style falls back to the runtime, enable `strictCss`:
+
+```ts
+// vite.config.ts
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [
+    barq({
+      compiler: { strictCss: true },
+    }),
+  ],
+});
+```
+
+With `strictCss: true`, `BARQ014` through `BARQ017` are promoted to build-failing errors, allowing the runtime object-walker in `@barqjs/css` to be completely tree-shaken away.
+
+## Compiled stylesheet output
+
+- **Production builds**: `@barqjs/vite` and `@barqjs/rsbuild` extract every module's `css` blocks into standard `.css` assets and gather **all** atomic rules across chunks into one deduplicated, tier-ordered `barq-atoms.<hash>.css` asset linked last (with `data-barq-atoms`). Dynamically imported route chunks are inserted **before** the atoms link so atomic overrides always beat block styles regardless of navigation order.
+- **Dev & SSR**: Compiled module styles register into `@barqjs/css`'s request-scoped registry (`collectCss`, `collectCssParts`, `setCssSink`), ensuring SSR pages arrive styled on the very first byte with identical tier ordering to production builds.

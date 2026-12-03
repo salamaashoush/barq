@@ -1,0 +1,177 @@
+---
+title: Getting Started
+description: Scaffold your first full-stack Barq application, explore the project layout, and run dev, build, check, and preview workflows.
+---
+
+# Getting Started
+
+**Barq** is a full-stack web framework built around four tightly integrated pillars:
+
+- **Fine-grained reactivity** (`@barqjs/core`, built on `@solidjs/signals`) — components run once; state changes update only the exact DOM nodes that read them, with no virtual DOM.
+- **A native Rust compiler** (`@barqjs/compiler`, built on Oxc) — lowers JSX into cloned HTML templates and fused render effects, extracts `@barqjs/css` into deterministic stylesheets at build time, generates typed route trees, splits client/server code, and enforces 32 active compile-time diagnostics.
+- **Typed file routing and server functions** (`@barqjs/router`, `@barqjs/start`, `@barqjs/server`) — TanStack-inspired file routes, loaders, streaming SSR, static prerendering, and type-safe RPC endpoints.
+- **A 3-tier accessible design system** (`@barqjs/aria`, `@barqjs/ui`, `@barqjs/arc`) — WAI-ARIA headless primitives, copy-owned shadcn-designed components, and full product patterns.
+
+## Prerequisites
+
+- **Bun** `>= 1.2` (recommended) or **Node.js** `^20.19.0 || >= 22.12.0`
+- A package manager: `bun`, `pnpm`, `npm`, or `yarn`
+
+## Create a new project
+
+Use `create-barq` to scaffold a working project with dependencies installed, route types generated, and an initial git commit:
+
+```bash
+bun create barq my-app
+cd my-app
+bun run dev
+```
+
+You can also scaffold with `npm` or `pnpm`:
+
+```bash
+npm create barq@latest my-app
+# or
+pnpm create barq my-app
+```
+
+### Templates and add-ons
+
+`create-barq` supports three templates and optional add-ons, with non-interactive flags for scripts and coding agents:
+
+| Template | Plugin Configuration | Best For |
+| --- | --- | --- |
+| `full-stack` *(default)* | `barq({ ssr: true, start: { prerender: { routes: ["/"] }, verify: true } })` | SSR pages, streaming, prerendering, API routes, and server functions |
+| `spa` | `barq({ start: true })` | Client-rendered SPA from `index.html` with file routing and server functions |
+| `minimal` | `barq()` | Static client app with the compiler and signals only (no router or server) |
+
+```bash
+# Non-interactive scaffold with the UI component starter kit
+bun create barq my-app --template full-stack --add-ons ui --yes
+```
+
+The `ui` add-on initializes `@barqjs/ui-cli`, writes a theme into `src/components/theme/theme.ts`, copies starter components (`button`, `card`, `input`, `label`) into `src/components/ui/`, and imports the theme at the app entry.
+
+:::tip
+Run `bun create barq --list-templates` or `bun create barq --list-add-ons` to inspect available options. Pass `--offline` to scaffold using the bundled templates without network access.
+:::
+
+## Project anatomy
+
+A newly scaffolded `full-stack` project keeps configuration minimal — entry files (`src/entry-client.tsx` and `src/entry-server.ts`) are supplied automatically by `@barqjs/vite` unless you choose to override them:
+
+```text
+my-app/
+├── src/
+│   ├── components/
+│   │   ├── Counter.tsx       # Sample reactive component
+│   │   └── Counter.test.tsx  # Vitest + @barqjs/testing component test
+│   ├── data/
+│   │   └── greeting.ts       # Sample server function (createServerFn)
+│   ├── routes/
+│   │   ├── __root.tsx        # Document shell (<html>, <HeadContent />, <Scripts />) & root layout
+│   │   ├── index.tsx         # Route for /
+│   │   ├── about.tsx         # Route for /about
+│   │   └── api/
+│   │       └── health.ts     # API route declaring server handlers
+│   ├── routeTree.gen.ts      # Auto-generated typed route table (commit, do not hand-edit)
+│   └── styles.ts             # Shared zero-runtime @barqjs/css styles
+├── tsconfig.json             # "jsx": "react-jsx", "jsxImportSource": "@barqjs/web"
+├── vite.config.ts            # barq({ ssr: true, start: { ... } }) + barqDiagnostics()
+└── package.json
+```
+
+### `vite.config.ts`
+
+One call to `barq()` wires the Rust compiler, file route generator, route code splitting, CSS compilation, HMR, and the server build; `barqDiagnostics()` exposes `/__barq/diagnostics` during development:
+
+```ts
+import { barqDiagnostics } from "@barqjs/diagnostics/vite";
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [barqDiagnostics(), barq({ ssr: true, start: true })],
+});
+```
+
+### `tsconfig.json`
+
+Barq's JSX types live in `@barqjs/web`:
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "@barqjs/web",
+    "moduleResolution": "bundler",
+    "strict": true
+  }
+}
+```
+
+:::info
+Barq also has a first-class Rspack/Rsbuild integration (`@barqjs/rsbuild`). See [Build Plugins (Vite & Rsbuild)](/compiler/build-plugins) if you prefer Rsbuild over Vite.
+:::
+
+## Your first component
+
+```tsx
+// src/routes/index.tsx
+import { createSignal } from "@barqjs/core";
+import { css } from "@barqjs/css";
+import { createFileRoute } from "@barqjs/router";
+
+const buttonStyle = css`
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 0;
+  background: #2563eb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #1d4ed8;
+  }
+`;
+
+function Home() {
+  const [count, setCount] = createSignal(0);
+
+  return (
+    <main>
+      <h1>Welcome to Barq</h1>
+      <button type="button" class={buttonStyle} onClick={() => setCount((n) => n + 1)}>
+        Clicked {count} times
+      </button>
+    </main>
+  );
+}
+
+export const Route = createFileRoute("/")({
+  component: Home,
+});
+```
+
+`Home` executes **once**. When you click the button, only the single text node reading `{count}` updates, and `buttonStyle` compiles to a static class string in a CSS asset with zero runtime overhead.
+
+## Development workflow
+
+| Command | What It Does |
+| --- | --- |
+| `bun run dev` | Starts Vite with SSR middleware, component HMR, and `/__barq/diagnostics` |
+| `bun run check` | Runs `barq check src` to report compile-time diagnostics with no build required (`--json` and `--fix` supported) |
+| `bun run typecheck` | Runs `tsc --noEmit` across the project and generated route tree |
+| `bun run test` | Runs Vitest with `happy-dom` and `@barqjs/testing` |
+| `bun run build` | Builds `dist/client/` and `dist/server/` (`server.js`, `serve.js`, `index.js`) and prerenders configured routes |
+| `bun run preview` | Serves `dist/client/` and routes dynamic requests through `dist/server/index.js` |
+| `bun run start` | Runs `bun dist/server/serve.js`, the standalone production server (works on Bun, Node, and Deno via `srvx`) |
+
+## Next steps
+
+- Learn the reactive primitives in [Reactivity & Signals](/guide/reactivity).
+- Understand Barq's Cell-based props, event delegation, and two-way bindings in [Components & JSX](/guide/components-and-jsx).
+- Style components with zero-runtime blocks and atoms in [Styling & Atomic CSS](/guide/styling-and-css).
+- Build typed routes, loaders, and API handlers in [Typed File Routing](/guide/routing).
+- Add server functions, sessions, streaming, and prerendering in [Full-Stack & Start](/guide/full-stack-and-start).

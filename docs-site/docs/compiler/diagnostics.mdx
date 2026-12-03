@@ -1,0 +1,222 @@
+---
+title: Diagnostics (BARQ001–BARQ035)
+description: Complete authoritative reference for all 32 active Barq compile-time diagnostic codes, 3 retired codes, suppression rules, auto-fixes, and all 10 runtime diagnostics.
+---
+
+# Diagnostics (`BARQ001`–`BARQ035`)
+
+Barq's Rust compiler checks reactive correctness, prop safety, CSS static analyzability, routing integrity, HTML parser traps, and Solid 1.x migration mistakes **before your code ever runs**. Every diagnostic has a stable code that is never renamed or reused.
+
+## Complete compile-time diagnostic table
+
+There are **32 active compile-time codes** across `BARQ001`–`BARQ035` (`BARQ005`, `BARQ006`, and `BARQ007` are permanently retired — see [Retired codes](#retired-codes) below).
+
+| Code | Default Level | When Reported | Auto-Fix (`--fix`) | Summary |
+| --- | --- | --- | --- | --- |
+| `BARQ001` | `warning` | `diagnostics` on (dev default) | Yes | An accessor is used as a value without being called. |
+| `BARQ002` | `warning` | `diagnostics` on (dev default) | Yes | An accessor is used as a condition, which is always true. |
+| `BARQ003` | `warning` | `diagnostics` on (dev default) | Yes | A property is read from an accessor instead of from its value. |
+| `BARQ004` | `note` | Dev builds only | — | A `<For>` row reads a field once, which goes stale if `each` holds store objects. |
+| `BARQ008` | `warning` | Every build *(capped at warning)* | — | A `barq-ignore-next-line` comment silences nothing on the next line. |
+| `BARQ009` | `warning` | Every build *(capped at warning)* | — | A `barq-ignore-next-line` comment is malformed and silences nothing. |
+| `BARQ010` | `warning` | Dev builds only | — | JSX is passed to a prop the component reads as a value, which throws. |
+| `BARQ011` | `note` | `diagnostics` on (dev default) | — | `keyed={false}` keeps element state in place when the list reorders. |
+| `BARQ012` | `error` | Every build | — | A module exports server functions together with other things. |
+| `BARQ013` | `warning` | Every build *(with route table)* | — | `<Link to>` names a path that no route matches. |
+| `BARQ014` | `error` | Every build | — | A `css`, `keyframes` or `globalCss` block is not valid CSS. |
+| `BARQ015` | `note` | Every build (`strictCss` -> error) | — | A `css` block interpolates a runtime value, so the browser builds it. |
+| `BARQ016` | `note` | Every build (`strictCss` -> error) | — | `atoms` has several conditional arguments, so the browser evaluates it. |
+| `BARQ017` | `note` | Every build (`strictCss` -> error) | — | A `@barqjs/css` call cannot be compiled, so the browser evaluates it. |
+| `BARQ018` | `warning` | `diagnostics` on (dev default) | — | A component decides what to return from a reactive value it reads once. |
+| `BARQ019` | `warning` | `diagnostics` on (dev default) | — | State is written while a component body or a computation runs. |
+| `BARQ020` | `warning` | `diagnostics` on (dev default) | — | A store is destructured in a component body, so each name is a snapshot. |
+| `BARQ021` | `warning` | `diagnostics` on (dev default) | — | An async computation reads a source after its first `await`, which is not tracked. |
+| `BARQ022` | `error` | Every build | Yes | A context is rendered through `.Provider`, which a context does not have. |
+| `BARQ023` | `error` | Every build | Yes | `classList` is written on an element, where it is an ordinary attribute. |
+| `BARQ024` | `error` | Every build | Partial | An attribute uses a Solid 1.x namespace such as `on:` or `attr:`. |
+| `BARQ025` | `error` | Every build | — | `<Dynamic>` is rendered, where Solid 2.0 uses the `dynamic` factory. |
+| `BARQ026` | `error` | Every build | — | Markup the browser's HTML parser builds differently from the JSX. |
+| `BARQ027` | `error` | Every build | — | A `bind:` or a form `action` is written for a custom renderer. |
+| `BARQ028` | `error` | Every build | — | A module compiled for a custom renderer is also asked for `ssr`, `hydratable` or `interp`. |
+| `BARQ029` | `warning` | Every build | — | Two renderers claim the same intrinsic tag. |
+| `BARQ030` | `error` | Every build | — | A prop is assigned, and props are read-only. |
+| `BARQ031` | `error` | Every build | — | A props pattern binds a name that cannot be kept reactive. |
+| `BARQ032` | `warning` | Every build | — | A shorthand that cannot be split is merged with one of its longhands. |
+| `BARQ033` | `note` | Every build | — | Two conditions on one property are written in the order the stylesheet reverses. |
+| `BARQ034` | `error` | Every build | — | A tag names a prop whose default is a string, which is not a component. |
+| `BARQ035` | `note` | `diagnostics` on (dev default) | — | A non-boolean `&&` over JSX cannot be memoized and rebuilds on every update, and renders `0` when zero. |
+
+### Retired codes
+
+Diagnostic codes are never reused so historical suppression comments stay unambiguous:
+
+- **`BARQ005`** *(removed)*: Previously warned when destructuring a prop. Destructured props are now first-class and reactive via Cell rewriting.
+- **`BARQ006`** *(removed)*: Previously warned that `<Dynamic>` read every prop once and passed stale values to the rendered component. `<Dynamic>` is now removed (reported as `BARQ025`) and replaced by the `dynamic()` factory, which forwards props as live Cells.
+- **`BARQ007`** *(removed)*: Previously reported a fallback from the SSR renderer to the DOM renderer, which no longer exists.
+
+Referencing `BARQ005`, `BARQ006`, or `BARQ007` in a suppression comment is reported as `BARQ009`.
+
+---
+
+## Common pitfalls & fixes (Bad vs Good)
+
+### Uncalled accessors (`BARQ001`, `BARQ002`, `BARQ003`)
+
+```tsx
+// ❌ Bad — uses signal function itself instead of calling it
+const [count, setCount] = createSignal(0);
+const [user, setUser] = createSignal<{ name: string } | null>(null);
+const doubled = () => count * 2;          // BARQ001 (NaN)
+const active = () => (user ? "yes" : "no"); // BARQ002 (always "yes")
+const label = () => user.name;            // BARQ003 (reads Function.name)
+
+// ✅ Good — call the accessor (or run `npx barq check --fix`)
+const doubled = () => count() * 2;
+const active = () => (user() ? "yes" : "no");
+const label = () => user()?.name;
+```
+
+### Early return on a signal (`BARQ018`) & writing in component body (`BARQ019`)
+
+```tsx
+// ❌ Bad — component runs once, so early return freezes forever; writing in body throws in dev
+function Panel() {
+  const [open, setOpen] = createSignal(false);
+  setOpen(true); // BARQ019
+  if (!open()) return null; // BARQ018
+  return <div>Content</div>;
+}
+
+// ✅ Good — keep branches reactive with <Show> and put writes in handlers or effects
+function Panel() {
+  const [open, setOpen] = createSignal(true);
+  return (
+    <Show when={open()}>
+      <div>Content</div>
+    </Show>
+  );
+}
+```
+
+### Destructuring a store (`BARQ020`) & reading after `await` (`BARQ021`)
+
+```tsx
+// ❌ Bad
+function Profile() {
+  const [state] = createStore({ user: { name: "Ada" } });
+  const { user } = state; // BARQ020 — snapshot!
+
+  const details = createMemo(async () => {
+    await sleep(10);
+    return fetchDetails(state.user.name); // BARQ021 — read after await is untracked!
+  });
+  return <h1>{user.name}</h1>;
+}
+
+// ✅ Good
+function Profile() {
+  const [state] = createStore({ user: { name: "Ada" } });
+
+  const details = createMemo(async () => {
+    const name = state.user.name; // read before first await
+    await sleep(10);
+    return fetchDetails(name);
+  });
+  return <h1>{state.user.name}</h1>;
+}
+```
+
+### Solid 1.x spellings (`BARQ022`–`BARQ025`) & HTML parser traps (`BARQ026`)
+
+```tsx
+// ❌ Bad
+<Theme.Provider value="dark">         {/* BARQ022 */}
+  <div classList={{ on: active() }} /> {/* BARQ023 */}
+  <button on:click={save} />          {/* BARQ024 */}
+  <Dynamic component={Comp()} />      {/* BARQ025 */}
+  <p><div>Nested block in p</div></p> {/* BARQ026 — browser auto-closes <p>! */}
+</Theme.Provider>
+
+// ✅ Good
+const View = dynamic(() => Comp());
+<Theme value="dark">
+  <div class={{ on: active() }} />
+  <button onClick={save} />
+  <View />
+  <div><div>Valid nesting</div></div>
+</Theme>
+```
+
+### Non-boolean `&&` over JSX (`BARQ035`)
+
+```tsx
+// ❌ Bad — renders literal "0" when empty and rebuilds DOM on count change
+<div>{items().length && <List items={items()} />}</div>
+
+// ✅ Good — boolean check or <Show>
+<div>
+  <Show when={items().length > 0}>
+    <List items={items()} />
+  </Show>
+</div>
+```
+
+---
+
+## Configuring severities and suppressing one line
+
+### Project-wide severity config
+
+An entry in `checks` takes precedence over `strictCss` (which promotes `BARQ014`–`BARQ017` to `error`), which takes precedence over `defaultCategory`, which takes precedence over each code's default level. `BARQ008` and `BARQ009` can never be escalated to `error`.
+
+```ts
+// vite.config.ts
+barq({
+  compiler: {
+    diagnostics: true, // run all diagnostics in production builds too
+    strictCss: true,
+    defaultCategory: "warning",
+    checks: {
+      BARQ001: "error",
+      BARQ004: "suppress",
+    },
+  },
+});
+```
+
+### Line suppressions (with mandatory reason)
+
+Silencing a line requires naming the exact code(s) and providing a reason in parentheses of **at least 10 characters**:
+
+```tsx
+// barq-ignore-next-line BARQ001 (debug panel intentionally prints accessor source)
+const sourceText = `${count}`;
+
+<div>
+  {/* barq-ignore-next-line BARQ001 (debug panel intentionally prints accessor source) */}
+  <pre>{`${count}`}</pre>
+</div>
+```
+
+Unused suppressions report `BARQ008`; malformed suppressions (missing code, short reason, retired code) report `BARQ009`.
+
+---
+
+## Runtime diagnostics (`DEV.diagnostics` & `@barqjs/diagnostics`)
+
+In development builds (`--conditions=development` or `vite dev`), Barq emits structured runtime findings onto `DEV.diagnostics` from `@barqjs/core`, complete with component owner paths (`in <App> › <Row> › li.title`), `file:line:column` source locations, and documentation links.
+
+| Runtime Code | Severity | Raised By | Meaning |
+| --- | --- | --- | --- |
+| `BIND_TARGET_NOT_WRITABLE` | `error` | Browser (dev) | `bind:*` received a non-writable value (like a memo or bare accessor) instead of a `[read, write]` signal pair. |
+| `BLOCK_EVALUATED_TWICE` | `error` | Browser (dev) | Internal Barq self-check: the content of a `<Show>`, `<For>`, `<Loading>`, or `<Portal>` was built twice for a single render (not an app mistake — report as a Barq bug). |
+| `DELEGATED_EVENT_DOES_NOT_BUBBLE` | `warn` | Browser (dev) | Manual `delegateEvents([...])` was called with a non-bubbling event (`focus`, `blur`, `mouseenter`, `mouseleave`, `load`, `scroll`). Compiled `on*` handlers never trigger this. |
+| `FUNCTION_AS_ATTRIBUTE` | `warn` | Browser (dev) | An attribute expression evaluated to a function (often an uncalled accessor inside a larger expression), writing its source text instead of a value. |
+| `HYDRATION_MISMATCH` | `warn` | Browser `hydrate` (dev) | Client hydration encountered unexpected server markup, discarded it, and recovered via client render. |
+| `HYDRATION_SEED_DRIFT` | `warn` | Browser `hydrate` (dev) | The server sent async seed values (`__BARQ_DATA__`) that no `createMemo` in the browser claimed because the client rendered a different component tree. |
+| `LATE_HEADER_WRITE` | `warn` | Server (dev) | A status, header, or cookie write (`setResponseHeader`, `setCookie`, `setResponseStatus`, `httpHeader`, `httpStatus`) occurred after the response head was already sent. |
+| `RENDER_SUBTREE_NOT_OWNED` | `warn` | Browser (dev) | `render()` received pre-built nodes (`render(<App />, host)`) instead of a factory (`render(() => <App />, host)`), so `dispose()` removes the nodes without disposing their effects or listeners. |
+| `SERVER_FUNCTION_FAILED` | `error` | Server (dev) | A server function or its request middleware threw an unhandled error and returned `500`. |
+| `SSR_RENDER_ERROR_CONTAINED` | `error` | Server `renderToStream` (dev) | A subtree threw after the SSR shell flushed and was contained by an `<Errored>` boundary (or left at its loading fallback). |
+
+Engine-level `@solidjs/signals` findings (such as `REACTIVE_WRITE_IN_OWNED_SCOPE` and `ACTION_CALLED_IN_OWNED_SCOPE`) also arrive on the exact same `DEV.diagnostics` channel and can be captured mechanically with `@barqjs/diagnostics`. See [AI, Agents & Diagnostics Artifact](/compiler/ai-and-agents).

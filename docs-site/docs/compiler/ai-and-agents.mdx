@@ -1,0 +1,157 @@
+---
+title: AI, Agents & Diagnostics Artifact
+description: How Barq is engineered for AI-assisted development — machine-readable CLI diagnostics, auto-fixes, runtime diagnostic artifacts, dev-server agent endpoints, executable README tests, and llms.txt.
+---
+
+# AI, Agents & Diagnostics Artifact
+
+Modern engineering teams pair human engineers with coding agents. Most web frameworks fail agents silently: an uncalled signal renders `[object Function]`, a destructured store goes stale, a hydration mismatch corrupts the DOM, or an unintended re-render storms the browser — with nothing structured for a tool to inspect.
+
+Barq treats **mechanical verifiability** as a first-class design requirement across the entire toolchain.
+
+## 1. Deterministic compile-time diagnostics (`barq check --json`)
+
+Instead of requiring a full bundler build or running a dev server, coding agents and CI pipelines can validate an entire Barq project in milliseconds using `@barqjs/cli`:
+
+```bash
+npx barq check --json
+npx barq check --fix
+```
+
+Every finding in `--json` carries stable codes, exact 1-based line/column spans, UTF-16 auto-fix edits, a docs URL, and a pointer to the installed skill repair section:
+
+```json
+{
+  "version": 1,
+  "root": "/work/app",
+  "files": 12,
+  "summary": { "errors": 0, "warnings": 1, "notes": 0, "fixable": 1, "fixed": 0 },
+  "findings": [
+    {
+      "code": "BARQ001",
+      "severity": "warning",
+      "message": "`count` is an accessor, and here the function itself is used as the value. Call it: `count()`.",
+      "file": "src/view.tsx",
+      "line": 7,
+      "column": 32,
+      "endLine": 7,
+      "endColumn": 37,
+      "docs": "https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ001.md",
+      "skill": "node_modules/@barqjs/compiler/skills/compiler-diagnostics/SKILL.md#barq001",
+      "fix": [{ "pos": 221, "end": 221, "text": "()" }]
+    }
+  ]
+}
+```
+
+- Run `npx barq codes --json` to enumerate every diagnostic code supported by the installed compiler.
+- Run `npx barq check --fix` to apply deterministic fixes (up to 5 cascading passes) for `BARQ001`–`BARQ003` and `BARQ022`–`BARQ024`.
+
+## 2. Runtime Diagnostics Artifacts (`@barqjs/diagnostics`)
+
+`@barqjs/diagnostics` captures both **findings** (`DEV.diagnostics` with component owner paths and `file:line:column` source locations) and **attribution** (every reactive scope re-run, its root causes, self time, wasted recomputations, and async hold latencies) into a single serializable `DiagnosticsArtifact`.
+
+### Capturing & asserting in tests
+
+Run tests with `--conditions=development` (or under Vitest with `barq()`):
+
+```tsx
+import { createMemo, createSignal } from "@barqjs/core";
+import {
+  assertBudget,
+  captureArtifact,
+  expectNoDiagnostics,
+  expectNoWaste,
+  expectRerunBudget,
+} from "@barqjs/diagnostics";
+import { render, screen } from "@barqjs/testing";
+import { test } from "bun:test";
+
+function Counter() {
+  const [count, setCount] = createSignal(0, { name: "count" });
+  const double = createMemo(() => count() * 2, { name: "double" });
+  return (
+    <button type="button" onClick={() => setCount((n) => n + 1)}>
+      {double()}
+    </button>
+  );
+}
+
+test("clicking re-runs only double once with zero waste", async () => {
+  render(() => <Counter />);
+
+  const { artifact } = await captureArtifact(() => screen.getByRole("button").click(), {
+    scenario: "counter click",
+  });
+
+  expectNoDiagnostics(artifact);
+  expectNoWaste(artifact);
+  expectRerunBudget(artifact, 1, { scope: "double" });
+  assertBudget(artifact, { maxReruns: 2, maxWastedRuns: 0, maxSilentHoldMs: 0 });
+});
+```
+
+Install runner matchers (`@barqjs/diagnostics/matchers/bun` or `@barqjs/diagnostics/matchers/vitest`) to write fluent assertions (`toHaveNoDiagnostics`, `toHaveDiagnostic`, `toStayWithinRerunBudget`, `toHaveNoWaste`, `toHaveNoSilentHolds`, `toStayWithinHoldBudget`, `toStayWithinBudget`).
+
+### Live dev-server agent endpoint (`/__barq/diagnostics`)
+
+Add `barqDiagnostics()` to `vite.config.ts` to expose a browser-connected JSON/JSONL endpoint during `vite dev` that coding agents can drive with `curl` or Playwright:
+
+```ts
+// vite.config.ts
+import { barqDiagnostics } from "@barqjs/diagnostics/vite";
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [barq(), barqDiagnostics()],
+});
+```
+
+```bash
+# Start a capture session on the live page
+curl -X POST http://localhost:5173/__barq/diagnostics \
+  -d '{"method":"begin","params":{"scenario":"add todo"}}'
+
+# Inspect why a specific component/scope re-ran
+curl -X POST http://localhost:5173/__barq/diagnostics \
+  -d '{"method":"whyDidRun","params":{"name":"TodoRow"}}'
+
+# End capture and store the artifact
+curl -X POST http://localhost:5173/__barq/diagnostics -d '{"method":"end"}'
+
+# Read stored artifacts as JSON or JSONL
+curl 'http://localhost:5173/__barq/diagnostics?format=jsonl'
+```
+
+For browser E2E suites, `captureBrowserArtifact(page, action, options)` from `@barqjs/diagnostics/playwright` drives the exact same bridge through `page.evaluate` with zero Playwright dependency lock-in.
+
+## 3. Built-in agent skills & executable docs
+
+Barq ships machine-oriented repair guides (`SKILL.md`) right inside its npm packages so agents can read the exact instructions installed alongside the project's version:
+
+- `@barqjs/core/skills/barq/SKILL.md` — Core Barq idioms, props, reactivity, and control flow.
+- `@barqjs/core/skills/diagnostics/SKILL.md` — Step-by-step repair playbooks for every runtime diagnostic code.
+- `@barqjs/compiler/skills/compiler-diagnostics/SKILL.md` — Repair playbooks indexed by `#barq001`–`#barq035`.
+- `@barqjs/diagnostics/skills/agent-loops/SKILL.md` — The capture -> inspect -> repair -> re-verify agent workflow.
+
+### Executable README verification (`docs.test.tsx`)
+
+Prose drifts when APIs evolve — a major source of AI hallucinations. Barq maintains an executable test suite (`packages/testing/src/docs.test.tsx`) that compiles and executes real package README examples through the Barq compiler on every CI run, guaranteeing that documented exports and idioms stay truthful.
+
+## 4. `llms.txt` and `llms-full.txt`
+
+This documentation site automatically publishes LLM-optimized Markdown indexes at build time:
+
+- **`/llms.txt`** — Structured index of every Barq guide, compiler reference, and API page with descriptions and links to clean `.md` versions.
+- **`/llms-full.txt`** — Complete single-file Markdown concatenation of the entire documentation site for loading directly into context windows or RAG pipelines.
+
+Every documentation page also includes quick-copy Markdown and AI-assistant links right next to the page title.
+
+## 5. Non-interactive CLIs
+
+All three Barq CLIs work cleanly in scripts, CI pipelines, and coding agents without hanging on prompts:
+
+- **`create-barq`**: Supports `--yes` (and automatically skips prompts when stdin is not a TTY), plus `--list-templates --json` and `--list-add-ons --json`.
+- **`@barqjs/cli` (`barq`)**: Non-interactive by default, with `--json` output and `--fix` auto-repairs.
+- **`@barqjs/ui-cli` (`barq-ui`)**: Supports `-y`/`--yes` (and automatically skips prompts when stdin is not a TTY), `--dry-run`, `--diff`, `--view`, and `--json` (on `search` and `info`).

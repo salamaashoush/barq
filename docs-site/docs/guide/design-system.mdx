@@ -1,0 +1,169 @@
+---
+title: Design System (Aria · UI · Arc)
+description: Explore Barq's 3-tier UI architecture — headless @barqjs/aria primitives, shadcn-designed @barqjs/ui components, and @barqjs/arc product patterns plus domain packages.
+---
+
+# Design System (Aria · UI · Arc)
+
+Barq ships a cohesive, 3-tier UI architecture where accessibility, zero-runtime atomic styling, and product-level patterns build cleanly on one another — with no React, Radix, or Tailwind runtime required.
+
+```mermaid
+flowchart TB
+  T1["Tier 1: @barqjs/aria\nHeadless WAI-ARIA hooks & components\nFocus · Keyboard · Overlays · i18n/RTL · DnD"]
+  T2["Tier 2: @barqjs/ui + @barqjs/ui-cli + @barqjs/lucide\n66 UI components · 35 blocks · 24 themes · 8 styles · 2,092 icons"]
+  T3["Tier 3: @barqjs/arc + 7 Domain Packages\nAppShell · DataTable · DataGrid · Forms · Charts · Chat · Code · Editor · Monaco · Terminal · Workbench"]
+  Spec["Specialized Engines\n@barqjs/lexical (Rich Text) · @barqjs/diagram (Excalidraw)"]
+
+  T1 --> T2
+  T2 --> T3
+  Spec --> T3
+```
+
+### Live interactive galleries
+
+- [**@barqjs/ui Gallery ↗**](https://salamaashoush.github.io/barq/ui/) — Browse all components, blocks, charts, 8 component styles, and the interactive theme designer.
+- [**@barqjs/arc Gallery ↗**](https://salamaashoush.github.io/barq/arc/) — Explore full product layouts, data tables, spreadsheets, command palettes, editors, and workbench chrome.
+
+---
+
+## Tier 1: `@barqjs/aria` (Headless WAI-ARIA)
+
+`@barqjs/aria` is studied from Adobe React Aria and rewritten from the ground up for Barq's run-once components and Cell-based props. It ships zero CSS and exposes state via presence `data-*` attributes (`[data-selected]`, `[data-focus-visible]`, `[data-pressed]`, `[data-disabled]`, `[data-open]`, `[data-invalid]`).
+
+```bash
+bun add @barqjs/aria
+```
+
+```tsx
+import { ListBox, Option } from "@barqjs/aria";
+import { createSignal } from "@barqjs/core";
+
+function FruitPicker() {
+  const [selected, setSelected] = createSignal<Set<string>>(new Set());
+  const fruits = [
+    { id: "apple", name: "Apple" },
+    { id: "banana", name: "Banana" },
+    { id: "mango", name: "Mango" },
+  ];
+
+  return (
+    <div>
+      <ListBox
+        label="Favorite fruit"
+        items={fruits}
+        selectionMode="multiple"
+        onSelectionChange={(keys) => setSelected(keys as Set<string>)}
+      >
+        {(fruit) => <Option>{fruit.name}</Option>}
+      </ListBox>
+      <p>{selected().size} selected</p>
+    </div>
+  );
+}
+```
+
+### What `@barqjs/aria` includes
+
+- **Hooks & headless components** (every module is also a subpath like `@barqjs/aria/listbox`): `Button`, `Checkbox`, `Switch`, `RadioGroup`, `TextField`, `NumberField`, `SearchField`, `ListBox`, `Menu`, `ContextMenu`, `Menubar`, `Select`, `ComboBox`, `Command`, `GridList`, `Table`, `Tree`, `TagGroup`, `Tabs`, `Toolbar`, `Dialog`, `Modal`, `Popover`, `Sheet`, `Tooltip`, `Slider`, `Calendar`, `RangeCalendar`, `DatePicker`, `DateRangePicker`, `ColorPicker`/`ColorArea`/`ColorWheel` (with full CSS Color 4 OKLCH/OKLab support), `ToastRegion`, `Virtualizer`, and more.
+- **Focus, keyboard, & landmarks**: `focusScope`, `focusRing`, `createFocusManager`, `ListKeyboardDelegate`, `typeSelect`, `landmark` (`F6` landmark cycling).
+- **Portalled overlays**: `<Modal>` and `<Popover>` portal into `document.body` (or a custom `<PortalProvider>`) while keeping lexical reactive context, nested submenu dismissal, `aria-hidden` isolation, and exit animation `presence`.
+- **i18n, RTL & drag-and-drop**: `useLocale` (automatic RTL mirroring), `@internationalized/date` calendar systems, and accessible pointer/keyboard/screen-reader `dragAndDrop()` hooks (`@barqjs/aria/drag-and-drop`).
+
+---
+
+## Tier 2: `@barqjs/ui`, `@barqjs/ui-cli`, and `@barqjs/lucide`
+
+`@barqjs/ui` provides **66 styled, accessible UI components** and **35 full page blocks** (122 total registry items including themes, libs, and hooks), transcribed from shadcn/ui into zero-runtime `@barqjs/css` atoms in `@layer barq.ui`, powered by `@barqjs/aria` and `@barqjs/lucide`.
+
+### Copy-owned workflow with `barq-ui`
+
+Use `@barqjs/ui-cli` (`barq-ui`) to copy component source directly into your repository so you own and customize it, while still tracking hashes in `components.json` for safe non-destructive `sync`:
+
+```bash
+# Initialize theme, base reset, and components.json
+bunx @barqjs/ui-cli init --theme neutral --accent blue --radius 0.625rem
+
+# Add components and blocks (installs needed packages automatically)
+bunx @barqjs/ui-cli add button card dialog data-table
+bunx @barqjs/ui-cli add dashboard-01
+
+# Inspect upstream changes and sync untouched files without overwriting your edits
+bunx @barqjs/ui-cli diff
+bunx @barqjs/ui-cli sync
+```
+
+### Themes, styles, and cascade guarantee
+
+- **24 colour themes**: 7 base themes (`neutral`, `stone`, `zinc`, `mauve`, `olive`, `mist`, `taupe`) + 17 accent overlays (`amber`, `blue`, `cyan`, `emerald`, `fuchsia`, `green`, `indigo`, `lime`, `orange`, `pink`, `purple`, `red`, `rose`, `sky`, `teal`, `violet`, `yellow`). Uses standard shadcn CSS custom properties (`--background`, `--primary`, `--radius`) so external theme generators work untouched.
+- **8 shadcn component styles**: Opt into `vega`, `nova`, `maia`, `lyra`, `mira`, `luma`, `rhea`, or `sera` via `barq-ui init --style lyra` or `barq-ui style nova`.
+- **Your CSS always wins**: All rules live inside `@layer barq.reset, barq.base, barq.theme, barq.ui, barq.style, barq.arc`. Any unlayered `atoms({ ... })` or `css` block in your app overrides library defaults with zero `!important`.
+- **Accessibility built in**: Automatic 44px touch targets on coarse pointers, `forced-colors` high-contrast fallbacks, and RTL icon mirroring (`icon.directional`).
+
+### Icons: `@barqjs/lucide`
+
+Every Lucide icon (**2,092 icons** plus **308 aliases**, 2,400 icon modules total) compiled to cloned SVG templates, tree-shakeable per icon (or direct subpath `@barqjs/lucide/icons/check`) and `aria-hidden="true"` by default unless given `aria-label`:
+
+```tsx
+import { Check, ChevronDown } from "@barqjs/lucide";
+
+<Check size={16} color="var(--primary)" />;
+```
+
+---
+
+## Tier 3: `@barqjs/arc` and Split Domain Packages
+
+When you want an importable, upgradeable product design system rather than copying individual files, install `@barqjs/arc`. It builds on `@barqjs/ui` and adds semantic status tones, density scales (`compact` / `comfortable` / `spacious`), high-contrast modes, reader clock/timezone formatting, i18n messages, and high-level application patterns:
+
+```bash
+bun add @barqjs/arc @barqjs/ui @barqjs/aria @barqjs/core @barqjs/css @barqjs/web @barqjs/router
+```
+
+```tsx
+import { AppShell, ArcProvider } from "@barqjs/arc";
+import { Folder, House } from "@barqjs/lucide";
+import { Outlet } from "@barqjs/router";
+
+export function Layout() {
+  return (
+    <ArcProvider theme={{ base: "neutral", accent: "blue" }}>
+      <AppShell
+        navigation={[
+          { items: [{ label: "Overview", to: "/", exact: true, icon: House }] },
+          { items: [{ label: "Projects", to: "/projects", icon: Folder }] },
+        ]}
+      >
+        <Outlet />
+      </AppShell>
+    </ArcProvider>
+  );
+}
+```
+
+Core `@barqjs/arc` highlights:
+
+- **Application chrome & layouts**: `AppShell`, `PageHeader`, `PanelToolbar`, `RecordLayout`, `RecordSection`, `RecordPager`, `ListDetailLayout`, `MasterDetailList`, `SettingsLayout`, `ResponsiveTabs`, `BottomNavigation`, `Stepper`, `Wizard`, `CommandMenu` (`Mod+K`), `Breadcrumbs`.
+- **Data & forms**: `DataTable` (sorting, filtering, resizing, tree grids, virtualization), `DataGrid` (spreadsheet editing, clipboard range copy/paste, frozen columns), `DataToolbar`, `DataViews`, `SelectionBar`, `useArcForm`, `FormSheet`, `FormDialog`, `RecordFormPage`, `useAutosave`, `UnsavedChangesGuard`.
+- **Formatting & feedback**: `RelativeTime`, `FormattedDate`, `FormattedNumber`, `Currency`, `Bytes`, `Duration`, `Status`, `StatCard`, `EmptyState`, `CopyButton`, `ThemeToggle`, `confirm()`.
+- **Composable style treatments (`@barqjs/arc/style`)**: `layout`, `gap`, `space`, `type`, `fg`, `bg`, `tone`, `surface`, `edge`, `rounded`, `focus`, `interaction`, `motion`.
+
+### 7 split domain packages
+
+Heavy domain surfaces are split into dedicated `@barqjs/arc-*` packages so you only install and bundle what your product uses:
+
+| Package | What It Provides |
+| --- | --- |
+| `@barqjs/arc-charts` | Accessible TanStack Charts visualizations (combo, donut, funnel, gauge, heatmap, scatter) with synchronized `ChartDataTable` views |
+| `@barqjs/arc-chat` | Messaging UI, AI chat threads, `MessageItem`, `TypingIndicator`, `EmojiPicker` (with English & Arabic datasets), composer, and attachments |
+| `@barqjs/arc-code` | Syntax-highlighted `CodeBlock`, CodeMirror 6 `CodeEditor`, `CodeDiff`, `CodeTabs`/`EditorTabs`, and LSP client/worker tooling |
+| `@barqjs/arc-editor` | Rich-text and block editor (`defineBlock`, `BlockNode`), document renderer, DOCX import, and Yjs collaboration over `@barqjs/lexical` |
+| `@barqjs/arc-monaco` | `MonacoEditor`, `MonacoDiff`, automatic Arc theme sync, and `monacoLanguageClient` LSP bridge |
+| `@barqjs/arc-terminal` | `Terminal` emulator, virtual POSIX shell (`createVirtualShell`), ANSI utilities, and optional browser VM integration |
+| `@barqjs/arc-workbench` | IDE & playground chrome: `Workbench`, REPL, `FileExplorer`, `VirtualFs`, `ProblemsPanel`, `TestResults`, `StackTrace`, `PipelineSteps`, `StatusBar` |
+
+### Standalone specialized editors
+
+- **`@barqjs/lexical`**: Thin Barq integration for Meta's Lexical (`LexicalComposer`, `ContentEditable`, `useLexicalEditor`, `useLexicalEditorState`, decorator nodes rendered as Barq components, typeahead menus, and `@barqjs/lexical/collaboration` for Yjs).
+- **`@barqjs/diagram`**: Excalidraw-compatible whiteboard diagrams (`DiagramViewer` with SSR support, full interactive `DiagramEditor`, PNG/SVG export, `@barqjs/diagram/mermaid`, and E2E-encrypted collaboration via `@barqjs/diagram/collab`).
+
+Explore live examples of every component in the [**UI Gallery ↗**](https://salamaashoush.github.io/barq/ui/) and [**Arc Gallery ↗**](https://salamaashoush.github.io/barq/arc/).

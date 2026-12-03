@@ -1,0 +1,144 @@
+---
+title: Build Plugins (Vite & Rsbuild)
+description: Configure @barqjs/vite (Vite 8 Environment API) and @barqjs/rsbuild (Rspack) for JSX compilation, atomic CSS extraction, typed file routing, SSR, prerendering, and strict boundaries.
+---
+
+# Build Plugins (Vite & Rsbuild)
+
+Barq provides two first-class build plugins backed by the exact same Rust compiler (`@barqjs/compiler`):
+
+- **`@barqjs/vite`** — Built on Vite's Environment API (`client` + `ssr` environments), recommended for full-stack Barq apps, prerendering, Cloudflare/Nitro adapters, and route-to-action verification.
+- **`@barqjs/rsbuild`** — Built on Rspack/Rsbuild (`web` + `node` environments), ideal for teams standardized on Rsbuild/Rspack or seeking fast Rspack-based bundling.
+
+---
+
+## `@barqjs/vite`
+
+### Installation & basic setup
+
+```bash
+bun add -d @barqjs/vite vite
+```
+
+```ts
+// vite.config.ts
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [
+    barq({
+      ssr: true,
+      start: {
+        prerender: { routes: ["/"] },
+        verify: true,
+      },
+      compiler: {
+        strictCss: true,
+      },
+    }),
+  ],
+});
+```
+
+### Configuration reference
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `ssr` | `false` | Enables SSR page rendering and compiles both client and server halves as `hydratable`. |
+| `start` | `false` | Enables `@barqjs/start` (server functions, API routes, dev middleware, `vite preview`, dual client/server `vite build`). Accepts `true` or `{ prerender, server, spa, allowedOrigins, importProtection, buildId, verify, env, srcDirectory, outputDirectory }`. |
+| `router` | auto (`src/routes`) | Generates `src/routeTree.gen.ts`, enables route code splitting, and feeds route patterns to `BARQ013`. Pass `false` to disable or `{ routesDir, routeTree, codeSplitting }` to customize. |
+| `dev` | `true` | Resolves `"development"` export conditions and enables dev-only diagnostics during `vite dev`. |
+| `bundledDev` | `true` | Enables Vite 8's Rolldown bundled dev mode (`experimental.bundledDev`) during `vite dev` (skipped in test runs). Set `false` to serve unbundled ESM modules. |
+| `refresh` | enabled | Pass `{ disabled: true }` to disable in-place component HMR. |
+| `conditions` | `[]` | Extra export conditions applied to **both** client and SSR environments (unlike top-level `resolve.conditions`). |
+| `compiler` | `{}` | Forwards options to `@barqjs/compiler`: `strictCss`, `checks`, `defaultCategory`, `diagnostics`, `routes`, `compilePackages`, `resolveImports`, `target`, `moduleSource`, `coreSource`, `renderers`, `boundaries`, `intrinsics`, `preloadHelper`. |
+
+### What `barq()` handles automatically
+
+- **Export conditions & dedupe**: Configures the `barq` source condition (so `@barqjs/aria`, `@barqjs/ui`, `@barqjs/arc`, and `@barqjs/lucide` compile cleanly for your target), `development` in dev, and dedupes `@barqjs/core`, `@barqjs/web`, and `@solidjs/signals`.
+- **Vite Environment API & host adapters**: Orchestrates client and `ssr` builds cleanly, and automatically yields the `ssr` environment to `@cloudflare/vite-plugin` or Nitro when installed.
+- **Boundary enforcement**: Fails browser builds that import `server-only` or `.server.*` files, and fails server builds that import `client-only` or `.client.*` files. Add `/// <reference types="@barqjs/vite/boundary-modules" />` for TypeScript types.
+- **Typed `env.ts`**: Validates `client` schemas at build time (`virtual:env/client`) and `server` schemas at startup (`virtual:env/server`), generating `barq-env.d.ts` automatically.
+- **Atomic CSS ordering & preload rewrite**: Gathers all atoms across chunks into one `barq-atoms.<hash>.css` asset and rewrites Vite's preload helper so dynamically imported route stylesheets always insert before the atoms link.
+
+---
+
+## `@barqjs/rsbuild`
+
+### Installation & basic setup
+
+```bash
+bun add -d @barqjs/rsbuild @rsbuild/core
+```
+
+```ts
+// rsbuild.config.ts
+import { defineConfig } from "@rsbuild/core";
+import { pluginBarq } from "@barqjs/rsbuild";
+
+export default defineConfig({
+  plugins: [
+    pluginBarq({
+      ssr: true,
+      start: true,
+      compiler: {
+        strictCss: true,
+      },
+    }),
+  ],
+});
+```
+
+### Configuration reference
+
+`pluginBarq(options)` mirrors `@barqjs/vite`'s top-level options on Rsbuild's dual `web` and `node` environments:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `ssr` | `false` | Configures `web` and `node` Rsbuild environments and compiles hydratable output on both halves. |
+| `start` | `false` | Enables server functions, SSR dev middleware, and runnable `dist/server/serve.js` output (`true` or `{ server, spa }`, where `spa` is `boolean \| string`). |
+| `router` | auto (`src/routes`) | Generates `src/routeTree.gen.ts`, splits route chunks, watches `src/routes` in dev, and checks `<Link to>` via `BARQ013`. |
+| `dev` | `true` | Resolves `"development"` export conditions and dev diagnostics under `rsbuild dev`. |
+| `refresh` | enabled | Pass `{ disabled: true }` to disable HMR (`dev.hmr: false`). |
+| `conditions` | `[]` | Export conditions prepended to both `web` and `node` Rspack resolvers. |
+| `compiler` | `{}` | Options forwarded to `@barqjs/compiler` (`strictCss`, `checks`, `defaultCategory`, `target`, `renderers`, `boundaries`, `intrinsics`, `compilePackages`, etc.). |
+
+### Boundary module types (`@barqjs/rsbuild/boundary-modules`)
+
+Just like `@barqjs/vite`, `@barqjs/rsbuild` enforces `import "server-only"` and `import "client-only"` across `web` and `node` Rspack compilations and ships its own TypeScript ambient declarations:
+
+```ts
+// src/env.d.ts
+/// <reference types="@barqjs/rsbuild/boundary-modules" />
+```
+
+### What `pluginBarq()` handles automatically
+
+- Runs `@barqjs/compiler` in a pre-order `api.transform` hook ahead of Rspack's SWC loader.
+- Automatically includes `@barqjs/*` and discovered Barq source packages in `source.include` with the `barq` condition.
+- Supports Vite-compatible `?raw` asset imports (`resourceQuery: /[?&]raw(?:&|$)/`).
+- Gathers and orders atomic CSS in `processAssets` (`optimize-size`), emitting `static/css/barq-atoms.<hash>.css`, `barq-assets.json`, and client route asset manifests for `@barqjs/start/serve`.
+- Mounts dev SSR and server-function middleware via `srvx/node` with live `loadBundle("server")` reloading.
+
+---
+
+## Choosing between Vite and Rsbuild
+
+| Capability | `@barqjs/vite` | `@barqjs/rsbuild` |
+| --- | --- | --- |
+| Native Rust JSX & atomic CSS compiler (`@barqjs/compiler`) | Yes | Yes |
+| File routing (`src/routeTree.gen.ts`), code splitting & `BARQ013` | Yes | Yes |
+| Full-stack SSR, server functions & `dist/server/serve.js` | Yes | Yes |
+| `server-only` / `client-only` boundary enforcement | Yes (`@barqjs/vite/boundary-modules`) | Yes (`@barqjs/rsbuild/boundary-modules`) |
+| Universal renderer boundaries & claimed intrinsics | Yes | Yes |
+| Static prerendering (`start.prerender`) & sitemap generation | Yes | — |
+| Build-time route-to-server-fn middleware check (`start.verify`) | Yes | — |
+| Typed `env.ts` (`virtual:env/client`, `virtual:env/server`) | Yes | — |
+| `@cloudflare/vite-plugin` & Nitro host environment delegation | Yes | — |
+| Dev diagnostics endpoint (`@barqjs/diagnostics/vite`) | Yes | — |
+| Rspack ecosystem & existing Rsbuild monorepo integration | — | Yes |
+
+:::tip
+Choose **`@barqjs/vite`** by default for full-stack Barq applications (especially if you use static prerendering, `start.verify`, `env.ts`, or Cloudflare/Nitro deployment). Choose **`@barqjs/rsbuild`** when integrating Barq into an Rspack/Rsbuild stack or when you want Rsbuild's native `web`/`node` build pipeline.
+:::

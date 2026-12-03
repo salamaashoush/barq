@@ -1,0 +1,215 @@
+---
+title: Testing
+description: Test Barq components, user interactions, ARIA accessibility, routes, hydration, SSR pages, and server functions with @barqjs/testing and Bun test.
+---
+
+# Testing
+
+`@barqjs/testing` brings DOM Testing Library queries (`getByRole`, `findByText`, `within`, etc.) together with Barq-specific utilities for reactive flushing, browser-accurate user events, ARIA checks, async file routes, hydration node-reuse verification, SSR pages, and server-function testing.
+
+## Install
+
+```bash
+bun add -d @barqjs/testing
+```
+
+## Compiler setup for tests
+
+Components under test **must** be compiled by `@barqjs/compiler` so props are lowered to Cells and JSX expressions stay reactive (Bun's built-in generic JSX transform has different semantics):
+
+- **Vitest**: Add `barq()` from `@barqjs/vite` to `vitest.config.ts`.
+- **Bun test**: Configure a preload in `bunfig.toml` that registers a `happy-dom` environment and compiles `.tsx`/`.jsx` files with `@barqjs/compiler` (following the pattern in `packages/testing/src/preload.ts`).
+
+```toml
+# bunfig.toml
+[test]
+preload = ["./test/preload.ts"]
+```
+
+## Testing reactive components
+
+Importing `@barqjs/testing` automatically registers `afterEach(cleanup)` (use `@barqjs/testing/pure` or set `BARQ_SKIP_AUTO_CLEANUP=1` to opt out):
+
+```tsx
+import { createSignal } from "@barqjs/core";
+import { fireEvent, render, screen } from "@barqjs/testing";
+import { expect, test } from "bun:test";
+
+function Counter() {
+  const [count, setCount] = createSignal(0);
+  return (
+    <button type="button" onClick={() => setCount((n) => n + 1)}>
+      Clicked {count} times
+    </button>
+  );
+}
+
+test("increments on click", () => {
+  render(() => <Counter />);
+
+  fireEvent.click(screen.getByRole("button"));
+
+  expect(screen.getByRole("button").textContent).toContain("Clicked 1 times");
+});
+```
+
+### Flushing and event delegation
+
+- **`fireEvent` and `act` flush automatically**: Because Barq batches signal writes until the next microtask, `fireEvent.*` and `act()` call `flush()` for you so synchronous assertions immediately see updated DOM. If your test writes to a signal directly (`setCount(5)`), call `flush()` from `@barqjs/core` before asserting.
+- **Always mount into the document**: Barq delegates events on the render container. `render()` attaches to `document.body` automatically; clicking a detached DOM node will not trigger delegated handlers.
+- Also exported from `@barqjs/testing`: `renderHook`, `act`, `waitFor`, `tick`, and `cleanup`.
+
+## Browser-like user events & accessibility checks
+
+### `@barqjs/testing/user`
+
+Where `fireEvent` dispatches a single event, `@barqjs/testing/user` dispatches full browser event sequences (`pointerover` -> `pointerdown` -> `mousedown` -> `focus` -> `pointerup` -> `mouseup` -> `click`):
+
+```ts
+import { click, keyboard, tab, type } from "@barqjs/testing/user";
+
+click(screen.getByRole("button", { name: "Open" }));
+type(screen.getByRole("textbox"), "Ada Lovelace");
+keyboard("{Enter}");
+tab();
+```
+
+### `@barqjs/testing/a11y`
+
+Compute accessible names/descriptions and assert ARIA correctness directly in headless DOM tests:
+
+```ts
+import { accessibleName, expectNoAriaViolations } from "@barqjs/testing/a11y";
+
+expect(accessibleName(screen.getByRole("dialog"))).toBe("Project Settings");
+expectNoAriaViolations(document.body);
+```
+
+## Testing routes (`@barqjs/testing/router`)
+
+`renderRoute` awaits both router startup (`state.start()`) and lazy route chunk loading before returning, ensuring you test the real rendered route rather than an intermediate pending fallback:
+
+```tsx
+import { renderRoute } from "@barqjs/testing/router";
+import { expect, test } from "bun:test";
+import { routeTree } from "../src/routeTree.gen.ts";
+
+test("navigates between routes", async () => {
+  const { navigate, getByText } = await renderRoute({
+    routeTree,
+    path: "/posts/1",
+  });
+
+  expect(getByText("Post 1")).toBeDefined();
+
+  await navigate("/about");
+  expect(getByText("About")).toBeDefined();
+});
+```
+
+## Testing hydration (`renderAndHydrate`)
+
+Verify that client hydration reuses server-rendered DOM nodes by identity without mismatches or client recovery:
+
+```tsx
+import { html } from "@barqjs/server";
+import { renderAndHydrate } from "@barqjs/testing";
+import { expect, test } from "bun:test";
+
+test("hydrates without mismatch", () => {
+  const result = renderAndHydrate({
+    server: () => html("<strong>Hello</strong>"),
+    client: () => <strong>Hello</strong>,
+  });
+
+  expect(result.recovered).toBe(false);
+  expect(result.mismatches).toHaveLength(0);
+  expect(result.reuse).toBe(1);
+});
+```
+
+## Testing SSR pages, server functions, and sessions (`@barqjs/testing/server`)
+
+### Full SSR documents (`ssrPage`)
+
+```tsx
+import { ssrPage } from "@barqjs/testing/server";
+import { expect, test } from "bun:test";
+import { routeTree } from "../src/routeTree.gen.ts";
+
+test("renders complete SSR HTML", async () => {
+  const page = await ssrPage("/about", { routeTree });
+
+  expect(page.status).toBe(200);
+  expect(page.html).toStartWith("<!doctype html>");
+  expect(page.container.querySelector("h1")?.textContent).toBe("About");
+});
+```
+
+### Server functions over the real HTTP wire (`callServerFn`)
+
+Test method enforcement, origin checks, input validation, `seroval` wire encoding, and progressive `<form>` submissions without bypassing security gates:
+
+```ts
+import { createServerFn } from "@barqjs/start";
+import { mount, unmountAll } from "@barqjs/start/server";
+import { callServerFn } from "@barqjs/testing/server";
+import { beforeEach, expect, test } from "bun:test";
+
+const greet = createServerFn({ method: "POST" })
+  .validator((name: string) => name)
+  .handler(({ data }) => ({ message: `Hello ${data}` }));
+
+beforeEach(unmountAll);
+
+test("enforces method and origin checks", async () => {
+  mount("src/server/greet.ts#greet", greet);
+
+  const ok = await callServerFn<{ message: string }>({
+    id: "src/server/greet.ts#greet",
+    input: "Ada",
+  });
+  expect(ok.status).toBe(200);
+  expect(ok.value?.message).toBe("Hello Ada");
+
+  const wrongMethod = await callServerFn({ id: "src/server/greet.ts#greet", method: "GET" });
+  expect(wrongMethod.status).toBe(405);
+
+  const crossOrigin = await callServerFn({
+    id: "src/server/greet.ts#greet",
+    origin: "https://evil.example",
+  });
+  expect(crossOrigin.status).toBe(403);
+});
+```
+
+### Request context, cookies, and sessions (`runInRequest`, `testRequest`, `cookiesOf`)
+
+`testRequest` works around Fetch's forbidden-header stripping (`Cookie`, `Origin`, `Host`) in `happy-dom`, and `runInRequest` exposes the response draft's `Set-Cookie` headers cleanly:
+
+```ts
+import { useSession } from "@barqjs/start";
+import { cookiesOf, runInRequest, testRequest } from "@barqjs/testing/server";
+import { expect, test } from "bun:test";
+
+const sessionCfg = { password: "01234567890123456789012345678901", name: "session" };
+
+test("round-trips sealed session cookies", async () => {
+  const login = await runInRequest("/login", async () => {
+    const s = await useSession<{ user: string }>(sessionCfg);
+    await s.update({ user: "ada" });
+  });
+
+  const cookie = cookiesOf(login).session!;
+  const me = await runInRequest(
+    testRequest("/me", { cookies: { session: cookie } }),
+    async () => (await useSession<{ user: string }>(sessionCfg)).data.user,
+  );
+
+  expect(me.value).toBe("ada");
+});
+```
+
+## Asserting reactive budgets in tests
+
+Pair `@barqjs/testing` with `@barqjs/diagnostics` (`bun test --conditions=development`) to assert zero runtime diagnostics, zero wasted recomputations, and strict per-scope re-run budgets. See [AI, Agents & Diagnostics Artifact](/compiler/ai-and-agents).

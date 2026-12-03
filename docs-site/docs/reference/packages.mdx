@@ -1,0 +1,77 @@
+---
+title: Packages Overview
+description: Complete catalog of all 42 publishable Barq packages across Core & Compiler, Full-Stack & Data, Design System & Arc, Tooling & Renderers, and Native Compiler Bindings.
+---
+
+# Packages Overview
+
+The Barq monorepo publishes **42 packages** (`35` TypeScript/JS packages plus `7` platform-specific native Rust compiler bindings). Every runtime package is designed around clean boundaries and zero duplicate reactive engines — `@barqjs/core` is a peer dependency so an application always runs on one reactive graph.
+
+## Core & Compiler (6 packages)
+
+| Package | Install | Purpose |
+| --- | --- | --- |
+| `@barqjs/core` | `bun add @barqjs/core` | Signals, stores, async memos, context, and control-flow components (`Show`, `For`, `Switch`, `Match`, `Loading`, `Errored`, `Reveal`) with no DOM dependency. |
+| `@barqjs/web` | `bun add @barqjs/web` | Document renderer: `render`, `hydrate`, `Portal`, `dynamic`, `clientOnly`, `useHead`, isomorphic request helpers, and JSX types (`jsxImportSource`). |
+| `@barqjs/compiler` | *(via plugin)* | Native Rust JSX and CSS compiler built on Oxc (`napi-rs`), route tree generator, route/middleware splitter, and diagnostic engine. |
+| `@barqjs/vite` | `bun add -d @barqjs/vite vite` | First-class Vite plugin (`barq()`): compiler, file routes, atomic CSS bundling, SSR/Start builds, `env.ts`, and `server-only`/`client-only` enforcement. |
+| `@barqjs/rsbuild` | `bun add -d @barqjs/rsbuild @rsbuild/core` | First-class Rsbuild/Rspack plugin (`pluginBarq()`): compiler, file routes, atomic CSS bundling, and dual `web`/`node` SSR builds. |
+| `@barqjs/css` | `bun add @barqjs/css` | Zero-runtime nested CSS blocks (`css`, `keyframes`, `globalCss`), deterministic atomic styles (`atoms`, `create`, `dynamic`, `props`, `layer`, `variants`), and tokens (`defineVars`, `globalVars`, `createTheme`). |
+
+## Full-Stack & Data (9 packages)
+
+| Package | Install | Purpose |
+| --- | --- | --- |
+| `@barqjs/router` | `bun add @barqjs/router` | Typed file-based routing (`createRootRoute`, `createFileRoute`, loaders, typed search params, `HeadContent`, `Scripts`, API routes, prerender/SSR modes). |
+| `@barqjs/start` | `bun add @barqjs/start` | Typed server functions (`createServerFn`), server frames (`Slot`, `BindingSlot`, `live`), middleware, sealed WebCrypto sessions, rate limiting, WebSockets, proxying, and `srvx` server builds. |
+| `@barqjs/server` | `bun add @barqjs/server` | Server rendering engine (`renderToString`, `renderToStream` with per-boundary timeouts, `seroval` hydration seeds, `createSSRResponse`, `composeMiddleware`). |
+| `@barqjs/primitives` | `bun add @barqjs/primitives` | 30 tree-shakeable reactive subpath modules: scheduling, shared DOM observers, events, storage, color scheme, keyboard shortcuts, `ReactiveMap`/`ReactiveSet`, state machines, WebSockets, and spring/tween motion. |
+| `@barqjs/query` | `bun add @barqjs/query @tanstack/query-core` | Fine-grained data fetching, caching, mutations, `<Loading>` suspense, and router SSR integration on `@tanstack/query-core`. |
+| `@barqjs/db` | `bun add @barqjs/db` | Local-first reactive collections and live queries (`useLiveQuery`, `useLiveInfiniteQuery`, `useLiveSuspenseQuery`, SSR preloading) on `@tanstack/db`. |
+| `@barqjs/form` | `bun add @barqjs/form` | Typed reactive forms, field arrays, async/Standard Schema validation, and reusable form hook factories on `@tanstack/form-core`. |
+| `@barqjs/table` | `bun add @barqjs/table` | Headless fine-grained tables (`createTable`, `FlexRender`, `createTableHook`) on `@tanstack/table-core` v9. |
+| `@barqjs/virtual` | `bun add @barqjs/virtual` | Virtualized lists and grids (`createVirtualizer`, `createWindowVirtualizer`) with key-reconciled item stores on `@tanstack/virtual-core`. |
+
+## Design System, UI & Arc (14 packages)
+
+| Package | Install | Purpose |
+| --- | --- | --- |
+| `@barqjs/aria` | `bun add @barqjs/aria` | Tier 1: Headless WAI-ARIA hooks & components, focus scopes, portalled overlays, i18n/RTL, OKLCH color primitives, and accessible drag-and-drop. |
+| `@barqjs/ui` | *(copied via `barq-ui` or used by `@barqjs/arc`)* | Tier 2: 66 styled, accessible shadcn-designed components, 35 blocks, 24 colour themes, and 8 component styles in `@layer barq.ui`. |
+| `@barqjs/ui-cli` | `bunx @barqjs/ui-cli` | The `barq-ui` CLI for initializing themes, copying components into your repo, diffing, and hash-tracked non-destructive `sync`. |
+| `@barqjs/lucide` | `bun add @barqjs/lucide` | 1,890 Lucide icons (plus 260 aliases) compiled as cloned SVG templates with tree-shaking per icon and smart `aria-hidden` defaults. |
+| `@barqjs/arc` | `bun add @barqjs/arc` | Tier 3: Complete importable design system (`AppShell`, `DataTable`, `DataGrid`, `CommandMenu`, `Wizard`, `useArcForm`, responsive layouts, semantic tones, density, i18n). |
+| `@barqjs/arc-charts` | `bun add @barqjs/arc-charts` | Accessible TanStack Charts visualizations (combo, donut, funnel, gauge, heatmap, scatter) with synchronized data tables. |
+| `@barqjs/arc-chat` | `bun add @barqjs/arc-chat` | Messaging, AI chat threads, `MessageItem`, `TypingIndicator`, composer, attachments, and `EmojiPicker`. |
+| `@barqjs/arc-code` | `bun add @barqjs/arc-code` | Syntax-highlighted `CodeBlock`, CodeMirror 6 `CodeEditor`, `CodeDiff`, `CodeTabs`/`EditorTabs`, and LSP worker utilities. |
+| `@barqjs/arc-editor` | `bun add @barqjs/arc-editor` | Rich-text and block editor, document renderer, DOCX import, and Yjs collaboration built on `@barqjs/lexical`. |
+| `@barqjs/arc-monaco` | `bun add @barqjs/arc-monaco` | `MonacoEditor`, `MonacoDiff`, automatic Arc theme synchronization, and `monacoLanguageClient` LSP bridge. |
+| `@barqjs/arc-terminal` | `bun add @barqjs/arc-terminal` | `Terminal` emulator, virtual POSIX shell (`createVirtualShell`), ANSI helpers, and optional browser VM runtime. |
+| `@barqjs/arc-workbench` | `bun add @barqjs/arc-workbench` | IDE and playground chrome: `Workbench`, REPL, `FileExplorer`, `VirtualFs`, `ProblemsPanel`, `TestResults`, `StackTrace`, `StatusBar`. |
+| `@barqjs/lexical` | `bun add @barqjs/lexical lexical` | Thin Barq adapter for Meta's Lexical (`LexicalComposer`, `ContentEditable`, Barq decorator nodes, typeahead menus, Yjs collaboration). |
+| `@barqjs/diagram` | `bun add @barqjs/diagram` | Excalidraw-compatible whiteboard diagrams (`DiagramViewer` with SSR, `DiagramEditor`, PNG/SVG export, Mermaid import, E2E-encrypted collab). |
+
+## Tooling & Custom Renderers (6 packages)
+
+| Package | Install | Purpose |
+| --- | --- | --- |
+| `create-barq` | `bun create barq my-app` | Interactive and non-interactive project scaffolder (`full-stack`, `spa`, `minimal` templates + `ui` add-on). |
+| `@barqjs/cli` | `bun add -d @barqjs/cli` | The `barq` CLI: `barq check` (text/JSON diagnostics + `--fix`) and `barq codes`. |
+| `@barqjs/testing` | `bun add -d @barqjs/testing` | Component, user-event, ARIA accessibility, route, hydration, SSR page, and server-function wire testing utilities. |
+| `@barqjs/diagnostics` | `bun add -d @barqjs/diagnostics` | Development-only runtime diagnostics & attribution artifact capture, performance budgets, test matchers, Playwright bridge, and Vite dev endpoint. |
+| `@barqjs/universal` | `bun add @barqjs/universal` | `createRenderer(ops)` for targeting custom non-DOM hosts with Barq's `universal` compiler target. |
+| `@barqjs/three` | `bun add @barqjs/three three` | Reactive Three.js JSX renderer (`<Canvas>`, `useFrame`, `useThree`, `useLoader`, `<Html>`, zero-config compiler boundaries). |
+
+## Native Compiler Bindings (7 packages)
+
+Installed automatically as `optionalDependencies` of `@barqjs/compiler` for your OS and CPU architecture — you never install these manually:
+
+| Package | Target Platform |
+| --- | --- |
+| `@barqjs/compiler-darwin-arm64` | macOS Apple Silicon (`aarch64-apple-darwin`) |
+| `@barqjs/compiler-darwin-x64` | macOS Intel (`x86_64-apple-darwin`) |
+| `@barqjs/compiler-linux-arm64-gnu` | Linux ARM64 glibc (`aarch64-unknown-linux-gnu`) |
+| `@barqjs/compiler-linux-x64-gnu` | Linux x64 glibc (`x86_64-unknown-linux-gnu`) |
+| `@barqjs/compiler-linux-x64-musl` | Linux x64 musl / Alpine (`x86_64-unknown-linux-musl`) |
+| `@barqjs/compiler-win32-arm64-msvc` | Windows ARM64 MSVC (`aarch64-pc-windows-msvc`) |
+| `@barqjs/compiler-win32-x64-msvc` | Windows x64 MSVC (`x86_64-pc-windows-msvc`) |

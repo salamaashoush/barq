@@ -1,0 +1,105 @@
+---
+title: How the Compiler Works
+description: Inside @barqjs/compiler — Rust & Oxc parsing, CSS extraction, Cell prop rewriting, Skeleton + Patch Program IR, fused render effects, RPC splitting, and multi-target emission.
+---
+
+# How the Compiler Works
+
+`@barqjs/compiler` is a native Rust compiler built on [Oxc](https://oxc.rs) and loaded into Node.js or Bun via `napi-rs` (with prebuilt binaries for macOS, Linux, and Windows on arm64 and x64). Rather than gluing together separate Babel plugins, CSS processors, and route scanners, Barq runs one coherent compilation pipeline per module.
+
+## Architectural overview
+
+Every JSX tree splits into two target-independent layers:
+
+1. **Layer 1 — Skeleton (bone)**: Pre-escaped static HTML markup containing zero expressions, symbols, or AST nodes. Identical skeletons deduplicate into a single hoisted `template(...)` call.
+2. **Layer 2 — Patch program (sinew)**: A flat, document-ordered vector of 40-byte `Copy` instructions (`Patch`) addressing skeleton nodes by `NodeId`/`SlotId`, with zero DOM or string assumptions.
+
+Because neither layer knows the output target, one optimization pipeline drives all four backends: **DOM**, **SSR (string)**, **Universal (custom renderers)**, and **Interp (reference interpreter for differential testing)**.
+
+```mermaid
+flowchart TB
+  Src["Source Module (.tsx / .jsx / .ts)"] --> Pre["Source Splits\nmiddleware_split · env_fns · route_split"]
+  Pre --> Parse["Oxc Parser\nSingle Arena AST"]
+  Parse --> Sugar["AST Pre-Passes\ncss::run · source_names (dev) · props_sugar"]
+  Sugar --> Bind["P0 Bind & Diagnostics\nSymbolId ReactiveEnv · Renderer Ranges · BARQ001–BARQ035"]
+  Bind --> Lower["Harvest & P1 Lower\nUnit (Skeleton, Patch Vec, ExprTable)"]
+  Lower --> Passes["Linear IR Passes\nP2 Classify -> Order -> P3 Fold -> P4 Shape/Flow -> P5 Anchor & Group -> Claim Regions -> Locate"]
+  Passes --> DOMPlan["P7 Intern & P6 Address\nTemplate Dedup & Bidirectional RefPlan (DOM only)"]
+  DOMPlan --> EmitDOM["DOM Backend (@barqjs/web)\nHoisted templates + fused renderEffect + delegated events"]
+  Passes --> EmitSSR["SSR Backend (@barqjs/server)\nPre-escaped string concat + hydration ranges"]
+  Passes --> EmitUni["Universal Backend (@barqjs/universal)\ncreateElement / insertNode / setProp"]
+```
+
+## Stage-by-stage walkthrough
+
+### 1. Pre-parse source splits & server-function transforms
+
+Before JSX lowering, the compiler handles full-stack module boundaries cleanly per target environment:
+
+- **`createServerFn` transforms**: On the client build, server function handler bodies and server-only imports are replaced with lightweight RPC stubs calling `/_barq/fn/<id>` (where `<id>` is `<project-relative-module>#<export>`). On the server build, handlers stay intact and register in the manifest.
+- **`routeSplit` & `middlewareSplit`**: Splits route components into lazy chunks, strips `server: { handlers, middleware }` blocks from client route modules, and strips `.server(...)` halves from shared middleware modules.
+- **`env_fns`**: Compiles `createServerOnlyFn`, `createClientOnlyFn`, and `createIsomorphicFn` down to the active environment's branch alone (emitting throwing stubs for forbidden sides so secrets never reach browser bundles).
+
+### 2. Zero-runtime CSS extraction (`css::run`)
+
+Using Oxc's `SymbolId` resolution (so renamed imports work and shadowed locals are ignored), the compiler parses `css`, `keyframes`, and `globalCss` templates with `oxc-css-parser` and evaluates static `atoms()`, `create()`, `layer()`, `defineVars()`, `globalVars()`, `createTheme()`, `dynamic()`, and `props()` calls.
+
+Because this runs **before** JSX lowering:
+- A `css` template becomes a plain string literal (`"b1n4k2p0"` in prod, `"card_1n4k2p0"` in dev).
+- `<div class={card}>` folds directly into the static HTML template skeleton with zero runtime class binding.
+- Cross-module tokens and shared styles fold via a pure request/response loop with `@barqjs/vite` or `@barqjs/rsbuild` (the Rust compiler never touches the filesystem directly during `transform`).
+- `orderCss` and `gatherAtoms` emit one deduplicated, deterministically tier-ordered atomic stylesheet across all code-split chunks.
+
+### 3. Cell prop rewriting (`props_sugar::run`)
+
+In components (capitalized functions returning JSX, default exports returning JSX, or inline route components), every prop arrives in a record of **Cells** (zero-argument functions). `props_sugar` rewrites both `props.title` and destructured `{ title, tone = "warm", ...rest }` into lazy `readProp(...)` calls at each read site. Forwarding `{...rest}` or `omit(props, "title")` never evaluates a getter and requires no Proxy.
+
+### 4. Symbol-based reactivity analysis (`P0 Bind`)
+
+Unlike syntax-based heuristics, Barq tracks reactivity by Oxc `SymbolId`. Whether you write `import { createSignal } from "@barqjs/core"` or `import { createSignal as sig } from "@barqjs/core"`, the compiler knows which bindings are accessors, stores, components, or contexts — powering both accurate optimization and the [32 active compile-time diagnostics](/compiler/diagnostics).
+
+### 5. Skeleton + Patch Program lowering & passes (`P1`–`P7`)
+
+- **P1 Lower**: Extracts each JSX root into a `Unit` consisting of a `Skeleton` (static elements, pre-escaped text, `Slot` holes) and a flat `Vec<Patch>`.
+- **P2 Classify & P3 Fold**: Classifies each expression bottom-up as static, reactive, or opaque; resolves DOM event delegation vs direct listeners; migrates constant attributes and children directly into the static skeleton.
+- **P4 Shape & Flow**: Lowers `<Show>`, `<For>`, `<Switch>`/`<Match>`, `<Loading>`, `<Errored>`, `<Reveal>`, and `<Portal>` into compiled control-flow calls (`branch`, `each`, `boundary`, `reveal`, `portal`).
+- **P5 Anchor & Fused Render Effects**: Inserts `<!---->` markers only when no cheaper sibling anchor exists, and **fuses every dynamic attribute, property, class, and style binding of a template into a single `createRenderEffect`**. For example, a benchmark table row compiles to one effect instead of multiple per-element effects.
+- **P7 Intern & P6 Address (DOM)**: Deduplicates identical HTML skeletons across a module and computes an optimal bidirectional DOM walk (`firstChild`/`lastChild`/`nextSibling`/`previousSibling`) to reach every dynamic node.
+
+### 6. Multi-target emission (`P8 Emit`)
+
+| Target / Mode | Runtime Import | Output Strategy |
+| --- | --- | --- |
+| **DOM** *(default)* | `@barqjs/web` + `@barqjs/core` | Hoisted `template("...")`, single `cloneNode(true)`, sibling walks, fused render effects, root-delegated events |
+| **DOM + `hydratable`** | `@barqjs/web` + `@barqjs/core` | Claim-based hydration walks (`child`, `sib`, `hole`) matching SSR range comments without remounting nodes |
+| **SSR (`ssr: true`)** | `@barqjs/server` + `@barqjs/core` | Pre-escaped HTML string concatenation (`esc`, `escAttr`, `html`), zero `document` dependency, minimal recovery range markers when `hydratable` is on |
+| **Universal (`target: "universal"`)** | Custom `moduleSource` + `@barqjs/core` | `createElement`, `createTextNode`, `insertNode`, and unified `setProp` calls (including inline `<Canvas>` boundaries and claimed intrinsics) |
+
+## Programmatic API
+
+Applications almost always invoke the compiler through `@barqjs/vite` or `@barqjs/rsbuild`, but `@barqjs/compiler` also exports its native functions directly for custom tooling:
+
+```ts
+import {
+  diagnosticCodes,
+  gatherAtoms,
+  layerOrder,
+  middlewareSplit,
+  orderCss,
+  routeSplit,
+  routeTree,
+  transform,
+} from "@barqjs/compiler";
+
+const result = transform(source, {
+  filename: "src/App.tsx",
+  sourcemap: true,
+  dev: false,
+  ssr: false,
+  hydratable: true,
+  diagnostics: true,
+  strictCss: true,
+});
+```
+
+Deeply nested inputs are protected by a pre-parse byte scan that estimates nesting depth and spawns a right-sized Rust stack thread (or returns a clear error past the limit) instead of overflowing the main thread.

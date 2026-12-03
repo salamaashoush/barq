@@ -1,0 +1,234 @@
+---
+title: Typed File Routing
+description: Build type-safe file-based routes with @barqjs/router — root shells, loaders, typed params and search params, intent preloading, API routes, and error boundaries.
+---
+
+# Typed File Routing
+
+`@barqjs/router` provides typed file-based routing modeled after TanStack Router, integrated directly with Barq's Rust compiler and Vite/Rsbuild plugins. Every file in `src/routes/` becomes a route with typed params, search params, loader data, automatic code splitting, and compile-time `<Link to>` verification ([`BARQ013`](/compiler/diagnostics)).
+
+## Enabling file routing
+
+When `@barqjs/router` is installed and `src/routes/` exists, `barq()` automatically generates and maintains `src/routeTree.gen.ts`:
+
+```ts
+// vite.config.ts
+import barq from "@barqjs/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [
+    barq({
+      ssr: true,
+      start: true,
+      router: {
+        routesDir: "src/routes", // default
+        routeTree: "src/routeTree.gen.ts", // default
+        codeSplitting: true, // default — splits each route's components into its own chunk
+      },
+    }),
+  ],
+});
+```
+
+:::info
+**Commit `src/routeTree.gen.ts` and do not edit it by hand.** It is an ordinary TypeScript module that exports the route tree and registers your routes' types cleanly with zero virtual-module type hacks.
+:::
+
+## File naming conventions
+
+| File in `src/routes/` | URL Pattern | Role |
+| --- | --- | --- |
+| `__root.tsx` | *(root)* | Document shell (`shellComponent`) and outermost layout |
+| `index.tsx` | `/` | Index route |
+| `posts.tsx` | `/posts` | Layout route wrapping all `/posts/*` routes via `<Outlet />` |
+| `posts.index.tsx` | `/posts/` | Default child when visiting `/posts` |
+| `posts.$postId.tsx` | `/posts/$postId` | Dynamic path parameter (`params().postId`) |
+| `posts_.$postId.edit.tsx` | `/posts/$postId/edit` | Trailing `_` opts out of nesting inside `posts.tsx` |
+| `posts/route.tsx` | `/posts` | Directory-form layout equivalent to `posts.tsx` |
+| `files.$.tsx` | `/files/$` | Splat / catch-all segment |
+| `docs.{-$version}.guide.tsx` | `/docs/{-$version}/guide` | Optional path segment |
+| `_app.tsx` | *(pathless)* | Pathless layout wrapper |
+| `(marketing)/about.tsx` | `/about` | Route group folder (omitted from URL) |
+| `-helpers.tsx` | *(ignored)* | Leading `-` excludes colocated helpers from routing |
+
+## The root route (`__root.tsx`)
+
+Only `__root.tsx` declares `shellComponent`, which defines the HTML document using `<HeadContent />` and `<Scripts />`:
+
+```tsx
+// src/routes/__root.tsx
+import type { Child } from "@barqjs/core";
+import { HeadContent, Outlet, Scripts, createRootRoute } from "@barqjs/router";
+
+function Shell(props: { children: Child }) {
+  return (
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <HeadContent />
+      </head>
+      <body>
+        <div id="app">{props.children}</div>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+export const Route = createRootRoute({
+  shellComponent: Shell,
+  head: {
+    meta: [{ title: "My Barq App" }],
+  },
+  component: () => (
+    <main>
+      <Outlet />
+    </main>
+  ),
+});
+```
+
+- `<HeadContent />` automatically merges every matched route's `head` metadata (deduplicating `title`, `meta`, and singleton `rel="canonical"`), matched route modulepreloads, `beforeLoad` handoffs, and compiled CSS (putting the atomic stylesheet last).
+- `<Scripts />` emits hydration payloads, body scripts, and the client entry module.
+- Place application providers (like `<Theme>` or `<QueryClientProvider>`) in `component`, not `shellComponent`, because the shell wraps the already-rendered route tree so late CSS registrations reach `<head>`.
+
+## Defining routes, loaders, and typed hooks
+
+```tsx
+// src/routes/posts.$postId.tsx
+import { createFileRoute, notFound } from "@barqjs/router";
+import { getPost } from "../server/posts.ts";
+
+function PostPage() {
+  const post = Route.useLoaderData();
+  const params = Route.useParams();
+
+  return (
+    <article>
+      <h1>{post().title}</h1>
+      <p>Post ID: {params().postId}</p>
+      <div>{post().body}</div>
+    </article>
+  );
+}
+
+export const Route = createFileRoute("/posts/$postId")({
+  loader: async ({ params }) => {
+    const post = await getPost({ data: { id: params.postId } });
+    if (!post) throw notFound({ data: { postId: params.postId } });
+    return post;
+  },
+  head: ({ loaderData }) => ({
+    meta: [{ title: loaderData ? `${loaderData.title} — Blog` : "Post" }],
+  }),
+  component: PostPage,
+  pendingComponent: () => <p>Loading post…</p>,
+  errorComponent: ({ error, reset }) => (
+    <div>
+      <p>Failed to load: {error.message}</p>
+      <button type="button" onClick={reset}>Try again</button>
+    </div>
+  ),
+  notFoundComponent: ({ data }) => (
+    <p>Post {String((data as { postId?: string } | undefined)?.postId)} was not found.</p>
+  ),
+});
+```
+
+### Route-bound reactive hooks
+
+Because Barq components run once, every route hook returns a **reactive accessor** (Cell):
+
+- `Route.useLoaderData()` — typed from the return type of `loader`
+- `Route.useParams()` — typed from path parameters (e.g. `{ postId: string }`)
+- `Route.useSearch()` — typed from `validateSearch`
+- `Route.useLoaderDeps()`, `Route.useRouteContext()`, `Route.useMatch()`, `Route.useNavigate()`
+
+Calling a route's bound hook while a different route is rendering throws immediately with both route IDs, preventing copy-paste bugs. Plain root hooks (`useParams`, `useSearch`, `useNavigate`, `useMatch`) are also exported from `@barqjs/router` for shared components.
+
+:::tip
+A static object `head: { meta: [{ title: "Blog" }] }` streams the first byte immediately without waiting for loaders. A function `head: ({ loaderData }) => ...` waits for its own route's loader to settle before flushing `<head>`.
+:::
+
+## Typed search params & `retainSearchParams`
+
+Validate and type URL search parameters with `validateSearch` (accepting a function or Standard Schema) and preserve cross-navigation params with `retainSearchParams`:
+
+```tsx
+import { createFileRoute, retainSearchParams } from "@barqjs/router";
+
+export const Route = createFileRoute("/posts")({
+  validateSearch: (raw: Record<string, unknown>) => ({
+    page: Number(raw.page ?? 1),
+    q: typeof raw.q === "string" ? raw.q : "",
+    ref: typeof raw.ref === "string" ? raw.ref : undefined,
+  }),
+  search: {
+    middlewares: [retainSearchParams(["ref"])],
+  },
+  loaderDeps: ({ search }) => ({ page: search.page, q: search.q }),
+  loader: ({ deps }) => fetchPosts(deps.page, deps.q),
+  component: PostsList,
+});
+```
+
+`retainSearchParams(["ref"])` automatically carries the `ref` query parameter forward across `<Link>` navigations unless explicitly cleared.
+
+## Links, navigation, and intent preloading
+
+```tsx
+import { Link, NavLink, useNavigate } from "@barqjs/router";
+
+function Nav() {
+  const navigate = useNavigate();
+
+  return (
+    <nav>
+      <Link to="/posts/$postId" params={{ postId: "42" }} preload="intent">
+        Read post 42
+      </Link>
+      <NavLink to="/about" activeClass="active">
+        About
+      </NavLink>
+      <button
+        type="button"
+        onClick={() => navigate({ to: "/posts", search: { page: 2, q: "" } })}
+      >
+        Page 2
+      </button>
+    </nav>
+  );
+}
+```
+
+- **Compile-time link checking**: The compiler checks every `<Link to>` literal against your generated route table and reports dead links via [`BARQ013`](/compiler/diagnostics).
+- **Intent preloading**: Set `preload="intent"` on individual links or `defaultPreload: "intent"` (with `defaultPreloadDelay`, default `50` ms) in `src/router.ts` to prefetch a route's chunk and loader data on hover or keyboard focus.
+
+## Customizing the router (`src/router.ts`)
+
+`src/router.ts` is optional. Create it when you want custom defaults, router context (like a `QueryClient`), or dehydration hooks:
+
+```ts
+// src/router.ts
+import { createRouter } from "@barqjs/router";
+import { routeTree } from "./routeTree.gen.ts";
+
+export function getRouter() {
+  return createRouter({
+    routeTree,
+    defaultPreload: "intent",
+    defaultPreloadDelay: 50,
+    defaultPreloadStaleTime: 30_000,
+  });
+}
+```
+
+`getRouter()` runs once per request on the server and once in the browser. Always call `createRouter(...)` before your first `await` so the server can attach the request's URL.
+
+## Redirects, `beforeLoad`, and render modes
+
+- **`beforeLoad`**: Run auth checks or load route context before loaders run. Throw `redirect({ to: "/login" })` or `notFound()` to short-circuit rendering.
+- **Per-route render modes**: Declare literal `prerender: true` (static HTML at build time), `ssr: false` (client-only), `ssr: "data-only"` (loaders run on server, fallback renders until hydration), or a per-request function `ssr: ({ params, search }) => ...`.
+- **API routes**: Any route file can declare `server: { middleware, handlers: { GET, POST, ... } }`. The compiler strips `server` completely from client bundles so database drivers never reach the browser.

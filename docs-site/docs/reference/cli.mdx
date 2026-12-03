@@ -1,0 +1,138 @@
+---
+title: CLI Reference
+description: Complete command and flag reference for create-barq, @barqjs/cli (barq), and @barqjs/ui-cli (barq-ui).
+---
+
+# CLI Reference
+
+Barq ships three focused CLIs — every one supports non-interactive execution and JSON output for CI pipelines and coding agents.
+
+---
+
+## `create-barq` (Project Scaffolder)
+
+Scaffolds a new Barq application (default directory `barq-project` when omitted), installs dependencies, generates `src/routeTree.gen.ts`, and creates an initial git commit.
+
+```bash
+bun create barq [directory] [options]
+# or
+npm create barq@latest [directory] -- [options]
+pnpm create barq [directory] [options]
+```
+
+### Flags
+
+| Flag | Description |
+| --- | --- |
+| `-t, --template <NAME>` | Template to scaffold: `full-stack` *(default)*, `spa`, or `minimal` |
+| `--add-ons <LIST>` | Comma-separated add-ons to install (currently `ui`) |
+| `--no-add-ons` | Skip add-ons without prompting |
+| `--pm, --package-manager <NAME>` | Package manager: `bun`, `pnpm`, `yarn`, or `npm` (defaults to invoking manager) |
+| `--install` / `--no-install` | Run or skip dependency installation |
+| `--git` / `--no-git` | Initialize or skip git repository and initial commit |
+| `-y, --yes` | Accept every default without interactive prompts |
+| `--overwrite` | Empty the target directory before scaffolding |
+| `--ref <REF>` | Git branch, tag, or commit to fetch templates from (defaults to the `templates` branch) |
+| `--offline` | Use templates bundled inside `create-barq` without network access |
+| `--list-templates` | Print available templates (combine with `--json` for machine output) |
+| `--list-add-ons` | Print available add-ons (combine with `--json` for machine output) |
+| `--json` | Output JSON for `--list-templates` or `--list-add-ons` |
+| `-h, --help` | Print help text |
+
+Environment override: set `BARQ_TEMPLATES` to a custom base URL or local directory path.
+
+---
+
+## `@barqjs/cli` (`barq`)
+
+Runs Barq's Rust compiler diagnostics across an entire project with no bundler build and no dev server.
+
+```bash
+bun add -d @barqjs/cli
+npx barq check
+```
+
+### `barq check [paths...]`
+
+Checks every `.tsx` and `.jsx` file under the given paths (defaulting to the project root) and every script importing a `@barqjs/` package. Skips `node_modules`, `dist`, `build`, `coverage`, and dot-directories. Automatically validates file routes (`src/routes`) and `<Link to>` targets (`BARQ013`).
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Emit a single versioned JSON report on stdout (`summary`, `findings`, spans, docs URLs, `skill` anchors, UTF-16 `fix` edits) |
+| `--fix` | Apply safe auto-fixes (`BARQ001`–`BARQ003`, `BARQ022`–`BARQ024`, up to 5 passes) and report remaining findings |
+| `--root <dir>` | Project root directory (output paths are printed relative to it) |
+| `--routes <dir>` | File routes directory (defaults to `src/routes`) |
+| `--level <CODE=level>` | Override severity (`suppress`, `note`, `warning`, or `error`); repeatable |
+| `--max-warnings <n>` | Exit with status `1` if warnings exceed `n` |
+
+**Exit codes**: `0` (no errors and within `--max-warnings`), `1` (errors found or warning budget exceeded), `2` (invalid CLI arguments).
+
+### Project config in `package.json`
+
+```json
+{
+  "barq": {
+    "check": {
+      "paths": ["src"],
+      "routes": "src/routes",
+      "extraRoutes": ["/demo/dashboard", "/demo/dashboard/users/$id"],
+      "levels": {
+        "BARQ004": "error",
+        "BARQ011": "suppress"
+      }
+    }
+  }
+}
+```
+
+### `barq codes`
+
+Lists every compile-time diagnostic code the installed `@barqjs/compiler` supports, along with its default severity and one-line summary. Pass `--json` to include docs URLs and skill anchors.
+
+### Programmatic API
+
+`@barqjs/cli` also exports `check`, `codes`, `applyFixes`, `formatText`, and `projectOptions` for custom scripts and CI gates.
+
+---
+
+## `@barqjs/ui-cli` (`barq-ui`)
+
+Zero-dependency CLI that copies `@barqjs/ui` components, blocks, charts, themes, and styles into your repository and tracks per-file hashes in `components.json` for safe non-destructive syncing.
+
+```bash
+bunx @barqjs/ui-cli <command> [options]
+```
+
+### Commands
+
+| Command | Description |
+| --- | --- |
+| `barq-ui init` | Create `components.json`, write `theme.ts` and optional CSS reset |
+| `barq-ui add <name...>` | Copy components, blocks (`dashboard-01`, `sidebar-01`..`16`, `login-01`..`05`), or chart families (`chart-bar`, etc.) plus their registry & npm dependencies |
+| `barq-ui diff [name...]` | Show Myers line diffs between your local copies and the registry |
+| `barq-ui sync [name...]` | Update untouched files automatically while preserving any files you edited (unless `--overwrite` is passed) |
+| `barq-ui list` | List all items available in the configured registry |
+| `barq-ui search <query>` | Search items by name, description, or category (`--json` supported) |
+| `barq-ui view <name...>` | Print raw registry item payloads |
+| `barq-ui info` | Print current project configuration (`--json` supported) |
+| `barq-ui theme <name>` | Switch colour theme (7 bases + 17 accents) and regenerate `theme.ts` |
+| `barq-ui style <name>` | Switch component style (`vega`, `nova`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`) |
+| `barq-ui build <dir>` | Compile a local directory of components into a distributable JSON registry under `registry/` |
+
+### Common flags
+
+| Flag | Commands | Description |
+| --- | --- | --- |
+| `-c, --cwd <dir>` | All | Run against a different project directory |
+| `-y, --yes` | `init`, `sync` | Accept all defaults without prompting (automatic when stdin is not a TTY) |
+| `--overwrite` | `add`, `sync` | Overwrite locally edited files |
+| `--no-install` | `init`, `add` | Print the install command instead of running the package manager |
+| `--json` | `search`, `info` | Output machine-readable JSON |
+| `--theme <base>` / `--accent <name>` | `init` | Configure theme base and accent |
+| `--radius <val>` | `init`, `theme` | Configure border radius (`--radius`) |
+| `--style <name>` | `init`, `style` | Install one of the 8 shadcn component styles |
+| `--dark <selector \| media>` | `init` | Choose class selector or `prefers-color-scheme` dark mode |
+| `--path <dir>` / `--no-reset` / `--registry <url>` | `init` | Customize component root, omit reset, or set custom registry pattern |
+| `-a, --all` / `--dry-run` / `--diff[=file]` / `--view[=file]` | `add` | Batch add every UI component, preview changes, or inspect generated files |
+
+Environment override: set `BARQ_UI_REGISTRY` to any `{name}` URL or path template (or configure scoped `"registries": { "@acme": "https://..." }` with `${ENV_VAR}` auth headers in `components.json`).

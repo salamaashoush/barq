@@ -1,0 +1,290 @@
+---
+title: Reactivity & Signals
+description: Master fine-grained reactivity in @barqjs/core — signals, memos, split effects, stores, async boundaries, context, control flow, and @barqjs/primitives.
+---
+
+# Reactivity & Signals
+
+Barq's reactive engine is `@solidjs/signals` (the Solid 2.0 reactive core), re-exported from `@barqjs/core` under its standard names. A component runs once to construct its reactive graph and DOM bindings; when a signal changes, only the exact expressions and DOM nodes subscribed to that signal update.
+
+`@barqjs/core` has no DOM dependency and works identically on the client, on the server, and in custom renderers.
+
+## Signals, memos, and effects
+
+```tsx
+import {
+  createEffect,
+  createMemo,
+  createRoot,
+  createSignal,
+  flush,
+  untrack,
+} from "@barqjs/core";
+
+const [count, setCount] = createSignal(0);
+
+createRoot((dispose) => {
+  const doubled = createMemo(() => count() * 2);
+
+  createEffect(
+    () => doubled(), // compute: tracked reads only
+    (value) => {
+      console.log("Doubled is now", value);
+      return () => console.log("Cleaning up", value);
+    }, // apply: side effect and optional cleanup
+  );
+
+  setCount(1);
+  count(); // still 0 — writes are staged until the next flush
+  flush();
+  count(); // 1, and the effect has logged "Doubled is now 2"
+
+  const snapshotValue = untrack(count); // read without subscribing
+  dispose();
+});
+```
+
+### Key reactive semantics
+
+- **Batched writes & `flush()`**: Every signal or store write is automatically batched and applied on the next microtask flush. Calling `flush()` applies pending writes synchronously. The setter returns the written value for callers that need it immediately.
+- **Split effects**: `createEffect(compute, apply)` separates reactive tracking (`compute`) from side effects (`apply`). Returning a function from `apply` registers a cleanup that runs before the next invocation or when the owner disposes.
+- **No writes during owned evaluation**: Mutating a signal inside a component body, `createMemo`, `createRoot`, or an effect's `compute` function throws in development builds and is flagged at compile time by [`BARQ019`](/compiler/diagnostics). Put state writes in event handlers or the `apply` half of `createEffect`.
+- **Independent updates with `onFlush(fn)`**: All writes in a flush settle together, so if one triggers async work, sibling writes wait for it. Calling `onFlush(fn)` schedules `fn` right after the pending flush as its own separate update (for example, closing a menu immediately even while the selected action loads async data).
+
+### Writable derived signals: `createSignal(fn)`
+
+Passing a function to `createSignal` creates a writable derived signal that automatically re-seeds whenever its upstream dependencies change:
+
+```tsx
+import { createSignal } from "@barqjs/core";
+
+const [saved, setSaved] = createSignal("Ada");
+const [draft, setDraft] = createSignal(() => saved());
+
+// User edits `draft`: setDraft("Grace") holds until `saved()` changes again.
+// The callback also receives the previously held value:
+const [chosen, setChosen] = createSignal<string>((prev) => {
+  const list = options();
+  return prev !== undefined && list.includes(prev) ? prev : list[0]!;
+});
+```
+
+## Fine-grained stores
+
+For nested objects and arrays, `createStore` returns a deeply read-only proxy and a draft-mutating setter. Reading `state.user.name` subscribes exclusively to that leaf property:
+
+```tsx
+import { createStore } from "@barqjs/core";
+
+interface Todo {
+  id: number;
+  title: string;
+  done: boolean;
+}
+
+const [state, setState] = createStore({
+  user: { name: "Ada" },
+  todos: [] as Todo[],
+});
+
+// Fine-grained read — updates only when `state.user.name` changes
+const label = () => state.user.name;
+
+// Mutate via draft — applied on the next flush
+setState((draft) => {
+  draft.user.name = "Grace";
+  draft.todos.push({ id: 1, title: "Ship Barq", done: false });
+});
+```
+
+:::warning
+Never destructure a store in a component body (`const { user } = state`). That reads the property once as a static snapshot and triggers [`BARQ020`](/compiler/diagnostics). Read store paths directly inside JSX, memos, or effects.
+:::
+
+Barq also exports Solid 2.0's advanced store and derived primitives from `@barqjs/core`: `createProjection`, `createOptimistic`, `createOptimisticStore`, `reconcile`, `snapshot`, `deep`, `markRaw`, and `action`.
+
+## Scopes, ownership, and cleanup
+
+Every memo, effect, and subscription belongs to an **owner scope** (created by a component, control-flow branch, or `createRoot`). When an owner disposes, all child scopes, effects, and cleanups release automatically.
+
+```tsx
+import { onCleanup, onSettled } from "@barqjs/core";
+
+function Clock() {
+  onSettled(() => {
+    const id = setInterval(() => console.log("tick"), 1000);
+    return () => clearInterval(id);
+  });
+
+  onCleanup(() => console.log("Clock unmounted"));
+
+  return <time>Live clock</time>;
+}
+```
+
+- `onSettled(fn)` runs once on the flush right after the component mounts. Return a cleanup function from `fn` rather than calling `onCleanup` inside it.
+- `onCleanup(fn)` registers a cleanup on the currently executing scope (a component body, memo, or `compute`).
+- `createRoot(fn)` creates a detached reactive root and passes a `dispose` callback to `fn`.
+
+## Context
+
+In Barq (matching Solid 2.0), a context object **is** its own provider component — there is no `.Provider` property (writing `<Theme.Provider>` is a compile-time error, [`BARQ022`](/compiler/diagnostics)).
+
+Unlike Solid 2.0, `useContext(Ctx)` returns a **reactive accessor** (`() => T`) because Barq stores provided values as Cells. Changing a provider's `value` updates consumers without remounting its children:
+
+```tsx
+import { createContext, useContext } from "@barqjs/core";
+
+const Theme = createContext<"light" | "dark">("light", "Theme");
+
+function App() {
+  return (
+    <Theme value="dark">
+      <Panel />
+    </Theme>
+  );
+}
+
+function Panel() {
+  const theme = useContext(Theme);
+  return <section class={theme()}>Active theme: {theme()}</section>;
+}
+```
+
+`getContext(ctx, owner?)` is available when you need an owner-targeted synchronous read that returns the value directly.
+
+## Control flow components
+
+Barq exports compiled control-flow components from `@barqjs/core`. The compiler lowers them directly into fine-grained reactive regions (`branch`, `each`, `boundary`, `reveal`).
+
+### `Show`, `Switch`, and `Match`
+
+```tsx
+import { Match, Show, Switch } from "@barqjs/core";
+
+<Show when={user()} fallback={<p>Signed out</p>}>
+  {(u) => <p>Welcome, {u().name}</p>}
+</Show>
+
+<Switch fallback={<p>Unknown status</p>}>
+  <Match when={status() === "idle"}>Ready</Match>
+  <Match when={status() === "saving"}>Saving…</Match>
+  <Match when={status() === "done"}>Saved</Match>
+</Switch>
+```
+
+### `For` and `keyed` modes
+
+The `keyed` prop controls row identity and the callback signature of `<For>`:
+
+| `keyed` Value | Row Identity | Children Callback Signature | When to Use |
+| --- | --- | --- | --- |
+| Omitted or `true` *(default)* | Object reference identity | `(item: T, index: () => number)` | Lists where items keep object identity (or immutable items without local focus state) |
+| `(item) => key` *(recommended for editable rows)* | Returned key (`string \| number`) | `(item: () => T, index: () => number)` | Lists where item objects are replaced on update while DOM elements (like focused `<input>`) must survive |
+| `false` | Array index | `(item: () => T, index: number)` | Primitive lists or form field arrays addressed by index |
+
+```tsx
+import { For } from "@barqjs/core";
+
+<For each={rows()} keyed={(row) => row.id}>
+  {(row, index) => (
+    <li>
+      {index() + 1}. <input value={row().text} />
+    </li>
+  )}
+</For>
+```
+
+`@barqjs/core` also provides `<Repeat count={n}>` for repeating a block a reactive number of times.
+
+## Async memos, `Loading`, `Errored`, `refresh`, and `isPending`
+
+Barq has no separate `createResource` or `<Suspense>`. An asynchronous value is simply an async `createMemo` paired with `<Loading>`, `<Errored>`, `isPending`, and `refresh`:
+
+```tsx
+import { Errored, Loading, createMemo, isPending, refresh } from "@barqjs/core";
+
+function UserProfile(props: { userId: string }) {
+  const user = createMemo(async () => {
+    const id = props.userId; // read all reactive dependencies BEFORE the first await!
+    const res = await fetch(`/api/users/${id}`);
+    if (!res.ok) throw new Error(`Failed to load user ${id}`);
+    return (await res.json()) as { name: string };
+  });
+
+  return (
+    <Errored
+      fallback={(error, reset) => (
+        <div>
+          <p>{error().message}</p>
+          <button type="button" onClick={reset}>Retry</button>
+        </div>
+      )}
+    >
+      <Loading fallback={<p>Loading profile…</p>}>
+        <h2 class={{ stale: isPending(user) }}>{user().name}</h2>
+        <button type="button" onClick={() => void refresh(user)}>
+          Reload
+        </button>
+      </Loading>
+    </Errored>
+  );
+}
+```
+
+- Reading an unsettled async memo throws `NotReadyError`, which parks the nearest `<Loading>` boundary (and on the server streams its fallback until settled).
+- When `props.userId` changes after the first load, Barq keeps the previous UI visible while `isPending(user)` becomes `true` until the new promise resolves.
+- `refresh(user)` re-runs the async memo even when its dependencies have not changed.
+- `createDeferred(fn)` keeps previous answers visible during recomputation without suspending, while `from(source)` adapts WebSockets, Observables, or async iterables into a memo (`createMemo(() => from(stream))`).
+- `<Reveal>` coordinates reveal order across multiple sibling `<Loading>` boundaries.
+
+:::warning
+Always read reactive signals and props **before** the first `await` in an async `createMemo`. Reads after an `await` are not tracked and trigger [`BARQ021`](/compiler/diagnostics).
+:::
+
+## Reactive utilities: `@barqjs/primitives`
+
+For scheduling, browser APIs, observers, input handling, and motion, install `@barqjs/primitives` — 30 tree-shakeable subpath modules that automatically clean up with their reactive scope and share underlying global listeners:
+
+```bash
+bun add @barqjs/primitives
+```
+
+```tsx
+import {
+  elementSize,
+  mediaQuery,
+  on,
+  persisted,
+  ref,
+  shortcut,
+  windowSize,
+} from "@barqjs/primitives";
+
+function Workspace() {
+  const { width } = windowSize(); // shared global resize listener
+  const isWide = mediaQuery("(min-width: 768px)");
+  const [theme, setTheme] = persisted("theme", "system"); // synced across tabs
+  const box = ref<HTMLDivElement>(); // reactive ref signal
+  const size = elementSize(box); // shared ResizeObserver
+
+  shortcut("mod+k", () => console.log("Open command palette"));
+  on(document, "visibilitychange", () => console.log(document.visibilityState));
+
+  return (
+    <div ref={box.set}>
+      Viewport: {width()}px · Box: {size.width()}×{size.height()} · Wide: {String(isWide())} · Theme: {theme()}
+      <button type="button" onClick={() => setTheme(theme() === "dark" ? "light" : "dark")}>
+        Toggle theme
+      </button>
+    </div>
+  );
+}
+```
+
+Highlights of `@barqjs/primitives` (each also importable via its own subpath like `@barqjs/primitives/media`):
+
+- **Scheduling & derived**: `debounce`, `throttle`, `scheduleIdle`, `scheduled`, `debounced`, `throttled`, `previous`, `whenever`, `selector` (O(1) list selection).
+- **DOM, events & observers**: `on`, `once`, `eventSignal`, `resizeObserver`, `intersectionObserver`, `mutationObserver`, `elementSize`, `bounds`, `visible`, `windowSize`, `windowScroll`, `clickOutside`, `activeElement`, `shortcut`.
+- **Browser & storage**: `persisted`, `persistedSession`, `colorScheme`/`useColorScheme`, `mediaQuery`, `breakpoints`, `prefersDark`, `prefersReducedMotion`, `online`, `pageVisible`, `clipboard`, `readUrlState`/`writeUrlState`.
+- **State, collections & motion**: `ReactiveMap`, `ReactiveSet`, `machine` (state machines), `history` (undo/redo), `tween`, `spring`, `websocket`, `eventSource`, `ref`, `mergeRefs`, `onElement`.
