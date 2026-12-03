@@ -33,12 +33,13 @@ globalCss`
 `;
 
 /**
- * Synchronous pre-paint dark-mode bootstrap for statically prerendered pages.
- * Static HTML has no query string at build time, so reading `?dark=1` before
- * first paint prevents a light-to-dark flash on hydration.
+ * Synchronous render-blocking boot script placed at the end of `<head>` (after
+ * default stylesheets, before `<body>` parses) so dark mode, base color, accent
+ * theme, chart color ramp, radius, fonts, RTL, and non-default style sheets are
+ * applied before first paint on every statically prerendered page.
  */
-const DARK_INIT =
-  '(function(){try{var q=new URLSearchParams(location.search).get("dark");var d=q==="1"||(q!=="0"&&localStorage.getItem("barq-ui-dark")==="1");if(d){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();';
+const BASE_URL = import.meta.env.BASE_URL ?? "/";
+const BOOT_SCRIPT = `${BASE_URL.endsWith("/") ? BASE_URL : `${BASE_URL}/`}theme-boot.js`;
 
 interface ShellProps {
   children: Child;
@@ -50,8 +51,8 @@ function Shell(props: ShellProps) {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <script innerHTML={DARK_INIT} />
         <HeadContent />
+        <script src={BOOT_SCRIPT} />
       </head>
       <body>
         <div id="app">{props.children}</div>

@@ -335,6 +335,14 @@ function markStyle(element: HTMLElement, name: string): void {
  */
 export function wearStyleOn(element: HTMLElement | null, name: string, still: () => boolean): void {
   if (element === null) return;
+  if (
+    name !== NONE &&
+    !LOADED.has(name) &&
+    typeof document !== "undefined" &&
+    document.querySelector(`link[data-barq-boot-style="${name}"]`) !== null
+  ) {
+    LOADED.add(name);
+  }
   if (name === NONE || LOADED.has(name)) {
     markStyle(element, name);
     return;
@@ -345,6 +353,11 @@ export function wearStyleOn(element: HTMLElement | null, name: string, still: ()
     LOADED.add(name);
     if (still()) markStyle(element, name);
   });
+}
+
+function clearBootTheme(): void {
+  if (typeof document === "undefined") return;
+  document.getElementById("barq-boot-theme")?.remove();
 }
 
 export interface SiteParams {
@@ -381,6 +394,7 @@ export function installSite(): SiteParams {
   let hadCustomRoot = false;
 
   function apply(now: Params): void {
+    if (typeof document === "undefined") return;
     const onCreate = here().pathname === "/create";
     // Outside `/create`, the gallery wears whatever theme/colors the user
     // configured. At defaults, `src/theme.ts` is already compiled into `<head>`
@@ -388,20 +402,29 @@ export function installSite(): SiteParams {
     if (onCreate) {
       if (hadCustomRoot) {
         installTheme({ base: "neutral", chart: "blue" });
+        installTheme({ base: "neutral", scope: DEMO_SCOPE });
         hadCustomRoot = false;
       }
     } else if (isCustomized(now)) {
       installTheme(selectionOf(now));
       installTheme({ ...selectionOf(now), scope: DEMO_SCOPE });
+      clearBootTheme();
       hadCustomRoot = true;
     } else if (hadCustomRoot) {
       installTheme({ base: "neutral", chart: "blue" });
       installTheme({ base: "neutral", scope: DEMO_SCOPE });
+      clearBootTheme();
       hadCustomRoot = false;
+    } else {
+      clearBootTheme();
     }
-    if (typeof document === "undefined") return;
     document.documentElement.classList.toggle("dark", now.dark);
     document.documentElement.style.colorScheme = now.dark ? "dark" : "light";
+    const main = document.querySelector<HTMLElement>("main");
+    if (main !== null) {
+      const targetStyle = onCreate || now.style === DEFAULTS.style ? NONE : now.style;
+      wearStyleOn(main, targetStyle, () => current().style === now.style);
+    }
   }
 
   function writeUrl(now: Params): void {
@@ -410,7 +433,6 @@ export function installSite(): SiteParams {
     }
   }
 
-  installTheme({ base: "neutral", scope: DEMO_SCOPE });
   createEffect(
     () => [current(), here().pathname] as const,
     ([now]) => apply(now),
@@ -485,7 +507,9 @@ export function design(): Design {
   }
 
   function themePreview(now: Params): void {
+    if (typeof document === "undefined") return;
     installTheme({ ...selectionOf(now), scope: PREVIEW_SCOPE });
+    clearBootTheme();
   }
 
   function apply(now: Params): void {
@@ -493,6 +517,7 @@ export function design(): Design {
     host?.classList.toggle("dark", now.dark);
     if (typeof document !== "undefined") {
       document.documentElement.classList.toggle("dark", now.dark);
+      document.documentElement.style.colorScheme = now.dark ? "dark" : "light";
     }
     wearStyle(now.style);
   }

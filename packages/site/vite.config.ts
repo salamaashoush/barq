@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 
 import { CATALOG } from "./src/blocks/catalog.ts";
 import { GUIDES } from "./src/docs/guides/registry-data.ts";
+import { themeBootPlugin } from "./src/theme-boot-gen.ts";
 
 function from(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
@@ -59,6 +60,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    themeBootPlugin(),
     barq({
       ssr: true,
       start: {

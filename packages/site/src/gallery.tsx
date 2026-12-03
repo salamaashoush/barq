@@ -1655,6 +1655,14 @@ const VIEWS = [
 export function Designer() {
   const system = design();
   const preview = ref<HTMLDivElement>();
+  const initial = system.params();
+  const initialPreviewClass = [
+    panel,
+    initial.style === "none" ? "" : `style-${initial.style}`,
+    initial.dark ? "dark" : "",
+  ]
+    .filter((token) => token !== "")
+    .join(" ");
 
   return (
     <div class={createRoot} data-slot="create">
@@ -1664,7 +1672,7 @@ export function Designer() {
           controls, and the controls land on the left where shadcn puts them. */}
       <div class={designer} data-slot="designer">
         <div
-          class={ui(panel, "style-nova")}
+          class={initialPreviewClass}
           data-slot="preview"
           dir={system.params().rtl ? "rtl" : "ltr"}
           ref={(node: HTMLDivElement) => {

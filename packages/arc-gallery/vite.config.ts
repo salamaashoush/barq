@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import barq from "@barqjs/vite";
 import { defineConfig } from "vite";
 
+import { themeBootPlugin } from "./src/theme-boot-gen.ts";
+
 function from(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
 }
@@ -31,6 +33,7 @@ export default defineConfig({
     "import.meta.env.VITE_STATIC": JSON.stringify(isStatic ? "1" : ""),
   },
   plugins: [
+    themeBootPlugin(),
     barq({
       ssr: true,
       // The `bun` condition takes every `@barqjs/*` package to its `src`, on

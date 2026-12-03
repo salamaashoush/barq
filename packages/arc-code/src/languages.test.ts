@@ -16,7 +16,10 @@ import {
 
 describe("the language registry", () => {
   test("knows the languages arc ships, under their names and aliases", async () => {
-    expect(languageNames().toSorted()).toEqual([
+    const builtin = languageNames()
+      .filter((name) => !name.startsWith("acme-"))
+      .toSorted();
+    expect(builtin).toEqual([
       "css",
       "html",
       "javascript",
@@ -32,7 +35,7 @@ describe("the language registry", () => {
       "xml",
       "yaml",
     ]);
-    for (const name of languageNames()) {
+    for (const name of builtin) {
       const support = await loadLanguage(name);
       expect(support).toBeInstanceOf(LanguageSupport);
     }

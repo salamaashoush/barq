@@ -25,10 +25,14 @@ import {
 import { getRequestEvent } from "@barqjs/web";
 
 import "@barqjs/ui/theme/reset";
+import "../theme.ts";
 import { Controls } from "../gallery/controls.tsx";
 import { ViewportFrame } from "../gallery/frame.tsx";
 import { GROUPS, NAVIGATION, pathOf } from "../gallery/groups.ts";
 import { localeOf, readSettings, useSettings } from "../gallery/settings.ts";
+
+const BASE_URL = import.meta.env.BASE_URL ?? "/";
+const BOOT_SCRIPT = `${BASE_URL.endsWith("/") ? BASE_URL : `${BASE_URL}/`}theme-boot.js`;
 
 const gallery = layer("gallery");
 
@@ -73,6 +77,7 @@ function Shell(props: ShellProps) {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <HeadContent />
+        <script src={BOOT_SCRIPT} />
       </head>
       <body>
         <div id="app">{props.children}</div>
@@ -129,13 +134,20 @@ function Gallery() {
     ([dir, lang]) => {
       document.documentElement.dir = dir;
       document.documentElement.lang = lang;
+      document.getElementById("barq-boot-theme")?.remove();
     },
   );
 
+  // Default tokens live statically in `../theme.ts` (`<head>`) and URL-selected
+  // overrides run before first paint via `theme-boot.js`, so skip SSR runtime
+  // theme registration to avoid emitting a late `<body>` `#barq-css-late` block
+  // that would override `<head>` before hydration.
+  const isBrowser = typeof document !== "undefined";
+
   return (
     <ArcProvider
-      theme={settings().preset.theme}
-      density={settings().density}
+      theme={isBrowser ? settings().preset.theme : undefined}
+      density={isBrowser ? settings().density : undefined}
       contrast={settings().contrast ? "high" : undefined}
       locale={localeOf(settings().dir)}
     >

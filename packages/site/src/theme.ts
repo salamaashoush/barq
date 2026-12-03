@@ -83,5 +83,19 @@ globalCss`
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+[data-slot="demo"] {
+  --chart-1: oklch(0.25 0 0);
+  --chart-2: oklch(0.44 0 0);
+  --chart-3: oklch(0.6 0 0);
+  --chart-4: oklch(0.74 0 0);
+  --chart-5: oklch(0.84 0 0);
+}
+.dark [data-slot="demo"], [data-slot="demo"].dark {
+  --chart-1: oklch(0.92 0 0);
+  --chart-2: oklch(0.80 0 0);
+  --chart-3: oklch(0.69 0 0);
+  --chart-4: oklch(0.59 0 0);
+  --chart-5: oklch(0.50 0 0);
+}
 }
 `;
