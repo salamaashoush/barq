@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush } from "@barqjs/core";
 import { render, user } from "@barqjs/testing";
 
@@ -14,6 +14,10 @@ function after(ms: number): Promise<void> {
 function toasts(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="toast"]')];
 }
+
+beforeEach(() => {
+  toast.clear();
+});
 
 afterEach(() => {
   // The queue is module-level on purpose, so one test's toasts would otherwise

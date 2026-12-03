@@ -448,9 +448,11 @@ describe("Sheet", () => {
     let rect: Restorable | undefined;
 
     function contentAt(box: Partial<DOMRect>): void {
-      const original = HTMLElement.prototype.getBoundingClientRect;
-      rect = spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-        function boundingClientRect(this: HTMLElement) {
+      // Element.prototype owns the method; spying on HTMLElement.prototype
+      // leaves an own property behind on restore that shadows later patches of Element's.
+      const original = Element.prototype.getBoundingClientRect;
+      rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+        function boundingClientRect(this: Element) {
           if (!this.hasAttribute("data-sheet-content")) return original.call(this);
           return { top: 0, bottom: 0, left: 0, right: 0, ...box } as DOMRect;
         },

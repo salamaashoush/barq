@@ -535,10 +535,11 @@ describe("Calendar, caption dropdowns", () => {
         />
       </InLocale>
     ));
-    const names = [...year().options].map((option) => option.textContent);
-    expect(names[0]).toBe("Heisei 30");
-    expect(names.at(-1)).toBe("Reiwa 6");
-    expect(yearShown()).toBe("Reiwa 6");
+    const names = [...year().options].map((option) => option.textContent ?? "");
+    // ICU 74 vs 76 orders Japanese era before or after year (`Heisei 30` vs `30 Heisei`).
+    expect(names[0]).toMatch(/^(?:Heisei 30|30 Heisei)$/);
+    expect(names.at(-1)).toMatch(/^(?:Reiwa 6|6 Reiwa)$/);
+    expect(yearShown()).toMatch(/^(?:Reiwa 6|6 Reiwa)$/);
   });
 
   test("either half can be a select on its own", () => {

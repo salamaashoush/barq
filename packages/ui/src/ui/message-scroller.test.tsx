@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { For, createSignal, flush, type Accessor } from "@barqjs/core";
-import { cleanup, render, screen, tick, user } from "@barqjs/testing";
+import { cleanup, render, screen, tick, user, within } from "@barqjs/testing";
 
 import { rulesFor } from "../test-rules.ts";
 import {
@@ -184,12 +184,14 @@ function laidOut(viewportHeight: number, heights: () => Record<string, number>):
   });
   // On the prototype, so a row has its rect from the moment it is inserted:
   // the scroller reads it in the same mutation callback that reports the row.
-  const original = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = function rect(this: HTMLElement): DOMRect {
+  const original = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function rect(this: Element): DOMRect {
     if (this === view) {
       return { top: 0, bottom: viewportHeight, height: viewportHeight } as DOMRect;
     }
-    if (this.parentElement !== content || this === spacer) return original.call(this);
+    if (!(this instanceof HTMLElement) || this.parentElement !== content || this === spacer) {
+      return original.call(this);
+    }
     let offset = 0;
     for (const each of rows()) {
       if (each === this) break;
@@ -199,7 +201,7 @@ function laidOut(viewportHeight: number, heights: () => Record<string, number>):
     return { top: y, bottom: y + tall(this), height: tall(this) } as DOMRect;
   };
   restoreRects = (): void => {
-    HTMLElement.prototype.getBoundingClientRect = original;
+    Element.prototype.getBoundingClientRect = original;
   };
   return view;
 }
@@ -269,8 +271,8 @@ describe("MessageScroller parts", () => {
   });
 
   test("the content is a log, so a new message is announced and an old one is not re-read", () => {
-    render(() => <Fixture />);
-    const log = screen.getByRole("log");
+    const { container } = render(() => <Fixture />);
+    const log = within(container).getByRole("log");
     expect(log.getAttribute("data-slot")).toBe("message-scroller-content");
     expect(log.getAttribute("aria-relevant")).toBe("additions");
   });

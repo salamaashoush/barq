@@ -317,11 +317,11 @@ describe("Drawer", () => {
 
 /** Every element measures `extent`, for what has to be placed before a test can reach it. */
 function everySized(extent: number): () => void {
-  const original = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = () =>
+  const original = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = () =>
     ({ height: extent, width: extent, top: 0, left: 0, right: extent, bottom: extent }) as DOMRect;
   return () => {
-    HTMLElement.prototype.getBoundingClientRect = original;
+    Element.prototype.getBoundingClientRect = original;
   };
 }
 

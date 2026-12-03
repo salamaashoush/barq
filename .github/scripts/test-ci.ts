@@ -84,6 +84,16 @@ function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
+const MAX_LOG_CHARS = 128 * 1024;
+
+/** Prevent runaway DOM dumps (e.g. happy-dom element graphs) from bloating CI logs. */
+function truncateOutput(text: string): string {
+  if (text.length <= MAX_LOG_CHARS) return text;
+  const half = Math.floor(MAX_LOG_CHARS / 2);
+  const omitted = text.length - MAX_LOG_CHARS;
+  return `${text.slice(0, half)}\n\n... [truncated ${String(omitted)} characters] ...\n\n${text.slice(-half)}`;
+}
+
 async function runPackage(target: PackageTarget): Promise<RunResult> {
   const started = performance.now();
   const env: Record<string, string> = {};
@@ -111,20 +121,21 @@ async function runPackage(target: PackageTarget): Promise<RunResult> {
   const summary = summarizeOutput(combined);
   const label = `${ok ? "PASS" : "FAIL"} ${target.name}${summary === "" ? "" : ` (${summary})`} [${formatSeconds(durationMs)}]`;
 
+  const output = truncateOutput(combined);
   if (IS_GITHUB_ACTIONS) {
     if (ok) {
       console.log(`::group::${label}`);
-      if (combined !== "") console.log(combined);
+      if (output !== "") console.log(output);
       console.log("::endgroup::");
     } else {
       console.log(`::error title=${target.name} tests failed::${label}`);
       console.log(`\n=== ${label} ===`);
-      if (combined !== "") console.log(combined);
+      if (output !== "") console.log(output);
       console.log(`=== END ${target.name} ===\n`);
     }
   } else {
     console.log(label);
-    if (!ok && combined !== "") console.log(combined);
+    if (!ok && output !== "") console.log(output);
   }
 
   return { name: target.name, ok, exitCode, durationMs, summary };

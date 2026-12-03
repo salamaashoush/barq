@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { announce, destroyAnnouncer } from "./live.ts";
 
@@ -8,6 +8,7 @@ function said(): string[] {
   );
 }
 
+beforeEach(destroyAnnouncer);
 afterEach(destroyAnnouncer);
 
 describe("the live announcer", () => {
