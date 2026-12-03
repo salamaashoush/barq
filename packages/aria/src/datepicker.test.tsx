@@ -542,8 +542,8 @@ describe("a date picker in a zone or another calendar", () => {
     expect(segment("era, Date")).not.toBeNull();
     user.click(trigger());
     await tick();
-    expect(screen.getByRole("heading").textContent).toBe("February Reiwa 6");
-    user.click(screen.getByRole("button", { name: /^Thursday, February 15, Reiwa 6/ }));
+    expect(screen.getByRole("heading").textContent).toMatch(/^February (?:Reiwa 6|6 Reiwa)$/);
+    user.click(screen.getByRole("button", { name: /^Thursday, February 15, (?:Reiwa 6|6 Reiwa)/ }));
     flush();
     expect(changes.at(-1)?.calendar.identifier).toBe("gregory");
     expect(changes.at(-1)?.toString()).toBe("2024-02-15");

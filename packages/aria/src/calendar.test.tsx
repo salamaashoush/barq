@@ -1212,8 +1212,10 @@ describe("a calendar other than the Gregorian", () => {
       </InLocale>
     ));
 
-    expect(heading()).toBe("February Reiwa 6");
-    expect(screen.getByRole("button", { name: /^Thursday, February 1, Reiwa 6/ })).not.toBeNull();
+    expect(heading()).toMatch(/^February (?:Reiwa 6|6 Reiwa)$/);
+    expect(
+      screen.getByRole("button", { name: /^Thursday, February 1, (?:Reiwa 6|6 Reiwa)/ }),
+    ).not.toBeNull();
   });
 
   test("a day chosen there is reported in the value's own calendar", () => {
@@ -1228,7 +1230,7 @@ describe("a calendar other than the Gregorian", () => {
       </InLocale>
     ));
 
-    user.click(screen.getByRole("button", { name: /^Thursday, February 15, Reiwa 6/ }));
+    user.click(screen.getByRole("button", { name: /^Thursday, February 15, (?:Reiwa 6|6 Reiwa)/ }));
     flush();
     expect(changes.at(-1)?.calendar.identifier).toBe("gregory");
     expect(changes.at(-1)?.toString()).toBe("2024-02-15");
@@ -1552,10 +1554,10 @@ describe("month and year pickers", () => {
       </InLocale>
     ));
     const names = texts(year());
-    expect(names[year().selectedIndex]).toBe("Reiwa 2");
-    expect(names[0]).toBe("Heisei 22");
+    expect(names[year().selectedIndex]).toMatch(/^(?:Reiwa 2|2 Reiwa)$/);
+    expect(names[0]).toMatch(/^(?:Heisei 22|22 Heisei)$/);
     choose(year(), "0");
-    expect(accessibleName(screen.getByRole("grid"))).toBe("June Heisei 22");
+    expect(accessibleName(screen.getByRole("grid"))).toMatch(/^June (?:Heisei 22|22 Heisei)$/);
   });
 
   test("a month nothing of which can be reached is marked", () => {

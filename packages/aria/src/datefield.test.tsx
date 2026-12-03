@@ -754,7 +754,11 @@ describe("a calendar with eras", () => {
     render(() => <Japanese defaultValue={new CalendarDate(2024, 2, 3)} />);
 
     const types = segments().map((element) => element.getAttribute("data-type"));
-    expect(types).toEqual(["month", "day", "era", "year"]);
+    // ICU 74 vs 76 orders Japanese era before or after year (`Reiwa 6` vs `6 Reiwa`).
+    expect([
+      ["month", "day", "era", "year"],
+      ["month", "day", "year", "era"],
+    ]).toContainEqual(types);
     // 2024 is the sixth year of Reiwa.
     expect(segment("year, Date").textContent).toBe("6");
     expect(segment("era, Date").getAttribute("aria-valuetext")).toBe(
