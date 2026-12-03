@@ -119,6 +119,7 @@ codes! {
     Barq032 = "BARQ032", Warning, "A shorthand that cannot be split is merged with one of its longhands";
     Barq033 = "BARQ033", Note, "Two conditions on one property are written in the order the stylesheet reverses";
     Barq034 = "BARQ034", Error, "A tag names a prop whose default is a string, which is not a component";
+    Barq035 = "BARQ035", Note, "A non-boolean `&&` over JSX cannot be memoized and rebuilds on every update, and renders `0` when zero";
 }
 
 /// Where the pages live. A consumer gets this string verbatim — the Vite panel

@@ -38,9 +38,11 @@ function record(name: string): string[] {
   );
 }
 
-/** `const NAME = new Set(["a", "b"]);` */
+/** `const NAME = /* @__PURE__ *\/ new Set(["a", "b"]);` */
 function set(name: string): string[] {
-  return entries(`const ${name} = new Set([`, "[", "]", name).map(unquote);
+  const pure = `const ${name} = /* @__PURE__ */ new Set([`;
+  const plain = `const ${name} = new Set([`;
+  return entries(source.includes(pure) ? pure : plain, "[", "]", name).map(unquote);
 }
 
 function entries(header: string, open: string, close: string, name: string): string[] {
@@ -69,6 +71,7 @@ function entries(header: string, open: string, close: string, name: string): str
 const DELEGATED_EVENTS = set("DELEGATED_EVENTS");
 const NON_BUBBLING_EVENTS = set("NON_BUBBLING_EVENTS");
 const SVG_TAGS = record("SVG_TAGS");
+const SVG_KEBAB_EXEMPT = set("SVG_KEBAB_EXEMPT");
 const DOM_PROPS = record("DOM_PROPS");
 const USER_MUTABLE_PROPS = record("USER_MUTABLE_PROPS");
 const CSS_NUMBER_PROPS = record("CSS_NUMBER_PROPS");
@@ -77,6 +80,7 @@ export {
   DELEGATED_EVENTS,
   NON_BUBBLING_EVENTS,
   SVG_TAGS,
+  SVG_KEBAB_EXEMPT,
   DOM_PROPS,
   USER_MUTABLE_PROPS,
   CSS_NUMBER_PROPS,

@@ -388,12 +388,6 @@ describe("declared optimality", () => {
   };
 
   const NO_DECLARATION: Record<string, Excuse> = {
-    // Both are behavioural, and the per-fixture rendered-DOM golden records
-    // every frame either fixture drives.
-    "conditional-children": {
-      why: "behavioural: every frame is recorded in the rendered-DOM golden",
-      holds: recordedIn("oracle.test.ts.snap"),
-    },
     "array-hole": {
       why: "an insert() receiving an Array; behavioural, in the rendered-DOM golden",
       holds: recordedIn("oracle.test.ts.snap"),

@@ -77,6 +77,10 @@ pub struct Outcome<'a> {
     /// these, and nothing else, for the records whose members are Cells, so
     /// the two never disagree about what a component is.
     pub params: Vec<Span>,
+    /// Present when this pass made zero AST edits, allowing `analysis::bind`
+    /// to reuse the `Scoping` already built here instead of running a second
+    /// `SemanticBuilder`.
+    pub scoping: Option<Scoping>,
 }
 
 /// A mistake this pass found, for the driver to report at `span`.
@@ -167,7 +171,12 @@ pub fn run<'a>(
     }
     // A module with no component and no spread has nothing to rewrite.
     if components.is_empty() && !survey.spreads {
-        return Outcome { refusals: Vec::new(), tags: Vec::new(), params: Vec::new() };
+        return Outcome {
+            refusals: Vec::new(),
+            tags: Vec::new(),
+            params: Vec::new(),
+            scoping: Some(scoping),
+        };
     }
 
     let mut rewrite = Rewrite {
@@ -189,16 +198,17 @@ pub fn run<'a>(
         params: Vec::new(),
         tags: Vec::new(),
         string_defaults: FxHashSet::default(),
+        mutated: false,
     };
     rewrite.visit_program(program);
     let needs = rewrite.needs;
+    let mutated = rewrite.mutated || needs.iter().any(|&needed| needed);
     let refusals = std::mem::take(&mut rewrite.refusals);
+    let tags = std::mem::take(&mut rewrite.tags);
+    let params = std::mem::take(&mut rewrite.params);
+    drop(rewrite);
     import_helpers(allocator, program, core_source, needs);
-    Outcome {
-        refusals,
-        tags: std::mem::take(&mut rewrite.tags),
-        params: std::mem::take(&mut rewrite.params),
-    }
+    Outcome { refusals, tags, params, scoping: (!mutated).then_some(scoping) }
 }
 
 // ── the survey: which functions are components ───────────────────────────────
@@ -389,6 +399,9 @@ struct Rewrite<'a, 's> {
     tags: Vec<(u32, Expression<'a>)>,
     /// The names a props pattern gave a string as their default.
     string_defaults: FxHashSet<SymbolId>,
+    /// True once any AST node in `program` has been mutated, invalidating the
+    /// `Scoping` built before the rewrite.
+    mutated: bool,
 }
 
 /// What a destructured parameter asks of the body it belongs to.
@@ -497,6 +510,7 @@ impl<'a> Rewrite<'a, '_> {
         let placeholder = Expression::new_null_literal(span, &self.ast);
         let object = std::mem::replace(expression, placeholder);
         self.needs[4] = true;
+        self.mutated = true;
         *expression = self.call(CARRY, vec![object], span);
     }
 
@@ -529,6 +543,7 @@ impl<'a> Rewrite<'a, '_> {
                 let span = member.span;
                 let placeholder = Expression::new_null_literal(span, &self.ast);
                 let cell = std::mem::replace(expression, placeholder);
+                self.mutated = true;
                 *expression = self.read(cell, span);
             }
             // `props["data-slot"]` is the same read by a name an identifier
@@ -540,6 +555,7 @@ impl<'a> Rewrite<'a, '_> {
                 let span = member.span;
                 let placeholder = Expression::new_null_literal(span, &self.ast);
                 let cell = std::mem::replace(expression, placeholder);
+                self.mutated = true;
                 *expression = self.read(cell, span);
             }
             Expression::Identifier(identifier) => {
@@ -547,9 +563,13 @@ impl<'a> Rewrite<'a, '_> {
                 match self.action(expression).cloned() {
                     Some(Action::Record { name, .. }) => {
                         self.needs[0] = true;
+                        self.mutated = true;
                         *expression = self.call(VALUES, vec![self.ident(name, span)], span);
                     }
-                    Some(action) => *expression = self.field(&action, span, false),
+                    Some(action) => {
+                        self.mutated = true;
+                        *expression = self.field(&action, span, false);
+                    }
                     None => {}
                 }
             }
@@ -575,6 +595,7 @@ impl<'a> Rewrite<'a, '_> {
                         return true;
                     };
                     let name = self.allocator.alloc_str(record.name.as_str());
+                    self.mutated = true;
                     *expression = self.ident(name, span);
                     return true;
                 }
@@ -752,6 +773,7 @@ impl<'a> Rewrite<'a, '_> {
             Expression::Identifier(identifier) => {
                 let span = identifier.span;
                 if let Some(action) = self.action(expression).cloned() {
+                    self.mutated = true;
                     *expression = self.field(&action, span, true);
                 }
             }
@@ -781,6 +803,7 @@ impl<'a> Rewrite<'a, '_> {
                 for (name, init, at) in self.bind(pattern, record, true) {
                     opening.statements.push(self.declare(name, init, at));
                 }
+                self.mutated = true;
                 first.pattern = BindingPattern::new_binding_identifier(span, record, &self.ast);
                 self.params.push(span);
             }
@@ -1060,6 +1083,7 @@ impl<'a> VisitMut<'a> for Rewrite<'a, '_> {
                 && let BindingPattern::ObjectPattern(pattern) = &mut declarator.id
             {
                 if supported(pattern) {
+                    self.mutated = true;
                     for (name, init, at) in self.bind(pattern, record, param) {
                         let id = BindingPattern::new_binding_identifier(at, name, &self.ast);
                         declaration.declarations.push(VariableDeclarator::new(
@@ -1222,6 +1246,7 @@ impl<'a> VisitMut<'a> for Rewrite<'a, '_> {
         // `{ title }` names the key and the value at once, and only the value
         // is a read.
         if property.shorthand && self.action(&property.value).is_some() {
+            self.mutated = true;
             property.shorthand = false;
         }
         walk_mut::walk_object_property(self, property);

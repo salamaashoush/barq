@@ -139,7 +139,23 @@ pub fn run<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
     options: &ResolvedOptions,
+    through_import: bool,
 ) -> Extracted {
+    // Cheap import check before building the symbol table: if the file only
+    // mentioned `@barqjs/css` in a comment/string or imported non-tag helpers
+    // (like `mergeStyles`) with `css_exports == false` and `!through_import`,
+    // avoid paying for `SemanticBuilder`.
+    if !options.css_exports && !through_import && !has_imported_tags(program, &options.css_source) {
+        return Extracted {
+            css: String::new(),
+            reports: Vec::new(),
+            wanted: Vec::new(),
+            exports: Vec::new(),
+            origins: Vec::new(),
+            scoping: Scoping::default(),
+        };
+    }
+
     // Semantic FIRST: `ImportSpecifier::local.symbol_id` is a `Cell` the
     // builder fills, so reading it before the build finds every import
     // unresolved and the pass silently does nothing.
@@ -150,7 +166,7 @@ pub fn run<'a>(
     // `export const BRAND = "var(--brand)"` is exactly that file. So the seed
     // still runs when a caller asked for the exports, and only the rewrite is
     // skipped.
-    let through_import = tags.is_empty() && calls_through_import(program, &options.css_source);
+    let through_import = tags.is_empty() && through_import;
     if tags.is_empty() && !options.css_exports && !through_import {
         return Extracted {
             css: String::new(),
@@ -168,10 +184,10 @@ pub fn run<'a>(
         ast: AstBuilder::new(allocator),
         scoping: &scoping,
         tags,
-        imports: imported_bindings(program, &options.css_source),
-        resolved: options.css_imports.clone(),
+        imports: imported_bindings(program, options),
+        resolved: &options.css_imports,
         wanted: RefCell::new(Vec::new()),
-        exported: FxHashMap::default(),
+        exported: Vec::new(),
         reexports: Vec::new(),
         stars: Vec::new(),
         asked_for_exports: options.css_exports,
@@ -252,14 +268,15 @@ struct Css<'a, 'b> {
     /// and in a build, where an aggregate over every module does not.
     imports: FxHashMap<SymbolId, (String, String)>,
     /// What an integration resolved those to, if it resolved any.
-    resolved: Vec<(String, String, ImportedValue)>,
+    resolved: &'b [(String, String, ImportedValue)],
     /// Of those, the ones a lookup actually missed. Interior mutability because
     /// the reading half of the pass is `&self` all the way down, and a miss is
     /// a fact about the read rather than a change to the fold.
     wanted: RefCell<Vec<(String, String)>>,
-    /// The name each module-level binding is exported under, so what this pass
-    /// resolved can be handed to the modules that import it.
-    exported: FxHashMap<SymbolId, String>,
+    /// Every `(symbol, exported name)` pair a module-level binding is exported
+    /// under, so what this pass resolved can be handed to the modules that
+    /// import it (including a symbol exported under multiple names).
+    exported: Vec<(SymbolId, String)>,
     /// `export { a as b } from "./x"` as `(b, "./x", a)`, and `export * as ns
     /// from "./x"` as `(ns, "./x", "*")`. Nothing is bound here, so the value
     /// is whatever an integration resolved the other module's export to.
@@ -954,7 +971,7 @@ impl<'a> Css<'a, '_> {
                 asked.push((specifier.clone(), "*".to_string()));
             }
         }
-        for symbol in self.exported.keys() {
+        for (symbol, _) in &self.exported {
             if self.groups.contains_key(symbol)
                 || self.layers.contains_key(symbol)
                 || self.folded.contains_key(symbol)
@@ -1106,7 +1123,7 @@ impl<'a> Css<'a, '_> {
     /// is not a member of anything.
     fn namespace_of(&self, specifier: &str) -> Option<Vec<(String, String, bool)>> {
         let mut members = Vec::new();
-        for (from, name, value) in &self.resolved {
+        for (from, name, value) in self.resolved {
             if from != specifier {
                 continue;
             }
@@ -1159,7 +1176,10 @@ impl<'a> Css<'a, '_> {
                         if let Some(id) = declarator.id.get_binding_identifier()
                             && let Some(symbol) = id.symbol_id.get()
                         {
-                            self.exported.insert(symbol, id.name.to_string());
+                            let entry = (symbol, id.name.to_string());
+                            if !self.exported.contains(&entry) {
+                                self.exported.push(entry);
+                            }
                         }
                     }
                 }
@@ -1183,7 +1203,10 @@ impl<'a> Css<'a, '_> {
                             .get()
                             .and_then(|id| self.scoping.get_reference(id).symbol_id())
                         {
-                            self.exported.insert(symbol, name);
+                            let entry = (symbol, name);
+                            if !self.exported.contains(&entry) {
+                                self.exported.push(entry);
+                            }
                         }
                     }
                 }
@@ -1283,7 +1306,7 @@ impl<'a> Css<'a, '_> {
         }
         let mut starred: Vec<(String, String)> = Vec::new();
         for specifier in &self.stars {
-            for (from, name, _) in &self.resolved {
+            for (from, name, _) in self.resolved {
                 if from == specifier
                     && name != "default"
                     && !starred.contains(&(name.clone(), from.clone()))
@@ -2594,10 +2617,17 @@ impl<'a> Css<'a, '_> {
         let Expression::StaticMemberExpression(member) = without_type_wrappers(callee) else {
             return None;
         };
-        let symbol = crate::analysis::symbol_of(self.scoping, &member.object)?;
-        let layer = match self.layers.get(&symbol) {
-            Some(layer) => layer.clone(),
-            None => return self.miss(symbol).map(|_| (String::new(), String::new())),
+        let layer = match without_type_wrappers(&member.object) {
+            Expression::StaticMemberExpression(inner) => {
+                self.namespace_layer(&inner.object, inner.property.name.as_str())?
+            }
+            object => {
+                let symbol = crate::analysis::symbol_of(self.scoping, object)?;
+                match self.layers.get(&symbol) {
+                    Some(layer) => layer.clone(),
+                    None => return self.miss(symbol).map(|_| (String::new(), String::new())),
+                }
+            }
         };
         Some((layer, member.property.name.to_string()))
     }
@@ -2613,13 +2643,35 @@ impl<'a> Css<'a, '_> {
             .is_some_and(|symbol| self.unread_layers.contains(&symbol))
     }
 
+    fn namespace_layer(&self, object: &Expression<'_>, name: &str) -> Option<String> {
+        let symbol = crate::analysis::symbol_of(self.scoping, object)?;
+        let (specifier, exported) = self.imports.get(&symbol)?;
+        if exported != "*" {
+            return None;
+        }
+        if let Some((.., ImportedValue::Layer(layer))) =
+            self.resolved.iter().find(|(from, key, _)| from == specifier && key == name)
+        {
+            return Some(layer.clone());
+        }
+        self.miss(symbol)
+    }
+
     /// The layer a binding `layer` produced carries, if the callee is one.
     fn layer_of(&self, callee: &Expression<'_>) -> Option<String> {
-        let Expression::Identifier(identifier) = without_type_wrappers(callee) else { return None };
-        let symbol = self.scoping.get_reference(identifier.reference_id.get()?).symbol_id()?;
-        match self.layers.get(&symbol) {
-            Some(layer) => Some(layer.clone()),
-            None => self.miss(symbol),
+        match without_type_wrappers(callee) {
+            Expression::Identifier(identifier) => {
+                let symbol =
+                    self.scoping.get_reference(identifier.reference_id.get()?).symbol_id()?;
+                match self.layers.get(&symbol) {
+                    Some(layer) => Some(layer.clone()),
+                    None => self.miss(symbol),
+                }
+            }
+            Expression::StaticMemberExpression(member) => {
+                self.namespace_layer(&member.object, member.property.name.as_str())
+            }
+            _ => None,
         }
     }
 
@@ -2825,9 +2877,16 @@ impl<'a> Css<'a, '_> {
         let Expression::StaticMemberExpression(member) = without_type_wrappers(callee) else {
             return false;
         };
-        member.property.name == "dynamic"
-            && crate::analysis::symbol_of(self.scoping, &member.object)
-                .is_some_and(|symbol| self.layers.contains_key(&symbol))
+        if member.property.name != "dynamic" {
+            return false;
+        }
+        match without_type_wrappers(&member.object) {
+            Expression::StaticMemberExpression(inner) => {
+                self.namespace_layer(&inner.object, inner.property.name.as_str()).is_some()
+            }
+            object => crate::analysis::symbol_of(self.scoping, object)
+                .is_some_and(|symbol| self.layers.contains_key(&symbol)),
+        }
     }
 
     /// Whether a dynamic declaration's value can be one custom property.
@@ -2951,15 +3010,8 @@ const MERGE_STYLES: &str = "_$mergeStyles";
 /// `mergeStyles` beside the names the module already imports from the package.
 fn import_merge_styles<'a>(allocator: &'a Allocator, program: &mut Program<'a>, css_source: &str) {
     let ast = AstBuilder::new(allocator);
-    let imports_package = program.body.iter().any(|statement| {
-        matches!(statement, Statement::ImportDeclaration(declaration)
-            if declaration.source.value.as_str() == Some(css_source)
-                && declaration.import_kind == oxc::ast::ast::ImportOrExportKind::Value)
-    });
-    if !imports_package {
-        // A module whose only tie to the package is a layer binding it
-        // imports from another module.
-        let specifier = ImportDeclarationSpecifier::new_import_specifier(
+    let make_specifier = || {
+        ImportDeclarationSpecifier::new_import_specifier(
             Span::default(),
             ModuleExportName::IdentifierName(oxc::ast::ast::IdentifierName::new(
                 Span::default(),
@@ -2969,25 +3021,8 @@ fn import_merge_styles<'a>(allocator: &'a Allocator, program: &mut Program<'a>, 
             oxc::ast::ast::BindingIdentifier::new(Span::default(), MERGE_STYLES, &ast),
             oxc::ast::ast::ImportOrExportKind::Value,
             &ast,
-        );
-        let source = oxc::ast::ast::StringLiteral::new(
-            Span::default(),
-            allocator.alloc_str(css_source),
-            None,
-            &ast,
-        );
-        let declaration = oxc::ast::ast::ImportDeclaration::boxed(
-            Span::default(),
-            Some(ArenaVec::from_iter_in([specifier], &allocator)),
-            source,
-            None,
-            None,
-            oxc::ast::ast::ImportOrExportKind::Value,
-            &ast,
-        );
-        program.body.insert(0, Statement::ImportDeclaration(declaration));
-        return;
-    }
+        )
+    };
     for statement in program.body.iter_mut() {
         let Statement::ImportDeclaration(declaration) = statement else { continue };
         if declaration.source.value.as_str() != Some(css_source)
@@ -3001,19 +3036,25 @@ fn import_merge_styles<'a>(allocator: &'a Allocator, program: &mut Program<'a>, 
         }) {
             continue;
         }
-        specifiers.push(ImportDeclarationSpecifier::new_import_specifier(
-            Span::default(),
-            ModuleExportName::IdentifierName(oxc::ast::ast::IdentifierName::new(
-                Span::default(),
-                "mergeStyles",
-                &ast,
-            )),
-            oxc::ast::ast::BindingIdentifier::new(Span::default(), MERGE_STYLES, &ast),
-            oxc::ast::ast::ImportOrExportKind::Value,
-            &ast,
-        ));
+        specifiers.push(make_specifier());
         return;
     }
+    let source = oxc::ast::ast::StringLiteral::new(
+        Span::default(),
+        allocator.alloc_str(css_source),
+        None,
+        &ast,
+    );
+    let declaration = oxc::ast::ast::ImportDeclaration::boxed(
+        Span::default(),
+        Some(ArenaVec::from_iter_in([make_specifier()], &allocator)),
+        source,
+        None,
+        None,
+        oxc::ast::ast::ImportOrExportKind::Value,
+        &ast,
+    );
+    program.body.insert(0, Statement::ImportDeclaration(declaration));
 }
 
 /// A dynamic group's values, moved out in the order [`Css::dynamic_leaves`]
@@ -3674,19 +3715,22 @@ fn expand_atoms(
 /// integration would have to ask for them.
 fn imported_bindings(
     program: &Program<'_>,
-    css_source: &str,
+    options: &ResolvedOptions,
 ) -> FxHashMap<SymbolId, (String, String)> {
     let mut out = FxHashMap::default();
     for statement in &program.body {
         let Statement::ImportDeclaration(declaration) = statement else { continue };
         let Some(specifier) = declaration.source.value.as_str() else { continue };
-        if specifier == css_source {
+        if declaration.import_kind.is_type() || is_non_css_source(specifier, options) {
             continue;
         }
         let Some(specifiers) = declaration.specifiers.as_ref() else { continue };
         for entry in specifiers {
             let (name, local) = match entry {
                 ImportDeclarationSpecifier::ImportSpecifier(imported) => {
+                    if imported.import_kind.is_type() {
+                        continue;
+                    }
                     let name = match &imported.imported {
                         ModuleExportName::IdentifierName(name) => name.name.to_string(),
                         ModuleExportName::StringLiteral(literal) => {
@@ -3780,18 +3824,63 @@ fn written_objects(program: &Program<'_>, scoping: &Scoping) -> FxHashSet<Symbol
     writes.out
 }
 
+fn is_package_source(source: &str, package: &str) -> bool {
+    source == package
+        || (source.starts_with(package) && source.as_bytes().get(package.len()) == Some(&b'/'))
+}
+
+fn is_non_css_source(source: &str, options: &ResolvedOptions) -> bool {
+    source.starts_with("node:")
+        || is_package_source(source, &options.css_source)
+        || is_package_source(source, &options.core_source)
+        || is_package_source(source, &options.module_source)
+        || is_package_source(source, &options.router_source)
+        || is_package_source(source, &options.start_source)
+        || is_package_source(source, &options.client_source)
+        || is_package_source(source, &options.server_source)
+}
+
+fn is_object_style_arg(expression: &Expression<'_>) -> bool {
+    match without_type_wrappers(expression) {
+        Expression::ObjectExpression(_) => true,
+        Expression::LogicalExpression(logical) => is_object_style_arg(&logical.right),
+        Expression::ConditionalExpression(cond) => {
+            is_object_style_arg(&cond.consequent) || is_object_style_arg(&cond.alternate)
+        }
+        _ => false,
+    }
+}
+
+fn is_style_arg(expression: &Expression<'_>) -> bool {
+    match without_type_wrappers(expression) {
+        Expression::ObjectExpression(_)
+        | Expression::StaticMemberExpression(_)
+        | Expression::ComputedMemberExpression(_) => true,
+        Expression::LogicalExpression(logical) => is_style_arg(&logical.right),
+        Expression::ConditionalExpression(cond) => {
+            is_style_arg(&cond.consequent) || is_style_arg(&cond.alternate)
+        }
+        Expression::ArrayExpression(array) => {
+            array.elements.iter().any(|element| element.as_expression().is_some_and(is_style_arg))
+        }
+        _ => false,
+    }
+}
+
 /// The local symbols `css` / `keyframes` / `globalCss` were imported as.
 /// Whether the module calls a binding it imports from somewhere other than
 /// the package the way a `layer` binding is called: `ui({ … })`,
-/// `ui.create({ … })`, `ui.props(…)` or `ui.dynamic(…)` with a style object in
-/// it. Such a module never names the package, and the binding may be one
+/// `ui(base.size, other.target)`, `ui.create({ … })`, `ui.props(…)` or
+/// `ui.dynamic(…)`. Such a module may never name `@barqjs/css`, or may import
+/// only non-tag helpers such as `variants` from it, and the binding may be one
 /// another module made with `layer`, which only the integration can say.
 /// Read off the syntax, before the symbol table that would cost.
-pub fn calls_through_import(program: &Program<'_>, css_source: &str) -> bool {
+pub fn calls_through_import(program: &Program<'_>, options: &ResolvedOptions) -> bool {
     use oxc::ast_visit::Visit;
 
     struct Calls<'n> {
         imported: FxHashSet<&'n str>,
+        namespaces: FxHashSet<&'n str>,
         found: bool,
     }
     impl<'a> Visit<'a> for Calls<'_> {
@@ -3799,32 +3888,47 @@ pub fn calls_through_import(program: &Program<'_>, css_source: &str) -> bool {
             if self.found {
                 return;
             }
-            let (name, member) = match without_type_wrappers(&call.callee) {
-                Expression::Identifier(identifier) => (identifier.name.as_str(), None),
-                Expression::StaticMemberExpression(member) => match &member.object {
-                    Expression::Identifier(identifier) => {
-                        (identifier.name.as_str(), Some(member.property.name.as_str()))
+            let (matched, member) = match without_type_wrappers(&call.callee) {
+                Expression::Identifier(identifier) => {
+                    (self.imported.contains(identifier.name.as_str()), None)
+                }
+                Expression::StaticMemberExpression(member) => {
+                    match without_type_wrappers(&member.object) {
+                        Expression::Identifier(identifier) => {
+                            let name = identifier.name.as_str();
+                            let prop = member.property.name.as_str();
+                            if self.imported.contains(name) {
+                                (true, Some(prop))
+                            } else if self.namespaces.contains(name) {
+                                (true, None)
+                            } else {
+                                (false, None)
+                            }
+                        }
+                        Expression::StaticMemberExpression(inner) => {
+                            if let Expression::Identifier(ns) = without_type_wrappers(&inner.object)
+                                && self.namespaces.contains(ns.name.as_str())
+                            {
+                                (true, Some(member.property.name.as_str()))
+                            } else {
+                                (false, None)
+                            }
+                        }
+                        _ => (false, None),
                     }
-                    _ => ("", None),
-                },
-                _ => ("", None),
+                }
+                _ => (false, None),
             };
-            if self.imported.contains(name) {
+            if matched {
                 self.found = match member {
-                    None | Some("props") | Some("create") => {
-                        call.arguments.iter().any(|argument| {
-                            argument.as_expression().is_some_and(|expression| {
-                                match without_type_wrappers(expression) {
-                                    Expression::ObjectExpression(_) => true,
-                                    Expression::LogicalExpression(logical) => matches!(
-                                        without_type_wrappers(&logical.right),
-                                        Expression::ObjectExpression(_)
-                                    ),
-                                    _ => false,
-                                }
-                            })
-                        })
-                    }
+                    None | Some("props") => call
+                        .arguments
+                        .iter()
+                        .any(|argument| argument.as_expression().is_some_and(is_style_arg)),
+                    Some("create") => call
+                        .arguments
+                        .iter()
+                        .any(|argument| argument.as_expression().is_some_and(is_object_style_arg)),
                     Some("dynamic") => true,
                     Some(_) => false,
                 };
@@ -3836,37 +3940,79 @@ pub fn calls_through_import(program: &Program<'_>, css_source: &str) -> bool {
     }
 
     let mut imported = FxHashSet::default();
+    let mut namespaces = FxHashSet::default();
     for statement in &program.body {
         let Statement::ImportDeclaration(declaration) = statement else { continue };
-        if declaration.source.value.as_str() == Some(css_source)
-            || declaration.import_kind == oxc::ast::ast::ImportOrExportKind::Type
-        {
+        let Some(source) = declaration.source.value.as_str() else { continue };
+        // Core framework packages never export user `layer()` bindings; skipping
+        // them (and their subpaths) prevents `createSignal({ ... })`,
+        // `createStore({ ... })`, `createRoute({ ... })` etc. from triggering
+        // full CSS analysis on every component file.
+        if declaration.import_kind.is_type() || is_non_css_source(source, options) {
             continue;
         }
         for specifier in declaration.specifiers.iter().flatten() {
-            if let ImportDeclarationSpecifier::ImportSpecifier(imported_one) = specifier {
-                imported.insert(imported_one.local.name.as_str());
+            match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(imported_one) => {
+                    if !imported_one.import_kind.is_type() {
+                        imported.insert(imported_one.local.name.as_str());
+                    }
+                }
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(imported_one) => {
+                    imported.insert(imported_one.local.name.as_str());
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(imported_one) => {
+                    namespaces.insert(imported_one.local.name.as_str());
+                }
             }
         }
     }
-    if imported.is_empty() {
+    if imported.is_empty() && namespaces.is_empty() {
         return false;
     }
-    let mut calls = Calls { imported, found: false };
+    let mut calls = Calls { imported, namespaces, found: false };
     calls.visit_program(program);
     calls.found
+}
+
+pub fn has_imported_tags(program: &Program<'_>, css_source: &str) -> bool {
+    for statement in &program.body {
+        let Statement::ImportDeclaration(declaration) = statement else { continue };
+        if declaration.import_kind.is_type()
+            || declaration.source.value.as_str() != Some(css_source)
+        {
+            continue;
+        }
+        let Some(specifiers) = declaration.specifiers.as_ref() else { continue };
+        for specifier in specifiers {
+            let ImportDeclarationSpecifier::ImportSpecifier(imported) = specifier else { continue };
+            if imported.import_kind.is_type() {
+                continue;
+            }
+            let ModuleExportName::IdentifierName(name) = &imported.imported else { continue };
+            if Tag::of(name.name.as_str()).is_some() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn imported_tags(program: &Program<'_>, css_source: &str) -> FxHashMap<SymbolId, Tag> {
     let mut out = FxHashMap::default();
     for statement in &program.body {
         let Statement::ImportDeclaration(declaration) = statement else { continue };
-        if declaration.source.value.as_str() != Some(css_source) {
+        if declaration.import_kind.is_type()
+            || declaration.source.value.as_str() != Some(css_source)
+        {
             continue;
         }
         let Some(specifiers) = declaration.specifiers.as_ref() else { continue };
         for specifier in specifiers {
             let ImportDeclarationSpecifier::ImportSpecifier(imported) = specifier else { continue };
+            if imported.import_kind.is_type() {
+                continue;
+            }
             let ModuleExportName::IdentifierName(name) = &imported.imported else { continue };
             let (Some(tag), Some(symbol)) =
                 (Tag::of(name.name.as_str()), imported.local.symbol_id.get())
@@ -5305,6 +5451,113 @@ mod cross_file_tests {
         // compiled for it at all.
         let other = run("import { log } from \"./log.ts\";\nlog(1);\n", Vec::new(), false);
         assert!(other.css_wanted.is_empty(), "{:?}", other.css_wanted);
+    }
+
+    #[test]
+    fn a_module_importing_variants_still_folds_an_imported_layer() {
+        let layer_rows = rows(
+            &plain(
+                "import { layer } from \"@barqjs/css\";\n\
+                 export const arcLayer = layer(\"barq.arc\");\n\
+                 export { arcLayer as default };",
+            ),
+            "./layer.ts",
+        );
+        let tokens_rows = rows(
+            &plain(
+                "import { layer } from \"@barqjs/css\";\n\
+                 const ui = layer(\"barq.ui\");\n\
+                 export const touch = ui.create({ target: { minBlockSize: \"44px\" } });",
+            ),
+            "./touch.ts",
+        );
+
+        let card = "import { variants } from \"@barqjs/css\";\n\
+                    import { arcLayer as arc } from \"./layer.ts\";\n\
+                    const fine = arc.create({ size: { minBlockSize: \"24px\" } });\n\
+                    export const styles = variants({\n\
+                      slots: {\n\
+                        root: arc(fine.size, { color: \"red\" }),\n\
+                      },\n\
+                    });\n\
+                    export const cls = (x: () => { root: string }) => arc(x().root, { padding: 4 });\n\
+                    export const bad = (c: string) => arc({ color: c });\n\
+                    const tint = arc.dynamic((c: string) => ({ color: c }));\n\
+                    export const p = (c: string) => arc.props(\"x\", tint(c));\n";
+        let asked = run(card, Vec::new(), false);
+        assert!(
+            asked.css_wanted.contains(&("./layer.ts".to_string(), "arcLayer".to_string())),
+            "{:?}",
+            asked.css_wanted
+        );
+
+        let out = run(card, layer_rows.clone(), false);
+        assert!(!out.code.contains("arc(fine.size"), "{}", out.code);
+        assert!(!out.code.contains("arc.create("), "{}", out.code);
+        assert!(out.code.contains("mergeStyles as _$mergeStyles"), "{}", out.code);
+        let css = out.css.as_deref().unwrap_or_default();
+        assert!(css.contains("@layer barq.arc{"), "{css}");
+        assert!(css.contains("color:red"), "{css}");
+        assert!(css.contains("padding-top:4px"), "{css}");
+        assert!(
+            out.warnings.iter().filter_map(|w| w.code).any(|c| c.as_str() == "BARQ017"),
+            "{:?}",
+            out.warnings
+        );
+
+        // Member-only merge args (`arc(fine.size, touch.target)`), no object literal in file.
+        let merge_only = "import { variants } from \"@barqjs/css\";\n\
+                          import { arcLayer as arc } from \"./layer.ts\";\n\
+                          import { touch } from \"./touch.ts\";\n\
+                          export const target = variants({\n\
+                            variants: { kind: { a: arc(touch.target) } },\n\
+                          });\n";
+        let asked_merge = run(merge_only, Vec::new(), false);
+        assert!(
+            asked_merge.css_wanted.contains(&("./layer.ts".to_string(), "arcLayer".to_string())),
+            "{:?}",
+            asked_merge.css_wanted
+        );
+        let mut combined = layer_rows.clone();
+        combined.extend(tokens_rows);
+        let out_merge = run(merge_only, combined, false);
+        assert!(!out_merge.code.contains("arc(touch.target)"), "{}", out_merge.code);
+        assert!(out_merge.code.contains("a-min-block-size_"), "{}", out_merge.code);
+
+        // Default and namespace imports of a layer binding.
+        let def_src = "import { variants } from \"@barqjs/css\";\n\
+                       import arc from \"./layer.ts\";\n\
+                       export const box = variants({ variants: { a: { x: arc({ color: \"blue\" }) } } });\n";
+        assert!(
+            run(def_src, Vec::new(), false)
+                .css_wanted
+                .contains(&("./layer.ts".to_string(), "default".to_string()))
+        );
+        let def_out = run(def_src, layer_rows.clone(), false);
+        assert!(!def_out.code.contains("arc({"), "{}", def_out.code);
+        assert!(def_out.css.as_deref().unwrap_or_default().contains("@layer barq.arc{"));
+
+        let ns_src = "import * as layers from \"./layer.ts\";\n\
+                      export const a = layers.arcLayer({ color: \"green\" });\n";
+        assert!(
+            run(ns_src, Vec::new(), false)
+                .css_wanted
+                .contains(&("./layer.ts".to_string(), "*".to_string()))
+        );
+        let ns_out = run(ns_src, layer_rows, false);
+        assert!(!ns_out.code.contains("layers.arcLayer("), "{}", ns_out.code);
+        assert!(ns_out.css.as_deref().unwrap_or_default().contains("@layer barq.arc{"));
+
+        // Non-CSS framework packages and subpaths must not trigger `css_wanted`.
+        let framework = "import { createSignal } from \"@barqjs/core\";\n\
+                         import { createFileRoute } from \"@barqjs/router\";\n\
+                         import { createServerFn } from \"@barqjs/start\";\n\
+                         import { clientRpc } from \"@barqjs/start/client\";\n\
+                         export const s = createSignal({ a: 1 });\n\
+                         export const r = createFileRoute(\"/\")({ component: () => null });\n\
+                         export const f = createServerFn({ method: \"GET\" });\n\
+                         export const c = clientRpc(s.value);\n";
+        assert!(run(framework, Vec::new(), false).css_wanted.is_empty());
     }
 
     /// `export { x as y }` is the other spelling, and an importer asks for `y`.

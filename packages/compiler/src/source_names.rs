@@ -70,6 +70,28 @@ pub fn mentions(source: &str, options: &ResolvedOptions) -> bool {
     source.contains(options.core_source.as_str()) || source.contains(ENGINE_SOURCE)
 }
 
+fn has_imported_primitives(program: &Program<'_>, core_source: &str) -> bool {
+    for statement in &program.body {
+        let Statement::ImportDeclaration(declaration) = statement else { continue };
+        let from = declaration.source.value.as_str();
+        if from != Some(core_source) && from != Some(ENGINE_SOURCE) {
+            continue;
+        }
+        for specifier in declaration.specifiers.iter().flatten() {
+            match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(specifier) => {
+                    if primitive(specifier.imported.name().as_str()).is_some() {
+                        return true;
+                    }
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => return true,
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => {}
+            }
+        }
+    }
+    false
+}
+
 pub fn run<'a>(
     allocator: &'a Allocator,
     program: &mut Program<'a>,
@@ -77,6 +99,9 @@ pub fn run<'a>(
     locator: Option<&Locator>,
     options: &ResolvedOptions,
 ) {
+    if !has_imported_primitives(program, options.core_source.as_str()) {
+        return;
+    }
     let SemanticBuilderReturn { semantic, .. } = SemanticBuilder::new().build(program);
     let scoping = semantic.into_scoping();
 

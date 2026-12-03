@@ -585,15 +585,37 @@ pub(crate) fn declaration_of(statement: &Statement<'_>) -> Option<Vec<SymbolId>>
     }
 }
 
+fn push_pattern_bindings(pattern: &BindingPattern<'_>, out: &mut Vec<SymbolId>) {
+    match pattern {
+        BindingPattern::BindingIdentifier(id) => {
+            if let Some(symbol) = id.symbol_id.get() {
+                out.push(symbol);
+            }
+        }
+        BindingPattern::ObjectPattern(object) => {
+            for property in &object.properties {
+                push_pattern_bindings(&property.value, out);
+            }
+            if let Some(rest) = &object.rest {
+                push_pattern_bindings(&rest.argument, out);
+            }
+        }
+        BindingPattern::ArrayPattern(array) => {
+            for element in array.elements.iter().flatten() {
+                push_pattern_bindings(element, out);
+            }
+            if let Some(rest) = &array.rest {
+                push_pattern_bindings(&rest.argument, out);
+            }
+        }
+        BindingPattern::AssignmentPattern(assignment) => {
+            push_pattern_bindings(&assignment.left, out);
+        }
+    }
+}
+
 fn bindings_of(statement: &Statement<'_>) -> Vec<SymbolId> {
     let mut out = Vec::new();
-    let mut push = |pattern: &BindingPattern<'_>| {
-        if let BindingPattern::BindingIdentifier(id) = pattern
-            && let Some(symbol) = id.symbol_id.get()
-        {
-            out.push(symbol);
-        }
-    };
     match statement {
         Statement::ImportDeclaration(import) => {
             for specifier in import.specifiers.iter().flatten() {
@@ -623,13 +645,13 @@ fn bindings_of(statement: &Statement<'_>) -> Vec<SymbolId> {
         }
         Statement::VariableDeclaration(declaration) => {
             for declarator in &declaration.declarations {
-                push(&declarator.id);
+                push_pattern_bindings(&declarator.id, &mut out);
             }
         }
         Statement::ExportDeclaration(export) => match &export.declaration {
             Declaration::VariableDeclaration(declaration) => {
                 for declarator in &declaration.declarations {
-                    push(&declarator.id);
+                    push_pattern_bindings(&declarator.id, &mut out);
                 }
             }
             Declaration::FunctionDeclaration(function) => {
@@ -659,6 +681,20 @@ pub(crate) fn dependencies(
     scoping: &Scoping,
     tops: &FxHashMap<SymbolId, Top>,
 ) -> FxHashMap<SymbolId, FxHashSet<SymbolId>> {
+    struct StmtCollector<'a, 'b> {
+        scoping: &'a Scoping,
+        out: &'b mut FxHashSet<SymbolId>,
+    }
+    impl<'a> Visit<'a> for StmtCollector<'_, '_> {
+        fn visit_identifier_reference(&mut self, it: &oxc::ast::ast::IdentifierReference<'a>) {
+            if let Some(id) = it.reference_id.get()
+                && let Some(symbol) = self.scoping.get_reference(id).symbol_id()
+            {
+                self.out.insert(symbol);
+            }
+        }
+    }
+
     let mut out: FxHashMap<SymbolId, FxHashSet<SymbolId>> = FxHashMap::default();
     for statement in &program.body {
         let declared = bindings_of(statement);
@@ -666,7 +702,8 @@ pub(crate) fn dependencies(
             continue;
         }
         let mut reached = FxHashSet::default();
-        collect_refs(program, scoping, statement.span(), &mut reached);
+        let mut collector = StmtCollector { scoping, out: &mut reached };
+        walk::walk_statement(&mut collector, statement);
         reached.retain(|symbol| tops.contains_key(symbol) && !declared.contains(symbol));
         for symbol in declared {
             out.entry(symbol).or_default().extend(reached.iter().copied());
@@ -1290,5 +1327,26 @@ export const Route = createFileRoute("/x")({ component: Page });
         );
         assert!(!out.reference.contains("./heavy"), "{}", out.reference);
         assert!(out.split.contains("./heavy"));
+    }
+
+    #[test]
+    fn a_destructured_top_level_binding_used_only_by_the_component_moves_cleanly() {
+        let source = r#"import { createFileRoute } from "@barqjs/router";
+import { make } from "./heavy";
+const { helper, nested: [first] } = make();
+function Page() { return helper(first); }
+export const Route = createFileRoute("/x")({ component: Page });
+"#;
+        let out = split(
+            source,
+            "src/routes/x.tsx",
+            "/src/routes/x.tsx?barq-split",
+            true,
+            true,
+            crate::options::DEFAULT_CORE_SOURCE,
+        );
+        assert!(!out.reference.contains("./heavy"), "{}", out.reference);
+        assert!(out.split.contains("./heavy"), "{}", out.split);
+        assert!(out.split.contains("helper"), "{}", out.split);
     }
 }

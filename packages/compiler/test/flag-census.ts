@@ -36,6 +36,7 @@ import { compileFixtureBody, listFixtures, stripLiterals } from "./harness.ts";
  */
 export const FLAG_CENSUS: readonly string[] = Object.freeze([
   "component-child-of-element: 2",
+  "conditional-children: 2",
   "control-flow-show-eager-children: 2",
   "control-flow-show-eager-static-body: 2",
   "control-flow-show-static-body: 2",

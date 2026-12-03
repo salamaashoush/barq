@@ -6,6 +6,7 @@ import {
   DELEGATED_EVENTS,
   DOM_PROPS,
   NON_BUBBLING_EVENTS,
+  SVG_KEBAB_EXEMPT,
   SVG_TAGS,
   USER_MUTABLE_PROPS,
 } from "./dom-tables.ts";
@@ -46,6 +47,7 @@ describe("the compiler's tables against dom.ts as it is on disk", () => {
     expect(DELEGATED_EVENTS.length).toBeGreaterThanOrEqual(20);
     expect(NON_BUBBLING_EVENTS.length).toBeGreaterThanOrEqual(10);
     expect(SVG_TAGS.length).toBeGreaterThanOrEqual(50);
+    expect(SVG_KEBAB_EXEMPT.length).toBeGreaterThanOrEqual(49);
     expect(DOM_PROPS.length).toBeGreaterThanOrEqual(10);
     expect(CSS_NUMBER_PROPS.length).toBeGreaterThanOrEqual(10);
   });
@@ -98,6 +100,44 @@ describe("the compiler's tables against dom.ts as it is on disk", () => {
       if (!/_\$+template\(`[^`]*`,\s*true\)/.test(code) && tag !== "svg") missed.push(tag);
     }
     expect(missed, "dom.ts creates these with createElementNS").toEqual([]);
+  });
+
+  it("preserves case-sensitive camelCase SVG attributes in both DOM and SSR output", () => {
+    const sparklineDom = compile(`<svg preserveAspectRatio="none" viewBox="0 0 100 32" />`);
+    const sparklineHtml = templateHtml(sparklineDom).join("");
+    expect(sparklineHtml).toContain('preserveAspectRatio="none"');
+    expect(sparklineHtml).toContain('viewBox="0 0 100 32"');
+    expect(sparklineHtml).not.toContain("preserve-aspect-ratio");
+
+    const sparklineSsr = compileSource(
+      `const Probe = () => <svg preserveAspectRatio="none" viewBox="0 0 100 32" strokeWidth="2" />;\n`,
+      "probe.tsx",
+      { ssr: true },
+    );
+    expect(sparklineSsr).toContain('preserveAspectRatio="none"');
+    expect(sparklineSsr).toContain('viewBox="0 0 100 32"');
+    expect(sparklineSsr).toContain('stroke-width="2"');
+    expect(sparklineSsr).not.toContain("preserve-aspect-ratio");
+
+    const mangledDom: string[] = [];
+    const mangledSsr: string[] = [];
+    for (const attr of SVG_KEBAB_EXEMPT) {
+      const domHtml = templateHtml(compile(`<svg ${attr}="x" />`)).join("");
+      if (!domHtml.includes(`${attr}="x"`)) mangledDom.push(attr);
+
+      const ssrCode = compileSource(`const Probe = () => <svg ${attr}="x" />;\n`, "probe.tsx", {
+        ssr: true,
+      });
+      if (!ssrCode.includes(`${attr}="x"`)) mangledSsr.push(attr);
+    }
+    expect(mangledDom, "DOM compiler mangled SVG_KEBAB_EXEMPT attributes").toEqual([]);
+    expect(mangledSsr, "SSR compiler mangled SVG_KEBAB_EXEMPT attributes").toEqual([]);
+
+    const presentationDom = templateHtml(
+      compile(`<svg><path strokeWidth="2" fillOpacity="0.5" /></svg>`),
+    ).join("");
+    expect(presentationDom).toContain('stroke-width="2"');
+    expect(presentationDom).toContain('fill-opacity="0.5"');
   });
 
   it("no DOM_PROPS name is folded into the template on an HTML element", () => {

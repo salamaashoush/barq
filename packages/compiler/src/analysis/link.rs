@@ -38,6 +38,9 @@ pub fn mentions(source: &str) -> bool {
 }
 
 pub fn scan(program: &Program<'_>, router_source: &str, routes: &[String]) -> Vec<Unknown> {
+    if !has_imported_links(program, router_source) {
+        return Vec::new();
+    }
     let scoping = SemanticBuilder::new().build(program).semantic.into_scoping();
     let links = imported_links(program, router_source);
     if links.is_empty() {
@@ -47,6 +50,24 @@ pub fn scan(program: &Program<'_>, router_source: &str, routes: &[String]) -> Ve
     let mut visitor = LinkVisitor { scoping: &scoping, links, routes, found: Vec::new() };
     visitor.visit_program(program);
     visitor.found
+}
+
+fn has_imported_links(program: &Program<'_>, router_source: &str) -> bool {
+    for statement in &program.body {
+        let Statement::ImportDeclaration(declaration) = statement else { continue };
+        if declaration.source.value.as_str() != Some(router_source) {
+            continue;
+        }
+        let Some(specifiers) = declaration.specifiers.as_ref() else { continue };
+        for specifier in specifiers {
+            let ImportDeclarationSpecifier::ImportSpecifier(imported) = specifier else { continue };
+            let ModuleExportName::IdentifierName(name) = &imported.imported else { continue };
+            if LINK_NAMES.contains(&name.name.as_str()) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 struct LinkVisitor<'a> {
@@ -144,24 +165,22 @@ fn imported_links(program: &Program<'_>, router_source: &str) -> Vec<SymbolId> {
 /// (`/users/$id`, which is what `<Link to>` takes with `params`) matches too,
 /// because the segments compare equal.
 pub fn matches(pattern: &str, path: &str) -> bool {
-    let pattern_segments: Vec<&str> = pattern.split('/').filter(|s| !s.is_empty()).collect();
-    let path_segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let mut pattern_segments = pattern.split('/').filter(|s| !s.is_empty());
+    let mut path_segments = path.split('/').filter(|s| !s.is_empty());
 
-    let mut index = 0;
-    for segment in &pattern_segments {
-        if *segment == "$" {
+    for segment in &mut pattern_segments {
+        if segment == "$" {
             // A splat takes everything that is left, including nothing.
             return true;
         }
-        if index >= path_segments.len() {
+        let Some(actual) = path_segments.next() else {
+            return false;
+        };
+        if !segment.starts_with('$') && segment != actual {
             return false;
         }
-        if !segment.starts_with('$') && *segment != path_segments[index] {
-            return false;
-        }
-        index += 1;
     }
-    index == path_segments.len()
+    path_segments.next().is_none()
 }
 
 #[cfg(test)]

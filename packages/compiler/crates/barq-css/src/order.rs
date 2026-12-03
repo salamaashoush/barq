@@ -68,8 +68,33 @@ pub fn declared_layers(css: &str) -> Vec<String> {
     let bytes = css.as_bytes();
     let mut depth = 0i32;
     let mut at = 0usize;
+    let mut quote: u8 = 0;
     while at < bytes.len() {
-        match bytes[at] {
+        let byte = bytes[at];
+        if quote != 0 {
+            if byte == b'\\' && at + 1 < bytes.len() {
+                at += 2;
+                continue;
+            }
+            if byte == quote {
+                quote = 0;
+            }
+            at += 1;
+            continue;
+        }
+        if byte == b'/' && at + 1 < bytes.len() && bytes[at + 1] == b'*' {
+            at += 2;
+            while at + 1 < bytes.len() && !(bytes[at] == b'*' && bytes[at + 1] == b'/') {
+                at += 1;
+            }
+            at = (at + 2).min(bytes.len());
+            continue;
+        }
+        match byte {
+            b'"' | b'\'' => {
+                quote = byte;
+                at += 1;
+            }
             b'{' => {
                 depth += 1;
                 at += 1;
@@ -378,9 +403,10 @@ fn pixels(text: &str, from: usize) -> Option<f64> {
 /// is the order the shared sheet gives them too, and within one rank (one
 /// property's one condition) the order the author wrote them in.
 pub fn arranged(atoms: &[Atom]) -> Vec<&Atom> {
-    let mut sorted: Vec<&Atom> = atoms.iter().collect();
-    sorted.sort_by(|a, b| rank(a.tier, &a.rule).cmp(&rank(b.tier, &b.rule)));
-    sorted
+    let mut keyed: Vec<(Rank, &Atom)> =
+        atoms.iter().map(|atom| (rank(atom.tier, &atom.rule), atom)).collect();
+    keyed.sort_by(|a, b| a.0.cmp(&b.0));
+    keyed.into_iter().map(|(_, atom)| atom).collect()
 }
 
 /// Every atom of a build in ONE stylesheet, and each sheet with its atoms taken
@@ -1583,5 +1609,11 @@ mod tests {
         );
         let once = order_atoms(&css);
         assert_eq!(order_atoms(&once), once);
+    }
+
+    #[test]
+    fn declared_layers_ignores_braces_in_strings_and_comments() {
+        let css = r#".a::before{content:"{"}/* { */@layer barq.reset, barq.ui;"#;
+        assert_eq!(declared_layers(css), vec!["barq.reset", "barq.ui"]);
     }
 }

@@ -1,17 +1,17 @@
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{
-    Argument, ArrowFunctionExpression, BinaryExpression, BindingPattern, ConditionalExpression,
-    Declaration, DoWhileStatement, ExportDefaultDeclarationKind, Expression, ForStatement,
-    FormalParameters, Function, FunctionType, IfStatement, ImportDeclarationSpecifier,
-    JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, JSXElementName,
-    JSXExpression, LogicalExpression, ModuleExportName, ObjectExpression, ObjectPropertyKind,
-    Program, PropertyKey, Statement, StaticMemberExpression, SwitchStatement,
-    TaggedTemplateExpression, TemplateLiteral, UnaryExpression, UnaryOperator, VariableDeclarator,
-    WhileStatement,
+    Argument, ArrowFunctionBody, ArrowFunctionExpression, BinaryExpression, BindingPattern,
+    ConditionalExpression, Declaration, DoWhileStatement, ExportDefaultDeclarationKind, Expression,
+    ForStatement, FormalParameters, Function, FunctionType, IfStatement,
+    ImportDeclarationSpecifier, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild,
+    JSXElement, JSXElementName, JSXExpression, JSXFragment, LogicalExpression, ModuleExportName,
+    ObjectExpression, ObjectPropertyKind, Program, PropertyKey, Statement, StaticMemberExpression,
+    SwitchStatement, TaggedTemplateExpression, TemplateLiteral, UnaryExpression, UnaryOperator,
+    VariableDeclarator, WhileStatement,
 };
 use oxc::ast_visit::Visit;
 use oxc::ast_visit::walk;
-use oxc::semantic::{Scoping, SymbolId};
+use oxc::semantic::{ScopeFlags, Scoping, SymbolId};
 use oxc::span::Span;
 use rustc_hash::FxHashSet;
 
@@ -930,7 +930,14 @@ impl<'a> Binder<'_, 'a> {
                     self.declarations.push((owner, arrow.span, identifier.name.as_str()));
                     if matches!(self.init_of(init), InitOf::Fn { nullary: true }) {
                         let mut scan = ReadScan::new(self.scoping);
-                        scan.visit_arrow_function_expression(arrow);
+                        match &arrow.body {
+                            ArrowFunctionBody::FunctionBody(body) => scan.visit_function_body(body),
+                            body => {
+                                if let Some(expr) = body.as_expression() {
+                                    scan.visit_expression(expr);
+                                }
+                            }
+                        }
                         self.bodies.push(scan.into_reads(owner));
                     }
                 }
@@ -970,6 +977,42 @@ impl<'a> Binder<'_, 'a> {
             && literal_rows(self.scoping, init)
         {
             self.env.plain_rows.push(symbol);
+        }
+        if let Expression::CallExpression(call) = init {
+            let is_bool_call = call
+                .type_arguments
+                .as_ref()
+                .and_then(|ta| ta.params.first())
+                .is_some_and(|ty| matches!(ty, oxc::ast::ast::TSType::TSBooleanKeyword(_)))
+                || call.arguments.first().and_then(|arg| arg.as_expression()).is_some_and(|arg| {
+                    crate::passes::flow::is_boolean_valued(self.scoping, arg)
+                        || match arg {
+                            Expression::ArrowFunctionExpression(arrow) => {
+                                arrow.body.as_expression().is_some_and(|body| {
+                                    crate::passes::flow::is_boolean_valued(self.scoping, body)
+                                })
+                            }
+                            _ => false,
+                        }
+                });
+            if is_bool_call {
+                match &declarator.id {
+                    BindingPattern::BindingIdentifier(identifier) => {
+                        if let Some(symbol) = identifier.symbol_id.get() {
+                            self.env.bool_accessors.insert(symbol);
+                        }
+                    }
+                    BindingPattern::ArrayPattern(pattern) => {
+                        if let Some(Some(BindingPattern::BindingIdentifier(identifier))) =
+                            pattern.elements.first()
+                            && let Some(symbol) = identifier.symbol_id.get()
+                        {
+                            self.env.bool_accessors.insert(symbol);
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
         let init = self.init_of(init);
         match &declarator.id {
@@ -2108,6 +2151,17 @@ impl<'p> ReadScan<'p> {
 }
 
 impl<'a> Visit<'a> for ReadScan<'_> {
+    // Nested functions run later (or never) and JSX expressions compile into
+    // their own tracked scopes, so reads inside them do not make calling the
+    // enclosing function itself a reactive read.
+    fn visit_function(&mut self, _: &Function<'a>, _: ScopeFlags) {}
+
+    fn visit_arrow_function_expression(&mut self, _: &ArrowFunctionExpression<'a>) {}
+
+    fn visit_jsx_element(&mut self, _: &JSXElement<'a>) {}
+
+    fn visit_jsx_fragment(&mut self, _: &JSXFragment<'a>) {}
+
     fn visit_call_expression(&mut self, it: &oxc::ast::ast::CallExpression<'a>) {
         if it.arguments.is_empty()
             && let Some(symbol) = symbol_of(self.scoping, &it.callee)

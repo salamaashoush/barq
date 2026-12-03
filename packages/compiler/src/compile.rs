@@ -169,7 +169,7 @@ const STACK_BYTES_PER_SOURCE_BYTE: usize = 2048;
 /// Skips the scan entirely: at the worst measured cost this cannot exceed 1.5 MiB.
 const SCAN_FREE_LIMIT: usize = 384;
 const INLINE_DEPTH_LIMIT: usize = 128;
-const INLINE_SOURCE_LIMIT: usize = 4 * 1024;
+pub const INLINE_SOURCE_LIMIT: usize = 4 * 1024;
 const MIN_GUARD_STACK: usize = 32 * 1024 * 1024;
 const MAX_GUARD_STACK: usize = 2 * 1024 * 1024 * 1024;
 const MAX_NESTING_DEPTH: usize = MAX_GUARD_STACK / STACK_BYTES_PER_LEVEL;
@@ -457,10 +457,11 @@ fn compile_on_this_stack(
     // The payoff is downstream: `class={cardStyle}` is a literal by the time
     // `lower` sees it, so `fold` bakes the class into the template markup and
     // the element carries no class channel.
-    let mut stylesheet = (crate::css::mentions(source_text, &options.css_source)
-        || options.css_exports
-        || crate::css::calls_through_import(&program, &options.css_source))
-    .then(|| crate::css::run(&allocator, &mut program, options));
+    let has_tags = crate::css::mentions(source_text, &options.css_source)
+        && crate::css::has_imported_tags(&program, &options.css_source);
+    let through_import = !has_tags && crate::css::calls_through_import(&program, options);
+    let mut stylesheet = (has_tags || options.css_exports || through_import)
+        .then(|| crate::css::run(&allocator, &mut program, options, through_import));
 
     let locator =
         options.source_names.then_some(options.filename.as_deref()).flatten().map(|filename| {
@@ -482,7 +483,7 @@ fn compile_on_this_stack(
     if let Some(sugar) = sugar {
         module.props_params = Some(sugar.params);
         module.tag_reads = sugar.tags.into_iter().collect();
-        analysis::bind(&allocator, &program, &mut module, options);
+        analysis::bind_with_scoping(&allocator, &program, &mut module, options, sugar.scoping);
         for refusal in sugar.refusals {
             let code = match refusal.message {
                 crate::props_sugar::ASSIGNED => Code::Barq030,
@@ -502,7 +503,9 @@ fn compile_on_this_stack(
     }
     // Before harvest: it reads the JSX the harvest is about to move out. After
     // `bind`: it resolves flow components and local components by `SymbolId`.
-    let mut ownership = options.ownership.then(|| crate::ownership::build(&program, &module));
+    let mut ownership = options
+        .ownership
+        .then(|| crate::ownership::build(&allocator, &program, &module, options.opt.flow));
     let removed = if source_type.is_jsx() {
         analysis::migration::scan(&program, &module)
     } else {
@@ -1256,8 +1259,12 @@ fn split_diagnostics(
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
+    if diagnostics.is_empty() {
+        return (errors, warnings);
+    }
+    let mut lines = Lines::new(source);
     for diagnostic in diagnostics {
-        let converted = convert_diagnostic(diagnostic, source, filename);
+        let converted = convert_diagnostic(diagnostic, &mut lines, filename);
         match converted.severity {
             Severity::Error => errors.push(converted),
             _ => warnings.push(converted),
@@ -1266,11 +1273,14 @@ fn split_diagnostics(
     (errors, warnings)
 }
 
-fn convert_diagnostic(diagnostic: &OxcDiagnostic, source: &str, filename: &str) -> Diagnostic {
+fn convert_diagnostic(
+    diagnostic: &OxcDiagnostic,
+    lines: &mut Lines<'_>,
+    filename: &str,
+) -> Diagnostic {
     let label = diagnostic.labels.as_slice().first();
     let start = label.map_or(0, |label| label.offset());
     let end = label.map_or(0, |label| label.offset() + label.len());
-    let mut lines = Lines::new(source);
     let (line, column) = lines.locate(start);
     let (end_line, end_column) = lines.locate(end);
 

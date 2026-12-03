@@ -1129,8 +1129,8 @@ export const optimality = {
 `;
 
 exports[`emitted code snapshots conditional-children 1`] = `
-"import { template as _$template, insert as _$insert } from "@barqjs/web";
-import { createSignal } from "@barqjs/core";
+"import { template as _$template, branch as _$branch } from "@barqjs/web";
+import { createSignal, block as _$block } from "@barqjs/core";
 const _tmpl$1 = /* @__PURE__ */ _$template(\`<div><footer>end</footer></div>\`);
 const _tmpl$2 = /* @__PURE__ */ _$template(\`<span class="a">A</span>\`);
 const _tmpl$3 = /* @__PURE__ */ _$template(\`<em>B</em>\`);
@@ -1138,7 +1138,11 @@ export const [mode, setMode] = createSignal<"a" | "b" | "none">("a");
 export default function ConditionalChildren() {
   const _el$1 = _tmpl$1();
   const _el$2 = _el$1.firstChild;
-  _$insert(_el$1, () => mode() === "a" ? _tmpl$2() : mode() === "b" ? _tmpl$3() : null, _el$2);
+  _$branch(_el$1, _el$2, () => mode() === "a" ? 1 : mode() === "b" ? 2 : 0, [
+    null,
+    _$block(() => _tmpl$2()),
+    _$block(() => _tmpl$3())
+  ], 2);
   return _el$1;
 }
 export const steps = [
@@ -1146,6 +1150,12 @@ export const steps = [
   () => setMode("none"),
   () => setMode("a")
 ];
+export const optimality = {
+  target: 8,
+  templates: 3,
+  emits: ["branch(", "() => mode() === \\"a\\" ? 1 : mode() === \\"b\\" ? 2 : 0"],
+  absent: ["insert("]
+};
 "
 `;
 

@@ -84,17 +84,18 @@ pub fn run<'a>(
     claim_regions(module);
     // The compile-time addresses, for EVERY target and after the claim, so
     // an `Op::Region` and the `Op::Insert` it replaced address the same JSX
-    // position. Nothing downstream reads the table, which is what makes the
-    // corpus-wide both-ways diff evidence about the IR rather than about a
-    // side effect of building it.
-    address::locate(module);
+    // position. Only computed when `options.addresses` is requested, since
+    // nothing downstream reads `module.positions` otherwise.
+    if options.addresses {
+        address::locate(module);
+    }
     // The two guarded passes are artefacts of the DOM backend and nothing else
     // reads them: a `template()` is a parse and an address is a sibling walk.
     // P8b concatenates bytes and has neither. The DOM order is left
     // exactly as it was. A boundary may enter the document from a custom
     // renderer's module, and then its units are the ones that walk.
     if target.walks_the_dom() || module.renderers.iter().any(|it| it.target.walks_the_dom()) {
-        serialize::run(module, opt.dedup);
+        serialize::run(module, opt.dedup, options.sourcemap || options.dev);
         address::run(allocator, module, opt.walk);
     }
 }

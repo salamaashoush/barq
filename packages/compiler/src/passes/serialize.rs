@@ -27,7 +27,7 @@ use crate::ir::{
 /// `share` is the optimisation, and it is the only half that is one: the bytes
 /// still have to be written and the id still has to be assigned, so with it off
 /// every unit simply takes a row of its own.
-pub fn run(module: &mut Module<'_>, share: bool) {
+pub fn run(module: &mut Module<'_>, share: bool, record_origins: bool) {
     let walks: Vec<bool> =
         module.units.iter().map(|unit| module.target_of(unit.renderer).walks_the_dom()).collect();
     let Module { units, interner, html, templates, template_meta, dedup, dedup_overflow, .. } =
@@ -44,8 +44,13 @@ pub fn run(module: &mut Module<'_>, share: bool) {
         let renderer = unit.renderer;
         let start = html.len() as u32;
         {
-            let mut writer =
-                Writer { interner, spans: &unit.spans, start, html, origin: &mut origin };
+            let mut writer = Writer {
+                interner,
+                spans: &unit.spans,
+                start,
+                html,
+                origin: record_origins.then_some(&mut origin),
+            };
             let (lo, hi) = unit.skeleton.roots;
             for node in lo..hi {
                 writer.node(&unit.skeleton, node);
@@ -56,7 +61,7 @@ pub fn run(module: &mut Module<'_>, share: bool) {
         // `template(html, isSVG)` returns a DIFFERENT node for the same bytes,
         // so the wrapper flag is part of the template's identity, not metadata.
         let wrapped = needs_wrapper(&unit.skeleton, interner);
-        let hash = identity(&html[start as usize..end as usize], ns, wrapped);
+        let hash = identity(&html[start as usize..end as usize], ns, wrapped, renderer);
 
         // The hash is a probe, not the answer: two templates merged by a
         // collision would be a silent wrong-DOM bug, so the bytes are compared.
@@ -103,18 +108,21 @@ pub fn run(module: &mut Module<'_>, share: bool) {
             }
         };
 
-        unit.skeleton.origin.reserve(origin.len());
-        unit.skeleton.origin.extend(origin.iter().copied());
+        if record_origins {
+            unit.skeleton.origin.reserve(origin.len());
+            unit.skeleton.origin.extend(origin.iter().copied());
+        }
         unit.template = id;
     }
 }
 
 /// Everything that changes what `template()` returns, and nothing that does not.
-fn identity(html: &str, ns: Ns, wrapped: bool) -> u64 {
+fn identity(html: &str, ns: Ns, wrapped: bool, renderer: u8) -> u64 {
     let mut hasher = FxHasher::default();
     html.hash(&mut hasher);
     ns.hash(&mut hasher);
     wrapped.hash(&mut hasher);
+    renderer.hash(&mut hasher);
     hasher.finish()
 }
 
@@ -123,12 +131,14 @@ struct Writer<'w, 'a> {
     spans: &'w [Span],
     start: u32,
     html: &'w mut String,
-    origin: &'w mut Vec<(u32, Span)>,
+    origin: Option<&'w mut Vec<(u32, Span)>>,
 }
 
 impl Writer<'_, '_> {
     fn node(&mut self, skeleton: &Skeleton<'_>, node: u32) {
-        self.origin.push((self.html.len() as u32 - self.start, self.spans[node as usize]));
+        if let Some(origin) = self.origin.as_deref_mut() {
+            origin.push((self.html.len() as u32 - self.start, self.spans[node as usize]));
+        }
         match skeleton.node(node) {
             SkelNode::Text(text) => self.html.push_str(text),
             SkelNode::RawHtml(raw) => self.html.push_str(raw),
@@ -180,8 +190,12 @@ impl Writer<'_, '_> {
                     && let SkelNode::Text(text) | SkelNode::RawHtml(text) = skeleton.node(first)
                     && text.starts_with('\n')
                 {
-                    self.origin
-                        .push((self.html.len() as u32 - self.start, self.spans[first as usize]));
+                    if let Some(origin) = self.origin.as_deref_mut() {
+                        origin.push((
+                            self.html.len() as u32 - self.start,
+                            self.spans[first as usize],
+                        ));
+                    }
                     self.html.push('\n');
                 }
                 for child in lo..hi {
@@ -248,16 +262,16 @@ mod tests {
         module.templates.push(TemplateRow {
             range: (0, a.len() as u32),
             ns: Ns::Html,
-            hash: identity(a, Ns::Html, false),
+            hash: identity(a, Ns::Html, false, 0),
         });
         module.template_meta.push(TemplateMeta {
             wrapped: false,
             span: Span::default(),
             renderer: 0,
         });
-        module.dedup.insert(identity(b, Ns::Html, false), 0);
+        module.dedup.insert(identity(b, Ns::Html, false, 0), 0);
 
-        run(&mut module, true);
+        run(&mut module, true, false);
 
         assert_eq!(module.template_html(module.units[1].template), b);
         assert_eq!(

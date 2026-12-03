@@ -713,10 +713,10 @@ fn hole_call<'a>(
     ctx.call(callee, arguments, span)
 }
 
-fn number<'a>(ctx: &Emit<'a, '_>, value: u8, span: Span) -> Expression<'a> {
+fn number<'a>(ctx: &Emit<'a, '_>, value: impl Into<f64>, span: Span) -> Expression<'a> {
     Expression::new_numeric_literal(
         span,
-        f64::from(value),
+        value.into(),
         None,
         oxc::ast::ast::NumberBase::Decimal,
         &ctx.ast,
@@ -969,6 +969,10 @@ fn is_string_valued(expression: &Expression<'_>) -> bool {
     match expression {
         Expression::StringLiteral(_) | Expression::TemplateLiteral(_) => true,
         Expression::ParenthesizedExpression(inner) => is_string_valued(&inner.expression),
+        Expression::BinaryExpression(binary) => {
+            binary.operator == oxc::ast::ast::BinaryOperator::Addition
+                && (is_string_valued(&binary.left) || is_string_valued(&binary.right))
+        }
         Expression::ConditionalExpression(conditional) => {
             is_string_valued(&conditional.consequent) && is_string_valued(&conditional.alternate)
         }
@@ -1198,19 +1202,22 @@ fn keyed_read<'a>(
     ctx.call(callee, vec![Argument::from(read)], span)
 }
 
-/// An object literal no property of which can be a function: every value is
-/// written out as something other than a function, a name or a member read.
+/// A style value guaranteed to hold no getter: either a string-valued style
+/// expression, or an object literal whose properties are all plain `init`
+/// properties with primitive-valued expressions (strict whitelist, so
+/// parenthesized/conditional/logical/call/getter values stay routed through
+/// `_$readKeys`).
 fn holds_no_getter(value: &Expression<'_>) -> bool {
+    let value = crate::analysis::without_type_wrappers(value);
+    if is_string_valued(value) {
+        return true;
+    }
     let Expression::ObjectExpression(object) = value else { return false };
     object.properties.iter().all(|property| match property {
-        ObjectPropertyKind::ObjectProperty(property) => !matches!(
-            property.value,
-            Expression::ArrowFunctionExpression(_)
-                | Expression::FunctionExpression(_)
-                | Expression::Identifier(_)
-                | Expression::StaticMemberExpression(_)
-                | Expression::ComputedMemberExpression(_)
-        ),
+        ObjectPropertyKind::ObjectProperty(property) => {
+            property.kind == oxc::ast::ast::PropertyKind::Init
+                && is_primitive_valued(&property.value)
+        }
         ObjectPropertyKind::SpreadProperty(_) => false,
     })
 }
@@ -1345,10 +1352,9 @@ fn logical_walk<'a>(
     let backwards = property == "previousSibling";
     let helper = if descend.is_some() { Helper::Child } else { Helper::Sib };
     let callee = ctx.helper(helper, def.span);
-    let hops = u8::try_from(hops).expect("a template with 256 siblings to step over is not a walk");
     let mut arguments = vec![Argument::from(object), Argument::from(number(ctx, hops, def.span))];
     if backwards {
-        arguments.push(Argument::from(number(ctx, 1, def.span)));
+        arguments.push(Argument::from(number(ctx, 1u8, def.span)));
     }
     ctx.call(callee, arguments, def.span)
 }
@@ -1419,4 +1425,44 @@ pub fn delegate_call<'a>(ctx: &mut Emit<'a, '_>) -> Option<Statement<'a>> {
     let callee = ctx.helper(Helper::DelegateEvents, oxc::span::SPAN);
     let call = ctx.call(callee, vec![Argument::from(array)], oxc::span::SPAN);
     Some(Statement::new_expression_statement(oxc::span::SPAN, call, &ctx.ast))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::compile::compile;
+    use crate::options::ResolvedOptions;
+
+    #[test]
+    fn hydratable_template_with_over_255_siblings_does_not_panic() {
+        let mut options = String::new();
+        for i in 0..260 {
+            options.push_str(&format!("<option value=\"{i}\">{i}</option>"));
+        }
+        let source = format!(
+            "export const Big = () => <select>{options}<option>{{x()}}</option></select>;\n"
+        );
+        let opts = ResolvedOptions {
+            filename: Some("big.tsx".to_string()),
+            hydratable: true,
+            ..ResolvedOptions::default()
+        };
+        let out = compile(&source, &opts).expect("260 siblings must compile under hydratable");
+        assert!(out.code.contains("260") || out.code.contains("_$child("), "{}", out.code);
+    }
+
+    #[test]
+    fn holds_no_getter_keeps_read_keys_for_non_primitive_style_values_and_skips_for_strings() {
+        let source = "import { createSignal } from \"@barqjs/core\";\n\
+            const [c] = createSignal(\"red\");\n\
+            export const A = () => <div style={{ color: (c), opacity: c() ? 1 : 0 }} />;\n\
+            export const B = () => <div style={{ color: c() ? () => \"red\" : () => \"blue\" }} />;\n\
+            export const C = () => <div style={{ get color() { return c(); }, opacity: c() ? 1 : 0 }} />;\n\
+            export const D = () => <div style={c() ? \"color:red\" : \"color:blue\"} />;\n\
+            export const E = () => <div class={\"btn \" + c()} />;\n";
+        let out = compile(source, &ResolvedOptions::with_filename("s.tsx")).expect("compiles");
+        // A, B, C must all go through _$readKeys (3 calls), D must NOT.
+        assert_eq!(out.code.matches("_$readKeys(").count(), 3, "{}", out.code);
+        // E proves string addition so _$classToString is skipped.
+        assert!(!out.code.contains("_$classToString("), "{}", out.code);
+    }
 }

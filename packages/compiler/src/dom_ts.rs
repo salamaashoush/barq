@@ -25,9 +25,6 @@ pub enum Shape {
 
 pub const INTERCEPTED: Shape = Shape::Branches { functions: &["channelOf"], needle: "key === \"" };
 
-pub const KEBAB_EXEMPT: Shape =
-    Shape::Branches { functions: &["attrNameOf"], needle: "propKey !== \"" };
-
 pub const TABLES: [(&str, &str, Shape, From); 9] = [
     ("SVG_TAGS", "SVG_TAGS", Shape::Record, From::Dom),
     ("DOM_PROPS", "DOM_PROPS", Shape::Record, From::Dom),
@@ -36,7 +33,7 @@ pub const TABLES: [(&str, &str, Shape, From); 9] = [
     ("DELEGATED_EVENTS", "DELEGATED_EVENTS", Shape::Set, From::Dom),
     ("NON_BUBBLING_EVENTS", "NON_BUBBLING_EVENTS", Shape::Set, From::Dom),
     ("channelOf key branches", "INTERCEPTED_NAMES", INTERCEPTED, From::Dom),
-    ("attrNameOf propKey exemptions", "SVG_KEBAB_EXEMPT_NAMES", KEBAB_EXEMPT, From::Dom),
+    ("SVG_KEBAB_EXEMPT", "SVG_KEBAB_EXEMPT_NAMES", Shape::Set, From::Dom),
     ("ATTR_INTERCEPTED", "ATTR_INTERCEPTED_NAMES", Shape::Record, From::Ssr),
 ];
 
@@ -44,15 +41,25 @@ pub const TABLES: [(&str, &str, Shape, From); 9] = [
 /// search. Returns `Err` rather than an empty table: a rename in `dom.ts` must
 /// break the build, not silently produce a compiler that delegates nothing.
 pub fn extract(source: &str, name: &str, shape: Shape) -> Result<Vec<String>, String> {
-    let (header, open, close) = match shape {
-        Shape::Record => (format!("const {name}: Record<string, 1> = {{"), '{', '}'),
-        Shape::Set => (format!("const {name} = new Set([",), '[', ']'),
+    let (headers, open, close): (Vec<String>, char, char) = match shape {
+        Shape::Record => (vec![format!("const {name}: Record<string, 1> = {{")], '{', '}'),
+        Shape::Set => (
+            vec![
+                format!("const {name} = /* @__PURE__ */ new Set(["),
+                format!("const {name} = new Set(["),
+            ],
+            '[',
+            ']',
+        ),
         Shape::Branches { functions, needle } => return branches(source, functions, needle),
     };
-    let at = source.find(&header).ok_or_else(|| {
-        format!("the runtime no longer declares `{header}`; the generator is stale")
-    })?;
-    let body_start = at + header.len();
+    let (at, header_len) = headers
+        .iter()
+        .find_map(|header| source.find(header).map(|pos| (pos, header.len())))
+        .ok_or_else(|| {
+            format!("the runtime no longer declares `{}`; the generator is stale", headers[0])
+        })?;
+    let body_start = at + header_len;
     let mut depth = 1usize;
     let mut end = body_start;
     for (offset, ch) in source[body_start..].char_indices() {

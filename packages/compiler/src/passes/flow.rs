@@ -53,18 +53,19 @@
 //! `components.ts` and `ssr.ts`'s string half are the reference it is graded
 //! against, and neither can be deleted.
 
-use oxc::allocator::{Box as ArenaBox, CloneIn, Vec as ArenaVec};
+use oxc::allocator::{Box as ArenaBox, CloneIn, TakeIn, Vec as ArenaVec};
 use oxc::ast::ast::{
     Argument, ArrayExpressionElement, ArrowFunctionBody, BinaryOperator, BindingPattern,
     Expression, FormalParameter, FormalParameterKind, FormalParameters, IdentifierName,
     JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, JSXElementName,
-    LogicalOperator, NumberBase, Statement,
+    LogicalOperator, NumberBase, Statement, UnaryOperator,
 };
-use oxc::span::Span;
+use oxc::span::{GetSpan, Span};
 
 use crate::analysis::symbol_of;
 use crate::codegen::{Helper, const_binding};
-use crate::ir::{Flow, NO_SCOPE, React, Region, RegionKind, STATIC_KEY, SourceKind};
+use crate::diag::Code;
+use crate::ir::{Flow, NO_SCOPE, React, Region, RegionKind, STATIC_KEY, SourceKind, Thunk};
 use crate::lower::jsx::{attribute_expression, attribute_name, object_property};
 use crate::lower::text;
 
@@ -1457,4 +1458,370 @@ impl<'a> Shaper<'a, '_> {
             .and_then(|id| self.lift.scoping().get_reference(id).symbol_id())
             .and_then(|symbol| self.lift.env().kind_of(symbol).flow())
     }
+}
+
+// ============================================================================
+// reactive JSX conditionals — ternary, chained ternary, boolean `&&`
+// ============================================================================
+
+/// `BARQ035`'s message for a reactive non-boolean `&&` over JSX.
+const NON_BOOLEAN_AND: &str = "This `&&` renders JSX behind a condition that may not be a \
+     boolean. Because JavaScript's `&&` returns its left operand when falsy (so `0 && <Item />` \
+     renders `\"0\"`), the compiler cannot lower it to a memoized branch — the JSX subtree is \
+     rebuilt whenever the condition changes, even when it stays truthy. Use `<Show when={...}>`, \
+     a boolean test (`x > 0 && ...`, `x !== undefined && ...`), or a ternary (`x ? <... /> : null`).";
+
+fn strip_wrappers<'e, 'a>(expr: &'e Expression<'a>) -> &'e Expression<'a> {
+    match expr {
+        Expression::ParenthesizedExpression(inner) => strip_wrappers(&inner.expression),
+        Expression::TSAsExpression(inner) => strip_wrappers(&inner.expression),
+        Expression::TSNonNullExpression(inner) => strip_wrappers(&inner.expression),
+        Expression::TSSatisfiesExpression(inner) => strip_wrappers(&inner.expression),
+        _ => expr,
+    }
+}
+
+fn unwrap_owned<'a>(mut expr: Expression<'a>) -> Expression<'a> {
+    loop {
+        expr = match expr {
+            Expression::ParenthesizedExpression(inner) => inner.unbox().expression,
+            Expression::TSAsExpression(inner) => inner.unbox().expression,
+            Expression::TSNonNullExpression(inner) => inner.unbox().expression,
+            Expression::TSSatisfiesExpression(inner) => inner.unbox().expression,
+            other => return other,
+        };
+    }
+}
+
+fn unwrap_arrow_ref<'e, 'a>(expr: &'e Expression<'a>) -> &'e Expression<'a> {
+    let stripped = strip_wrappers(expr);
+    if let Expression::ArrowFunctionExpression(arrow) = stripped
+        && !arrow.r#async
+        && arrow.params.items.is_empty()
+        && arrow.params.rest.is_none()
+        && let Some(body) = arrow.body.as_expression()
+    {
+        return strip_wrappers(body);
+    }
+    stripped
+}
+
+fn unwrap_arrow_owned<'a>(expr: Expression<'a>) -> Expression<'a> {
+    let stripped = unwrap_owned(expr);
+    if let Expression::ArrowFunctionExpression(arrow) = &stripped
+        && !arrow.r#async
+        && arrow.params.items.is_empty()
+        && arrow.params.rest.is_none()
+        && arrow.body.as_expression().is_some()
+    {
+        let Expression::ArrowFunctionExpression(arrow) = stripped else { unreachable!() };
+        return unwrap_owned(arrow.unbox().body.into_expression());
+    }
+    stripped
+}
+
+/// Whether `expr` always evaluates to a JavaScript boolean, so `lhs && rhs`
+/// never returns a renderable falsy value like `0` or `NaN` and is semantically
+/// identical to `lhs ? rhs : null`.
+pub(crate) fn is_boolean_valued(scoping: &oxc::semantic::Scoping, expr: &Expression<'_>) -> bool {
+    match strip_wrappers(expr) {
+        Expression::BooleanLiteral(_) => true,
+        Expression::UnaryExpression(unary) => unary.operator == UnaryOperator::LogicalNot,
+        Expression::BinaryExpression(binary) => matches!(
+            binary.operator,
+            BinaryOperator::Equality
+                | BinaryOperator::Inequality
+                | BinaryOperator::StrictEquality
+                | BinaryOperator::StrictInequality
+                | BinaryOperator::LessThan
+                | BinaryOperator::LessEqualThan
+                | BinaryOperator::GreaterThan
+                | BinaryOperator::GreaterEqualThan
+                | BinaryOperator::In
+                | BinaryOperator::Instanceof
+        ),
+        Expression::CallExpression(call) => {
+            !call.optional
+                && call.arguments.len() <= 1
+                && matches!(
+                    &call.callee,
+                    Expression::Identifier(id)
+                        if id.name == "Boolean"
+                            && id
+                                .reference_id
+                                .get()
+                                .is_some_and(|r| scoping.get_reference(r).symbol_id().is_none())
+                )
+        }
+        Expression::LogicalExpression(logical)
+            if matches!(logical.operator, LogicalOperator::And | LogicalOperator::Or) =>
+        {
+            is_boolean_valued(scoping, &logical.left) && is_boolean_valued(scoping, &logical.right)
+        }
+        Expression::ConditionalExpression(cond) => {
+            is_boolean_valued(scoping, &cond.consequent)
+                && is_boolean_valued(scoping, &cond.alternate)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `expr` is either statically boolean-valued or a call to an accessor
+/// whose initializer is boolean-valued (`const [open] = createSignal(false)`).
+/// Used only to keep `BARQ035` free of false positives; lowering still requires
+/// the stricter `is_boolean_valued` proof.
+fn is_likely_boolean(
+    env: &crate::ir::ReactiveEnv<'_>,
+    scoping: &oxc::semantic::Scoping,
+    expr: &Expression<'_>,
+) -> bool {
+    if is_boolean_valued(scoping, expr) {
+        return true;
+    }
+    match strip_wrappers(expr) {
+        Expression::CallExpression(call) if !call.optional && call.arguments.is_empty() => {
+            symbol_of(scoping, &call.callee)
+                .is_some_and(|symbol| env.bool_accessors.contains(&symbol))
+        }
+        Expression::LogicalExpression(logical)
+            if matches!(logical.operator, LogicalOperator::And | LogicalOperator::Or) =>
+        {
+            is_likely_boolean(env, scoping, &logical.left)
+                && is_likely_boolean(env, scoping, &logical.right)
+        }
+        _ => false,
+    }
+}
+
+fn is_empty_arm(scoping: &oxc::semantic::Scoping, expr: &Expression<'_>) -> bool {
+    match strip_wrappers(expr) {
+        Expression::NullLiteral(_) | Expression::BooleanLiteral(_) => true,
+        Expression::Identifier(id) if id.name == "undefined" => {
+            id.reference_id.get().is_none_or(|r| scoping.get_reference(r).symbol_id().is_none())
+        }
+        Expression::UnaryExpression(unary)
+            if unary.operator == UnaryOperator::Void
+                && matches!(
+                    strip_wrappers(&unary.argument),
+                    Expression::NumericLiteral(_)
+                        | Expression::StringLiteral(_)
+                        | Expression::BooleanLiteral(_)
+                        | Expression::NullLiteral(_)
+                ) =>
+        {
+            true
+        }
+        _ => false,
+    }
+}
+
+fn test_is_dynamic<'a>(lift: &mut super::classify::Lift<'a, '_>, test: &Expression<'a>) -> bool {
+    let rx = lift.rx(test);
+    rx.react != React::Static || rx.thunk == Thunk::Arrow
+}
+
+fn chain_has_dynamic_test<'a>(
+    lift: &mut super::classify::Lift<'a, '_>,
+    expr: &Expression<'a>,
+) -> bool {
+    let mut current = strip_wrappers(expr);
+    loop {
+        match current {
+            Expression::ConditionalExpression(cond) => {
+                if test_is_dynamic(lift, &cond.test) {
+                    return true;
+                }
+                current = strip_wrappers(&cond.alternate);
+            }
+            Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
+                return test_is_dynamic(lift, &logical.left);
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// Whether `expr` in a JSX child position is a reactive conditional over DOM
+/// that can be lowered directly to `RegionKind::Branch`.
+///
+/// Lowering replaces an un-memoized `insert(() => test ? <A/> : <B/>)` with a
+/// memoized integer-keyed `branch`: when signals inside `test` change without
+/// flipping which arm won (e.g. `props.href` moving `"/a" -> "/b"` in
+/// `props.href === undefined ? <button/> : <a href={props.href}/>`), the active
+/// DOM subtree stays mounted and updates in place.
+pub(super) fn admits_conditional<'a>(shaper: &mut Shaper<'a, '_>, expr: &Expression<'a>) -> bool {
+    let inner = unwrap_arrow_ref(expr);
+    match inner {
+        Expression::ConditionalExpression(_) => {
+            shaper.builds_dom(inner) && chain_has_dynamic_test(&mut shaper.lift, inner)
+        }
+        Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
+            shaper.builds_dom(&logical.right)
+                && is_boolean_valued(shaper.lift.scoping(), &logical.left)
+                && test_is_dynamic(&mut shaper.lift, &logical.left)
+        }
+        _ => false,
+    }
+}
+
+/// Pre-harvest equivalent of [`admits_conditional`], for `ownership::build`,
+/// which runs before P1 moves intrinsic JSX elements into `Unit`s.
+pub(crate) fn is_lowerable_conditional_ast<'a>(
+    allocator: &'a oxc::allocator::Allocator,
+    env: &crate::ir::ReactiveEnv<'a>,
+    scoping: &oxc::semantic::Scoping,
+    expr: &Expression<'a>,
+) -> bool {
+    fn builds_dom_ast(expr: &Expression<'_>) -> bool {
+        match strip_wrappers(expr) {
+            Expression::JSXElement(_) | Expression::JSXFragment(_) => true,
+            Expression::ConditionalExpression(c) => {
+                builds_dom_ast(&c.consequent) || builds_dom_ast(&c.alternate)
+            }
+            Expression::LogicalExpression(l) => builds_dom_ast(&l.right),
+            Expression::SequenceExpression(s) => s.expressions.iter().any(builds_dom_ast),
+            _ => false,
+        }
+    }
+
+    let inner = unwrap_arrow_ref(expr);
+    let mut lift = super::classify::Lift::new(allocator, env, scoping);
+    match inner {
+        Expression::ConditionalExpression(_) => {
+            builds_dom_ast(inner) && chain_has_dynamic_test(&mut lift, inner)
+        }
+        Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
+            builds_dom_ast(&logical.right)
+                && is_boolean_valued(scoping, &logical.left)
+                && test_is_dynamic(&mut lift, &logical.left)
+        }
+        _ => false,
+    }
+}
+
+/// Emit `BARQ035` on a reactive non-boolean `{lhs && <JSX/>}` that could not be
+/// lowered because `&&` returns `lhs` directly when falsy.
+pub(super) fn diagnose_non_boolean_and<'a>(shaper: &mut Shaper<'a, '_>, expr: &Expression<'a>) {
+    if !shaper.diagnostics_enabled() {
+        return;
+    }
+    let inner = unwrap_arrow_ref(expr);
+    let Expression::LogicalExpression(logical) = inner else { return };
+    if logical.operator != LogicalOperator::And {
+        return;
+    }
+    if !shaper.builds_dom(&logical.right) {
+        return;
+    }
+    if is_likely_boolean(shaper.lift.env(), shaper.lift.scoping(), &logical.left) {
+        return;
+    }
+    let rx = shaper.lift.rx(&logical.left);
+    if rx.react == React::Static {
+        return;
+    }
+    shaper.diagnose(Code::Barq035, logical.span, NON_BOOLEAN_AND);
+}
+
+/// Lower a reactive ternary, chained ternary, or boolean `&&` over DOM into a
+/// `RegionKind::Branch` keyed on the winning arm's integer index.
+pub(super) fn lower_conditional<'a>(
+    shaper: &mut Shaper<'a, '_>,
+    expr: Expression<'a>,
+) -> Region<'a> {
+    let span = expr.span();
+    let inner = unwrap_arrow_owned(expr);
+
+    let mut tests: Vec<(Expression<'a>, Span)> = Vec::new();
+    let mut arm_exprs: Vec<(Expression<'a>, Span)> = Vec::new();
+    let fallback_expr: Option<(Expression<'a>, Span)>;
+
+    match inner {
+        Expression::LogicalExpression(logical) => {
+            let logical = logical.unbox();
+            let arm_span = logical.right.span();
+            tests.push((logical.left, logical.span));
+            arm_exprs.push((logical.right, arm_span));
+            fallback_expr = None;
+        }
+        Expression::ConditionalExpression(_) => {
+            let mut current = inner;
+            loop {
+                match current {
+                    Expression::ConditionalExpression(cond) => {
+                        let cond = cond.unbox();
+                        let arm_span = cond.consequent.span();
+                        tests.push((cond.test, cond.span));
+                        arm_exprs.push((cond.consequent, arm_span));
+                        current = unwrap_owned(cond.alternate);
+                    }
+                    other => {
+                        let fb_span = other.span();
+                        fallback_expr = Some((other, fb_span));
+                        break;
+                    }
+                }
+            }
+        }
+        _ => unreachable!("checked by `admits_conditional`"),
+    }
+
+    let mut inert = true;
+    let mut bodies: Vec<Option<Expression<'a>>> = Vec::with_capacity(arm_exprs.len() + 1);
+
+    let fallback_body = match fallback_expr {
+        Some((expr, fb_span)) if !is_empty_arm(shaper.lift.scoping(), &expr) => {
+            shaper.mark_built_once_pub(&expr);
+            inert &= inert_value(shaper, &expr);
+            Some(body_slot(shaper, vec![expr], fb_span))
+        }
+        _ => None,
+    };
+    bodies.push(fallback_body);
+
+    for (expr, arm_span) in arm_exprs {
+        let body = if is_empty_arm(shaper.lift.scoping(), &expr) {
+            None
+        } else {
+            shaper.mark_built_once_pub(&expr);
+            inert &= inert_value(shaper, &expr);
+            Some(body_slot(shaper, vec![expr], arm_span))
+        };
+        bodies.push(body);
+    }
+
+    let mut key = number(shaper, 0.0, span);
+    for (index, (test, arm_span)) in tests.into_iter().enumerate().rev() {
+        let taken = number(shaper, (index + 1) as f64, arm_span);
+        key = ternary(shaper, test, taken, key, arm_span);
+    }
+
+    let mut region = blank(shaper, span);
+    region.flow = if bodies.len() > 2 { Flow::Switch } else { Flow::Show };
+    region.kind = RegionKind::Branch;
+    region.span = span;
+    region.key = Some(arrow(shaper, key, span));
+    region.body = table(shaper, bodies, span);
+    region.flags = flags(false, inert);
+
+    for slot in region_slots(&mut region) {
+        shaper.visit_expression(slot);
+    }
+    region
+}
+
+/// Take and lower a conditional expression in place when `admits_conditional`
+/// holds, returning `true` if replaced by a staged region placeholder.
+pub(super) fn try_lower_conditional<'a>(
+    shaper: &mut Shaper<'a, '_>,
+    expr: &mut Expression<'a>,
+) -> bool {
+    if !shaper.lower_flow_enabled() || !admits_conditional(shaper, expr) {
+        return false;
+    }
+    let span = expr.span();
+    let taken = expr.take_in(&shaper.allocator);
+    let region = lower_conditional(shaper, taken);
+    *expr = shaper.nested_region(region, span);
+    true
 }

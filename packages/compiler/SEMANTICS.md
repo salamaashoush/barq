@@ -820,9 +820,10 @@ treated as index-keyed. Rendering MUST NOT be abandoned and rows MUST NOT be sil
 ### K5 — a key expression is plain emitted JavaScript
 
 **Rule.** The runtime never evaluates a condition. `branch` receives a `Cell<K>` computing an integer
-key; `Show`, `Switch`/`Match`, the `dynamic` factory and a router `Outlet` all lower onto it. A
-ternary or `&&` in a hole is not a construct: it is a live `insert` hole whose thunk the runtime
-re-reads. In an optimised emission `Show`, `Switch`, `Match`, `For`, `Repeat`, `Loading`, `Errored`
+key; `Show`, `Switch`/`Match`, reactive JSX ternaries, boolean-valued `&&` over JSX, the `dynamic`
+factory and a router `Outlet` all lower onto it. A non-boolean `&&` in a hole keeps its live `insert`
+hole (because `0 && <X/>` evaluates to `0` in JavaScript) and reports `BARQ035` in diagnostics mode.
+In an optimised emission `Show`, `Switch`, `Match`, `For`, `Repeat`, `Loading`, `Errored`
 and `Portal` **cease to exist as component calls**, and they are recognised by `SymbolId` resolved
 to the framework module — never by name, which is unsound under shadowing.
 

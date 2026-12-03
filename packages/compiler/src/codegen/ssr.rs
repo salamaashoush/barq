@@ -952,14 +952,13 @@ fn proves_string(ctx: &Emit<'_, '_>, expression: &Expression<'_>) -> bool {
 /// `setAttribute` verbatim, and reproducing that here would only move the same
 /// bytes, while an object is where the two spellings could disagree.
 fn fold_style(value: &Expression<'_>) -> Option<String> {
-    use oxc::ast::ast::{ObjectPropertyKind, PropertyKey};
+    use oxc::ast::ast::{ObjectPropertyKind, PropertyKey, PropertyKind, UnaryOperator};
 
     let Expression::ObjectExpression(object) = value else { return None };
     let mut css = String::new();
-    let mut kebab = String::new();
     for property in &object.properties {
         let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
-        if property.computed {
+        if property.computed || property.kind != PropertyKind::Init {
             return None;
         }
         let prop = match &property.key {
@@ -967,34 +966,46 @@ fn fold_style(value: &Expression<'_>) -> Option<String> {
             PropertyKey::StringLiteral(literal) => literal.value.as_str()?,
             _ => return None,
         };
-        kebab.clear();
-        let custom = prop.starts_with("--");
-        for (index, byte) in prop.bytes().enumerate() {
-            if custom {
-                kebab.push(byte as char);
-                continue;
-            }
-            if byte.is_ascii_uppercase()
-                && index > 0
-                && prop.as_bytes()[index - 1].is_ascii_lowercase()
-            {
-                kebab.push('-');
-            }
-            kebab.push(byte.to_ascii_lowercase() as char);
-        }
         if !prop.is_ascii() {
             return None;
         }
+        let custom = prop.starts_with("--");
+        let kebab = barq_css::atoms::kebab(prop);
         // `false`, `null` and `undefined` are skipped by `styleToString`; a `0`
         // never takes a unit however the table classes it.
         let rendered = match &property.value {
             Expression::StringLiteral(literal) => literal.value.as_str()?.to_string(),
             Expression::NumericLiteral(literal) => {
-                let raw = literal.raw_str();
+                if !literal.value.is_finite() {
+                    return None;
+                }
+                let num = barq_css::atoms::number_text(literal.value);
                 if literal.value == 0.0 || custom || crate::tables::css_number_prop(&kebab) {
-                    raw.to_string()
+                    num
                 } else {
-                    format!("{raw}px")
+                    format!("{num}px")
+                }
+            }
+            Expression::UnaryExpression(unary)
+                if matches!(
+                    unary.operator,
+                    UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus
+                ) =>
+            {
+                let Expression::NumericLiteral(literal) = &unary.argument else { return None };
+                let value = if unary.operator == UnaryOperator::UnaryNegation {
+                    -literal.value
+                } else {
+                    literal.value
+                };
+                if !value.is_finite() {
+                    return None;
+                }
+                let num = barq_css::atoms::number_text(value);
+                if value == 0.0 || custom || crate::tables::css_number_prop(&kebab) {
+                    num
+                } else {
+                    format!("{num}px")
                 }
             }
             Expression::BooleanLiteral(literal) if !literal.value => continue,
@@ -1898,6 +1909,21 @@ mod tests {
         assert!(dynamic.contains("_$attr(\"style\","), "{dynamic}");
         let opaque = ssr("export const V = () => <div style={s} />;\n").code;
         assert!(opaque.contains("_$attr(\"style\", s, \"div\")"), "{opaque}");
+
+        // Vendor prefixes, numeric separators, hex, negative numbers, and getters.
+        let special = ssr(
+            "export const V = () => <div style={{ WebkitTransform: \"scale(1)\", msTransform: \"none\", width: 1_000, height: 0x10, marginTop: -8 }} />;\n",
+        )
+        .code;
+        assert!(
+            special.contains(
+                "style=\"-webkit-transform: scale(1); -ms-transform: none; width: 1000px; height: 16px; margin-top: -8px;\""
+            ),
+            "{special}"
+        );
+        let getter =
+            ssr("export const V = () => <div style={{ get width() { return 4; } }} />;\n").code;
+        assert!(getter.contains("_$attr(\"style\","), "{getter}");
     }
 
     /// `import * as core` binds no symbol for `core.For`, so the flow PASS walks

@@ -440,9 +440,19 @@ fn numbered<'a>(prefix: &str, value: u32, allocator: &'a Allocator) -> &'a str {
             break;
         }
     }
-    let mut name = String::with_capacity(prefix.len() + digits.len() - at);
+    let digit_slice = &digits[at..];
+    let total = prefix.len() + digit_slice.len();
+    let mut stack = [0u8; 40];
+    if total <= stack.len() {
+        stack[..prefix.len()].copy_from_slice(prefix.as_bytes());
+        stack[prefix.len()..total].copy_from_slice(digit_slice);
+        let text = std::str::from_utf8(&stack[..total])
+            .expect("prefix is valid UTF-8 and digits are ASCII");
+        return allocator.alloc_str(text);
+    }
+    let mut name = String::with_capacity(total);
     name.push_str(prefix);
-    name.push_str(std::str::from_utf8(&digits[at..]).expect("ascii digits"));
+    name.push_str(std::str::from_utf8(digit_slice).expect("ascii digits"));
     allocator.alloc_str(&name)
 }
 

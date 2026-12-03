@@ -98,6 +98,9 @@ pub fn mentions(source: &str) -> bool {
 }
 
 pub fn scan(program: &Program<'_>, start_source: &str, client_source: &str) -> Scan {
+    if !has_imported_factory(program, start_source) {
+        return Scan::default();
+    }
     // Semantic first: `symbol_id` is what it populates, so asking an import
     // specifier for one before it has run reads an empty cell and finds nothing.
     let scoping = SemanticBuilder::new().build(program).semantic.into_scoping();
@@ -269,6 +272,30 @@ struct Factory {
 }
 
 /// The local symbols `createServerFn` can be reached through, if any.
+fn has_imported_factory(program: &Program<'_>, start_source: &str) -> bool {
+    for statement in &program.body {
+        let Statement::ImportDeclaration(declaration) = statement else { continue };
+        if declaration.source.value.as_str() != Some(start_source) {
+            continue;
+        }
+        let Some(specifiers) = declaration.specifiers.as_ref() else { continue };
+        for specifier in specifiers {
+            match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(imported) => {
+                    if let ModuleExportName::IdentifierName(name) = &imported.imported
+                        && name.name.as_str() == "createServerFn"
+                    {
+                        return true;
+                    }
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => return true,
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => {}
+            }
+        }
+    }
+    false
+}
+
 fn imported_factory(program: &Program<'_>, start_source: &str) -> Option<Factory> {
     let mut factory = Factory { named: None, namespace: None };
     for statement in &program.body {

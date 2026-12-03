@@ -397,6 +397,11 @@ pub struct ReactiveEnv<'a> {
     /// field read in a hole is emitted live and follows a store write, so a
     /// `<For>` with only those is not here.
     pub rows_read_once: Vec<Span>,
+    /// Accessor symbols initialized with a boolean literal or boolean type
+    /// annotation (`createSignal(false)`, `createSignal<boolean>(...)`,
+    /// `createMemo(() => a === b)`). Used to suppress false-positive `BARQ035`
+    /// notes on `{isOpen() && <Modal />}` without changing runtime semantics.
+    pub bool_accessors: FxHashSet<SymbolId>,
 }
 
 /// One proven Cell slot. `read` is where the callee consumes it, so the
@@ -436,6 +441,7 @@ impl<'a> ReactiveEnv<'a> {
             derived: Vec::new(),
             plain_rows: Vec::new(),
             rows_read_once: Vec::new(),
+            bool_accessors: FxHashSet::default(),
         }
     }
 

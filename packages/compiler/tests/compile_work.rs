@@ -164,8 +164,8 @@ fn every_fixture() -> Vec<(String, String)> {
 }
 
 /// Below this a compile parses on the caller's stack, above it on a guard
-/// thread; `compile.rs` names the same figure `INLINE_SOURCE_LIMIT`.
-const INLINE_SOURCE_LIMIT: usize = 8 * 1024;
+/// thread; imported directly from `compile.rs` so it cannot drift.
+use barq_compiler::compile::INLINE_SOURCE_LIMIT;
 
 type Check = Result<(), String>;
 

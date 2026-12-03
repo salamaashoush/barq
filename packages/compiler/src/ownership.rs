@@ -22,7 +22,7 @@ use oxc::ast::ast::{
 };
 use oxc::ast_visit::{Visit, walk};
 use oxc::semantic::{Scoping, SymbolId};
-use oxc::span::Span;
+use oxc::span::{GetSpan, Span};
 use rustc_hash::FxHashMap;
 
 use crate::ir::{Flow, Module, NONE};
@@ -143,7 +143,12 @@ const MAX_DEPTH: usize = 64;
 ///
 /// Runs after `analysis::bind` (it needs `Scoping` and the flow classification)
 /// and before `harvest` (it needs the JSX still in the program).
-pub fn build<'a>(program: &Program<'a>, module: &Module<'a>) -> OwnershipTree {
+pub fn build<'a>(
+    allocator: &'a oxc::allocator::Allocator,
+    program: &Program<'a>,
+    module: &Module<'a>,
+    lower_flow: bool,
+) -> OwnershipTree {
     let mut components: FxHashMap<SymbolId, Def<'a, '_>> = FxHashMap::default();
     // Source order, so the artefact is stable across runs — a `FxHashMap`
     // iteration order is not, and the harness diffs this text.
@@ -249,12 +254,14 @@ pub fn build<'a>(program: &Program<'a>, module: &Module<'a>) -> OwnershipTree {
             tree.roots.push((name, root));
         }
         let mut builder = Builder {
+            allocator,
             tree: &mut tree,
             module,
             scoping: &module.scoping,
             components: &components,
             stack: Vec::new(),
             slots: Vec::new(),
+            lower_flow,
         };
         let _ = builder.component_body(def, root);
     }
@@ -508,6 +515,7 @@ fn collect_declarator<'a, 'p>(
 }
 
 struct Builder<'a, 'p, 'm> {
+    allocator: &'a oxc::allocator::Allocator,
     tree: &'m mut OwnershipTree,
     module: &'m Module<'a>,
     scoping: &'m Scoping,
@@ -516,6 +524,7 @@ struct Builder<'a, 'p, 'm> {
     stack: Vec<SymbolId>,
     /// one frame per component body currently being expanded
     slots: Vec<SlotFrame>,
+    lower_flow: bool,
 }
 
 /// Where a component body renders the children it was handed.
@@ -718,7 +727,25 @@ impl<'a, 'p> Builder<'a, 'p, '_> {
             }
             JSXChild::ExpressionContainer(container) => {
                 if let Some(expression) = container.expression.as_expression() {
-                    self.expression(expression, owner);
+                    if self.lower_flow
+                        && crate::passes::flow::is_lowerable_conditional_ast(
+                            self.allocator,
+                            &self.module.env,
+                            self.scoping,
+                            expression,
+                        )
+                    {
+                        let branch = self.tree.push(
+                            owner,
+                            OwnKind::Branch,
+                            "branch".to_string(),
+                            expression.span(),
+                            self.module,
+                        );
+                        self.expression(expression, branch);
+                    } else {
+                        self.expression(expression, owner);
+                    }
                 }
             }
             _ => {}
@@ -872,7 +899,7 @@ mod tests {
         let mut module = Module::for_source(&allocator, source);
         let options = ResolvedOptions::default();
         crate::analysis::bind(&allocator, &program, &mut module, &options);
-        build(&program, &module)
+        build(&allocator, &program, &module, options.opt.flow)
     }
 
     /// Every node of the tree rooted at `root`, in creation order. The artefact

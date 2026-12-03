@@ -35,10 +35,11 @@ exists and how to silence it.
 - [BARQ032](BARQ032.md), warning: A shorthand that cannot be split is merged with one of its longhands.
 - [BARQ033](BARQ033.md), note: Two conditions on one property are written in the order the stylesheet reverses.
 - [BARQ034](BARQ034.md), error: A tag names a prop whose default is a string, which is not a component.
+- [BARQ035](BARQ035.md), note: A non-boolean `&&` over JSX cannot be memoized and rebuilds on every update, and renders `0` when zero.
 
 When each code is reported:
 
-- BARQ001, BARQ002, BARQ003, BARQ011 and BARQ018 to BARQ021: when the
+- BARQ001, BARQ002, BARQ003, BARQ011, BARQ018 to BARQ021 and BARQ035: when the
   `diagnostics` option is on. It defaults to on in development builds, and
   `barq({ compiler: { diagnostics: true } })` runs them in a production build.
 - BARQ004 and BARQ010: in development builds only.

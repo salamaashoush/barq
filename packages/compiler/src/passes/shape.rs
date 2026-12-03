@@ -89,6 +89,7 @@ pub fn run<'a>(
             retarget: &mut retarget,
             diagnostics: &mut diagnostics,
             dev: options.dev,
+            diagnostics_on: options.diagnostics,
             locator: locator.as_ref(),
             hoist: options.opt.hoist,
             lower_flow,
@@ -108,8 +109,22 @@ pub fn run<'a>(
             }
         }
         for unit in units.iter_mut() {
-            for entry in unit.exprs.entries.iter_mut() {
+            let insert_exprs: Vec<u32> = unit
+                .patch
+                .iter()
+                .filter_map(|patch| match patch.op {
+                    crate::ir::Op::Insert { value, .. } => Some(value),
+                    _ => None,
+                })
+                .collect();
+            for (index, entry) in unit.exprs.entries.iter_mut().enumerate() {
                 if let Some(expression) = entry.src.expression_mut() {
+                    if insert_exprs.contains(&(index as u32)) {
+                        if super::flow::try_lower_conditional(&mut shape, expression) {
+                            continue;
+                        }
+                        super::flow::diagnose_non_boolean_and(&mut shape, expression);
+                    }
                     shape.visit_expression(expression);
                 }
             }
@@ -164,6 +179,7 @@ pub(super) struct Shaper<'a, 'm> {
     retarget: &'m mut Vec<(u32, Span)>,
     diagnostics: &'m mut Vec<Diag<'a>>,
     dev: bool,
+    diagnostics_on: bool,
     locator: Option<&'m crate::ir::Locator>,
     hoist: bool,
     /// `Opt::flow`, and off for the string backend: P8b rewrites a flow
@@ -520,6 +536,11 @@ impl<'a> Shaper<'a, '_> {
         span: Span,
         body: bool,
     ) -> (Expression<'a>, bool) {
+        for kid in kids.iter_mut() {
+            if !super::flow::try_lower_conditional(self, kid) {
+                super::flow::diagnose_non_boolean_and(self, kid);
+            }
+        }
         let builds = kids.iter().any(|kid| self.builds_dom(kid));
         let live = builds || body;
         let moves = kids
@@ -877,6 +898,7 @@ impl<'a> Shaper<'a, '_> {
             // CHECKS disagreed, and only the deciding one was consulted.
             Expression::Identifier(identifier) => {
                 self.uids.root_index(identifier.name.as_str()).is_some()
+                    || self.uids.region_index(identifier.name.as_str()).is_some()
             }
             _ => false,
         }
@@ -1502,6 +1524,35 @@ impl<'a> Shaper<'a, '_> {
         for index in 0..fragment.children.len() {
             let child = &mut fragment.children[index];
             let span = child.span();
+            let lower_cond = matches!(&*child, JSXChild::ExpressionContainer(_))
+                && if let JSXChild::ExpressionContainer(container) = &*child
+                    && let Some(value) = container.expression.as_expression()
+                {
+                    if self.lower_flow && super::flow::admits_conditional(self, value) {
+                        true
+                    } else {
+                        super::flow::diagnose_non_boolean_and(self, value);
+                        false
+                    }
+                } else {
+                    false
+                };
+            if lower_cond {
+                let JSXChild::ExpressionContainer(container) =
+                    fragment.children[index].take_in(&self.allocator)
+                else {
+                    unreachable!("matched above")
+                };
+                let value = expression_of(container.unbox().expression).expect("read above");
+                let region = super::flow::lower_conditional(self, value);
+                let placeholder = self.nested_region(region, span);
+                let value = if later { self.block(placeholder, span) } else { placeholder };
+                later = true;
+                fragment.children[index] =
+                    JSXChild::new_expression_container(span, JSXExpression::from(value), &self.ast);
+                continue;
+            }
+            let child = &mut fragment.children[index];
             let (moves, builds, builds_later) = match &*child {
                 JSXChild::Element(_) | JSXChild::Fragment(_) => (false, true, true),
                 JSXChild::ExpressionContainer(container) => {
@@ -1686,6 +1737,20 @@ impl<'a> Shaper<'a, '_> {
     #[inline]
     pub(super) fn dev(&self) -> bool {
         self.dev
+    }
+
+    #[inline]
+    pub(super) fn diagnostics_enabled(&self) -> bool {
+        self.diagnostics_on
+    }
+
+    #[inline]
+    pub(super) fn lower_flow_enabled(&self) -> bool {
+        self.lower_flow
+    }
+
+    pub(super) fn mark_built_once_pub(&mut self, value: &Expression<'a>) {
+        self.mark_built_once(value);
     }
 
     /// The module's source text, for the one question the flow pass asks about
@@ -2323,10 +2388,19 @@ mod tests {
             code.contains("[_$createComponent(Icon, {}), () => on() ? \"a\" : \"b\"]"),
             "{code}"
         );
-        // A lone CHOICE becomes an array of one, so `insert` sees a live hole.
+        // A lone reactive ternary lowers directly to a memoized `branch` inside
+        // the Block, with `-O0` keeping the single-element thunk array.
         assert!(
-            code.contains("[() => on() ? _$untrack(() => _$createComponent(A, {})) : _$untrack(() => _$createComponent(B, {}))]"),
+            code.contains("_$block(() => _$branch(null, null, () => on() ? 1 : 0, [_$block(() => _$createComponent(B, {})), _$block(() => _$createComponent(A, {}))]))"),
             "{code}"
+        );
+        let unopt = o0("import { createSignal } from \"@barqjs/core\";\n\
+             const [on] = createSignal(false);\n\
+             export const V = () => <Box>{on() ? <A /> : <B />}</Box>;\n")
+        .code;
+        assert!(
+            unopt.contains("[() => on() ? _$untrack(() => _$createComponent(A, {})) : _$untrack(() => _$createComponent(B, {}))]"),
+            "{unopt}"
         );
         // Nothing moves here, and the first is built where it is written. The
         // second waits for it: what a component hands back may build only when
@@ -2366,15 +2440,24 @@ mod tests {
         )
         .code;
         assert!(
-            code.contains("() => on() ? _$untrack(() => _$createComponent(A, {})) : _$untrack(() => _$createComponent(B, {}))"),
+            code.contains("_$branch(_el$1, null, () => on() ? 1 : 0, [_$block(() => _$createComponent(B, {})), _$block(() => _$createComponent(A, {}))])"),
             "{code}"
         );
         assert!(
-            code.contains("() => on() ? _$untrack(() => _$createComponent(A, {})) : null"),
+            code.contains("_$branch(_el$2, null, () => on() ? 1 : 0, [null, _$block(() => _$createComponent(A, {}))])"),
             "{code}"
         );
         // A child written directly is still placed once, with no closure.
         assert!(code.contains("_$insert(_el$3, _$createComponent(A, {}))"), "{code}");
+        // At `-O0`, conditionals stay on the `insert` + `untrack` path.
+        let unopt = o0("import { createSignal } from \"@barqjs/core\";\n\
+             const [on] = createSignal(false);\n\
+             export const V = () => <div>{on() ? <A /> : <B />}</div>;\n")
+        .code;
+        assert!(
+            unopt.contains("() => on() ? _$untrack(() => _$createComponent(A, {})) : _$untrack(() => _$createComponent(B, {}))"),
+            "{unopt}"
+        );
     }
 
     /// C3.2. An opaque expression still crosses as a Cell: the ABI is TOTAL, so

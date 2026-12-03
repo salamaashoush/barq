@@ -193,10 +193,10 @@ impl ImportedValue {
     /// class no rule was emitted for.
     fn parse(rows: Vec<Vec<String>>) -> Vec<(String, String, ImportedValue)> {
         let mut out: Vec<(String, String, ImportedValue)> = Vec::new();
+        let mut group_index: rustc_hash::FxHashMap<(String, String), usize> =
+            rustc_hash::FxHashMap::default();
         for row in rows {
             let [specifier, name, kind, member, value] = row.as_slice() else { continue };
-            let key =
-                |entry: &(String, String, ImportedValue)| entry.0 == *specifier && entry.1 == *name;
             match kind.as_str() {
                 "text" => {
                     out.push((specifier.clone(), name.clone(), ImportedValue::Text(value.clone())))
@@ -211,13 +211,18 @@ impl ImportedValue {
                 }
                 "group" | "group-number" => {
                     let entry = (member.clone(), value.clone(), kind == "group-number");
-                    match out.iter_mut().find(|entry| key(entry)) {
-                        Some((.., ImportedValue::Group(members))) => members.push(entry),
-                        _ => out.push((
+                    if let Some(&idx) = group_index.get(&(specifier.clone(), name.clone())) {
+                        if let ImportedValue::Group(members) = &mut out[idx].2 {
+                            members.push(entry);
+                        }
+                    } else {
+                        let idx = out.len();
+                        group_index.insert((specifier.clone(), name.clone()), idx);
+                        out.push((
                             specifier.clone(),
                             name.clone(),
                             ImportedValue::Group(vec![entry]),
-                        )),
+                        ));
                     }
                 }
                 _ => {}
@@ -827,28 +832,106 @@ fn renderer_matches(entry: &RendererEntry, filename: &str, root: Option<&str>) -
 
 /// `*` matches within one path segment, `**` across them, `?` one character
 /// that is not `/`. A `**/` may match no directory at all.
+///
+/// Linear-time DP over pattern tokens × text bytes so crafted `**` patterns
+/// cannot trigger exponential backtracking.
 fn glob(pattern: &[u8], text: &[u8]) -> bool {
-    match pattern {
-        [] => text.is_empty(),
-        [b'*', b'*', b'/', rest @ ..] => {
-            glob(rest, text)
-                || text
-                    .iter()
-                    .enumerate()
-                    .any(|(at, byte)| *byte == b'/' && glob(rest, &text[at + 1..]))
-        }
-        [b'*', b'*', rest @ ..] => (0..=text.len()).any(|at| glob(rest, &text[at..])),
-        [b'*', rest @ ..] => {
-            let segment = text.iter().position(|byte| *byte == b'/').unwrap_or(text.len());
-            (0..=segment).any(|at| glob(rest, &text[at..]))
-        }
-        [b'?', rest @ ..] => {
-            matches!(text, [first, tail @ ..] if *first != b'/' && glob(rest, tail))
-        }
-        [expected, rest @ ..] => {
-            matches!(text, [first, tail @ ..] if first == expected && glob(rest, tail))
+    #[derive(Clone, Copy)]
+    enum Tok {
+        DoubleSlash, // `**/`
+        Double,      // `**`
+        Star,        // `*`
+        Question,    // `?`
+        Byte(u8),
+    }
+    let mut tokens = Vec::with_capacity(pattern.len());
+    let mut i = 0;
+    while i < pattern.len() {
+        if i + 2 < pattern.len()
+            && pattern[i] == b'*'
+            && pattern[i + 1] == b'*'
+            && pattern[i + 2] == b'/'
+        {
+            tokens.push(Tok::DoubleSlash);
+            i += 3;
+        } else if i + 1 < pattern.len() && pattern[i] == b'*' && pattern[i + 1] == b'*' {
+            tokens.push(Tok::Double);
+            i += 2;
+        } else if pattern[i] == b'*' {
+            tokens.push(Tok::Star);
+            i += 1;
+        } else if pattern[i] == b'?' {
+            tokens.push(Tok::Question);
+            i += 1;
+        } else {
+            tokens.push(Tok::Byte(pattern[i]));
+            i += 1;
         }
     }
+
+    let n = text.len();
+    let mut dp = vec![false; n + 1];
+    dp[0] = true;
+    let mut next = vec![false; n + 1];
+    for tok in tokens {
+        next.fill(false);
+        match tok {
+            Tok::DoubleSlash => {
+                // Match zero directories (stay at j) or advance past any `/` at or after a reachable j.
+                let mut active = false;
+                for j in 0..=n {
+                    if dp[j] {
+                        next[j] = true;
+                        active = true;
+                    }
+                    if active && j < n && text[j] == b'/' {
+                        next[j + 1] = true;
+                    }
+                }
+            }
+            Tok::Double => {
+                let mut active = false;
+                for j in 0..=n {
+                    if dp[j] {
+                        active = true;
+                    }
+                    if active {
+                        next[j] = true;
+                    }
+                }
+            }
+            Tok::Star => {
+                let mut active = false;
+                for j in 0..=n {
+                    if dp[j] {
+                        active = true;
+                    }
+                    if active {
+                        next[j] = true;
+                    }
+                    if j < n && text[j] == b'/' {
+                        active = false;
+                    }
+                }
+            }
+            Tok::Question => {
+                for j in 0..n {
+                    if dp[j] && text[j] != b'/' {
+                        next[j + 1] = true;
+                    }
+                }
+            }
+            Tok::Byte(expected) => {
+                for j in 0..n {
+                    if dp[j] && text[j] == expected {
+                        next[j + 1] = true;
+                    }
+                }
+            }
+        }
+        std::mem::swap(&mut dp, &mut next);
+    }
+    dp[n]
 }
 
 #[cfg(test)]

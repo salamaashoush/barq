@@ -1000,6 +1000,33 @@ mod tests {
     }
 
     #[test]
+    fn jsx_builder_helper_is_not_flagged_as_reactive_read() {
+        let helper = "\
+const [selected] = createSignal(false);
+export function Item(props) {
+  function row() {
+    return <div data-selected={selected()}>{props.children}</div>;
+  }
+  if (!props.wrap) return row();
+  return <section>{row()}</section>;
+}
+";
+        assert_eq!(codes(helper), Vec::<&str>::new());
+
+        let branching = "\
+const [selected] = createSignal(false);
+export function Item(props) {
+  function row() {
+    return selected() ? <b>yes</b> : <i>no</i>;
+  }
+  if (!props.wrap) return row();
+  return <section>{row()}</section>;
+}
+";
+        assert_eq!(codes(branching), ["BARQ018"]);
+    }
+
+    #[test]
     fn nothing_is_reported_when_diagnostics_are_off() {
         let body = "const [count, setCount] = createSignal(0);\n\
                     export function C() {\n  setCount(1);\n  if (count()) return null;\n  return <p />;\n}\n";

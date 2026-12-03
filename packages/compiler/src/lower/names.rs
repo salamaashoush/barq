@@ -117,8 +117,8 @@ pub fn to_kebab<'a>(name: &str, allocator: &'a Allocator) -> &'a str {
     allocator.alloc_str(&out)
 }
 
-/// `setElementAttr` kebab-cases every SVG attribute except `class` and
-/// `viewBox` (`dom.ts:481`).
+/// `attrNameOf` kebab-cases every SVG attribute except `SVG_KEBAB_EXEMPT`
+/// (`dom.ts`).
 pub fn attr_name<'a>(name: &'a str, is_svg: bool, allocator: &'a Allocator) -> &'a str {
     let name = normalize(name);
     if is_svg && reaches_set_element_attr(name) && name.bytes().any(|b| b.is_ascii_uppercase()) {
@@ -312,11 +312,17 @@ mod tests {
     }
 
     #[test]
-    fn svg_attribute_names_keep_the_two_documented_exemptions() {
+    fn svg_attribute_names_keep_exempt_camel_case_attributes() {
         let allocator = Allocator::new();
         assert_eq!(attr_name("viewBox", true, &allocator), "viewBox");
+        assert_eq!(attr_name("preserveAspectRatio", true, &allocator), "preserveAspectRatio");
+        assert_eq!(attr_name("gradientUnits", true, &allocator), "gradientUnits");
+        assert_eq!(attr_name("stdDeviation", true, &allocator), "stdDeviation");
+        assert_eq!(attr_name("refX", true, &allocator), "refX");
         assert_eq!(attr_name("class", true, &allocator), "class");
         assert_eq!(attr_name("strokeWidth", true, &allocator), "stroke-width");
+        assert_eq!(attr_name("fillOpacity", true, &allocator), "fill-opacity");
+        assert_eq!(attr_name("clipPath", true, &allocator), "clip-path");
         assert_eq!(attr_name("strokeWidth", false, &allocator), "strokeWidth");
         assert_eq!(attr_name("className", false, &allocator), "class");
         assert_eq!(attr_name("htmlFor", false, &allocator), "for");

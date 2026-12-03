@@ -83,8 +83,20 @@ pub fn bind<'a>(
     module: &mut Module<'a>,
     options: &ResolvedOptions,
 ) {
-    let SemanticBuilderReturn { semantic, .. } = SemanticBuilder::new().build(program);
-    let scoping = semantic.into_scoping();
+    bind_with_scoping(allocator, program, module, options, None);
+}
+
+pub fn bind_with_scoping<'a>(
+    allocator: &'a Allocator,
+    program: &Program<'a>,
+    module: &mut Module<'a>,
+    options: &ResolvedOptions,
+    reusable_scoping: Option<Scoping>,
+) {
+    let scoping = reusable_scoping.unwrap_or_else(|| {
+        let SemanticBuilderReturn { semantic, .. } = SemanticBuilder::new().build(program);
+        semantic.into_scoping()
+    });
     scope_ranges(&scoping, module);
     module.scoping = scoping;
     bind::classify(allocator, program, module, options);

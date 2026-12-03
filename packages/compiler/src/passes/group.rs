@@ -53,10 +53,12 @@ pub fn members(unit: &Unit<'_>, header: usize, len: u16) -> Vec<usize> {
         .collect()
 }
 
-/// A patch that builds an element's children. Every attribute patch of a unit
-/// precedes them, except the writes lowering placed after them on purpose.
-fn builds_children(op: Op) -> bool {
-    matches!(op, Op::Insert { .. } | Op::Region { .. })
+/// A patch that breaks the current effect group: children patches (because a
+/// `<select>`'s value stands after its options) and spreads (because a binding
+/// written after `{...spread}` must run after it, preserving source-order
+/// override and `<input>`/`<select>` clamping invariants).
+fn breaks_group(op: Op) -> bool {
+    matches!(op, Op::Insert { .. } | Op::Region { .. } | Op::Spread { .. })
 }
 
 fn regroup<'a>(allocator: &'a Allocator, unit: &mut Unit<'a>) {
@@ -75,7 +77,7 @@ fn regroup<'a>(allocator: &'a Allocator, unit: &mut Unit<'a>) {
         *live = false;
     };
     for (index, patch) in unit.patch.iter().enumerate() {
-        if builds_children(patch.op) {
+        if breaks_group(patch.op) {
             close(&mut first, &mut count, &mut live);
         } else if fuses(patch, &unit.exprs) {
             first.get_or_insert(index);
@@ -232,5 +234,24 @@ mod tests {
         regroup(&allocator, &mut unit);
         assert_eq!(unit.patch.len(), 1);
         assert!(matches!(unit.patch[0].op, Op::SetOpaque { .. }));
+    }
+
+    /// A spread must not be crossed by a binding that follows it, because
+    /// `<input {...spread} value={v()} />` needs the spread's `type`/`min`/`max`
+    /// applied before `value` is written.
+    #[test]
+    fn a_binding_after_a_spread_gets_an_effect_of_its_own() {
+        let allocator = Allocator::new();
+        let cheap = Rx { deps: DepSet::single(0), ..Rx::OPAQUE };
+        let mut unit = unit_with(&allocator, &[], &[cheap, Rx::OPAQUE, cheap]);
+        unit.patch.extend([
+            live(0, 0),
+            Patch { target: 1, span: Span::default(), op: Op::Spread { value: 1, live: true } },
+            live(1, 2),
+        ]);
+        regroup(&allocator, &mut unit);
+        assert_eq!(headers(&unit), vec![(0, 1), (3, 1)]);
+        assert_eq!(members(&unit, 0, 1), vec![1]);
+        assert_eq!(members(&unit, 3, 1), vec![4]);
     }
 }

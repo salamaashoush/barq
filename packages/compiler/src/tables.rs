@@ -349,11 +349,14 @@ mod tests {
 
         for (before, after) in [
             (
-                "const DELEGATED_EVENTS = new Set([\n",
-                "const DELEGATED_EVENTS = new Set([\n  \"zz\",\n",
+                "const DELEGATED_EVENTS = /* @__PURE__ */ new Set([\n",
+                "const DELEGATED_EVENTS = /* @__PURE__ */ new Set([\n  \"zz\",\n",
             ),
             ("if (key === \"dangerouslySetInnerHTML\")", "if (key === \"zzHTML\")"),
-            ("propKey !== \"viewBox\"", "propKey !== \"zzBox\""),
+            (
+                "const SVG_KEBAB_EXEMPT = /* @__PURE__ */ new Set([\n",
+                "const SVG_KEBAB_EXEMPT = /* @__PURE__ */ new Set([\n  \"zzBox\",\n",
+            ),
         ] {
             assert!(dom.contains(before), "dom.ts no longer contains {before:?}");
             let moved = sources(&dom.replacen(before, after, 1), &ssr);
@@ -368,7 +371,7 @@ mod tests {
 
     /// The two name sets that used to be transcribed into `intern.rs` by hand.
     /// They are runtime facts — which props `applyProp`/`applyResolvedProp`
-    /// intercept, and which two SVG attribute names escape kebab-casing — so
+    /// intercept, and which SVG attribute names escape kebab-casing — so
     /// they come off `dom.ts` like every other table.
     #[test]
     fn the_intercepted_names_are_read_off_the_runtime_branches() {
@@ -377,8 +380,63 @@ mod tests {
         }
         assert!(!is_intercepted("title") && !is_intercepted("id") && !is_intercepted("classList"));
 
-        assert_eq!(SVG_KEBAB_EXEMPT_NAMES, ["class", "viewBox"]);
-        assert!(is_svg_kebab_exempt("viewBox") && !is_svg_kebab_exempt("strokeWidth"));
+        for name in [
+            "class",
+            "viewBox",
+            "preserveAspectRatio",
+            "gradientUnits",
+            "gradientTransform",
+            "patternUnits",
+            "patternContentUnits",
+            "patternTransform",
+            "clipPathUnits",
+            "maskUnits",
+            "maskContentUnits",
+            "filterUnits",
+            "primitiveUnits",
+            "spreadMethod",
+            "markerWidth",
+            "markerHeight",
+            "markerUnits",
+            "refX",
+            "refY",
+            "baseFrequency",
+            "numOctaves",
+            "stdDeviation",
+            "tableValues",
+            "surfaceScale",
+            "specularConstant",
+            "specularExponent",
+            "diffuseConstant",
+            "kernelMatrix",
+            "kernelUnitLength",
+            "targetX",
+            "targetY",
+            "edgeMode",
+            "stitchTiles",
+            "xChannelSelector",
+            "yChannelSelector",
+            "pathLength",
+            "startOffset",
+            "textLength",
+            "lengthAdjust",
+            "systemLanguage",
+            "requiredExtensions",
+            "attributeName",
+            "attributeType",
+            "calcMode",
+            "keyTimes",
+            "keySplines",
+            "repeatCount",
+            "repeatDur",
+            "keyPoints",
+            "zoomAndPan",
+        ] {
+            assert!(is_svg_kebab_exempt(name), "{name} must be SVG kebab-exempt");
+        }
+        for name in ["strokeWidth", "fillOpacity", "textAnchor", "clipPath", "strokeLinecap"] {
+            assert!(!is_svg_kebab_exempt(name), "{name} must still kebab-case on SVG");
+        }
     }
 
     #[test]
@@ -459,6 +517,7 @@ mod tests {
     fn every_table_is_sorted_so_lookup_is_a_binary_search() {
         for table in [
             &SVG_TAGS[..],
+            &SVG_KEBAB_EXEMPT_NAMES[..],
             &DOM_PROPS[..],
             &CSS_NUMBER_PROPS[..],
             &DELEGATED_EVENTS[..],

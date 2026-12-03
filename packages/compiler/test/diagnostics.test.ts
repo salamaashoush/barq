@@ -351,6 +351,10 @@ describe("the diagnostic engine", () => {
       BARQ033:
         'import { atoms } from "@barqjs/css";\nexport const c = atoms({ color: { ":hover": "blue", "[data-active]": "red" } });\n',
       BARQ034: 'export const V = ({ as: Tag = "div" }) => <Tag />;\n',
+      BARQ035:
+        `import { createSignal } from "@barqjs/core";\n` +
+        `const [items] = createSignal(["a"]);\n` +
+        `export const V = () => <div>{items().length && <b>{items().length}</b>}</div>;\n`,
     };
 
     const advertised = native

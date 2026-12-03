@@ -13,3 +13,10 @@ export default function ConditionalChildren() {
 
 export const steps = [() => setMode("b"), () => setMode("none"), () => setMode("a")]
 
+export const optimality = {
+  target: 8,
+  templates: 3,
+  emits: ["branch(", '() => mode() === "a" ? 1 : mode() === "b" ? 2 : 0'],
+  absent: ["insert("],
+}
+
