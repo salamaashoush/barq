@@ -5,6 +5,8 @@ node_modules/
 
 # Build outputs
 dist/
+dist-pages/
+docs-site/doc_build/
 *.tsbuildinfo
 
 # Bun

@@ -20,7 +20,12 @@
     "changeset": "changeset",
     "version-packages": "changeset version && bun .github/scripts/sync-template-versions.ts && bun install",
     "release": "bun .github/scripts/publish.ts",
-    "typecheck:scripts": "tsc -p .github/scripts"
+    "typecheck:scripts": "tsc -p .github/scripts",
+    "docs:dev": "bun run --cwd docs-site dev",
+    "docs:build": "bun run --cwd docs-site build",
+    "docs:check": "bun run --cwd docs-site check",
+    "pages:build": "bun .github/scripts/build-pages.ts",
+    "pages:preview": "bun .github/scripts/preview-pages.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
