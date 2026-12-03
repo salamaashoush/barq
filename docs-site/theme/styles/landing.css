@@ -76,11 +76,12 @@
 .bq-cta-desc code,
 .bq-diag-output-pass code {
   font-family: var(--rp-font-family-mono);
-  font-size: 0.87em;
+  font-size: 0.86em;
   padding: 2px 6px;
   border-radius: 5px;
-  background: var(--bq-amber-soft);
-  color: var(--bq-amber-deep);
+  background: var(--rp-c-text-code-bg);
+  border: 1px solid var(--rp-c-text-code-border);
+  color: var(--rp-c-text-code);
 }
 
 html.rp-dark .bq-hero-lead code,
@@ -89,7 +90,7 @@ html.rp-dark .bq-section-desc code,
 html.dark .bq-section-desc code,
 html.rp-dark .bq-cta-desc code,
 html.dark .bq-cta-desc code {
-  color: var(--bq-amber);
+  color: #e2e8f0;
 }
 
 /* Buttons */
