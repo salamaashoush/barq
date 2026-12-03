@@ -7,45 +7,17 @@ import {
   Grid,
   Stack,
   Text,
-  type UploadContext,
   UploadQueue,
   useUploadQueue,
 } from "@barqjs/arc";
 
-interface Uploaded {
-  id: string;
-  name: string;
-  size: number;
-}
-
-/** Posts one file as multipart, reporting progress as the browser sends it. */
-function upload(file: File, { onProgress, signal }: UploadContext): Promise<Uploaded> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("POST", "/api/upload");
-    request.responseType = "json";
-    request.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) onProgress(event.loaded / event.total);
-    });
-    request.addEventListener("load", () => {
-      if (request.status >= 200 && request.status < 300) resolve(request.response as Uploaded);
-      else reject(new Error(`The server answered ${String(request.status)}.`));
-    });
-    request.addEventListener("error", () =>
-      reject(new Error("The upload could not reach the server.")),
-    );
-    signal.addEventListener("abort", () => request.abort());
-    const body = new FormData();
-    body.append("file", file);
-    request.send(body);
-  });
-}
+import { type Uploaded, uploadFile } from "../../data/upload.ts";
 
 export default function Uploads() {
   const [stored, setStored] = createSignal<readonly Uploaded[]>([]);
   const [rejected, setRejected] = createSignal<readonly FileRejection[]>([]);
   const queue = useUploadQueue({
-    upload,
+    upload: uploadFile,
     concurrency: 1,
     onUploaded: (item) => setStored([...stored(), item.result as Uploaded]),
   });
@@ -54,7 +26,12 @@ export default function Uploads() {
     <Grid columns={{ base: 1, cqLg: 2 }} gap={8}>
       <Stack gap={3}>
         <Text weight="medium">FileUpload: images and PDFs up to 5 MB</Text>
-        <FileUpload accept={["image/*", ".pdf"]} maxSize={5_000_000} maxFiles={4} upload={upload} />
+        <FileUpload
+          accept={["image/*", ".pdf"]}
+          maxSize={5_000_000}
+          maxFiles={4}
+          upload={uploadFile}
+        />
       </Stack>
 
       <Stack gap={3}>

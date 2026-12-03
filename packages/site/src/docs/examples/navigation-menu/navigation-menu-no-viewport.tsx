@@ -38,7 +38,7 @@ export default function NavigationMenuNoViewport() {
     <NavigationMenu viewport={false}>
       <NavigationMenuList>
         <NavigationMenuItem>
-          <NavigationMenuLink href="/docs" class={navigationMenuTriggerStyle()}>
+          <NavigationMenuLink href="/docs/installation" class={navigationMenuTriggerStyle()}>
             Documentation
           </NavigationMenuLink>
         </NavigationMenuItem>

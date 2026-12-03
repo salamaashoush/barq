@@ -12,6 +12,8 @@ import {
   UnsavedChangesGuard,
 } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 export default function UnsavedChanges() {
   const [saved, setSaved] = createSignal("Acme status page");
   const [title, setTitle] = createSignal(saved());
@@ -44,7 +46,7 @@ export default function UnsavedChanges() {
           Discard
         </Button>
         <Text size="sm">
-          Edit the title, then try <Link href="/foundations">another page</Link>.
+          Edit the title, then try <Link href={asset("/foundations")}>another page</Link>.
         </Text>
       </Inline>
     </Stack>

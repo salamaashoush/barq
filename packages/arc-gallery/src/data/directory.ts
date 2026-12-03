@@ -1,15 +1,15 @@
 import type { UploadContext } from "@barqjs/arc";
 import type { MentionCandidate, MentionSearchContext } from "@barqjs/arc-editor";
 
-import { searchEntities } from "../server/entities.ts";
+import { queryEntities } from "./entity-search.ts";
 import { uploadFile } from "./upload.ts";
 
-/** People in Acme's workspace for `@`, found by the server as the reader types. */
+/** People in Acme's workspace for `@`, found as the reader types. */
 export async function mentionPeople(
   query: string,
   context: MentionSearchContext,
 ): Promise<MentionCandidate[]> {
-  const page = await searchEntities({ data: { query, kind: "people" }, signal: context.signal });
+  const page = await queryEntities({ data: { query, kind: "people" }, signal: context.signal });
   return page.results.map((hit) => ({ id: hit.id, name: hit.label, description: hit.description }));
 }
 

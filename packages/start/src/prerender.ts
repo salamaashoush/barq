@@ -284,6 +284,8 @@ export async function prerender(run: PrerenderRun): Promise<PrerenderResult> {
     queue.push(key);
   }
 
+  const base = run.base.replace(/\/+$/, "");
+
   const named = new Set<string>();
   for (const route of run.routes.length > 0 ? run.routes : ["/"]) {
     const key = normalize(route);
@@ -295,7 +297,7 @@ export async function prerender(run: PrerenderRun): Promise<PrerenderResult> {
     for (let attempt = 0; ; attempt += 1) {
       const last = attempt >= retries;
       try {
-        const response = await fetchPage(new Request(`${ORIGIN}${path}`));
+        const response = await fetchPage(new Request(`${ORIGIN}${base}${path}`));
         const html = await response.text();
         if (response.status < 500 || last) return { response, html };
         run.log?.(`${path} answered ${response.status}, asking again`);
@@ -356,8 +358,15 @@ export async function prerender(run: PrerenderRun): Promise<PrerenderResult> {
   function followLinks(html: string): void {
     for (const href of linksIn(html)) {
       if (!href.startsWith("/")) continue;
-      const inside = run.base === "/" || href.startsWith(run.base);
-      if (inside) enqueue(run.base === "/" ? href : href.slice(run.base.length - 1));
+      if (base === "") {
+        enqueue(href);
+        continue;
+      }
+      if (href === base || href.startsWith(`${base}?`) || href.startsWith(`${base}#`)) {
+        enqueue("/");
+      } else if (href.startsWith(`${base}/`)) {
+        enqueue(href.slice(base.length));
+      }
     }
   }
 
@@ -423,7 +432,6 @@ export async function prerender(run: PrerenderRun): Promise<PrerenderResult> {
   }
 
   if (sitemap === undefined || listed.length === 0) return { pages, notFoundFile, staticAnswers };
-  const base = run.base.replace(/\/+$/, "");
   await mkdir(dirname(sitemap.file), { recursive: true });
   await writeFile(
     sitemap.file,

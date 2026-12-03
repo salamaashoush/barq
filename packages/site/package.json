@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:static": "BARQ_STATIC=1 vite build",
     "preview": "bun dist/server/serve.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test --timeout 30000",

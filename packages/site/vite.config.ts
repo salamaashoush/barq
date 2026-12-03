@@ -1,11 +1,39 @@
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import barq from "@barqjs/vite";
 import { defineConfig } from "vite";
 
+import { CATALOG } from "./src/blocks/catalog.ts";
+import { GUIDES } from "./src/docs/guides/registry-data.ts";
+
 function from(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
 }
+
+const CHART_SLUGS = ["area", "bar", "line", "pie", "radar", "radial", "tooltip"] as const;
+
+function prerenderRoutes(): string[] {
+  const components = readdirSync(from("./src/docs/examples"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `/docs/components/${entry.name}`)
+    .toSorted();
+
+  return [
+    "/",
+    "/colors",
+    "/create",
+    "/blocks",
+    ...CATALOG.map((block) => `/blocks/${block.name}`),
+    ...CHART_SLUGS.map((type) => `/charts/${type}`),
+    ...GUIDES.map((guide) => `/docs/${guide.slug}`),
+    "/docs/components",
+    ...components,
+    "/404",
+  ];
+}
+
+const isStatic = process.env.BARQ_STATIC === "1";
 
 /**
  * The site: what ui.shadcn.com is, over `@barqjs/ui`, rendered on the server.
@@ -16,6 +44,7 @@ function from(path: string): string {
  * consumer's build produces rather than what the runtime fallback produces.
  */
 export default defineConfig({
+  base: process.env.BARQ_BASE || "/",
   resolve: {
     alias: [
       { find: /^@barqjs\/ui$/, replacement: from("../ui/src/index.ts") },
@@ -29,6 +58,23 @@ export default defineConfig({
       { find: /^@barqjs\/router\/client$/, replacement: from("../router/dist/client.js") },
     ],
   },
-  plugins: [barq({ ssr: true, start: { verify: true }, compiler: { strictCss: true } })],
+  plugins: [
+    barq({
+      ssr: true,
+      start: {
+        verify: true,
+        ...(isStatic
+          ? {
+              prerender: {
+                crawl: true,
+                subfolderIndex: true,
+                routes: prerenderRoutes(),
+              },
+            }
+          : {}),
+      },
+      compiler: { strictCss: true },
+    }),
+  ],
   server: { port: 5183 },
 });

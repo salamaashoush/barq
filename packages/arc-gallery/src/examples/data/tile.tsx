@@ -2,6 +2,8 @@ import { For, createSignal } from "@barqjs/core";
 import { Badge, Grid, IconButton, Image, Stack, Text, Tile, toast } from "@barqjs/arc";
 import { Star } from "@barqjs/lucide/icons/star";
 
+import { asset } from "../../gallery/asset.ts";
+
 const ADD_ONS = [
   {
     id: "sso",
@@ -48,7 +50,7 @@ export default function TileExample() {
             eyebrow="Guide"
             title="Set up single sign-on"
             description="Connect Acme to your identity provider in four steps."
-            media={<Image src="/media/aurora.svg" alt="" aspectRatio={16 / 9} />}
+            media={<Image src={asset("/media/aurora.svg")} alt="" aspectRatio={16 / 9} />}
             footer={
               <Text size="xs" color="muted">
                 6 minute read
@@ -74,7 +76,7 @@ export default function TileExample() {
             />
             <Tile
               mediaPosition="start"
-              media={<Image src="/media/dunes.svg" alt="" aspectRatio={1} />}
+              media={<Image src={asset("/media/dunes.svg")} alt="" aspectRatio={1} />}
               title="Brand assets"
               description="Logos and colours for Acme partners."
             />

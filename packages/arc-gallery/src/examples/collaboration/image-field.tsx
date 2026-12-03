@@ -14,6 +14,7 @@ import { rounded, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
 import { uploadFile } from "../../data/upload.ts";
+import { asset } from "../../gallery/asset.ts";
 
 const demo = layer("demo");
 const result = demo(surface.bordered, rounded.md, { maxWidth: "100%", maxHeight: "12rem" });
@@ -50,9 +51,9 @@ export default function ImageFieldExample() {
           label="Workspace cover"
           description="Choose a ratio, then pan and zoom. A file named “fail” is refused by the server."
           shape="image"
-          defaultValue="/acme-office.svg"
+          defaultValue={asset("/acme-office.svg")}
           upload={upload}
-          onChooseFromLibrary={() => Promise.resolve("/acme-office.svg")}
+          onChooseFromLibrary={() => Promise.resolve(asset("/acme-office.svg"))}
         />
         <ImageField label="Team logo" upload={upload} isDisabled />
         <ImageField
@@ -66,7 +67,7 @@ export default function ImageFieldExample() {
           ImageCropper on its own, cropped in the browser with cropImage
         </Text>
         <ImageCropper
-          src="/acme-office.svg"
+          src={asset("/acme-office.svg")}
           aspects={[
             { label: "16:9", ratio: 16 / 9 },
             { label: "1:1", ratio: 1 },

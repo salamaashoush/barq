@@ -36,6 +36,17 @@ export const NAV = [
   { to: "/create", label: "Create" },
 ] as const;
 
+const BASE_URL = import.meta.env.BASE_URL ?? "/";
+const siblingRoot = BASE_URL.endsWith("/ui/") ? BASE_URL.slice(0, -3) : null;
+
+const ECOSYSTEM_LINKS = [
+  { label: "Barq Docs", href: siblingRoot ?? "https://salamaashoush.github.io/barq/" },
+  {
+    label: "Arc Gallery",
+    href: siblingRoot === null ? "https://salamaashoush.github.io/barq/arc/" : `${siblingRoot}arc/`,
+  },
+] as const;
+
 /**
  * The measurements the whole layout is built on, which are upstream's.
  *
@@ -287,6 +298,40 @@ const sun = css`
   height: calc(var(--spacing) * 4.5);
 `;
 
+const crossLinks = css`
+  display: none;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+
+  @media (width >= 72rem) {
+    display: inline-flex;
+  }
+`;
+
+const crossLink = css`
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--foreground);
+  }
+`;
+
+const crossSeparator = css`
+  display: none;
+
+  @media (width >= 72rem) {
+    display: block;
+  }
+`;
+
+const sheetDivider = css`
+  margin-block: calc(var(--spacing) * 2);
+`;
+
 /** Whether a nav entry is the page being looked at, including its children. */
 function isHere(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/";
@@ -355,6 +400,14 @@ export function MobileNav() {
               </Link>
             )}
           </For>
+          <Separator class={sheetDivider} />
+          <For each={() => ECOSYSTEM_LINKS}>
+            {(item: (typeof ECOSYSTEM_LINKS)[number]) => (
+              <a href={item.href} class={sheetLink} onClick={() => setOpen(false)}>
+                {item.label}
+              </a>
+            )}
+          </For>
         </nav>
       </SheetContent>
     </Sheet>
@@ -409,6 +462,16 @@ export function SiteHeader() {
           </Link>
           <MainNav />
           <div class={trailing}>
+            <div class={crossLinks}>
+              <For each={() => ECOSYSTEM_LINKS}>
+                {(item: (typeof ECOSYSTEM_LINKS)[number]) => (
+                  <a href={item.href} class={crossLink}>
+                    {item.label}
+                  </a>
+                )}
+              </For>
+            </div>
+            <Separator orientation="vertical" class={crossSeparator} />
             <button type="button" class={commandButton}>
               <Search size={16} />
               Search components…

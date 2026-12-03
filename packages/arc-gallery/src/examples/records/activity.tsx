@@ -18,6 +18,7 @@ import { MessageSquare } from "@barqjs/lucide/icons/message-square";
 import { Pencil } from "@barqjs/lucide/icons/pencil";
 import { SquareTerminal } from "@barqjs/lucide/icons/square-terminal";
 
+import { asset } from "../../gallery/asset.ts";
 import { NOW } from "./data.ts";
 
 const KINDS: Record<string, TimelineKind> = {
@@ -101,7 +102,7 @@ const EVENTS: TimelineEvent[] = [
     time: "2026-03-03T23:50:00.000Z",
     actor: "acme monitor",
     action: (
-      <IconButton label="Open the run's console" size="xs" href="/code#console-log">
+      <IconButton label="Open the run's console" size="xs" href={asset("/code#console-log")}>
         <SquareTerminal />
       </IconButton>
     ),

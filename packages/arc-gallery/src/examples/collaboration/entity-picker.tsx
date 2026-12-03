@@ -8,10 +8,10 @@ import {
   type RemoteSearchContext,
 } from "@barqjs/arc";
 
-import { searchEntities } from "../../server/entities.ts";
+import { queryEntities } from "../../data/entity-search.ts";
 
 function people(query: string, context: RemoteSearchContext) {
-  return searchEntities({
+  return queryEntities({
     data: {
       query,
       cursor: typeof context.cursor === "number" ? context.cursor : 0,
@@ -22,7 +22,7 @@ function people(query: string, context: RemoteSearchContext) {
 }
 
 function projects(query: string, context: RemoteSearchContext) {
-  return searchEntities({
+  return queryEntities({
     data: {
       query,
       cursor: typeof context.cursor === "number" ? context.cursor : 0,

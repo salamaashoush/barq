@@ -1,39 +1,41 @@
 import { createSignal } from "@barqjs/core";
 import { Button, Gallery, type GalleryImage, Lightbox, Stack, Text } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 const PHOTOS: GalleryImage[] = [
   {
-    src: "/media/aurora.svg",
+    src: asset("/media/aurora.svg"),
     alt: "Aurora over a fjord",
     caption: "Tromsø offsite, March",
     placeholder: "#1f6f8b",
   },
   {
-    src: "/media/dunes.svg",
+    src: asset("/media/dunes.svg"),
     alt: "Dunes at dusk",
     caption: "Siwa, the team trip",
     placeholder: "#e39b5b",
   },
   {
-    src: "/media/harbour.svg",
+    src: asset("/media/harbour.svg"),
     alt: "A harbour at noon",
     caption: "Lisbon office opening",
     placeholder: "#5b9bd5",
   },
   {
-    src: "/media/forest.svg",
+    src: asset("/media/forest.svg"),
     alt: "A forest ridge",
     caption: "Black Forest hike",
     placeholder: "#6fa35b",
   },
   {
-    src: "/media/city.svg",
+    src: asset("/media/city.svg"),
     alt: "A city at night",
     caption: "Cairo launch party",
     placeholder: "#7a4f9a",
   },
   {
-    src: "/media/glacier.svg",
+    src: asset("/media/glacier.svg"),
     alt: "A glacier field",
     caption: "Iceland, the long way round",
     placeholder: "#a8cde6",

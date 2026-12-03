@@ -12,8 +12,7 @@ import {
 import { gap, layout, space, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
-import type { EntityHit } from "../../server/entities.ts";
-import { searchEntities } from "../../server/entities.ts";
+import { type EntityHit, queryEntities } from "../../data/entity-search.ts";
 
 const demo = layer("demo");
 const results = demo(surface.card, layout.column, gap[1], {
@@ -32,7 +31,7 @@ export default function RemoteSearchExample() {
     search:
       () =>
       (query, { signal, cursor }) =>
-        searchEntities({
+        queryEntities({
           data: { query, cursor: typeof cursor === "number" ? cursor : 0 },
           signal,
         }),

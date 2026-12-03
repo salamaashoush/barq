@@ -51,8 +51,13 @@ const page = gallery(layout.container, {
 
 /** What the address asks for, on the server from the request and in the page from `location`. */
 function addressed(): URLSearchParams {
-  const url =
-    getRequestEvent()?.request.url ?? (typeof location === "undefined" ? undefined : location.href);
+  let url: string | undefined;
+  try {
+    url = getRequestEvent()?.request.url;
+  } catch {
+    url = undefined;
+  }
+  url ??= typeof location === "undefined" ? undefined : location.href;
   return new URL(url ?? "http://localhost/").searchParams;
 }
 

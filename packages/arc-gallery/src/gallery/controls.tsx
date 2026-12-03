@@ -38,11 +38,28 @@ import { Smartphone } from "@barqjs/lucide/icons/smartphone";
 import { Tablet } from "@barqjs/lucide/icons/tablet";
 import { on } from "@barqjs/ui/conditions";
 
+import { ECOSYSTEM_LINKS } from "./asset.ts";
 import { PRESET_GROUPS, type Preset, type SettingsApi } from "./settings.ts";
 
 const gallery = layer("gallery");
 
 const bar = gallery(layout.row, gap[1.5]);
+const crossLinks = gallery({
+  display: { default: "none", [on.lg]: "inline-flex" },
+  alignItems: "center",
+  gap: space.x3,
+  marginInlineEnd: space.x1,
+});
+const crossLink = gallery({
+  fontSize: "0.75rem",
+  fontWeight: 500,
+  color: "var(--muted-foreground)",
+  textDecoration: "none",
+  whiteSpace: "nowrap",
+  ":hover": {
+    color: "var(--foreground)",
+  },
+});
 const panel = gallery({
   width: "21rem",
   maxWidth: "calc(100vw - 2rem)",
@@ -98,6 +115,15 @@ export function Controls(props: ControlsProps) {
   }
   return (
     <div class={bar} data-slot="gallery-controls">
+      <div class={crossLinks}>
+        <For each={ECOSYSTEM_LINKS}>
+          {(item) => (
+            <a href={item.href} class={crossLink}>
+              {item.label}
+            </a>
+          )}
+        </For>
+      </div>
       <Button variant="outline" size="sm" onPress={() => openCommandMenu()}>
         <Search />
         <span class={searchLabel}>Search components</span>

@@ -1,6 +1,8 @@
 import { Code, Heading, Link, Prose, Stack, Text } from "@barqjs/arc";
 import { Grid } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 export default function Typography() {
   return (
     <Grid columns={{ base: 1, cqLg: 2 }} gap={8}>
@@ -43,15 +45,15 @@ export default function Typography() {
         </Text>
         <Text>
           Set <Code>API_TOKEN</Code> before you deploy, then read the{" "}
-          <Link href="/foundations#typography">deployment guide</Link>, the{" "}
+          <Link href={asset("/foundations#typography")}>deployment guide</Link>, the{" "}
           <Link href="https://example.com/status">status page</Link> or the{" "}
-          <Link href="/foundations#typography" color="muted" underline="hover">
+          <Link href={asset("/foundations#typography")} color="muted" underline="hover">
             changelog
           </Link>
           .
         </Text>
         <Text>
-          <Link isDisabled href="/foundations">
+          <Link isDisabled href={asset("/foundations")}>
             A disabled link
           </Link>
         </Text>

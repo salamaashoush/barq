@@ -15,6 +15,7 @@ import { layer } from "@barqjs/css";
 import { ME, designHistory, threadReplies } from "../../data/chat.ts";
 import { mentionPeople, uploadImage } from "../../data/directory.ts";
 import { type Room, joinRoom } from "../../data/room.ts";
+import { asset } from "../../gallery/asset.ts";
 
 const demo = layer("demo");
 const pane = demo(surface.card, layout.column, layout.clip, { height: "34rem" });
@@ -125,7 +126,7 @@ export default function Conversation() {
               update(message.id, (one) => ({ ...one, state: "sent", error: undefined }))
             }
             onDiscard={(message) => update(message.id, () => null)}
-            linkTo={(message) => `/chat#${message.id}`}
+            linkTo={(message) => asset(`/chat#${message.id}`)}
           />
         </div>
         <div

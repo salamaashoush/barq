@@ -1,5 +1,7 @@
 import type { ChatMessage, ChatPerson } from "@barqjs/arc-chat";
 
+import { asset } from "../gallery/asset.ts";
+
 export const ME: ChatPerson = { id: "member-1", name: "Salama", presence: "online" };
 
 export const TEAM: readonly ChatPerson[] = [
@@ -67,7 +69,7 @@ export function designHistory(now: number, count = 360): ChatMessage[] {
           id: `image-${index}`,
           kind: "image",
           name: "office-mockup.svg",
-          url: "/acme-office.svg",
+          url: asset("/acme-office.svg"),
           alt: "A mockup of Acme's office",
         },
       ];
@@ -78,7 +80,7 @@ export function designHistory(now: number, count = 360): ChatMessage[] {
           id: `file-${index}`,
           kind: "file",
           name: "q4-roadmap.svg",
-          url: "/acme-office.svg",
+          url: asset("/acme-office.svg"),
           size: 48_213,
           mimeType: "image/svg+xml",
         },

@@ -9,6 +9,7 @@
     "build": "rsbuild build",
     "dev:vite": "vite --port 4700 --strictPort",
     "build:vite": "vite build",
+    "build:static": "BARQ_STATIC=1 vite build",
     "dev:rsbuild": "rsbuild dev --port 4700",
     "build:rsbuild": "rsbuild build",
     "preview": "PORT=4700 bun dist/server/serve.js",

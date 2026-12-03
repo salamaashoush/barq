@@ -3,6 +3,7 @@ import { Grid, Stack, Text, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
 import { type ChatMessage, MessageItem } from "@barqjs/arc-chat";
 
 import { ME, TEAM } from "../../data/chat.ts";
+import { asset } from "../../gallery/asset.ts";
 
 const LINA = TEAM[1] ?? ME;
 const AT = "2026-11-24T09:00:00.000Z";
@@ -45,8 +46,14 @@ const STATES: MessageState[] = [
       createdAt: AT,
       body: "Office mockups attached.",
       attachments: [
-        { id: "a-1", kind: "image", name: "office.svg", url: "/acme-office.svg" },
-        { id: "a-2", kind: "file", name: "floor-plan.svg", url: "/acme-office.svg", size: 48_213 },
+        { id: "a-1", kind: "image", name: "office.svg", url: asset("/acme-office.svg") },
+        {
+          id: "a-2",
+          kind: "file",
+          name: "floor-plan.svg",
+          url: asset("/acme-office.svg"),
+          size: 48_213,
+        },
       ],
     },
   },

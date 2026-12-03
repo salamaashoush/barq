@@ -10,9 +10,11 @@ import {
 } from "@barqjs/arc-editor";
 import type { UploadContext } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 const HARBOUR = pictureHtml(
   {
-    src: "/media/harbour.svg",
+    src: asset("/media/harbour.svg"),
     alt: "The harbour at dawn, boats at their moorings",
     caption: "The harbour, where the tour starts",
     size: "medium",
@@ -32,26 +34,26 @@ const HARBOUR = pictureHtml(
 
 const GALLERY = picturesHtml("gallery", {
   pictures: [
-    { src: "/media/aurora.svg", alt: "An aurora over the hills", caption: "Night one" },
-    { src: "/media/glacier.svg", alt: "A glacier's face" },
-    { src: "/media/forest.svg", alt: "Pines in the snow" },
-    { src: "/media/dunes.svg", alt: "Dunes at noon" },
+    { src: asset("/media/aurora.svg"), alt: "An aurora over the hills", caption: "Night one" },
+    { src: asset("/media/glacier.svg"), alt: "A glacier's face" },
+    { src: asset("/media/forest.svg"), alt: "Pines in the snow" },
+    { src: asset("/media/dunes.svg"), alt: "Dunes at noon" },
   ],
 });
 
 const COMPARE = picturesHtml("compare", {
   pictures: [
-    { src: "/media/city.svg", alt: "The square before the works", caption: "2019" },
-    { src: "/media/harbour.svg", alt: "The square after the works", caption: "2024" },
+    { src: asset("/media/city.svg"), alt: "The square before the works", caption: "2019" },
+    { src: asset("/media/harbour.svg"), alt: "The square after the works", caption: "2024" },
   ],
 });
 
 const TOUR = recordingHtml({
-  src: "/media/tour.mp4",
+  src: asset("/media/tour.mp4"),
   mime: "video/mp4",
   caption: "A tour of the office",
   size: "large",
-  captionsSrc: "/media/tour.en.vtt",
+  captionsSrc: asset("/media/tour.en.vtt"),
   captionsLang: "en",
   markers: [
     { at: 0, title: "Welcome" },
@@ -73,7 +75,7 @@ const FILM = embedHtml({
 });
 
 const REPORT = fileHtml({
-  src: "/media/poster.svg",
+  src: asset("/media/poster.svg"),
   name: "site-plan.svg",
   mime: "image/svg+xml",
   bytes: 48_213,

@@ -1,5 +1,7 @@
 import { Grid, MediaPlayer, Stack, Text } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 export default function MediaPlayerExample() {
   return (
     <Grid columns={{ base: 1, cqLg: 2 }} gap={6}>
@@ -9,11 +11,11 @@ export default function MediaPlayerExample() {
         </Text>
         <MediaPlayer
           title="Acme product tour"
-          src={[{ src: "/media/tour.mp4", type: "video/mp4" }]}
-          poster="/media/poster.svg"
+          src={[{ src: asset("/media/tour.mp4"), type: "video/mp4" }]}
+          poster={asset("/media/poster.svg")}
           tracks={[
-            { src: "/media/tour.en.vtt", srclang: "en", label: "English", default: true },
-            { src: "/media/tour.ar.vtt", srclang: "ar", label: "العربية" },
+            { src: asset("/media/tour.en.vtt"), srclang: "en", label: "English", default: true },
+            { src: asset("/media/tour.ar.vtt"), srclang: "ar", label: "العربية" },
           ]}
           chapters={[
             { start: 0, title: "Welcome" },
@@ -36,7 +38,7 @@ export default function MediaPlayerExample() {
         <MediaPlayer
           kind="audio"
           title="Monday stand-up, 24 November"
-          src="/media/standup.webm"
+          src={asset("/media/standup.webm")}
           rates={[1, 1.5, 2]}
         />
       </Stack>

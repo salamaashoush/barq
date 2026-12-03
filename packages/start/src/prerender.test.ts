@@ -609,3 +609,49 @@ test("a shell that does not render fails the build", async () => {
     prerenderShell({ entry: failing, outDir: join(sandbox, "failing", "client") }),
   ).rejects.toThrow("answered 500");
 });
+
+test("a non-root base prefixes every request and crawls links inside the base only", async () => {
+  const asked: string[] = [];
+  const site: ServerEntryModule = {
+    default: {
+      createFetch: () => async (request) => {
+        const { pathname } = new URL(request.url);
+        asked.push(pathname);
+        if (pathname === "/barq/ui/") {
+          return html(
+            '<a href="/barq/ui">home</a><a href="/barq/ui/about">about</a><a href="/barq/arc/">other</a><a href="/barq/ui2">sibling</a>',
+          );
+        }
+        if (pathname === "/barq/ui/about") return html("<h1>about</h1>");
+        if (pathname === "/barq/ui/404") {
+          return new Response("<!doctype html><body><h1>404</h1></body>", {
+            status: 404,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    },
+  };
+  const out = join(sandbox, "subpath", "dist", "client");
+  const { pages, notFoundFile } = await prerender({
+    entry: site,
+    outDir: out,
+    routes: ["/", "/404"],
+    crawl: true,
+    concurrency: 1,
+    subfolderIndex: true,
+    base: "/barq/ui/",
+  });
+
+  expect(asked).toEqual(["/barq/ui/", "/barq/ui/404", "/barq/ui/about"]);
+  expect(pages.map((page) => [page.path, page.status])).toEqual([
+    ["/", 200],
+    ["/404", 404],
+    ["/about", 200],
+  ]);
+  expect(existsSync(join(out, "index.html"))).toBe(true);
+  expect(existsSync(join(out, "about", "index.html"))).toBe(true);
+  expect(notFoundFile).toBe(join(out, "404.html"));
+  expect(existsSync(join(out, "404.html"))).toBe(true);
+});

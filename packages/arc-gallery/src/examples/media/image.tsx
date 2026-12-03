@@ -1,6 +1,8 @@
 import { createSignal } from "@barqjs/core";
 import { Button, Grid, Image, type ImageStatus, Stack, Text } from "@barqjs/arc";
 
+import { asset } from "../../gallery/asset.ts";
+
 export default function ImageExample() {
   const [status, setStatus] = createSignal<ImageStatus>("loading");
   const [attempt, setAttempt] = createSignal(0);
@@ -9,7 +11,7 @@ export default function ImageExample() {
     <Grid columns={{ base: 1, cqMd: 3 }} gap={4}>
       <Stack gap={2}>
         <Image
-          src="/media/harbour.svg"
+          src={asset("/media/harbour.svg")}
           alt="A harbour at noon under a pale sun"
           aspectRatio={3 / 2}
           rounded="lg"
@@ -22,7 +24,7 @@ export default function ImageExample() {
       </Stack>
       <Stack gap={2}>
         <Image
-          src={`/media/glacier.svg?attempt=${attempt()}`}
+          src={asset(`/media/glacier.svg?attempt=${attempt()}`)}
           alt="A glacier field"
           aspectRatio={3 / 2}
           rounded="lg"
@@ -40,7 +42,7 @@ export default function ImageExample() {
       </Stack>
       <Stack gap={2}>
         <Image
-          src="/media/no-such-photo.jpg"
+          src={asset("/media/no-such-photo.jpg")}
           alt="The Acme office in winter"
           aspectRatio={3 / 2}
           rounded="lg"

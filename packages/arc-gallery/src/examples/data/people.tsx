@@ -13,12 +13,13 @@ import {
 } from "@barqjs/arc";
 
 import { NOW } from "../../data/operations.ts";
+import { asset } from "../../gallery/asset.ts";
 
 const TEAM = [
   { id: "salama", name: "Salama", presence: "online" as const },
-  { id: "lina", name: "Lina", src: "/media/harbour.svg", presence: "away" as const },
+  { id: "lina", name: "Lina", src: asset("/media/harbour.svg"), presence: "away" as const },
   { id: "omar", name: "Omar", presence: "dnd" as const },
-  { id: "maya", name: "Maya", src: "/media/forest.svg", presence: "online" as const },
+  { id: "maya", name: "Maya", src: asset("/media/forest.svg"), presence: "online" as const },
   { id: "jonas", name: "Jonas", presence: "offline" as const },
   { id: "nour", name: "Nour", presence: "online" as const },
   { id: "karim", name: "Karim", presence: "away" as const },
@@ -56,11 +57,14 @@ export default function People() {
           PersonAvatar, a photo, initials, and a photo that fails to load
         </Text>
         <Inline gap={3} align="center">
-          <PersonAvatar person={{ name: "Lina", src: "/media/harbour.svg" }} size="lg" />
+          <PersonAvatar person={{ name: "Lina", src: asset("/media/harbour.svg") }} size="lg" />
           <PersonAvatar person={{ name: "Salama" }} size="lg">
             <PresenceDot presence={mine()} anchored />
           </PersonAvatar>
-          <PersonAvatar person={{ name: "Omar Haddad", src: "/media/missing.png" }} size="lg" />
+          <PersonAvatar
+            person={{ name: "Omar Haddad", src: asset("/media/missing.png") }}
+            size="lg"
+          />
         </Inline>
       </Stack>
       <Stack gap={2}>

@@ -2,6 +2,8 @@ import { createSignal } from "@barqjs/core";
 import { Play } from "@barqjs/lucide/icons/play";
 import { Button } from "@barqjs/ui/button";
 
+import { asset } from "../../gallery/asset.ts";
+
 import {
   arcLayer as arc,
   edge,
@@ -189,7 +191,7 @@ const DEMO_DOC = JSON.stringify({
         version: 1,
         format: "",
         size: "medium",
-        src: "/media/aurora.svg",
+        src: asset("/media/aurora.svg"),
         alt: "System topology sketch",
         caption: "Whiteboard block (plug in @barqjs/diagram for interactive canvas editing)",
       },

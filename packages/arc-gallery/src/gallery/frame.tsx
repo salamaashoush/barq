@@ -3,6 +3,7 @@ import { edge, elevation, layout, rounded, space } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { useLocation } from "@barqjs/router";
 
+import { asset } from "./asset.ts";
 import { VIEWPORTS, type Viewport } from "./settings.ts";
 
 const gallery = layer("gallery");
@@ -39,7 +40,7 @@ export function ViewportFrame(props: ViewportFrameProps) {
     const search = new URLSearchParams(location().search);
     search.delete("viewport");
     search.set("embed", "1");
-    return `${location().pathname}?${search.toString()}${location().hash}`;
+    return `${asset(location().pathname)}?${search.toString()}${location().hash}`;
   }
   return (
     <div class={stage} data-slot="gallery-frame">
