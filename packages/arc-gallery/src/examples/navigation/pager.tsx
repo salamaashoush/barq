@@ -27,21 +27,41 @@ export default function Pagers() {
   }
   return (
     <Stack gap={6}>
-      <Pager
-        pageIndex={page()}
-        onPageIndexChange={setPage}
-        total={487}
-        pageSize={size()}
-        pageSizes={[10, 25, 50]}
-        onPageSizeChange={setSize}
-        showEdges
-      />
-      <Pager variant="compact" pageIndex={page()} onPageIndexChange={setPage} pageCount={PAGES} />
-      <Pager variant="simple" pageIndex={simple()} onPageIndexChange={setSimple} pageCount={3} />
-      <Pager pageCount={8} defaultPageIndex={2} isDisabled />
+      <Stack gap={1.5}>
+        <Text size="xs" color="muted">
+          Full, with page size and edge controls
+        </Text>
+        <Pager
+          pageIndex={page()}
+          onPageIndexChange={setPage}
+          total={487}
+          pageSize={size()}
+          pageSizes={[10, 25, 50]}
+          onPageSizeChange={setSize}
+          showEdges
+        />
+      </Stack>
+      <Stack gap={1.5}>
+        <Text size="xs" color="muted">
+          Compact
+        </Text>
+        <Pager variant="compact" pageIndex={page()} onPageIndexChange={setPage} pageCount={PAGES} />
+      </Stack>
+      <Stack gap={1.5}>
+        <Text size="xs" color="muted">
+          Simple
+        </Text>
+        <Pager variant="simple" pageIndex={simple()} onPageIndexChange={setSimple} pageCount={3} />
+      </Stack>
+      <Stack gap={1.5}>
+        <Text size="xs" color="muted">
+          Disabled
+        </Text>
+        <Pager pageCount={8} defaultPageIndex={2} isDisabled />
+      </Stack>
 
       <Stack gap={2}>
-        <Text size="sm" weight="medium">
+        <Text size="xs" color="muted">
           pageWindow({page()}, {PAGES}), drawn with ui's Pagination
         </Text>
         <Inline gap={1} wrap>

@@ -7,9 +7,9 @@ import {
   type MessageListApi,
   ThreadPanel,
   TypingIndicator,
-} from "@barqjs/arc/chat";
-import { ChatComposer, type ComposedMessage } from "@barqjs/arc/editor";
-import { layout, space, surface } from "@barqjs/arc/style";
+} from "@barqjs/arc-chat";
+import { ChatComposer, type ComposedMessage } from "@barqjs/arc-chat";
+import { edge, layout, space, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
 import { ME, designHistory, threadReplies } from "../../data/chat.ts";
@@ -19,7 +19,7 @@ import { type Room, joinRoom } from "../../data/room.ts";
 const demo = layer("demo");
 const pane = demo(surface.card, layout.column, layout.clip, { height: "34rem" });
 const list = demo(layout.grow, layout.minZeroBlock);
-const footer = demo(layout.column, { padding: space.x2, gap: space.x1 });
+const footer = demo(layout.column, edge.top, { padding: space.x2, gap: space.x1 });
 
 type Broadcast = { kind: "message"; message: ChatMessage } | { kind: "typing" };
 

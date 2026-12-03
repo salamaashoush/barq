@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { type TestNode, TestResults } from "@barqjs/arc";
+import { type TestNode, TestResults } from "@barqjs/arc-workbench";
 
 import { TESTS } from "./data.ts";
 

@@ -1,18 +1,18 @@
 import { Badge, Center, Container, Grid, Inline, Stack, Text } from "@barqjs/arc";
-import { bg, layout, rounded, space, surface } from "@barqjs/arc/style";
+import { bg, edge, layout, rounded, space, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
 const demo = layer("demo");
 
 const box = demo(surface.card, layout.centre, { minHeight: space.x12, padding: space.x3 });
-const well = demo(bg.sunken, rounded.lg, { padding: space.x4 });
+const well = demo(bg.sunken, edge.all, rounded.lg, { padding: space.x4 });
 
 export default function LayoutStack() {
   return (
     <Stack gap={6}>
       <Stack gap={2}>
         <Text size="sm" weight="medium">
-          Stack, a gap of 3, wider from md
+          Stack, a gap of 2, wider from md
         </Text>
         <Stack gap={{ base: 2, md: 3 }}>
           <div class={box}>Invoice #1042</div>
@@ -54,15 +54,14 @@ export default function LayoutStack() {
           <div class={box}>East</div>
           <div class={box}>West</div>
           <div class={box}>Central</div>
+          <div class={box}>Coastal</div>
         </Grid>
       </Stack>
-      <div class={well}>
-        <Container size="sm">
-          <Center>
-            <Text color="muted">Container size sm, its content centred</Text>
-          </Center>
-        </Container>
-      </div>
+      <Container size="sm" class={well}>
+        <Center>
+          <Text color="muted">Container size sm, its content centred</Text>
+        </Center>
+      </Container>
     </Stack>
   );
 }

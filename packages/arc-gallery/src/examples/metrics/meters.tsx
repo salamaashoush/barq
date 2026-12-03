@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { Grid, Meter, Slider, Stack, UsageList } from "@barqjs/arc";
+import { Grid, Meter, Slider, Stack, Text, UsageList } from "@barqjs/arc";
 
 export default function Meters() {
   const [minutes, setMinutes] = createSignal(412);
@@ -15,13 +15,18 @@ export default function Meters() {
             { value: 500, tone: "danger" },
           ]}
         />
-        <Slider
-          label="Minutes used"
-          value={minutes()}
-          onChange={setMinutes}
-          minValue={0}
-          maxValue={560}
-        />
+        <Stack gap={2}>
+          <Text size="sm" weight="medium" id="minutes-used-label">
+            Minutes used
+          </Text>
+          <Slider
+            aria-labelledby="minutes-used-label"
+            value={minutes()}
+            onChange={setMinutes}
+            minValue={0}
+            maxValue={560}
+          />
+        </Stack>
         <Meter
           label="Storage"
           value={3.2}

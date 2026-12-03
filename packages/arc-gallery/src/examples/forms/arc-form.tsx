@@ -120,7 +120,11 @@ export default function ArcFormExample() {
               }}
             >
               {(field) => (
-                <field.PasswordField label="Deploy key passphrase" autoComplete="new-password" />
+                <field.PasswordField
+                  label="Deploy key passphrase"
+                  placeholder="At least 12 characters"
+                  autoComplete="new-password"
+                />
               )}
             </form.AppField>
             <form.AppField

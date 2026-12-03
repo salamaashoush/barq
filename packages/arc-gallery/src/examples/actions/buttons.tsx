@@ -1,9 +1,13 @@
 import { For, createSignal } from "@barqjs/core";
 import { Button, Inline, Spinner, Stack, Text } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
 import { Download } from "@barqjs/lucide/icons/download";
 import { Plus } from "@barqjs/lucide/icons/plus";
 import { Send } from "@barqjs/lucide/icons/send";
 import { Trash2 } from "@barqjs/lucide/icons/trash-2";
+
+const gallery = layer("gallery");
+const mirrored = gallery({ ":dir(rtl)": { scale: "-1 1" } });
 
 const VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
 const SIZES = ["xs", "sm", "default", "lg"] as const;
@@ -40,7 +44,7 @@ export default function Buttons() {
         </Button>
         <Button variant="secondary">
           Continue
-          <Send />
+          <Send class={mirrored} />
         </Button>
         <Button variant="destructive">
           <Trash2 />
@@ -56,7 +60,7 @@ export default function Buttons() {
       </Inline>
       <Inline gap={3} wrap align="center">
         <Button isPending={sending()} onPress={send}>
-          {sending() ? <Spinner /> : <Send />}
+          {sending() ? <Spinner /> : <Send class={mirrored} />}
           {sending() ? "Sending" : "Send invoice"}
         </Button>
         <Text size="sm" color="muted" aria-live="polite">

@@ -1,11 +1,5 @@
-import {
-  ChartBars,
-  ChartContainer,
-  ChartDataTable,
-  ChartLegend,
-  ChartTooltip,
-  Stack,
-} from "@barqjs/arc";
+import { ChartBars, ChartContainer, ChartLegend, ChartTooltip, Stack } from "@barqjs/arc";
+import { ChartDataTable } from "@barqjs/arc-charts";
 
 const SIGNUPS = [
   { month: "Jul", web: 320, mobile: 180 },
@@ -19,6 +13,7 @@ export default function ChartDataTableExample() {
   return (
     <Stack gap={4}>
       <ChartContainer
+        style={{ aspectRatio: "auto", height: "260px" }}
         config={{
           web: { label: "Web", color: "var(--chart-1)" },
           mobile: { label: "Mobile", color: "var(--chart-2)" },

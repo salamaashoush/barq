@@ -10,8 +10,12 @@ import {
   Status,
   toast,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
 
 import { INVOICES, INVOICE_STATUS, type Invoice } from "../../data/operations.ts";
+
+const demo = layer("demo");
+const statusSlot = demo({ minWidth: "5rem" });
 
 const ROWS = INVOICES.slice(0, 8);
 
@@ -41,7 +45,7 @@ export default function DetailSheetSteps() {
             description={invoice.customer}
             meta={<Currency value={invoice.amount} currency="USD" />}
             actions={
-              <Status tone={INVOICE_STATUS[invoice.status].tone}>
+              <Status class={statusSlot} tone={INVOICE_STATUS[invoice.status].tone}>
                 {INVOICE_STATUS[invoice.status].label}
               </Status>
             }

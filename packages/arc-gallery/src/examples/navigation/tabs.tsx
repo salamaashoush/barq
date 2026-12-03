@@ -9,9 +9,13 @@ import {
   Text,
   type TabItem,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
 import { Bell } from "@barqjs/lucide/icons/bell";
 import { FileText } from "@barqjs/lucide/icons/file-text";
 import { Inbox } from "@barqjs/lucide/icons/inbox";
+
+const demo = layer("demo");
+const scrolling = demo({ maxWidth: "24rem" });
 
 const TABS: TabItem[] = [
   { id: "inbox", label: "Inbox", icon: <Inbox />, count: 12 },
@@ -90,12 +94,19 @@ export default function TabSets() {
         </Text>
       </Stack>
 
-      <ResponsiveTabs
-        aria-label="Reports, scrolling"
-        items={TABS.slice(3)}
-        overflow="scroll"
-        variant="line"
-      />
+      <Stack gap={1.5}>
+        <Text size="xs" color="muted">
+          Line variant with horizontal scroll overflow
+        </Text>
+        <div class={scrolling}>
+          <ResponsiveTabs
+            aria-label="Reports, scrolling"
+            items={TABS}
+            overflow="scroll"
+            variant="line"
+          />
+        </div>
+      </Stack>
     </Stack>
   );
 }

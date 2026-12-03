@@ -16,6 +16,14 @@ import {
   toast,
   useDocumentWorkflow,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+import { layout, surface } from "@barqjs/arc/style";
+
+const demo = layer("demo");
+const end = demo({ textAlign: "end" });
+const bannerFrame = demo(surface.bordered, layout.clip);
+const bannerInner = demo({ borderBlockEndWidth: "0px" });
+const tableFrame = demo(surface.card, layout.clip);
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,17 +54,20 @@ export default function Lifecycle() {
     <Stack gap={5}>
       <Stack gap={2}>
         {archived() ? (
-          <LifecycleNotice
-            state="archived"
-            at={Date.now() - 3 * DAY}
-            by="Salama"
-            name="acme-web"
-            onRestore={async () => {
-              await wait(500);
-              setArchived(false);
-              toast.success("acme-web restored");
-            }}
-          />
+          <div class={bannerFrame}>
+            <LifecycleNotice
+              class={bannerInner}
+              state="archived"
+              at={Date.now() - 3 * DAY}
+              by="Salama"
+              name="acme-web"
+              onRestore={async () => {
+                await wait(500);
+                setArchived(false);
+                toast.success("acme-web restored");
+              }}
+            />
+          </div>
         ) : null}
         <LifecycleNotice
           state="deleted"
@@ -67,36 +78,38 @@ export default function Lifecycle() {
           onRestore={() => toast.success("Billing webhooks restored")}
         />
       </Stack>
-      <Table aria-label="Recently deleted channels">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Channel</TableHead>
-            <TableHead>Deleted</TableHead>
-            <TableHead />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <For each={deleted()}>
-            {(row: Deleted) => (
-              <TableRow>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>
-                  <RelativeTime value={row.deletedAt} />
-                </TableCell>
-                <TableCell>
-                  <RestoreButton
-                    name={row.name}
-                    onRestore={async () => {
-                      await wait(400);
-                      setDeleted((rows) => rows.filter((one) => one.id !== row.id));
-                    }}
-                  />
-                </TableCell>
-              </TableRow>
-            )}
-          </For>
-        </TableBody>
-      </Table>
+      <div class={tableFrame}>
+        <Table aria-label="Recently deleted channels">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Channel</TableHead>
+              <TableHead>Deleted</TableHead>
+              <TableHead class={end} />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <For each={deleted()}>
+              {(row: Deleted) => (
+                <TableRow>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell>
+                    <RelativeTime value={row.deletedAt} />
+                  </TableCell>
+                  <TableCell class={end}>
+                    <RestoreButton
+                      name={row.name}
+                      onRestore={async () => {
+                        await wait(400);
+                        setDeleted((rows) => rows.filter((one) => one.id !== row.id));
+                      }}
+                    />
+                  </TableCell>
+                </TableRow>
+              )}
+            </For>
+          </TableBody>
+        </Table>
+      </div>
       <Stack gap={2}>
         <DocumentWorkflowBar
           workflow={workflow}

@@ -1,6 +1,11 @@
 import { createSignal } from "@barqjs/core";
 import { Grid, Stack, Text } from "@barqjs/arc";
-import { BlockEditor, RichTextEditor, documentToText } from "@barqjs/arc/editor";
+import { BlockEditor, RichTextEditor, documentToText } from "@barqjs/arc-editor";
+import { layout } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const editor = demo(layout.grow);
 
 const RUNBOOK = [
   "# Database failover runbook",
@@ -23,13 +28,14 @@ export default function DocumentEditor() {
   return (
     <Stack gap={6}>
       <BlockEditor label="Runbook" defaultMarkdown={RUNBOOK} />
-      <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>
+      <Grid columns={{ base: 1, cqLg: 2 }} gap={4} align="stretch">
         <Stack gap={2}>
           <RichTextEditor
+            class={editor}
             label="ملاحظات"
             language="ar"
             defaultMarkdown={ARABIC}
-            minHeight={140}
+            minHeight={160}
             toolbar={["marks", "lists"]}
           />
           <Text size="sm" color="muted">
@@ -38,10 +44,11 @@ export default function DocumentEditor() {
         </Stack>
         <Stack gap={2}>
           <RichTextEditor
+            class={editor}
             label="Status update"
             defaultMarkdown="The failover finished at 14:20. Add the word to-do in capitals to see the update refused."
             toolbar={["marks"]}
-            minHeight={140}
+            minHeight={160}
             validate={(value) =>
               documentToText(value).includes("TODO") ? "Finish every TODO before publishing" : true
             }

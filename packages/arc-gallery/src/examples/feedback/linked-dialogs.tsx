@@ -17,7 +17,7 @@ export default function LinkedDialogs() {
   const [saved, setSaved] = createSignal(false);
   return (
     <Stack gap={4}>
-      <Inline gap={2} wrap>
+      <Inline gap={3} wrap>
         <ResponsiveOverlay
           heading="New tunnel"
           description="Opened by its button or by a link to ?create."
@@ -31,7 +31,9 @@ export default function LinkedDialogs() {
             <Input id="tunnel-name" value="office" />
           </Field>
         </ResponsiveOverlay>
-        <Link href="?create=1&preset=ssh">Open it from a link</Link>
+        <Text size="sm">
+          <Link href="?create=1&preset=ssh">Open it from a link</Link>
+        </Text>
         <Button variant="outline" href="?editor=1">
           Open the editor
         </Button>

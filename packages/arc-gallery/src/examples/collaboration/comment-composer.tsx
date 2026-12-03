@@ -56,37 +56,42 @@ export default function CommentComposerExample() {
           }}
         />
       </Stack>
-      <Stack gap={4}>
-        <CommentComposer
-          label="Comment"
-          placeholder="Type @ to mention someone"
-          mentionables={MENTIONABLE}
-          onSubmit={(draft) => setSent([...sent(), draft])}
-        />
-        <For each={sent()}>
-          {(draft) => (
-            <Text size="sm">
-              Sent: {draft.body}
-              {draft.mentions.length > 0
-                ? ` (mentions ${draft.mentions.map((one) => one.name).join(", ")})`
-                : ""}
-            </Text>
-          )}
-        </For>
-        <CommentComposer
-          label="Reply to Maya"
-          defaultValue="Thanks @Maya, updating it now."
-          defaultMentions={[MAYA]}
-          submitLabel="Reply"
-          onSubmit={() => undefined}
-          onCancel={() => undefined}
-        />
-        <CommentComposer
-          label="Comment (locked)"
-          placeholder="Comments are closed"
-          isDisabled
-          onSubmit={() => undefined}
-        />
+      <Stack gap={2}>
+        <Text size="sm" weight="medium">
+          Composer states
+        </Text>
+        <Stack gap={4}>
+          <CommentComposer
+            label="Comment"
+            placeholder="Type @ to mention someone"
+            mentionables={MENTIONABLE}
+            onSubmit={(draft) => setSent([...sent(), draft])}
+          />
+          <For each={sent()}>
+            {(draft) => (
+              <Text size="sm">
+                Sent: {draft.body}
+                {draft.mentions.length > 0
+                  ? ` (mentions ${draft.mentions.map((one) => one.name).join(", ")})`
+                  : ""}
+              </Text>
+            )}
+          </For>
+          <CommentComposer
+            label="Reply to Maya"
+            defaultValue="Thanks @Maya, updating it now."
+            defaultMentions={[MAYA]}
+            submitLabel="Reply"
+            onSubmit={() => undefined}
+            onCancel={() => undefined}
+          />
+          <CommentComposer
+            label="Comment (locked)"
+            placeholder="Comments are closed"
+            isDisabled
+            onSubmit={() => undefined}
+          />
+        </Stack>
       </Stack>
     </Grid>
   );

@@ -1,4 +1,8 @@
 import { Breadcrumbs, Stack, Text } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const folded = demo({ maxWidth: "24rem" });
 
 export default function BreadcrumbTrails() {
   return (
@@ -25,17 +29,19 @@ export default function BreadcrumbTrails() {
         <Text size="xs" color="muted">
           A long trail, its middle folded into a menu
         </Text>
-        <Breadcrumbs
-          expandLabel="Show the folders between"
-          items={[
-            { label: "Acme", to: "/" },
-            { label: "Workspaces", to: "/navigation" },
-            { label: "Finance", to: "/navigation", search: { folder: "finance" } },
-            { label: "2026", to: "/navigation", search: { folder: "2026" } },
-            { label: "Q4", to: "/navigation", search: { folder: "q4" } },
-            { label: "November close" },
-          ]}
-        />
+        <div class={folded}>
+          <Breadcrumbs
+            expandLabel="Show the folders between"
+            items={[
+              { label: "Acme", to: "/" },
+              { label: "Workspaces", to: "/navigation" },
+              { label: "Finance", to: "/navigation", search: { folder: "finance" } },
+              { label: "2026", to: "/navigation", search: { folder: "2026" } },
+              { label: "Q4", to: "/navigation", search: { folder: "q4" } },
+              { label: "November close" },
+            ]}
+          />
+        </div>
       </Stack>
     </Stack>
   );

@@ -1,12 +1,12 @@
 import { createSignal } from "@barqjs/core";
 import { Stack, Text } from "@barqjs/arc";
+import { EmojiShortcuts } from "@barqjs/arc-chat";
 import {
-  EmojiShortcuts,
   MentionTypeahead,
   RichTextEditor,
   SlashCommandMenu,
   documentToMarkdown,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
 
 import { mentionPeople, uploadImage } from "../../data/directory.ts";
 
@@ -22,7 +22,7 @@ Invoices move to the **ledger service** this quarter. Owner: Salama.
 `;
 
 export default function RichTextEditorExample() {
-  const [markdown, setMarkdown] = createSignal("");
+  const [markdown, setMarkdown] = createSignal(BRIEF);
   const [saves, setSaves] = createSignal(0);
   return (
     <Stack gap={3}>
@@ -51,7 +51,9 @@ export default function RichTextEditorExample() {
         <EmojiShortcuts />
       </RichTextEditor>
       <Text size="xs" color="muted" numeric>
-        Saved {saves()} times · {markdown().length} characters of markdown
+        {saves() === 0
+          ? "Not saved yet"
+          : `Saved ${String(saves())} ${saves() === 1 ? "time" : "times"} · ${String(markdown().length)} characters of markdown`}
       </Text>
     </Stack>
   );

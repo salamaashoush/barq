@@ -4,7 +4,6 @@ import {
   CopyButton,
   FormDialog,
   Inline,
-  Stack,
   SuccessState,
   setServerErrors,
   toast,
@@ -85,14 +84,12 @@ function EditPolicy() {
   }
   return (
     <>
-      <Inline gap={2}>
-        <Button variant="outline" onPress={() => void edit(false)}>
-          Edit policy
-        </Button>
-        <Button variant="outline" onPress={() => void edit(true)}>
-          Edit a deleted policy
-        </Button>
-      </Inline>
+      <Button variant="outline" onPress={() => void edit(false)}>
+        Edit policy
+      </Button>
+      <Button variant="outline" onPress={() => void edit(true)}>
+        Edit a deleted policy
+      </Button>
       <FormDialog
         form={form}
         heading="Edit escalation policy"
@@ -130,7 +127,11 @@ function NewKey() {
           heading="Your key is ready"
           description="Copy it now: it is not shown again."
           placement="section"
-          actions={<CopyButton value={made()}>Copy the key</CopyButton>}
+          actions={
+            <CopyButton variant="outline" size="sm" value={made()}>
+              Copy the key
+            </CopyButton>
+          }
         />
       )}
     >
@@ -143,12 +144,10 @@ function NewKey() {
 
 export default function FormDialogExample() {
   return (
-    <Stack gap={3}>
-      <Inline gap={2}>
-        <OpenIncident />
-        <NewKey />
-      </Inline>
+    <Inline gap={2} wrap>
+      <OpenIncident />
+      <NewKey />
       <EditPolicy />
-    </Stack>
+    </Inline>
   );
 }

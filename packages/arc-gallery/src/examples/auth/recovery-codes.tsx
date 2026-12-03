@@ -1,5 +1,9 @@
 import { createSignal } from "@barqjs/core";
-import { Container, InlineAlert, RecoveryCodes, Stack } from "@barqjs/arc";
+import { InlineAlert, RecoveryCodes, Stack } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 const CODES = [
   "acme-7f3k-29xd",
@@ -16,7 +20,7 @@ export default function RecoveryCodesExample() {
   const [saved, setSaved] = createSignal(false);
 
   return (
-    <Container size="sm">
+    <div class={column}>
       <Stack gap={4}>
         <RecoveryCodes
           codes={CODES}
@@ -29,6 +33,6 @@ export default function RecoveryCodesExample() {
           </InlineAlert>
         ) : null}
       </Stack>
-    </Container>
+    </div>
   );
 }

@@ -1,5 +1,11 @@
-import { type JsonSchema, JsonSchemaFields, Stack, jsonSchemaExample } from "@barqjs/arc";
-import { CodeBlock } from "@barqjs/arc/code";
+import type { Child } from "@barqjs/core";
+import { Code, type JsonSchema, JsonSchemaFields, Stack, jsonSchemaExample } from "@barqjs/arc";
+import { CodeBlock } from "@barqjs/arc-code";
+
+function renderDescription(text: string): Child {
+  const parts = text.split(/`([^`]+)`/g);
+  return parts.map((part, index) => (index % 2 === 1 ? <Code>{part}</Code> : part));
+}
 
 const SCHEMA: JsonSchema = {
   $ref: "#/$defs/Check",
@@ -59,7 +65,11 @@ const SCHEMA: JsonSchema = {
 export default function JsonSchemaExample() {
   return (
     <Stack gap={6}>
-      <JsonSchemaFields schema={SCHEMA} anchor={(name) => `key-${name}`} />
+      <JsonSchemaFields
+        schema={SCHEMA}
+        anchor={(name) => `key-${name}`}
+        renderDescription={renderDescription}
+      />
       <CodeBlock
         filename="Example request"
         language="json"

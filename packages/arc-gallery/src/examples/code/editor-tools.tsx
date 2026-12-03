@@ -1,13 +1,13 @@
 import { createSignal } from "@barqjs/core";
 import { Grid, Stack, TemplateTokenField, Text } from "@barqjs/arc";
-import { CodeEditor, languageClient, portTransport, tokenCompletions } from "@barqjs/arc/code";
+import { CodeEditor, languageClient, portTransport, tokenCompletions } from "@barqjs/arc-code";
 import {
   type ServerContext,
   type lsp,
   offsetAt,
   positionAt,
   serveLanguageServer,
-} from "@barqjs/arc/code/worker";
+} from "@barqjs/arc-code/worker";
 
 const TOKENS = [
   { name: "BASE_URL" },
@@ -111,7 +111,7 @@ export default function EditorTools() {
             lineNumbers={false}
             minHeight={200}
             extensions={templates}
-            defaultValue={"Authorization: Bearer {{API_TOKEN}}\nX-Region: {{REGION}}\n"}
+            defaultValue={'Authorization: "Bearer {{API_TOKEN}}"\nX-Region: "{{REGION}}"\n'}
           />
         </Stack>
       </Grid>

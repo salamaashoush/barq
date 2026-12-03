@@ -26,7 +26,7 @@ async function upload(file: File, context: Parameters<typeof uploadFile>[1]): Pr
 
 export default function ImageFieldExample() {
   const [avatar, setAvatar] = createSignal<string | null>(null);
-  const [view, setView] = createSignal<CropView>({ zoom: 1.4, panX: 0.3, panY: -0.2 });
+  const [view, setView] = createSignal<CropView>({ zoom: 1.25, panX: 0.15, panY: -0.55 });
   const [area, setArea] = createSignal<CropArea | undefined>(undefined);
   const [cropped, setCropped] = createSignal<string | undefined>(undefined);
   let image: HTMLImageElement | undefined;
@@ -41,6 +41,7 @@ export default function ImageFieldExample() {
         <ImageField
           label="Profile photo"
           description="PNG or JPEG up to 5 MB, cropped square."
+          accept={["image/png", "image/jpeg"]}
           value={avatar()}
           onChange={setAvatar}
           upload={upload}

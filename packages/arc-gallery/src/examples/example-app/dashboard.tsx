@@ -6,7 +6,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  ComboChart,
   Currency,
   DataTable,
   type DataTableColumn,
@@ -18,13 +17,13 @@ import {
   Grid,
   Heading,
   PageHeader,
-  PersonAvatar,
   Stack,
   StatGroup,
   Status,
   Timeline,
   toast,
 } from "@barqjs/arc";
+import { ComboChart } from "@barqjs/arc-charts";
 import { Download } from "@barqjs/lucide/icons/download";
 import { Plus } from "@barqjs/lucide/icons/plus";
 import { SearchX } from "@barqjs/lucide/icons/search-x";
@@ -183,19 +182,21 @@ export default function Dashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Activity</CardTitle>
-            <CardDescription>What changed across the workspace today.</CardDescription>
+            <CardDescription>Recent changes across the workspace.</CardDescription>
           </CardHeader>
           <CardContent>
             <Timeline
               aria-label="Recent activity"
               density="compact"
               now={NOW}
+              live={false}
               events={ACTIVITY.slice(0, 4).map((event) => ({
                 id: event.id,
+                actor: event.who,
                 title: event.what,
+                description: event.detail,
                 time: event.at,
                 tone: event.tone,
-                actor: <PersonAvatar person={{ name: event.who }} size="sm" />,
               }))}
             />
           </CardContent>

@@ -89,7 +89,7 @@ export default function ListExample() {
             <ListItem
               media={report.sheet ? <FileSpreadsheet /> : <FileText />}
               title={report.name}
-              description={<RelativeTime value={report.updated} now={NOW} />}
+              description={<RelativeTime value={report.updated} now={NOW} live={false} />}
               meta={<Bytes value={report.size} />}
               actions={
                 <IconButton

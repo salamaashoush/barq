@@ -7,6 +7,7 @@ import {
   RedactedSecret,
   RedactedText,
   Stack,
+  Text,
 } from "@barqjs/arc";
 
 import { wait } from "./data.ts";
@@ -22,7 +23,7 @@ export default function SecretDisplay() {
   return (
     <Grid columns={{ base: 1, md: 2 }} gap={6}>
       <Stack gap={4}>
-        <p>
+        <Text size="sm">
           Passport number:{" "}
           <MaskedValue
             label="the passport number"
@@ -32,26 +33,26 @@ export default function SecretDisplay() {
               return "A12384821";
             }}
           />
-        </p>
-        <p>
+        </Text>
+        <Text size="sm">
           Token:{" "}
           <MaskedValue label="the token" value="acme_demo_4ec39hqlyjwdarjt" hideAfter={10_000} />
-        </p>
-        <p>
+        </Text>
+        <Text size="sm">
           National ID:{" "}
           <MaskedValue label="the national ID" masked="••• ••• 019" canReveal={false} />
-        </p>
-        <p>
+        </Text>
+        <Text size="sm">
           Refused:{" "}
           <MaskedValue
             label="the bank account"
             masked="•••• 7731"
             reveal={() => Promise.reject(new Error("only finance may see this"))}
           />
-        </p>
+        </Text>
         <Stack gap={1}>
           {LOG.map((line) => (
-            <code>
+            <Text as="div" size="sm" mono>
               <RedactedText
                 text={line}
                 pattern={/<secret>(\w+)<\/secret>|\[redacted\]/g}
@@ -61,12 +62,12 @@ export default function SecretDisplay() {
                     : `The value of ${name}, removed by the runner`
                 }
               />
-            </code>
+            </Text>
           ))}
         </Stack>
-        <p>
+        <Text size="sm">
           A marker alone: <RedactedSecret name="DATABASE_URL" reason="Never written to logs" />
-        </p>
+        </Text>
       </Stack>
       <Stack gap={4}>
         <OneTimeSecret

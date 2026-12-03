@@ -10,11 +10,12 @@ import {
   Stack,
   Text,
 } from "@barqjs/arc";
-import { CodeBlock } from "@barqjs/arc/code";
+import { CodeBlock } from "@barqjs/arc-code";
 import { bg, edge, gap, layout, space, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
 import { CodeXml } from "@barqjs/lucide/icons/code-xml";
+import { on } from "@barqjs/ui/conditions";
 
 import type { Demo, Demos, ExampleInfo, GroupCatalog } from "./types.ts";
 
@@ -25,13 +26,17 @@ const card = gallery(surface.card, layout.column, {
   overflow: "clip",
 });
 
-const head = gallery(layout.row, layout.between, gap[3], {
-  paddingInline: space.x5,
-  paddingBlock: space.x4,
+const head = gallery({
+  paddingInline: { default: space.x3_5, [on.sm]: space.x5 },
+  paddingBlock: { default: space.x3, [on.sm]: space.x4 },
+});
+
+const headRow = gallery(layout.row, layout.between, gap[3], {
+  alignItems: "center",
 });
 
 const preview = gallery(layout.container, edge.top, {
-  padding: space.x6,
+  padding: { default: space.x3_5, [on.sm]: space.x6 },
   minWidth: "0px",
 });
 
@@ -57,36 +62,36 @@ function ExampleCard(props: ExampleCardProps) {
       aria-labelledby={`${info.id}-title`}
     >
       <Collapsible open={open()} onOpenChange={setOpen}>
-        <div class={head}>
-          <Stack gap={1}>
+        <Stack gap={1.5} class={head}>
+          <div class={headRow}>
             <Heading level={3} size="sm" id={`${info.id}-title`}>
               {info.title}
             </Heading>
-            <Show when={info.description !== undefined}>
-              <Text size="sm" color="muted">
-                {info.description}
-              </Text>
+            <Show when={demo !== undefined}>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm" aria-label={`Code for ${info.title}`}>
+                  <CodeXml />
+                  Code
+                  <ChevronDown />
+                </Button>
+              </CollapsibleTrigger>
             </Show>
-            <div class={covers}>
-              <For each={info.covers}>
-                {(name: string) => (
-                  <Text as="span" size="xs" mono color="muted">
-                    {name}
-                  </Text>
-                )}
-              </For>
-            </div>
-          </Stack>
-          <Show when={demo !== undefined}>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm" aria-label={`Code for ${info.title}`}>
-                <CodeXml />
-                Code
-                <ChevronDown />
-              </Button>
-            </CollapsibleTrigger>
+          </div>
+          <Show when={info.description !== undefined}>
+            <Text size="sm" color="muted">
+              {info.description}
+            </Text>
           </Show>
-        </div>
+          <div class={covers}>
+            <For each={info.covers}>
+              {(name: string) => (
+                <Text as="span" size="xs" mono color="muted">
+                  {name}
+                </Text>
+              )}
+            </For>
+          </div>
+        </Stack>
         <div class={preview} data-slot="gallery-preview">
           {Component === undefined ? (
             <InlineAlert tone="danger" title="Missing example">
@@ -98,14 +103,16 @@ function ExampleCard(props: ExampleCardProps) {
         </div>
         <Show when={demo !== undefined}>
           <CollapsibleContent>
-            <div class={code}>
-              <CodeBlock
-                language="tsx"
-                code={demo?.code ?? ""}
-                label={`${info.id}.tsx`}
-                maxHeight={480}
-              />
-            </div>
+            <Show when={open()}>
+              <div class={code}>
+                <CodeBlock
+                  language="tsx"
+                  code={demo?.code ?? ""}
+                  label={`${info.id}.tsx`}
+                  maxHeight={480}
+                />
+              </div>
+            </Show>
           </CollapsibleContent>
         </Show>
       </Collapsible>

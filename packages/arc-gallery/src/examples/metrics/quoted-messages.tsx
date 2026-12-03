@@ -1,7 +1,7 @@
 import { Hash } from "@barqjs/lucide/icons/hash";
 import { X } from "@barqjs/lucide/icons/x";
 import { IconButton, Stack } from "@barqjs/arc";
-import { QuotedMessageCard } from "@barqjs/arc/chat";
+import { QuotedMessageCard } from "@barqjs/arc-chat";
 
 export default function QuotedMessages() {
   return (

@@ -3,15 +3,47 @@ import {
   Button,
   Grid,
   Inline,
-  OutlineView,
   SegmentedControl,
   Stack,
+  Status,
   Text,
+  type Tone,
   toast,
 } from "@barqjs/arc";
-import { CodeEditor, languageClient, symbolNodes } from "@barqjs/arc/code";
+import { gap, layout, space } from "@barqjs/arc/style";
+import { OutlineView } from "@barqjs/arc-workbench";
+import { CodeEditor, languageClient, symbolNodes } from "@barqjs/arc-code";
+import { layer } from "@barqjs/css";
 
 import { MAIN, SHAPES, SOURCES, startToyServer } from "./toy-server.ts";
+
+const demo = layer("demo");
+const problemButton = demo({
+  width: "calc(100% + var(--spacing) * 5)",
+  marginInline: "calc(var(--spacing) * -2.5)",
+  justifyContent: "flex-start",
+  textAlign: "start",
+  height: "auto",
+  paddingBlock: space.x2,
+});
+const problemBody = demo(layout.column, gap[1], layout.minZero, layout.grow);
+const problemMessage = demo({
+  fontWeight: "var(--font-weight-normal)",
+  whiteSpace: "normal",
+});
+
+function severityTone(severity: number | undefined): Tone {
+  switch (severity) {
+    case 2:
+      return "warning";
+    case 3:
+      return "info";
+    case 4:
+      return "neutral";
+    default:
+      return "danger";
+  }
+}
 
 const FILES = [
   { value: MAIN, label: "main.toy" },
@@ -114,15 +146,26 @@ export default function LanguageServerExample() {
             >
               {(problem) => (
                 <Button
+                  class={problemButton}
                   size="sm"
                   variant="ghost"
                   onPress={() => client.navigate(problem.uri, problem.one.range)}
                 >
-                  {SEVERITY[(problem.one.severity ?? 1) - 1]} in {nameOf(problem.uri)}:{" "}
-                  {String(problem.one.range.start.line + 1)}{" "}
-                  {typeof problem.one.message === "string"
-                    ? problem.one.message
-                    : problem.one.message.value}
+                  <span class={problemBody}>
+                    <Inline gap={2} align="center" wrap>
+                      <Status variant="subtle" tone={severityTone(problem.one.severity)}>
+                        {SEVERITY[(problem.one.severity ?? 1) - 1] ?? "Error"}
+                      </Status>
+                      <Text as="span" size="xs" mono color="muted">
+                        {nameOf(problem.uri)}:{String(problem.one.range.start.line + 1)}
+                      </Text>
+                    </Inline>
+                    <Text as="span" size="sm" class={problemMessage}>
+                      {typeof problem.one.message === "string"
+                        ? problem.one.message
+                        : problem.one.message.value}
+                    </Text>
+                  </span>
                 </Button>
               )}
             </For>

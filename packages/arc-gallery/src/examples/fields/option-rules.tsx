@@ -1,6 +1,7 @@
 import { createSignal } from "@barqjs/core";
 import {
   FieldRule,
+  Inline,
   OptionGroup,
   Stack,
   SubmitButton,
@@ -9,6 +10,10 @@ import {
   setServerErrors,
   useArcForm,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const formStack = demo({ maxWidth: "36rem" });
 
 interface CheckValues {
   locations: string[];
@@ -74,7 +79,7 @@ export default function OptionRules() {
           void form.handleSubmit();
         }}
       >
-        <Stack gap={6}>
+        <Stack gap={6} class={formStack}>
           <form.AppField name="locations">
             {(field) => (
               <field.CheckboxGroupField label="Locations" layout="row" options={LOCATIONS} />
@@ -131,7 +136,9 @@ export default function OptionRules() {
               {(field) => <field.TextField label="User agent" />}
             </form.AppField>
           </OptionGroup>
-          <SubmitButton>Save check</SubmitButton>
+          <Inline>
+            <SubmitButton>Save check</SubmitButton>
+          </Inline>
           <Text size="xs" color="muted">
             {saved() === "" ? "Saved values leave out what the rules hide." : saved()}
           </Text>

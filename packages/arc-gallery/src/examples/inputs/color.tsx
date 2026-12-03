@@ -1,4 +1,5 @@
 import { createSignal } from "@barqjs/core";
+import { layer } from "@barqjs/css";
 import {
   ColorArea,
   ColorEditor,
@@ -10,6 +11,10 @@ import {
   Stack,
   Text,
 } from "@barqjs/arc";
+
+const demo = layer("barq.gallery");
+const compactPicker = demo({ width: "min(16rem, 100%)" });
+const compactArea = demo({ aspectRatio: "4 / 3" });
 
 const PALETTE = [
   { color: "#2563EB", label: "Ocean" },
@@ -56,32 +61,37 @@ export default function Colors() {
       </Stack>
 
       <Stack gap={5}>
-        <Stack gap={2}>
+        <Stack gap={2.5} class={compactPicker}>
           <Text weight="medium">Highlight, by area and hue</Text>
           <ColorArea
+            class={compactArea}
             value={highlight()}
             onChange={setHighlight}
+            colorSpace="hsb"
             xChannel="saturation"
             yChannel="brightness"
           />
-          <ColorSlider channel="hue" value={highlight()} onChange={setHighlight} />
+          <ColorSlider channel="hue" colorSpace="hsb" value={highlight()} onChange={setHighlight} />
           <Text size="xs" color="muted" mono>
             {highlight()}
           </Text>
         </Stack>
-        <Stack gap={2}>
+        <Stack gap={2.5}>
           <Text weight="medium">Overlay, with opacity</Text>
           <ColorEditor value={overlay()} onChange={setOverlay} alpha swatches={PALETTE} />
           <Text size="xs" color="muted" mono>
             {overlay()}
           </Text>
         </Stack>
-        <ColorSlider
-          channel="alpha"
-          defaultValue="#2563EB"
-          isDisabled
-          aria-label="Opacity, disabled"
-        />
+        <Stack gap={2} class={compactPicker}>
+          <Text weight="medium">Opacity, disabled</Text>
+          <ColorSlider
+            channel="alpha"
+            defaultValue="#2563EB"
+            isDisabled
+            aria-label="Opacity, disabled"
+          />
+        </Stack>
       </Stack>
     </Grid>
   );

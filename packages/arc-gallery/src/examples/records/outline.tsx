@@ -1,4 +1,5 @@
-import { type OutlineNode, OutlineView, Stack, Text } from "@barqjs/arc";
+import { Stack, Text } from "@barqjs/arc";
+import { type OutlineNode, OutlineView } from "@barqjs/arc-workbench";
 import { ArrowDown } from "@barqjs/lucide/icons/arrow-down";
 import { ArrowRight } from "@barqjs/lucide/icons/arrow-right";
 import { ArrowUp } from "@barqjs/lucide/icons/arrow-up";

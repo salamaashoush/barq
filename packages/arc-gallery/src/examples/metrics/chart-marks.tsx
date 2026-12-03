@@ -1,4 +1,5 @@
-import { ComboChart, Stack } from "@barqjs/arc";
+import { Stack } from "@barqjs/arc";
+import { ComboChart } from "@barqjs/arc-charts";
 
 import { LATENCY, READING, RUNS } from "./data.ts";
 

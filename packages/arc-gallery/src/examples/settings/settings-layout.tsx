@@ -25,22 +25,29 @@ function section(id: string) {
   };
 }
 
-const NAVIGATION: readonly NavGroup[] = [
-  {
-    label: "Account",
-    items: [
-      { label: "Profile", icon: UserRound, ...section("profile") },
-      { label: "Notifications", icon: Bell, ...section("notifications") },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
-      { label: "General", icon: Building2, ...section("workspace") },
-      { label: "Danger zone", icon: TriangleAlert, ...section("danger") },
-    ],
-  },
-];
+function createNavigation(open: () => string | null): readonly NavGroup[] {
+  return [
+    {
+      label: "Account",
+      items: [
+        {
+          label: "Profile",
+          icon: UserRound,
+          ...section("profile"),
+          isActive: () => open() === null || open() === "profile",
+        },
+        { label: "Notifications", icon: Bell, ...section("notifications") },
+      ],
+    },
+    {
+      label: "Workspace",
+      items: [
+        { label: "General", icon: Building2, ...section("workspace") },
+        { label: "Danger zone", icon: TriangleAlert, ...section("danger") },
+      ],
+    },
+  ];
+}
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,10 +178,11 @@ export default function SettingsLayoutExample() {
   function open() {
     return search().get("section");
   }
+  const navigation = createNavigation(open);
 
   return (
     <SettingsLayout
-      navigation={NAVIGATION}
+      navigation={navigation}
       selected={open() !== null}
       back={{ to: "/settings", hash: "settings-layout" }}
     >

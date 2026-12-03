@@ -1,16 +1,16 @@
-import type { CheckResult, Problem, TestNode } from "@barqjs/arc";
+import type { CheckResult, Problem, TestNode } from "@barqjs/arc-workbench";
 
 export const PROBLEMS: Problem[] = [
   {
     id: "1",
     severity: "error",
-    message: "Unknown name `totl`",
+    message: 'Unknown name "totl"',
     location: { uri: "file:///play/src/main.toy", line: 7, column: 9, endColumn: 13 },
     source: "toyc",
     code: "E0425",
     related: [
       {
-        message: "A name like it, `total`, is declared here",
+        message: 'A name like it, "total", is declared here',
         location: { uri: "file:///play/src/main.toy", line: 3, column: 5 },
       },
     ],
@@ -18,7 +18,7 @@ export const PROBLEMS: Problem[] = [
   {
     id: "2",
     severity: "warning",
-    message: "`step` is assigned but never read",
+    message: '"step" is assigned but never read',
     location: { uri: "file:///play/src/main.toy", line: 12, column: 5 },
     source: "toyc",
     code: "W0101",
@@ -26,7 +26,7 @@ export const PROBLEMS: Problem[] = [
   {
     id: "3",
     severity: "error",
-    message: 'Expected a number, found text: `"10"` cannot be added to `count`',
+    message: 'Expected a number, found text: "10" cannot be added to count',
     location: { uri: "file:///play/src/stats.toy", line: 21, column: 18 },
     source: "toyc",
     code: "E0308",
@@ -34,14 +34,14 @@ export const PROBLEMS: Problem[] = [
   {
     id: "4",
     severity: "info",
-    message: "This loop can be written as `map`",
+    message: "This loop can be written as map",
     location: { uri: "file:///play/src/stats.toy", line: 30, column: 3 },
     source: "toylint",
   },
   {
     id: "5",
     severity: "hint",
-    message: "`let` is enough here: the binding is never reassigned",
+    message: '"let" is enough here: the binding is never reassigned',
     location: { uri: "file:///play/lib/list.toy", line: 4, column: 1 },
     source: "toylint",
     code: "prefer-let",

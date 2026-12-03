@@ -1,16 +1,20 @@
 import { createSignal } from "@barqjs/core";
 import {
-  Container,
   Input,
   Label,
   Link,
   PasswordStrength,
+  Separator,
   SignUpForm,
   Stack,
   Text,
   defaultPasswordRules,
   useArcMessages,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,8 +33,8 @@ export default function SignUp() {
   const [password, setPassword] = createSignal("");
 
   return (
-    <Stack gap={8}>
-      <Container size="sm">
+    <div class={column}>
+      <Stack gap={6}>
         <SignUpForm
           description="Free for three seats. Use taken@example.com to see an address refused."
           rules={rules()}
@@ -53,8 +57,7 @@ export default function SignUp() {
             </Text>
           }
         />
-      </Container>
-      <Container size="sm">
+        <Separator />
         <Stack gap={2}>
           <Label for="own-password">PasswordStrength under a field of your own</Label>
           <Input
@@ -66,7 +69,7 @@ export default function SignUp() {
           />
           <PasswordStrength password={password()} rules={rules()} />
         </Stack>
-      </Container>
-    </Stack>
+      </Stack>
+    </div>
   );
 }

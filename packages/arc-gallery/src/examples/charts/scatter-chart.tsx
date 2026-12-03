@@ -1,4 +1,5 @@
-import { Grid, ScatterChart } from "@barqjs/arc";
+import { Grid } from "@barqjs/arc";
+import { ScatterChart } from "@barqjs/arc-charts";
 
 const ACCOUNTS = [
   { name: "Northwind", seats: 42, revenue: 18.2, tickets: 12, plan: "business" },

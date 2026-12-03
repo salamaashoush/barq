@@ -1,4 +1,4 @@
-import { type ReplOutput, type VirtualFsTree, bracketsBalanced } from "@barqjs/arc";
+import { type ReplOutput, type VirtualFsTree, bracketsBalanced } from "@barqjs/arc-workbench";
 
 export const WORKSPACE: VirtualFsTree = {
   src: {

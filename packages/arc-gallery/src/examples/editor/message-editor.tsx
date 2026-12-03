@@ -1,7 +1,8 @@
 import { Show, createSignal } from "@barqjs/core";
 import { Button, Stack, Text, toast } from "@barqjs/arc";
-import type { ChatMessage } from "@barqjs/arc/chat";
-import { MessageEditor, RichTextRenderer, documentToText } from "@barqjs/arc/editor";
+import type { ChatMessage } from "@barqjs/arc-chat";
+import { MessageEditor } from "@barqjs/arc-chat";
+import { RichTextRenderer, documentToText } from "@barqjs/arc-editor";
 
 import { mentionPeople } from "../../data/directory.ts";
 

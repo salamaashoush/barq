@@ -1,6 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { Button, Inline, PresenceStatus } from "@barqjs/arc";
-import { CustomStatusDialog } from "@barqjs/arc/chat";
+import { CustomStatusDialog } from "@barqjs/arc-chat";
 import type { CustomStatus } from "@barqjs/arc";
 
 export default function CustomStatusExample() {

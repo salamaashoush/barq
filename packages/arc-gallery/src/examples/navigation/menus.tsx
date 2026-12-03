@@ -21,6 +21,7 @@ import {
   NavigationMenuTrigger,
   Stack,
   Text,
+  navigationMenuTriggerStyle,
 } from "@barqjs/arc";
 import { gap, layout, plainList, space, type } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
@@ -77,10 +78,19 @@ export default function NavigationMenus() {
             </NavigationMenuContent>
           </NavigationMenuItem>
           <NavigationMenuItem>
-            <NavigationMenuLink href="https://example.com/pricing">Pricing</NavigationMenuLink>
+            <NavigationMenuLink
+              href="https://example.com/pricing"
+              class={navigationMenuTriggerStyle()}
+            >
+              Pricing
+            </NavigationMenuLink>
           </NavigationMenuItem>
           <NavigationMenuItem>
-            <NavigationMenuLink href="https://example.com/docs" isActive>
+            <NavigationMenuLink
+              href="https://example.com/docs"
+              class={navigationMenuTriggerStyle()}
+              isActive
+            >
               Docs
             </NavigationMenuLink>
           </NavigationMenuItem>

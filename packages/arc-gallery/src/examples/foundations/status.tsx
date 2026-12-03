@@ -63,7 +63,7 @@ export default function StatusAndIndicator() {
       </Status>
 
       <Stack gap={3}>
-        <Inline gap={6} align="center" wrap>
+        <Inline gap={8} align="center" wrap>
           <Indicator count={unread()} tone="danger">
             <Bell aria-label="Notifications" />
           </Indicator>

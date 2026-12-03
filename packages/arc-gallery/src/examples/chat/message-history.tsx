@@ -1,7 +1,7 @@
 import { createSignal } from "@barqjs/core";
 import { Inline, Stack, Status, Switch, Label } from "@barqjs/arc";
-import { type ChatMessage, MessageList, useMessageHistory } from "@barqjs/arc/chat";
-import { ChatComposer } from "@barqjs/arc/editor";
+import { type ChatMessage, MessageList, useMessageHistory } from "@barqjs/arc-chat";
+import { ChatComposer } from "@barqjs/arc-chat";
 import { BasicIndex, createCollection } from "@barqjs/db";
 import { layout, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
@@ -9,7 +9,7 @@ import { layer } from "@barqjs/css";
 import { ME, TEAM, designHistory } from "../../data/chat.ts";
 
 const demo = layer("demo");
-const pane = demo(surface.card, layout.column, layout.clip, { height: "26rem" });
+const pane = demo(surface.card, layout.column, layout.clip, { height: "26.75rem" });
 const list = demo(layout.grow, layout.minZeroBlock);
 
 interface Row {
@@ -86,6 +86,8 @@ export default function MessageHistoryExample() {
         </div>
         <ChatComposer
           label="Message"
+          placeholder="Message #design"
+          flush
           onSend={(sent) =>
             history.send({
               id: `row-${Date.now()}`,

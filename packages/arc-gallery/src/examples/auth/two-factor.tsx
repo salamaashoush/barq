@@ -1,4 +1,8 @@
-import { Container, TwoFactorForm, toast } from "@barqjs/arc";
+import { TwoFactorForm, toast } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -6,8 +10,9 @@ function wait(ms: number) {
 
 export default function TwoFactor() {
   return (
-    <Container size="sm">
+    <div class={column}>
       <TwoFactorForm
+        autoFocus={false}
         description="Enter the code from your authenticator app. 123456 works; any other code is refused."
         onSubmit={async (code, { recovery }) => {
           await wait(700);
@@ -28,6 +33,6 @@ export default function TwoFactor() {
           toast.success("Signed in with your passkey");
         }}
       />
-    </Container>
+    </div>
   );
 }

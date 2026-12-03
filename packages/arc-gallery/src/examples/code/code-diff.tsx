@@ -1,6 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { Inline, Label, Stack, Switch, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
-import { CodeDiff, type CodeDiffLayout } from "@barqjs/arc/code";
+import { CodeDiff, type CodeDiffLayout } from "@barqjs/arc-code";
 
 const BEFORE = `export const plans = {
   starter: { seats: 5, price: 0 },

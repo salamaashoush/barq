@@ -10,7 +10,7 @@ import {
   readerOrigin,
   useSnippetValues,
 } from "@barqjs/arc";
-import { type CodeTab, CodeTabs, shellQuote } from "@barqjs/arc/code";
+import { type CodeTab, CodeTabs, shellQuote } from "@barqjs/arc-code";
 
 const DEFAULTS = {
   origin: "https://acme.example.com",

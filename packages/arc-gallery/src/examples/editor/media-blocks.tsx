@@ -7,7 +7,7 @@ import {
   pictureHtml,
   picturesHtml,
   recordingHtml,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
 import type { UploadContext } from "@barqjs/arc";
 
 const HARBOUR = pictureHtml(

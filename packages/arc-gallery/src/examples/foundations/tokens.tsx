@@ -20,10 +20,12 @@ const demo = layer("demo");
 
 const swatch = demo(edge.all, rounded.md, { height: space.x10 });
 const toneCard = demo(surface.card, layout.column, gap[2], { padding: space.x3 });
+const tokenPart = demo(layout.nowrap);
+const scaleLabel = demo(layout.noShrink, { minWidth: "6.5rem" });
 const scaleBar = demo(rounded.xs, { height: space.x3, backgroundColor: tokens.primary });
 const corner = demo(edge.all, {
-  width: space.x12,
-  height: space.x12,
+  width: space.x16,
+  height: space.x16,
   backgroundColor: tokens.muted,
 });
 const lane = demo(rounded.full, layout.relative, {
@@ -38,7 +40,7 @@ const puck = demo(rounded.full, motion.transform, {
   backgroundColor: tokens.primary,
   "[data-moved]": { translate: "calc(100cqw - var(--spacing) * 4) 0" },
 });
-const track = demo(layout.container);
+const track = demo(layout.container, layout.fill, { paddingBlock: space.x1 });
 
 const COLOURS = [
   ["background", tokens.background],
@@ -94,11 +96,17 @@ export default function Tokens() {
         <Grid minItemWidth="10rem" gap={3}>
           <For each={TONES}>
             {(name) => (
-              <div class={toneCard} style={{ "background-color": tone(name).subtle }}>
+              <div
+                class={toneCard}
+                style={{ "background-color": tone(name).subtle, color: tone(name).foreground }}
+              >
                 <div class={swatch} style={{ "background-color": tone(name).base }} />
-                <Text weight="strong">{name}</Text>
+                <Text weight="strong" color="inherit">
+                  {name}
+                </Text>
                 <Text size="xs" mono>
-                  --{name}, -foreground, -subtle
+                  <span class={tokenPart}>--{name}</span>,{" "}
+                  <span class={tokenPart}>-foreground</span>, <span class={tokenPart}>-subtle</span>
                 </Text>
               </div>
             )}
@@ -115,7 +123,9 @@ export default function Tokens() {
           <For each={SPACES}>
             {([step, value]) => (
               <Inline gap={3} align="center">
-                <Code>space.{step}</Code>
+                <span class={scaleLabel}>
+                  <Code>space.{step}</Code>
+                </span>
                 <div class={scaleBar} style={{ width: value }} />
               </Inline>
             )}
@@ -147,7 +157,7 @@ export default function Tokens() {
         <Stack gap={3}>
           <For each={DURATIONS}>
             {([name, speed]) => (
-              <Stack gap={1}>
+              <Stack gap={1.5} align="start">
                 <Code>--duration-{name}, --ease-standard</Code>
                 <div class={track}>
                   <div class={lane}>

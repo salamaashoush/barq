@@ -1,8 +1,12 @@
-import { Container, ForgotPasswordForm, Link } from "@barqjs/arc";
+import { ForgotPasswordForm, Link } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 export default function ForgotPassword() {
   return (
-    <Container size="sm">
+    <div class={column}>
       <ForgotPasswordForm
         description="Enter the address you sign in with. Type offline@example.com to see the request fail."
         onSubmit={async (email) => {
@@ -13,6 +17,6 @@ export default function ForgotPassword() {
         }}
         footer={<Link href="#sign-in">Back to sign in</Link>}
       />
-    </Container>
+    </div>
   );
 }

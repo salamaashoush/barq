@@ -52,6 +52,7 @@ import { catalog as metrics } from "../examples/metrics/catalog.ts";
 import { catalog as navigation } from "../examples/navigation/catalog.ts";
 import { catalog as notifications } from "../examples/notifications/catalog.ts";
 import { catalog as overlays } from "../examples/overlays/catalog.ts";
+import { catalog as patterns } from "../examples/patterns/catalog.ts";
 import { catalog as records } from "../examples/records/catalog.ts";
 import { catalog as secrets } from "../examples/secrets/catalog.ts";
 import { catalog as settings } from "../examples/settings/catalog.ts";
@@ -104,6 +105,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: secrets, icon: KeyRound },
       { catalog: notifications, icon: Bell },
       { catalog: collaboration, icon: MessageSquareMore },
+      { catalog: patterns, icon: LayoutDashboard },
     ],
   },
   {

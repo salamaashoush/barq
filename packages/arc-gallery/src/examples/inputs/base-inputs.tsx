@@ -23,6 +23,7 @@ import {
   Switch,
   Text,
 } from "@barqjs/arc";
+import { layout } from "@barqjs/arc/style";
 
 const TIME_ZONES = [
   "Africa/Cairo",
@@ -54,12 +55,12 @@ export default function BaseInputs() {
       </Field>
       <Field>
         <FieldLabel for="api-key">API key</FieldLabel>
-        <Input id="api-key" value="acme_demo_4f9a…" disabled />
+        <Input id="api-key" value="acme_demo_4f9a…" dir="ltr" disabled />
       </Field>
       <Field>
         <FieldLabel for="role">Role</FieldLabel>
         <Select defaultValue="editor">
-          <SelectTrigger id="role">
+          <SelectTrigger id="role" class={layout.fill}>
             <SelectValue placeholder="Choose a role" />
           </SelectTrigger>
           <SelectContent>
@@ -110,7 +111,7 @@ export default function BaseInputs() {
           <FieldLabel for="sso">Single sign-on, managed by your admin</FieldLabel>
         </Field>
       </Stack>
-      <Stack gap={2}>
+      <Stack gap={3}>
         <Text size="sm" weight="medium" id="volume-label">
           Alert volume, {volume()[0]}%
         </Text>

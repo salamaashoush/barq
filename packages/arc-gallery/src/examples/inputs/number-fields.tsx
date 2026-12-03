@@ -56,7 +56,7 @@ export default function NumberFields() {
       <UnitField
         label="Timeout"
         unit="millisecond"
-        defaultValue={45_000}
+        defaultValue={15_000}
         maxValue={30_000}
         commitBehavior="validate"
         description="Typed past the limit, it is kept and marked invalid."

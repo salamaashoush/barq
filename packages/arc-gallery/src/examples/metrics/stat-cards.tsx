@@ -48,8 +48,8 @@ export default function StatCards() {
         loading
         stats={[
           { label: "Runs", value: "", description: "today" },
-          { label: "Failures", value: "" },
-          { label: "Uptime", value: "" },
+          { label: "Failures", value: "", description: "today" },
+          { label: "Uptime", value: "", description: "today" },
         ]}
       />
       <StatCard

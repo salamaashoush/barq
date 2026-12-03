@@ -45,7 +45,7 @@ export const catalog: GroupCatalog = {
       id: "list",
       title: "List",
       description:
-        "Rows opened with Enter, rows selected with a checkbox, one disabled, and an empty list.",
+        "Rows opened with Enter, rows selected by click or keyboard, one disabled, and an empty list.",
       covers: ["List", "ListItem"],
     },
     {

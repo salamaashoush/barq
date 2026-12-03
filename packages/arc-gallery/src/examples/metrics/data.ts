@@ -1,16 +1,20 @@
 import type { UptimeCell } from "@barqjs/arc";
 
+const DAY_START = Date.UTC(2026, 7, 29);
+const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const DAY_LABELS: readonly string[] = Array.from({ length: 90 }, (_, at) =>
+  DAY_FORMAT.format(new Date(DAY_START + at * 86_400_000)),
+);
+
 /** Ninety days of a service's uptime, newest last, with two rough days. */
 export function ninetyDays(seed: number): UptimeCell[] {
-  const start = Date.UTC(2026, 7, 29);
   return Array.from({ length: 90 }, (_, at) => {
-    const day = new Date(start + at * 86_400_000);
-    const label = day.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
+    const label = DAY_LABELS[at] ?? "";
     const roll = (Math.sin((at + 1) * seed) + 1) / 2;
     if (at === 17 + seed)
       return { key: String(at), label, value: 96.4, notes: ["Checkout slow in eu-west"] };

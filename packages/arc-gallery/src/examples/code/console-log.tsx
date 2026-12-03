@@ -1,5 +1,6 @@
 import { createSignal, onCleanup } from "@barqjs/core";
-import { Button, ConsoleLogView, Grid, Inline, type LogEntry, Stack } from "@barqjs/arc";
+import { Button, Grid, Inline, Stack } from "@barqjs/arc";
+import { ConsoleLogView, type LogEntry } from "@barqjs/arc-workbench";
 
 const ESC = String.fromCharCode(27);
 
@@ -88,7 +89,7 @@ export default function ConsoleLog() {
   onCleanup(stop);
   return (
     <Stack gap={6}>
-      <ConsoleLogView entries={RUN} aria-label="Browser console" height={260} />
+      <ConsoleLogView entries={RUN} aria-label="Browser console" height={284} />
       <Stack gap={2}>
         <Inline gap={2}>
           <Button size="sm" variant="outline" onPress={() => (running() ? stop() : start())}>
@@ -98,7 +99,7 @@ export default function ConsoleLog() {
             Clear
           </Button>
         </Inline>
-        <ConsoleLogView entries={lines()} live={running()} aria-label="Worker log" height={220} />
+        <ConsoleLogView entries={lines()} live={running()} aria-label="Worker log" height={228} />
       </Stack>
       <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>
         <ConsoleLogView entries={[]} isLoading aria-label="Loading" height={120} toolbar={false} />

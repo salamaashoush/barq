@@ -4,14 +4,24 @@ import {
   ArcProvider,
   type CommandMenuGroup,
   CommandMenu,
+  ErrorPage,
   Inline,
+  NotFoundPage,
   Text,
 } from "@barqjs/arc";
 import { layout, space } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { on } from "@barqjs/ui/conditions";
+import { Home } from "@barqjs/lucide/icons/home";
 import { Zap } from "@barqjs/lucide/icons/zap";
-import { HeadContent, Outlet, Scripts, createRootRoute, retainSearchParams } from "@barqjs/router";
+import {
+  type ErrorProps,
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+  retainSearchParams,
+} from "@barqjs/router";
 import { getRequestEvent } from "@barqjs/web";
 
 import "@barqjs/ui/theme/reset";
@@ -21,6 +31,16 @@ import { GROUPS, NAVIGATION, pathOf } from "../gallery/groups.ts";
 import { localeOf, readSettings, useSettings } from "../gallery/settings.ts";
 
 const gallery = layer("gallery");
+
+const shell = gallery({
+  "& [data-slot=sidebar-content]": {
+    scrollPaddingBlockEnd: space.x6,
+  },
+});
+
+const sidebarNav = gallery({
+  paddingBlockEnd: space.x6,
+});
 
 const page = gallery(layout.container, {
   padding: { default: space.x4, [on.md]: space.x8 },
@@ -61,7 +81,7 @@ const COMMANDS: readonly CommandMenuGroup[] = [
   {
     heading: "Pages",
     actions: [
-      { label: "Overview", to: "/" },
+      { label: "Overview", to: "/", icon: Home },
       ...GROUPS.map((group) => ({
         label: group.catalog.title,
         to: pathOf(group.catalog),
@@ -127,6 +147,7 @@ function Gallery() {
           header={<Brand />}
           actions={<Controls api={api} />}
           side={settings().dir === "rtl" ? "right" : "left"}
+          classes={{ root: shell, nav: sidebarNav }}
         >
           <Show
             when={settings().viewport === "desktop"}
@@ -145,6 +166,22 @@ function Gallery() {
   );
 }
 
+function GalleryError(props: ErrorProps) {
+  return (
+    <main class={page}>
+      <ErrorPage error={props.error} reset={props.reset} />
+    </main>
+  );
+}
+
+function GalleryNotFound() {
+  return (
+    <main class={page}>
+      <NotFoundPage />
+    </main>
+  );
+}
+
 export const Route = createRootRoute({
   shellComponent: Shell,
   head: {
@@ -154,6 +191,8 @@ export const Route = createRootRoute({
     ],
   },
   component: Gallery,
+  errorComponent: GalleryError,
+  notFoundComponent: GalleryNotFound,
   search: {
     middlewares: [retainSearchParams(["theme", "density", "dir", "contrast", "viewport", "embed"])],
   },

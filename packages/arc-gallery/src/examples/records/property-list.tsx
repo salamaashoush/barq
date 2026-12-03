@@ -5,6 +5,7 @@ import {
   type EntityOption,
   type PropertyField,
   PropertyList,
+  Separator,
   Stack,
   Text,
 } from "@barqjs/arc";
@@ -59,7 +60,7 @@ export default function PropertyListExample() {
     key: "ACME-142",
   });
   return (
-    <Stack gap={8}>
+    <Stack gap={6}>
       <PropertyList
         aria-label="Task"
         fields={FIELDS}
@@ -70,7 +71,8 @@ export default function PropertyListExample() {
           setTask({ ...task(), [id]: value });
         }}
       />
-      <Stack gap={2}>
+      <Separator />
+      <Stack gap={3}>
         <Text size="sm" color="muted">
           Read only, stacked, with rules
         </Text>

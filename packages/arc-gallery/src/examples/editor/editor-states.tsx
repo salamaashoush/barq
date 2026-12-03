@@ -1,9 +1,9 @@
 import { Grid } from "@barqjs/arc";
-import { RichTextEditor } from "@barqjs/arc/editor";
+import { RichTextEditor } from "@barqjs/arc-editor";
 
 export default function EditorStates() {
   return (
-    <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>
+    <Grid columns={{ base: 1, cqLg: 2 }} gap={4} align="start">
       <RichTextEditor
         label="Empty"
         placeholder="Describe the incident for Acme's status page"

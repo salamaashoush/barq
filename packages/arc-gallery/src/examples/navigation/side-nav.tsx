@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { BottomNavigation, Grid, SideNav, Stack, Text } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
 import { Bell } from "@barqjs/lucide/icons/bell";
 import { CreditCard } from "@barqjs/lucide/icons/credit-card";
 import { House } from "@barqjs/lucide/icons/house";
@@ -9,12 +10,17 @@ import { Settings } from "@barqjs/lucide/icons/settings";
 import { User } from "@barqjs/lucide/icons/user";
 import { Users } from "@barqjs/lucide/icons/users";
 
+const demo = layer("demo");
+const navBox = demo({ maxWidth: "16rem" });
+
 export default function SideNavigation() {
   const [tab, setTab] = createSignal("home");
   return (
     <Grid columns={{ base: 1, cqMd: 2 }} gap={8}>
       <Stack gap={2}>
         <SideNav
+          class={navBox}
+          collapse="never"
           aria-label="Settings"
           navigation={[
             {
@@ -25,6 +31,7 @@ export default function SideNavigation() {
                   to: "/navigation",
                   search: { settings: "profile" },
                   icon: User,
+                  isActive: true,
                 },
                 {
                   label: "Notifications",

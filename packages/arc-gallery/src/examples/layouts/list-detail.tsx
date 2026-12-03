@@ -1,3 +1,4 @@
+import { createSignal } from "@barqjs/core";
 import {
   EmptyState,
   List,
@@ -12,7 +13,7 @@ import { layer } from "@barqjs/css";
 import { Inbox } from "@barqjs/lucide/icons/inbox";
 
 const demo = layer("demo");
-const frame = demo({ height: "32rem" });
+const frame = demo({ height: "26rem" });
 const reading = demo({ padding: "1rem" });
 
 interface Thread {
@@ -55,8 +56,10 @@ const THREADS: readonly Thread[] = [
 ];
 
 export default function ListDetailExample() {
-  const thread = useSearchParam("thread", { defaultValue: "" });
+  const thread = useSearchParam("thread", { defaultValue: "t-1" });
+  const [closed, setClosed] = createSignal(false);
   function open(): Thread | undefined {
+    if (closed()) return undefined;
     return THREADS.find((one) => one.id === thread.value());
   }
   return (
@@ -66,6 +69,8 @@ export default function ListDetailExample() {
       storageKey="gallery-inbox"
       listLabel="Conversations"
       param="thread"
+      open={open() !== undefined}
+      onBack={() => setClosed(true)}
       list={
         <List
           aria-label="Conversations"
@@ -73,11 +78,14 @@ export default function ListDetailExample() {
           getTextValue={(one) => one.subject}
           selectionMode="single"
           selectionBehavior="replace"
-          selectedKeys={thread.value() === "" ? [] : [thread.value()]}
+          selectedKeys={closed() ? [] : [thread.value()]}
           onSelectionChange={(keys) => {
             if (keys === "all") return;
             const [key] = keys;
-            if (key !== undefined) thread.setValue(String(key));
+            if (key !== undefined) {
+              setClosed(false);
+              thread.setValue(String(key));
+            }
           }}
         >
           {(one) => (

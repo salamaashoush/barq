@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
-import { DonutChart, Grid, Stack, Text, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
+import { Grid, Stack, Text, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
+import { DonutChart } from "@barqjs/arc-charts";
 
 const CHECKS = [
   { key: "up", label: "Up", value: 42, tone: "success" as const },
@@ -49,7 +50,7 @@ export default function DonutChartExample() {
             data={PLANS}
             centreValue="$128K"
             centreLabel="this month"
-            hole={0.5}
+            hole={0.62}
             categoryLabel="Plan"
             formatOptions={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
             table={table()}

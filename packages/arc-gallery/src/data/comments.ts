@@ -44,7 +44,7 @@ export function specThreads(now: number): CommentThreadData[] {
         {
           id: "c-3",
           author: OMAR,
-          body: "Agreed. I'll add a `trial_started_at` column to the billing plan.",
+          body: "Agreed. I'll add a trial_started_at column to the billing plan.",
           createdAt: at(32),
           unread: true,
         },

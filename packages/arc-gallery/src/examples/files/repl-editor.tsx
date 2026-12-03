@@ -1,7 +1,15 @@
-import { Repl, type ReplInputField } from "@barqjs/arc";
-import { CodeEditor } from "@barqjs/arc/code";
+import { layout } from "@barqjs/arc/style";
+import { Repl, type ReplInputField } from "@barqjs/arc-workbench";
+import { CodeEditor } from "@barqjs/arc-code";
+import { layer } from "@barqjs/css";
 
 import { Calculator } from "./data.ts";
+
+const demo = layer("demo");
+const compactInput = demo(layout.grow, layout.minZero, {
+  "--code-pad-y": "0px",
+  "--code-pad-x": "0px",
+});
 
 interface EditorFieldProps {
   field: ReplInputField;
@@ -10,10 +18,14 @@ interface EditorFieldProps {
 function EditorField(props: EditorFieldProps) {
   return (
     <CodeEditor
+      class={compactInput}
       value={props.field.value()}
       onChange={(text) => props.field.setValue(text)}
       language="typescript"
+      placeholder="Type an expression and press Enter"
+      minHeight="1.25rem"
       lineNumbers={false}
+      flush
       label={props.field.label}
       id={props.field.id}
       onView={(view) => {

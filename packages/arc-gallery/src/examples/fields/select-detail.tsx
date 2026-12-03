@@ -1,4 +1,4 @@
-import { Grid, Text, type FieldOption, useArcForm } from "@barqjs/arc";
+import { Grid, Stack, Text, type FieldOption, useArcForm } from "@barqjs/arc";
 
 const THROTTLES: FieldOption[] = [
   { value: "fast-3g", label: "Fast 3G", hint: "150 ms, 1.6 Mbit/s" },
@@ -31,33 +31,36 @@ export default function SelectDetail() {
   const values = form.useSelector((state) => state.values);
   return (
     <form.AppForm>
-      <Grid columns={{ base: 1, md: 3 }} gap={6}>
-        <form.AppField name="throttle">
-          {(field) => (
-            <field.SelectField
-              label="Network"
-              options={THROTTLES}
-              noneLabel="None, use the network"
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="record">
-          {(field) => <field.SelectField label="Record type" options={RECORDS} />}
-        </form.AppField>
-        <form.AppField name="tunnel">
-          {(field) => (
-            <field.SelectField
-              label="Tunnel"
-              options={TUNNELS}
-              unknownLabel={(value) => `${value} (removed)`}
-              description="A tunnel removed since keeps its place."
-            />
-          )}
-        </form.AppField>
-      </Grid>
-      <Text size="xs" color="muted">
-        {JSON.stringify(values())}
-      </Text>
+      <Stack gap={6}>
+        <Grid columns={{ base: 1, md: 3 }} gap={6}>
+          <form.AppField name="throttle">
+            {(field) => (
+              <field.SelectField
+                label="Network"
+                options={THROTTLES}
+                noneLabel="None, use the network"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="record">
+            {(field) => <field.SelectField label="Record type" options={RECORDS} />}
+          </form.AppField>
+          <form.AppField name="tunnel">
+            {(field) => (
+              <field.SelectField
+                label="Tunnel"
+                options={TUNNELS}
+                unknownLabel={(value) => `${value} (removed)`}
+                description="A tunnel removed since keeps its place."
+              />
+            )}
+          </form.AppField>
+        </Grid>
+        <Text size="xs" color="muted">
+          Network {values().throttle ?? "default"} · record {values().record ?? "none"} · tunnel{" "}
+          {values().tunnel ?? "none"}.
+        </Text>
+      </Stack>
     </form.AppForm>
   );
 }

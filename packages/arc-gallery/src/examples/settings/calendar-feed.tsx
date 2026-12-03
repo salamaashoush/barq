@@ -1,6 +1,8 @@
 import { createSignal } from "@barqjs/core";
 import { CalendarFeed, SettingsSection, Stack } from "@barqjs/arc";
 
+import { NOW } from "../../data/operations.ts";
+
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -37,6 +39,7 @@ export default function CalendarFeedExample() {
         <CalendarFeed
           shownOnce
           name="Acme Academy"
+          now={NOW}
           existing={{ createdAt: "2026-09-01T08:00:00Z", lastReadAt: "2026-11-25T06:12:00Z" }}
           onReset={async () => {
             await wait(600);

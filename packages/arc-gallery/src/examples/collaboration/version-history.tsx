@@ -1,6 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { type VersionEntry, VersionHistory, toast } from "@barqjs/arc";
-import { CodeBlock, CodeDiff } from "@barqjs/arc/code";
+import { CodeBlock, CodeDiff } from "@barqjs/arc-code";
 
 interface PolicyVersion extends VersionEntry {
   policy: string;
@@ -34,6 +34,7 @@ const VERSIONS: PolicyVersion[] = [
   },
   {
     id: "v2",
+    label: "v2",
     author: { name: "Omar" },
     createdAt: "2026-11-14T11:05:00.000Z",
     summary: "Raised seats to 50",

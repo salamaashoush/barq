@@ -1,8 +1,12 @@
-import { Container, ResetPasswordForm } from "@barqjs/arc";
+import { ResetPasswordForm } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 export default function ResetPassword() {
   return (
-    <Container size="sm">
+    <div class={column}>
       <ResetPasswordForm
         signInHref="#sign-in"
         onSubmit={async (password) => {
@@ -12,6 +16,6 @@ export default function ResetPassword() {
           return undefined;
         }}
       />
-    </Container>
+    </div>
   );
 }

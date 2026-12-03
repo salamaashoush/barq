@@ -1,19 +1,16 @@
-import {
-  FileExplorer,
-  IconButton,
-  Repl,
-  type ReplHandle,
-  type TabItem,
-  Text,
-  nameOf,
-  virtualFs,
-} from "@barqjs/arc";
-import { CodeEditor, EditorTabs } from "@barqjs/arc/code";
+import { IconButton, type TabItem, Text } from "@barqjs/arc";
+import { FileExplorer, Repl, type ReplHandle, nameOf, virtualFs } from "@barqjs/arc-workbench";
+import { CodeEditor, EditorTabs } from "@barqjs/arc-code";
+import { bg, layout, surface } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
 import { FileCode } from "@barqjs/lucide/icons/file-code";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 import { createSignal } from "@barqjs/core";
 
 import { Calculator, WORKSPACE } from "./data.ts";
+
+const demo = layer("demo");
+const frame = demo(bg.page, surface.bordered, layout.clip, { height: "34rem" });
 
 export default function WorkspaceExample() {
   const fs = virtualFs(WORKSPACE);
@@ -67,73 +64,79 @@ export default function WorkspaceExample() {
   }
 
   return (
-    <ResizablePanelGroup autoSaveId="gallery-workspace" style={{ height: "34rem" }}>
-      <ResizablePanel id="workspace-files" defaultSize={26} minSize="12rem">
-        <FileExplorer
-          fs={fs}
-          title="Calculator"
-          activePath={active()}
-          onOpen={show}
-          dirtyPaths={Object.keys(drafts())}
-          onMove={retarget}
-          onDelete={forget}
-        />
-      </ResizablePanel>
-      <ResizableHandle withHandle />
-      <ResizablePanel id="workspace-main" defaultSize={74}>
-        <ResizablePanelGroup autoSaveId="gallery-workspace-main" orientation="vertical">
-          <ResizablePanel id="workspace-editor" defaultSize={60} minSize={20}>
-            <EditorTabs
-              aria-label="Open files"
-              items={tabs()}
-              selectedKey={active()}
-              onSelectionChange={setActive}
-              onClose={(ids) => {
-                setOpen(open().filter((path) => !ids.includes(path)));
-                const rest = { ...drafts() };
-                for (const id of ids) delete rest[id];
-                setDrafts(rest);
-              }}
-              onReorder={setOpen}
-              empty={<Text color="muted">Open a file from the tree.</Text>}
-            >
-              {(tab) => (
-                <CodeEditor
-                  label={tab.title ?? tab.label}
-                  value={textOf(tab.id)}
-                  onChange={(text) => setDrafts({ ...drafts(), [tab.id]: text })}
-                  onSubmit={() => save(tab.id)}
-                  language="typescript"
-                  minHeight="100%"
-                />
-              )}
-            </EditorTabs>
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel id="workspace-repl" defaultSize={40} minSize={15}>
-            <Repl
-              aria-label="Calculator"
-              fill
-              actions={
-                <IconButton
-                  label="Run the open file"
-                  size="sm"
-                  onPress={() => {
-                    const path = active();
-                    if (path !== undefined) repl?.run(textOf(path));
-                  }}
-                >
-                  <FileCode />
-                </IconButton>
-              }
-              handle={(given) => {
-                repl = given;
-              }}
-              onSubmit={(code, signal) => calculator.run(code, signal)}
-            />
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      </ResizablePanel>
-    </ResizablePanelGroup>
+    <div class={frame}>
+      <ResizablePanelGroup autoSaveId="gallery-workspace" style={{ height: "100%" }}>
+        <ResizablePanel id="workspace-files" defaultSize={26} minSize="12rem">
+          <FileExplorer
+            fs={fs}
+            title="Calculator"
+            fill
+            activePath={active()}
+            onOpen={show}
+            dirtyPaths={Object.keys(drafts())}
+            onMove={retarget}
+            onDelete={forget}
+          />
+        </ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel id="workspace-main" defaultSize={74}>
+          <ResizablePanelGroup autoSaveId="gallery-workspace-main" orientation="vertical">
+            <ResizablePanel id="workspace-editor" defaultSize={60} minSize={20}>
+              <EditorTabs
+                aria-label="Open files"
+                fill
+                items={tabs()}
+                selectedKey={active()}
+                onSelectionChange={setActive}
+                onClose={(ids) => {
+                  setOpen(open().filter((path) => !ids.includes(path)));
+                  const rest = { ...drafts() };
+                  for (const id of ids) delete rest[id];
+                  setDrafts(rest);
+                }}
+                onReorder={setOpen}
+                empty={<Text color="muted">Open a file from the tree.</Text>}
+              >
+                {(tab) => (
+                  <CodeEditor
+                    label={tab.title ?? tab.label}
+                    value={textOf(tab.id)}
+                    onChange={(text) => setDrafts({ ...drafts(), [tab.id]: text })}
+                    onSubmit={() => save(tab.id)}
+                    language="typescript"
+                    flush
+                    minHeight="100%"
+                  />
+                )}
+              </EditorTabs>
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel id="workspace-repl" defaultSize={40} minSize={15}>
+              <Repl
+                aria-label="Calculator"
+                fill
+                flush
+                actions={
+                  <IconButton
+                    label="Run the open file"
+                    size="sm"
+                    onPress={() => {
+                      const path = active();
+                      if (path !== undefined) repl?.run(textOf(path));
+                    }}
+                  >
+                    <FileCode />
+                  </IconButton>
+                }
+                handle={(given) => {
+                  repl = given;
+                }}
+                onSubmit={(code, signal) => calculator.run(code, signal)}
+              />
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </div>
   );
 }

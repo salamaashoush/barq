@@ -1,6 +1,12 @@
 import { type TabItem, Text, Stack, confirm } from "@barqjs/arc";
-import { CodeEditor, EditorTabs } from "@barqjs/arc/code";
+import { layout, rounded, space, surface } from "@barqjs/arc/style";
+import { CodeEditor, EditorTabs } from "@barqjs/arc-code";
 import { createSignal } from "@barqjs/core";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const frame = demo(surface.bordered, rounded.md, layout.clip);
+const emptyBox = demo({ padding: space.x4 });
 
 interface Doc {
   id: string;
@@ -73,29 +79,33 @@ export default function EditorTabsExample() {
         Close with the button, a middle click or Delete; move with a drag or Ctrl+Shift+Page Up and
         Page Down; right-click a tab for the rest.
       </Text>
-      <EditorTabs
-        aria-label="Open files"
-        items={tabs()}
-        selectedKey={active()}
-        onSelectionChange={setActive}
-        onClose={(ids) => void close(ids)}
-        onReorder={(ids) => setDocs(ids.map((id) => docs().find((doc) => doc.id === id) as Doc))}
-        onPinnedChange={(id, pinned) => {
-          const next = docs().map((doc) => (doc.id === id ? { ...doc, pinned } : doc));
-          setDocs([...next.filter((doc) => doc.pinned), ...next.filter((doc) => !doc.pinned)]);
-        }}
-        empty={<Text color="muted">No file is open.</Text>}
-      >
-        {(tab) => (
-          <CodeEditor
-            label={tab.label}
-            value={textOf(tab.id)}
-            onChange={(text) => edit(tab.id, text)}
-            language="typescript"
-            minHeight={160}
-          />
-        )}
-      </EditorTabs>
+      <div class={frame}>
+        <EditorTabs
+          aria-label="Open files"
+          classes={{ empty: emptyBox }}
+          items={tabs()}
+          selectedKey={active()}
+          onSelectionChange={setActive}
+          onClose={(ids) => void close(ids)}
+          onReorder={(ids) => setDocs(ids.map((id) => docs().find((doc) => doc.id === id) as Doc))}
+          onPinnedChange={(id, pinned) => {
+            const next = docs().map((doc) => (doc.id === id ? { ...doc, pinned } : doc));
+            setDocs([...next.filter((doc) => doc.pinned), ...next.filter((doc) => !doc.pinned)]);
+          }}
+          empty={<Text color="muted">No file is open.</Text>}
+        >
+          {(tab) => (
+            <CodeEditor
+              label={tab.label}
+              value={textOf(tab.id)}
+              onChange={(text) => edit(tab.id, text)}
+              language="typescript"
+              flush
+              minHeight={160}
+            />
+          )}
+        </EditorTabs>
+      </div>
     </Stack>
   );
 }

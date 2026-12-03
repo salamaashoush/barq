@@ -4,7 +4,10 @@ import { layer } from "@barqjs/css";
 
 const gallery = layer("gallery");
 
-const sketch = gallery(layout.row, gap[2], bg.page, place.fill, { padding: space.x3 });
+const sketch = gallery(layout.row, gap[2], bg.page, place.fill, {
+  alignItems: "stretch",
+  padding: space.x3,
+});
 const block = gallery(bg.muted, edge.all, rounded.sm, layout.grow);
 
 interface LayoutProps {

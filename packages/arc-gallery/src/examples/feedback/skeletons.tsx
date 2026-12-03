@@ -1,13 +1,18 @@
 import { createSignal } from "@barqjs/core";
 import { PageSkeleton, type PageTemplate, Stack, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
 
-const TEMPLATES: readonly PageTemplate[] = [
-  "list",
-  "record",
-  "form",
-  "dashboard",
-  "settings",
-  "review",
+interface TemplateOption {
+  value: PageTemplate;
+  label: string;
+}
+
+const TEMPLATES: readonly TemplateOption[] = [
+  { value: "list", label: "List" },
+  { value: "record", label: "Record" },
+  { value: "form", label: "Form" },
+  { value: "dashboard", label: "Dashboard" },
+  { value: "settings", label: "Settings" },
+  { value: "review", label: "Review" },
 ];
 
 export default function Skeletons() {
@@ -25,7 +30,7 @@ export default function Skeletons() {
         }}
       >
         {TEMPLATES.map((one) => (
-          <ToggleGroupItem value={one}>{one}</ToggleGroupItem>
+          <ToggleGroupItem value={one.value}>{one.label}</ToggleGroupItem>
         ))}
       </ToggleGroup>
       <PageSkeleton template={template()} />

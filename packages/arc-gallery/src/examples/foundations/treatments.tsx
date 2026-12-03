@@ -71,14 +71,21 @@ const badge = demo(
   bg.toneSolid,
   type.caption,
   {
-    color: "var(--background)",
+    color: "#ffffff",
     paddingInline: space.x2,
+    paddingBlock: space.x0_5,
+    ":is(.dark *)": {
+      backgroundColor: "color-mix(in oklab, var(--arc-tone) 70%, black)",
+      color: "#ffffff",
+    },
   },
 );
 const centred = demo(place.cover, layout.centre, type.meta);
 
 const floating = demo(surface.elevated, layout.column, gap[2], { padding: space.x4 });
-const raised = demo(edge.all, rounded.xl, elevation.raised, { padding: space.x4 });
+const raised = demo(edge.all, rounded.xl, elevation.raised, layout.column, gap[2], {
+  padding: space.x4,
+});
 const well = demo(surface.sunken, rounded.md, type.mono, type.sm, { padding: space.x3 });
 
 const responsive = demo(layout.row, layout.wrap, gap[2], type.body, {

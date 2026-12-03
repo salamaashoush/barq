@@ -56,7 +56,7 @@ export default function Sessions() {
       <ActiveSessionsList sessions={undefined} label="Loading sessions" />
       <ActiveSessionsList
         sessions={[]}
-        label="Sessions that failed to load"
+        label="Sessions"
         error={{ message: "The server did not answer.", requestId: "req_7f3k29" }}
         onRetry={() => wait(800)}
       />

@@ -1,6 +1,7 @@
 import { createMemo, createSignal } from "@barqjs/core";
 import {
   DataTable,
+  type DataTableCard,
   type DataTableColumn,
   DataTableCount,
   DataToolbar,
@@ -39,11 +40,13 @@ const COLUMNS: DataTableColumn<Check>[] = [
   {
     accessorKey: "kind",
     header: "Kind",
+    width: "6.5rem",
     cell: (context) => KIND_LABEL[context.row.original.kind],
   },
   {
     accessorKey: "state",
     header: "State",
+    width: "7.5rem",
     cell: (context) => {
       const state = CHECK_STATE[context.row.original.state];
       return <Status tone={state.tone}>{state.label}</Status>;
@@ -51,6 +54,18 @@ const COLUMNS: DataTableColumn<Check>[] = [
   },
   { accessorKey: "latency", header: "p95 ms", align: "end", hideBelow: "sm" },
 ];
+
+const CHECK_CARD: DataTableCard<Check> = {
+  title: (check: Check) => check.name,
+  fact: (check: Check) =>
+    check.latency > 0
+      ? `${KIND_LABEL[check.kind]} · ${String(check.latency)} ms p95`
+      : KIND_LABEL[check.kind],
+  status: (check: Check) => {
+    const state = CHECK_STATE[check.state];
+    return <Status tone={state.tone}>{state.label}</Status>;
+  },
+};
 
 function count(state: CheckState): number {
   return CHECKS.filter((check) => check.state === state).length;
@@ -159,6 +174,7 @@ export default function ListPageExample() {
         columns={COLUMNS}
         data={rows()}
         getRowId={(check) => check.id}
+        card={CHECK_CARD}
         footer={<DataTableCount shown={rows().length} />}
       />
     </Stack>

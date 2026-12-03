@@ -1,4 +1,5 @@
-import { CheckResults, ConsoleLogView, Grid, ProblemsPanel, TestResults } from "@barqjs/arc";
+import { Grid } from "@barqjs/arc";
+import { CheckResults, ConsoleLogView, ProblemsPanel, TestResults } from "@barqjs/arc-workbench";
 
 export default function WorkbenchStates() {
   return (
@@ -9,7 +10,7 @@ export default function WorkbenchStates() {
         checks={[]}
         errorMessage="The solver could not start: no solver is installed."
       />
-      <ConsoleLogView entries={[]} height={200} aria-label="Output" />
+      <ConsoleLogView entries={[]} aria-label="Output" />
     </Grid>
   );
 }

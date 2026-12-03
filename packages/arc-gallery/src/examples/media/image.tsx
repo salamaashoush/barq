@@ -32,9 +32,11 @@ export default function ImageExample() {
         <Text size="sm" color="muted">
           Lazy, contained, its status reported: {status()}.
         </Text>
-        <Button variant="outline" size="sm" onPress={() => setAttempt((n) => n + 1)}>
-          Load again
-        </Button>
+        <div>
+          <Button variant="outline" size="sm" onPress={() => setAttempt((n) => n + 1)}>
+            Load again
+          </Button>
+        </div>
       </Stack>
       <Stack gap={2}>
         <Image

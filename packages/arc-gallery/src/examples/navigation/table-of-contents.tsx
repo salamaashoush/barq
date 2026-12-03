@@ -1,8 +1,18 @@
-import { Grid, Prose, TableOfContents } from "@barqjs/arc";
+import { Prose, TableOfContents } from "@barqjs/arc";
+import { gap } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
+import { on } from "@barqjs/ui/conditions";
+
+const demo = layer("demo");
+const columns = demo(gap[6], {
+  display: "grid",
+  gridTemplateColumns: { default: "minmax(0, 1fr)", [on.cqMd]: "12rem minmax(0, 1fr)" },
+  alignItems: "start",
+});
 
 export default function Contents() {
   return (
-    <Grid columns={{ base: 1, cqMd: 3 }} gap={6}>
+    <div class={columns}>
       <TableOfContents
         sticky
         offset={72}
@@ -48,6 +58,6 @@ export default function Contents() {
           most days.
         </p>
       </Prose>
-    </Grid>
+    </div>
   );
 }

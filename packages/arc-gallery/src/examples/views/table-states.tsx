@@ -7,10 +7,10 @@ import {
   DataTableNote,
   DescriptionList,
   DetailSheet,
+  type Segment,
+  SegmentedControl,
   Stack,
   Status,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@barqjs/arc";
 import { ChevronLeft } from "@barqjs/lucide/icons/chevron-left";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
@@ -18,6 +18,11 @@ import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { CHECKS, CHECK_STATE, KIND_LABEL, type Check } from "../../data/views.ts";
 
 type Mode = "loaded" | "error";
+
+const MODES: readonly Segment[] = [
+  { value: "error", label: "Failed" },
+  { value: "loaded", label: "Loaded" },
+];
 
 export default function TableStatesExample() {
   const [mode, setMode] = createSignal<Mode>("error");
@@ -57,19 +62,15 @@ export default function TableStatesExample() {
 
   return (
     <Stack gap={3}>
-      <ToggleGroup
+      <SegmentedControl
         aria-label="Load result"
-        variant="outline"
         size="sm"
+        items={MODES}
         value={mode()}
-        onChange={(value) => {
-          const next = value[0];
+        onChange={(next) => {
           if (next === "loaded" || next === "error") setMode(next);
         }}
-      >
-        <ToggleGroupItem value="error">Failed</ToggleGroupItem>
-        <ToggleGroupItem value="loaded">Loaded</ToggleGroupItem>
-      </ToggleGroup>
+      />
       <DataTable
         label="Checks"
         columns={columns()}

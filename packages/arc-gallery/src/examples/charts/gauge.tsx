@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
-import { Gauge, Grid, Slider, Stack, Text } from "@barqjs/arc";
+import { Grid, Slider, Stack, Text } from "@barqjs/arc";
+import { Gauge } from "@barqjs/arc-charts";
 
 const THRESHOLDS = [
   { value: 0, tone: "success" as const },

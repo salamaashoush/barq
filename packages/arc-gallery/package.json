@@ -5,14 +5,25 @@
   "description": "Every @barqjs/arc component working, in one app: the design system's showcase and the base for its visual regression tests",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 4700 --strictPort",
-    "build": "vite build",
+    "dev": "rsbuild dev --port 4700",
+    "build": "rsbuild build",
+    "dev:vite": "vite --port 4700 --strictPort",
+    "build:vite": "vite build",
+    "dev:rsbuild": "rsbuild dev --port 4700",
+    "build:rsbuild": "rsbuild build",
     "preview": "PORT=4700 bun dist/server/serve.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test --timeout 120000"
   },
   "dependencies": {
     "@barqjs/arc": "workspace:*",
+    "@barqjs/arc-charts": "workspace:*",
+    "@barqjs/arc-chat": "workspace:*",
+    "@barqjs/arc-code": "workspace:*",
+    "@barqjs/arc-editor": "workspace:*",
+    "@barqjs/arc-monaco": "workspace:*",
+    "@barqjs/arc-terminal": "workspace:*",
+    "@barqjs/arc-workbench": "workspace:*",
     "@barqjs/aria": "workspace:*",
     "@barqjs/core": "workspace:*",
     "@barqjs/css": "workspace:*",
@@ -32,7 +43,9 @@
   },
   "devDependencies": {
     "@barqjs/compiler": "workspace:*",
+    "@barqjs/rsbuild": "workspace:*",
     "@barqjs/vite": "workspace:*",
+    "@rsbuild/core": "^2.3.7",
     "@types/bun": "^1.4.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"

@@ -1,5 +1,9 @@
 import { For, createSignal } from "@barqjs/core";
 import { HighlightMatches, Inline, Input, Shortcut, Stack, Text, Truncate } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const narrow = demo({ maxWidth: "36rem" });
 
 const PROJECTS = [
   "Acme billing migration",
@@ -12,7 +16,7 @@ export default function TextHelpers() {
   const [query, setQuery] = createSignal("bill");
   return (
     <Stack gap={6}>
-      <Stack gap={2}>
+      <Stack gap={2} class={narrow}>
         <Text weight="medium">Truncate</Text>
         <Truncate>
           The Acme renewal note: seat count, the October discount, the new billing contact at

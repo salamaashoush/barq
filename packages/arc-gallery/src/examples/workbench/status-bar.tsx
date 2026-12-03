@@ -1,18 +1,16 @@
 import { createSignal, onCleanup } from "@barqjs/core";
-import {
-  Button,
-  Inline,
-  Stack,
-  StatusBar,
-  StatusBarItem,
-  type StatusTask,
-  Text,
-  problemCounts,
-} from "@barqjs/arc";
+import { Button, Inline, Stack, Text } from "@barqjs/arc";
+import { layout, surface } from "@barqjs/arc/style";
+import { StatusBar, StatusBarItem, type StatusTask, problemCounts } from "@barqjs/arc-workbench";
+import { layer } from "@barqjs/css";
 import { GitBranch } from "@barqjs/lucide/icons/git-branch";
 import { Wifi } from "@barqjs/lucide/icons/wifi";
 
 import { PROBLEMS } from "./data.ts";
+
+const demo = layer("demo");
+const frame = demo(surface.bordered, layout.clip);
+const bar = demo({ borderBlockStartWidth: "0px" });
 
 export default function StatusBarExample() {
   const [progress, setProgress] = createSignal(0.15);
@@ -28,28 +26,31 @@ export default function StatusBarExample() {
   }
   return (
     <Stack gap={4}>
-      <StatusBar
-        start={
-          <StatusBarItem>
-            <GitBranch aria-hidden="true" />
-            main
-          </StatusBarItem>
-        }
-        end={
-          <>
-            <StatusBarItem priority="low">UTF-8</StatusBarItem>
-            <StatusBarItem label="Language server connected" priority="low">
-              <Wifi aria-hidden="true" />
+      <div class={frame}>
+        <StatusBar
+          class={bar}
+          start={
+            <StatusBarItem>
+              <GitBranch aria-hidden="true" />
+              main
             </StatusBarItem>
-          </>
-        }
-        problems={problemCounts(PROBLEMS)}
-        onProblemsClick={() => setSaid("Opened the problems panel")}
-        tasks={tasks()}
-        cursor={{ line: 12, column: 5, selected: 14 }}
-        language="Toy"
-        onLanguageClick={() => setSaid("Opened the language picker")}
-      />
+          }
+          end={
+            <>
+              <StatusBarItem priority="low">UTF-8</StatusBarItem>
+              <StatusBarItem label="Language server connected" priority="low">
+                <Wifi aria-hidden="true" />
+              </StatusBarItem>
+            </>
+          }
+          problems={problemCounts(PROBLEMS)}
+          onProblemsClick={() => setSaid("Opened the problems panel")}
+          tasks={tasks()}
+          cursor={{ line: 12, column: 5, selected: 14 }}
+          language="Toy"
+          onLanguageClick={() => setSaid("Opened the language picker")}
+        />
+      </div>
       <Inline gap={2}>
         <Button size="sm" variant="outline" onPress={() => setIndexing(!indexing())}>
           {indexing() ? "Finish indexing" : "Index again"}
@@ -60,11 +61,14 @@ export default function StatusBarExample() {
           </Text>
         </div>
       </Inline>
-      <StatusBar
-        problems={{ error: 0, warning: 0 }}
-        cursor={{ line: 1, column: 1 }}
-        language="JSON"
-      />
+      <div class={frame}>
+        <StatusBar
+          class={bar}
+          problems={{ error: 0, warning: 0 }}
+          cursor={{ line: 1, column: 1 }}
+          language="JSON"
+        />
+      </div>
     </Stack>
   );
 }

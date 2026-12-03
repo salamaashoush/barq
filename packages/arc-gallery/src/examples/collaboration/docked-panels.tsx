@@ -21,7 +21,7 @@ import { MessageSquare } from "@barqjs/lucide/icons/message-square";
 import { MENTIONABLE, SALAMA, specThreads } from "../../data/comments.ts";
 
 const demo = layer("demo");
-const frame = demo(surface.bordered, rounded.lg, layout.clip, { height: "28rem" });
+const frame = demo(surface.bordered, rounded.lg, layout.clip, { height: "32rem" });
 const page = demo(layout.column, gap[4], { padding: space.x5 });
 const facts = demo(layout.column, gap[1]);
 const term = demo(type.meta);

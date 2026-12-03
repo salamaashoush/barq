@@ -1,10 +1,14 @@
-import { Container, PasskeyPrompt, toast } from "@barqjs/arc";
+import { PasskeyPrompt, toast } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 export default function Passkey() {
   let attempts = 0;
 
   return (
-    <Container size="sm">
+    <div class={column}>
       <PasskeyPrompt
         description="The first try fails, as a dismissed browser prompt would; Retry succeeds."
         onAuthenticate={async () => {
@@ -15,6 +19,6 @@ export default function Passkey() {
         }}
         onFallback={() => toast("Use your password instead")}
       />
-    </Container>
+    </div>
   );
 }

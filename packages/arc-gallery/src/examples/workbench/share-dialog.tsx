@@ -33,7 +33,7 @@ export default function ShareDialogExample() {
           }
         />
         <Button
-          variant="ghost"
+          variant="outline"
           onPress={() => {
             void readUrlState<Workspace>({ key: "workspace" }).then((found) =>
               setRead(

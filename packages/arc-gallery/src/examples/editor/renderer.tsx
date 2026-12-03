@@ -1,5 +1,5 @@
 import { Grid, Link, Stack, Text } from "@barqjs/arc";
-import { RichTextRenderer, documentToText, markdownToDocument } from "@barqjs/arc/editor";
+import { RichTextRenderer, documentToText, markdownToDocument } from "@barqjs/arc-editor";
 
 import { Callout, Metric } from "./block-editor.tsx";
 
@@ -21,7 +21,9 @@ The fix rolled back \`checkout-service\` to **v3.8.2**.
 | 14:13 | Rollback finished |
 
 \`\`\`sql
-select count(*) from payments where status = 'failed' and created_at > now() - interval '1 hour';
+select count(*) from payments
+where status = 'failed'
+  and created_at > now() - interval '1 hour';
 \`\`\`
 `,
   { extensions },

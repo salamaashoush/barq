@@ -10,7 +10,7 @@ const COVER =
 export default function LinkPreviewExample() {
   const [shown, setShown] = createSignal(true);
   return (
-    <Grid columns={{ base: 1, cqMd: 2 }} gap={6}>
+    <Grid columns={{ base: 1, cqMd: 2 }} gap={6} align="start">
       <Stack gap={4}>
         <Show
           when={shown()}

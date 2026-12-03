@@ -38,6 +38,7 @@ export default function BulkActionsExample() {
       data={checks()}
       getRowId={(check) => check.id}
       selectionMode="multiple"
+      defaultSelectedKeys={["chk-checkout", "chk-signin", "chk-mail"]}
       selectionActions={[
         {
           label: "Resume",

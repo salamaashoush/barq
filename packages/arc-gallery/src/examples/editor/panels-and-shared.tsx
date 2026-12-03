@@ -7,7 +7,7 @@ import {
   type SharedBlockViewProps,
   markdownToDocument,
   sharedBlockExtension,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
 
 const KEPT: Readonly<Record<string, string>> = {
   "support-hours": "**Support hours:** 08:00 to 18:00 UTC, Monday to Friday.",

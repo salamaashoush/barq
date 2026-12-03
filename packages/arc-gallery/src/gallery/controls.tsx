@@ -1,8 +1,9 @@
-import { For } from "@barqjs/core";
+import { For, Show } from "@barqjs/core";
 import {
   Button,
   Field,
   FieldLabel,
+  Inline,
   Kbd,
   Popover,
   PopoverContent,
@@ -10,6 +11,8 @@ import {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
+  type Segment,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectGroup,
@@ -17,6 +20,7 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
+  Separator,
   Stack,
   Switch,
   ThemeToggle,
@@ -24,26 +28,64 @@ import {
   ToggleGroupItem,
   openCommandMenu,
 } from "@barqjs/arc";
-import { gap, layout, space } from "@barqjs/arc/style";
+import { gap, interaction, layout, radius, space } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { Monitor } from "@barqjs/lucide/icons/monitor";
+import { RotateCcw } from "@barqjs/lucide/icons/rotate-ccw";
 import { Search } from "@barqjs/lucide/icons/search";
 import { SlidersHorizontal } from "@barqjs/lucide/icons/sliders-horizontal";
 import { Smartphone } from "@barqjs/lucide/icons/smartphone";
 import { Tablet } from "@barqjs/lucide/icons/tablet";
 import { on } from "@barqjs/ui/conditions";
 
-import { DENSITIES, PRESET_GROUPS, type Preset, type SettingsApi } from "./settings.ts";
+import { PRESET_GROUPS, type Preset, type SettingsApi } from "./settings.ts";
 
 const gallery = layer("gallery");
 
-const bar = gallery(layout.row, gap[1]);
-const panel = gallery({ width: space.x16, minWidth: "18rem" });
+const bar = gallery(layout.row, gap[1.5]);
+const panel = gallery({
+  width: "21rem",
+  maxWidth: "calc(100vw - 2rem)",
+  padding: space.x4,
+});
 const wide = gallery(layout.fill);
 const searchLabel = gallery({ display: { default: "none", [on.md]: "inline" } });
+const searchKbd = gallery({ display: { default: "none", [on.md]: "inline-flex" } });
 const viewports = gallery({ display: { default: "none", [on.md]: "flex" } });
+const viewportItem = gallery(interaction.segment, {
+  ":first-child": {
+    borderStartStartRadius: radius.sm,
+    borderEndStartRadius: radius.sm,
+  },
+  ":last-child": {
+    borderStartEndRadius: radius.sm,
+    borderEndEndRadius: radius.sm,
+  },
+});
+const contrastRow = gallery({
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: space.x3,
+});
+const titleRow = gallery({
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: space.x2,
+  minHeight: space.x8,
+});
 
 const VIEWPORT_ICONS = { desktop: Monitor, tablet: Tablet, phone: Smartphone } as const;
+
+const DENSITY_ITEMS: readonly Segment[] = [
+  { value: "compact", label: "Compact" },
+  { value: "comfortable", label: "Comfortable" },
+  { value: "spacious", label: "Spacious" },
+];
+
+const DIRECTION_ITEMS: readonly Segment[] = [
+  { value: "ltr", label: "LTR · English" },
+  { value: "rtl", label: "RTL · Arabic" },
+];
 
 export interface ControlsProps {
   api: SettingsApi;
@@ -59,7 +101,7 @@ export function Controls(props: ControlsProps) {
       <Button variant="outline" size="sm" onPress={() => openCommandMenu()}>
         <Search />
         <span class={searchLabel}>Search components</span>
-        <Kbd>⌘K</Kbd>
+        <Kbd class={searchKbd}>⌘K</Kbd>
       </Button>
       <ToggleGroup
         class={viewports}
@@ -78,7 +120,7 @@ export function Controls(props: ControlsProps) {
           {(id: keyof typeof VIEWPORT_ICONS) => {
             const Icon = VIEWPORT_ICONS[id];
             return (
-              <ToggleGroupItem value={id} aria-label={`${id} width`}>
+              <ToggleGroupItem class={viewportItem} value={id} aria-label={`${id} width`}>
                 <Icon />
               </ToggleGroupItem>
             );
@@ -94,11 +136,25 @@ export function Controls(props: ControlsProps) {
         <PopoverContent align="end" class={panel}>
           <Stack gap={4}>
             <PopoverHeader>
-              <PopoverTitle>Customize</PopoverTitle>
+              <Inline class={titleRow}>
+                <PopoverTitle>Customize</PopoverTitle>
+                <Show when={props.api.hasCustom()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => props.api.reset()}
+                    aria-label="Reset customizations"
+                  >
+                    <RotateCcw />
+                    Reset
+                  </Button>
+                </Show>
+              </Inline>
               <PopoverDescription>
                 Every example follows these, and the frame does too.
               </PopoverDescription>
             </PopoverHeader>
+            <Separator />
             <Field>
               <FieldLabel>Theme</FieldLabel>
               <Select
@@ -128,44 +184,31 @@ export function Controls(props: ControlsProps) {
             </Field>
             <Field>
               <FieldLabel>Density</FieldLabel>
-              <ToggleGroup
-                type="single"
-                variant="outline"
+              <SegmentedControl
+                fullWidth
                 size="sm"
                 aria-label="Density"
+                items={DENSITY_ITEMS}
                 value={settings().density}
-                onValueChange={(value) => {
-                  if (typeof value === "string" && value !== "") {
-                    props.api.set({ density: value === "comfortable" ? "" : value });
-                  }
-                }}
-              >
-                <For each={DENSITIES}>
-                  {(density: string) => (
-                    <ToggleGroupItem value={density}>{density}</ToggleGroupItem>
-                  )}
-                </For>
-              </ToggleGroup>
+                onChange={(value) =>
+                  props.api.set({ density: value === "comfortable" ? "" : value })
+                }
+              />
             </Field>
             <Field>
               <FieldLabel>Direction</FieldLabel>
-              <ToggleGroup
-                type="single"
-                variant="outline"
+              <SegmentedControl
+                fullWidth
                 size="sm"
                 aria-label="Direction"
+                items={DIRECTION_ITEMS}
                 value={settings().dir}
-                onValueChange={(value) => {
-                  if (typeof value === "string" && value !== "") {
-                    props.api.set({ dir: value === "ltr" ? "" : value });
-                  }
-                }}
-              >
-                <ToggleGroupItem value="ltr">LTR, English</ToggleGroupItem>
-                <ToggleGroupItem value="rtl">RTL, Arabic</ToggleGroupItem>
-              </ToggleGroup>
+                onChange={(value) => props.api.set({ dir: value === "ltr" ? "" : value })}
+              />
             </Field>
-            <Field orientation="horizontal">
+            <Separator />
+            <Field orientation="horizontal" class={contrastRow}>
+              <FieldLabel for="gallery-contrast">High contrast</FieldLabel>
               <Switch
                 id="gallery-contrast"
                 checked={settings().contrast}
@@ -173,7 +216,6 @@ export function Controls(props: ControlsProps) {
                   props.api.set({ contrast: checked ? "high" : "" })
                 }
               />
-              <FieldLabel for="gallery-contrast">High contrast</FieldLabel>
             </Field>
           </Stack>
         </PopoverContent>

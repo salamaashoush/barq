@@ -3,9 +3,9 @@ import { DataTable, type DataTableColumn, InheritedScopeList, toast } from "@bar
 import { ORG_ROUTES, PROJECT_ROUTES, type Route } from "../../data/views.ts";
 
 const COLUMNS: DataTableColumn<Route>[] = [
-  { accessorKey: "name", header: "Route" },
-  { accessorKey: "target", header: "Sends to" },
-  { accessorKey: "severities", header: "Severities", hideBelow: "md" },
+  { accessorKey: "name", header: "Route", width: "max(12rem, 26%)" },
+  { accessorKey: "target", header: "Sends to", width: "max(16rem, 36%)" },
+  { accessorKey: "severities", header: "Severities", width: "minmax(8rem, 1fr)", hideBelow: "md" },
 ];
 
 export default function InheritedScopeExample() {

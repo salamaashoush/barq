@@ -76,7 +76,7 @@ export default function ChoiceGroups() {
         label="Audits"
         control="switch"
         layout="grid"
-        minColumnWidth="12rem"
+        minColumnWidth="18rem"
         options={AUDITS}
         defaultValue={["contrast", "labels"]}
         description="None turned on means every audit runs."

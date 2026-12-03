@@ -1,12 +1,12 @@
 import { AuthLayout, Heading, Link, SignInForm, Stack, Text, toast } from "@barqjs/arc";
-import { layout, space } from "@barqjs/arc/style";
+import { edge, layout, rounded, space } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { Zap } from "@barqjs/lucide/icons/zap";
 
 const demo = layer("demo");
 
 /** The layout fills the screen on a real page; here it is the card's height. */
-const framed = demo({ minHeight: "40rem" });
+const framed = demo(edge.all, rounded.lg, { minHeight: "40rem", overflow: "hidden" });
 const showcase = demo(layout.column, layout.centre, { padding: space.x10, height: "100%" });
 
 export default function AuthLayoutExample() {

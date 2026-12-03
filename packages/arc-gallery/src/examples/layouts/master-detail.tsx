@@ -16,7 +16,7 @@ import { layout, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
 const demo = layer("demo");
-const list = demo({ maxHeight: "24rem" });
+const status = demo({ minWidth: "6rem" });
 const viewer = demo(surface.card, layout.column, {
   padding: "1rem",
   gap: "0.75rem",
@@ -58,26 +58,25 @@ export default function MasterDetail() {
     return SHOTS[at()] ?? (SHOTS[0] as Shot);
   }
   return (
-    <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>
-      <Stack gap={2}>
-        <Inline justify="between" align="center">
-          <Text size="sm" color="muted">
-            {picked().size === 0 ? "Tick screenshots to decide several" : `${picked().size} ticked`}
-          </Text>
-          <Button
-            size="sm"
-            variant="outline"
-            isDisabled={picked().size === 0}
-            onPress={() => {
-              toast(`Approved ${picked().size}`);
-              setPicked(new Set<Key>());
-            }}
-          >
-            Approve ticked
-          </Button>
-        </Inline>
+    <Stack gap={3}>
+      <Inline justify="between" align="center">
+        <Text size="sm" color="muted">
+          {picked().size === 0 ? "Tick screenshots to decide several" : `${picked().size} ticked`}
+        </Text>
+        <Button
+          size="sm"
+          variant="outline"
+          isDisabled={picked().size === 0}
+          onPress={() => {
+            toast(`Approved ${picked().size}`);
+            setPicked(new Set<Key>());
+          }}
+        >
+          Approve ticked
+        </Button>
+      </Inline>
+      <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>
         <MasterDetailList
-          class={list}
           aria-label="Screenshots"
           items={SHOTS}
           current={open()}
@@ -92,29 +91,33 @@ export default function MasterDetail() {
               title={one.name}
               description={one.test}
               meta={one.diff}
-              actions={<Status tone={TONE[one.state]}>{one.state}</Status>}
+              actions={
+                <Status class={status} tone={TONE[one.state]}>
+                  {one.state}
+                </Status>
+              }
             />
           )}
         </MasterDetailList>
-      </Stack>
-      <section class={viewer} aria-label="Screenshot">
-        <Inline justify="between" align="center">
-          <Text weight="strong">{shot().name}</Text>
-          <RecordPager
-            position={at() + 1}
-            count={SHOTS.length}
-            onPrevious={at() > 0 ? () => setOpen(SHOTS[at() - 1]?.id ?? open()) : undefined}
-            onNext={
-              at() < SHOTS.length - 1 ? () => setOpen(SHOTS[at() + 1]?.id ?? open()) : undefined
-            }
-          />
-        </Inline>
-        <Text size="sm" color="muted">
-          {shot().test}
-          {shot().diff === undefined ? "" : `, ${shot().diff} of the pixels changed`}
-        </Text>
-        <Status tone={TONE[shot().state]}>{shot().state}</Status>
-      </section>
-    </Grid>
+        <section class={viewer} aria-label="Screenshot">
+          <Inline justify="between" align="center">
+            <Text weight="strong">{shot().name}</Text>
+            <RecordPager
+              position={at() + 1}
+              count={SHOTS.length}
+              onPrevious={at() > 0 ? () => setOpen(SHOTS[at() - 1]?.id ?? open()) : undefined}
+              onNext={
+                at() < SHOTS.length - 1 ? () => setOpen(SHOTS[at() + 1]?.id ?? open()) : undefined
+              }
+            />
+          </Inline>
+          <Text size="sm" color="muted">
+            {shot().test}
+            {shot().diff === undefined ? "" : `, ${shot().diff} of the pixels changed`}
+          </Text>
+          <Status tone={TONE[shot().state]}>{shot().state}</Status>
+        </section>
+      </Grid>
+    </Stack>
   );
 }

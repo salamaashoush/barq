@@ -13,8 +13,9 @@ import {
   ConversationLayout,
   MessageList,
   TypingIndicator,
-} from "@barqjs/arc/chat";
-import { ChatComposer, type ComposedMessage } from "@barqjs/arc/editor";
+} from "@barqjs/arc-chat";
+import { ChatComposer, type ComposedMessage } from "@barqjs/arc-chat";
+import { surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { Hash } from "@barqjs/lucide/icons/hash";
 import { Info } from "@barqjs/lucide/icons/info";
@@ -25,7 +26,7 @@ import { ME, TEAM, designHistory } from "../../data/chat.ts";
 import { mentionPeople } from "../../data/directory.ts";
 
 const demo = layer("demo");
-const frame = demo({ height: "36rem", borderRadius: "var(--radius)", overflow: "hidden" });
+const frame = demo(surface.bordered, { height: "36rem", overflow: "hidden" });
 
 export default function ConversationLayoutExample() {
   const [messages, setMessages] = createSignal<readonly ChatMessage[]>(

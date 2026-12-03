@@ -47,7 +47,7 @@ const START: KanbanColumn<Task>[] = [
   {
     id: "doing",
     title: "In progress",
-    limit: 2,
+    limit: 1,
     items: [
       task(208, "Move the status page to the new host", "Salama", "High"),
       task(211, "Tune search ranking", "Omar"),
@@ -88,13 +88,14 @@ export default function KanbanBoardExample() {
             title={item.title}
             description={item.key}
             media={<PersonAvatar person={{ name: item.owner }} size="sm" />}
+            mediaVariant="default"
             meta={item.priority === "High" ? <Badge variant="destructive">High</Badge> : undefined}
           />
         )}
       </KanbanBoard>
       <Text size="sm" color="muted">
         Drag a card, or focus its drag button and press Enter, the arrows, then Enter. In progress
-        holds two before its count warns.
+        holds one before its count warns.
       </Text>
     </Stack>
   );

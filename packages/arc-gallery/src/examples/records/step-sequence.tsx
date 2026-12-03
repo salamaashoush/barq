@@ -1,4 +1,13 @@
-import { Inline, Stack, StepSequenceEditor, Text, srOnly, useArcForm } from "@barqjs/arc";
+import { Separator, Stack, StepSequenceEditor, Text, srOnly, useArcForm } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const requestRow = demo({
+  display: "grid",
+  gridTemplateColumns: "8rem minmax(0, 1fr)",
+  gap: "0.75rem",
+  alignItems: "end",
+});
 
 interface Request {
   name: string;
@@ -20,7 +29,7 @@ const STEPS: Request[] = [
 export default function StepSequenceExample() {
   const form = useArcForm(() => ({ defaultValues: { steps: STEPS } }));
   return (
-    <Stack gap={8}>
+    <Stack gap={6}>
       <form.AppForm>
         <form.AppField name="steps" mode="array">
           {(field) => (
@@ -48,20 +57,21 @@ export default function StepSequenceExample() {
               )}
             >
               {(row) => (
-                <Inline gap={3} align="end">
+                <div class={requestRow}>
                   <form.AppField name={`steps[${row.index}].method`}>
                     {(method) => <method.SelectField label="Method" options={METHODS} />}
                   </form.AppField>
                   <form.AppField name={`steps[${row.index}].url`}>
                     {(url) => <url.TextField label="URL" type="url" />}
                   </form.AppField>
-                </Inline>
+                </div>
               )}
             </field.StepSequenceEditor>
           )}
         </form.AppField>
       </form.AppForm>
-      <Stack gap={2}>
+      <Separator />
+      <Stack gap={3}>
         <Text size="sm" color="muted">
           Standing alone, empty
         </Text>

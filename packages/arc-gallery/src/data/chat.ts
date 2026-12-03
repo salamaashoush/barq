@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatPerson } from "@barqjs/arc/chat";
+import type { ChatMessage, ChatPerson } from "@barqjs/arc-chat";
 
 export const ME: ChatPerson = { id: "member-1", name: "Salama", presence: "online" };
 

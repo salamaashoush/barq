@@ -10,7 +10,11 @@ import {
   Tour,
   useTourProgress,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
 import { Plus } from "@barqjs/lucide/icons/plus";
+
+const demo = layer("demo");
+const search = demo({ maxWidth: "18rem", flex: "1 1 12rem" });
 
 export default function Tours() {
   const progress = useTourProgress("acme-invoices-intro");
@@ -25,7 +29,12 @@ export default function Tours() {
           <Plus />
           New invoice
         </Button>
-        <Input id="tour-search" aria-label="Search invoices" placeholder="Search invoices" />
+        <Input
+          id="tour-search"
+          class={search}
+          aria-label="Search invoices"
+          placeholder="Search invoices"
+        />
         <Button id="tour-export" variant="outline">
           Export
         </Button>

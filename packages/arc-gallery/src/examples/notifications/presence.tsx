@@ -19,6 +19,13 @@ import { layer } from "@barqjs/css";
 const demo = layer("demo");
 const row = demo(layout.row, gap[3], { paddingBlock: space.x2 });
 const list = demo(surface.card, layout.column, { paddingInline: space.x4, paddingBlock: space.x2 });
+const hiddenDot = demo({ display: "none" });
+const secondaryStatus = demo({
+  fontSize: "var(--text-xs)",
+  lineHeight: "var(--text-xs--line-height)",
+  fontWeight: "var(--font-weight-normal)",
+  color: "var(--muted-foreground)",
+});
 
 const HOUR = 3_600_000;
 const PEOPLE = [
@@ -43,7 +50,11 @@ function Member(props: MemberProps) {
       </PersonAvatar>
       <Stack gap={0.5}>
         <Text weight="medium">{props.name}</Text>
-        <PresenceStatus presence={entry().presence} status={entry().status} />
+        <PresenceStatus
+          presence={entry().presence}
+          status={entry().status}
+          classes={{ root: secondaryStatus, dot: hiddenDot }}
+        />
       </Stack>
     </div>
   );

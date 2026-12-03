@@ -19,6 +19,7 @@ export default function TimelineExample() {
         <Timeline
           aria-label="Workspace activity"
           now={NOW}
+          live={false}
           timeFormat={absolute() ? "absolute" : "relative"}
           events={ACTIVITY.map((event) => ({
             id: event.id,
@@ -37,6 +38,7 @@ export default function TimelineExample() {
             aria-label="Release v2.4.1"
             density="compact"
             now={NOW}
+            live={false}
             timeFormat={absolute() ? "absolute" : "relative"}
             events={[
               {

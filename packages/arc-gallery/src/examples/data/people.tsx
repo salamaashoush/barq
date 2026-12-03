@@ -48,7 +48,7 @@ export default function People() {
         <Inline gap={6} align="center" wrap>
           <AvatarStack people={TEAM} size="sm" />
           <AvatarStack people={TEAM} />
-          <AvatarStack people={TEAM.slice(0, 3)} size="lg" max={3} />
+          <AvatarStack people={TEAM} size="lg" />
         </Inline>
       </Stack>
       <Stack gap={2}>

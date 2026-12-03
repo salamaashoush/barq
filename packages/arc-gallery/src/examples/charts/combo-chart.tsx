@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
-import { ComboChart, Grid, Inline, Label, Stack, Switch } from "@barqjs/arc";
+import { Grid, Inline, Label, Stack, Switch } from "@barqjs/arc";
+import { ComboChart } from "@barqjs/arc-charts";
 
 import { DAYS } from "../../data/operations.ts";
 

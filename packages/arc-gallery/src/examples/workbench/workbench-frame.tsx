@@ -1,21 +1,23 @@
 import { createSignal } from "@barqjs/core";
+import { Button, Inline, Text } from "@barqjs/arc";
 import {
-  Button,
   ConsoleLogView,
-  Inline,
   type LogEntry,
   ProblemsPanel,
   StatusBar,
-  Text,
   Workbench,
   problemCounts,
-} from "@barqjs/arc";
-import { CodeEditor } from "@barqjs/arc/code";
-import { place } from "@barqjs/arc/style";
+} from "@barqjs/arc-workbench";
+import { CodeEditor } from "@barqjs/arc-code";
+import { layout, place, surface } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
 import { Play } from "@barqjs/lucide/icons/play";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 
 import { PROBLEMS } from "./data.ts";
+
+const demo = layer("demo");
+const frame = demo(surface.bordered, layout.clip, { height: "36rem" });
 
 const PROGRAM = Array.from(
   { length: 60 },
@@ -33,7 +35,7 @@ export default function WorkbenchFrame() {
   const [code, setCode] = createSignal(PROGRAM);
   const [panel, setPanel] = createSignal<"problems" | "output">("output");
   return (
-    <div style={{ height: "36rem" }}>
+    <div class={frame}>
       <Workbench
         fill="parent"
         aria-label="Toy playground"
@@ -62,6 +64,7 @@ export default function WorkbenchFrame() {
               label="main.toy"
               value={code()}
               onChange={setCode}
+              flush
               minHeight="100%"
               maxHeight="100%"
             />
@@ -71,7 +74,7 @@ export default function WorkbenchFrame() {
             {panel() === "problems" ? (
               <ProblemsPanel class={place.fill} problems={PROBLEMS} />
             ) : (
-              <ConsoleLogView entries={OUTPUT} height="100%" aria-label="Output" />
+              <ConsoleLogView entries={OUTPUT} height="100%" flush aria-label="Output" />
             )}
           </ResizablePanel>
         </ResizablePanelGroup>

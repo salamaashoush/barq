@@ -42,11 +42,17 @@ interface OverviewProps {
 }
 
 function Overview(props: OverviewProps) {
+  function storage(): number {
+    return Math.min(100.5, Math.round(props.invoice.amount * 10) / 100);
+  }
+  function plan(): number {
+    return Math.round((props.invoice.amount - storage()) * 100) / 100;
+  }
   return (
     <RecordLayout
       stickyRail
       rail={
-        <RecordSection heading="Details" variant="plain">
+        <RecordSection heading="Details" variant="card">
           <DescriptionList
             layout="stacked"
             items={[
@@ -61,6 +67,7 @@ function Overview(props: OverviewProps) {
     >
       <RecordSection
         heading="Lines"
+        variant="card"
         description="What the customer is billed for."
         onEdit={() => toast("Edit the lines")}
         editLabel="Edit the lines"
@@ -68,15 +75,18 @@ function Overview(props: OverviewProps) {
         <DescriptionList
           align="end"
           items={[
-            { term: "Team plan, 12 seats", details: <Currency value={1440} currency="USD" /> },
-            { term: "Extra storage, 200 GB", details: <Currency value={100.5} currency="USD" /> },
+            { term: "Team plan, 12 seats", details: <Currency value={plan()} currency="USD" /> },
+            {
+              term: "Extra storage, 200 GB",
+              details: <Currency value={storage()} currency="USD" />,
+            },
             { term: "Total", details: <Currency value={props.invoice.amount} currency="USD" /> },
           ]}
         />
       </RecordSection>
       <RecordSection
         heading="Notes"
-        variant="ruled"
+        variant="card"
         onEdit={() => toast("Edit the notes")}
         editLabel="Edit the notes"
       >
@@ -161,7 +171,7 @@ export default function RecordPage() {
               previousLabel="Previous invoice"
               nextLabel="Next invoice"
             />
-            <Button variant="outline" onPress={() => toast("Invoice sent again")}>
+            <Button size="sm" variant="outline" onPress={() => toast("Invoice sent again")}>
               Send again
             </Button>
           </>

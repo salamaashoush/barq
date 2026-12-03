@@ -1,5 +1,5 @@
 import { Stack, Text } from "@barqjs/arc";
-import { Highlight, TerminalBlock } from "@barqjs/arc/code";
+import { Highlight, TerminalBlock } from "@barqjs/arc-code";
 
 export default function Terminal() {
   return (

@@ -1,10 +1,10 @@
 import { For, createSignal } from "@barqjs/core";
 import {
-  Badge,
   DataViews,
   Grid,
   Input,
   Stack,
+  Status,
   Table,
   TableBody,
   TableCell,
@@ -12,9 +12,10 @@ import {
   TableHeader,
   TableRow,
   Text,
+  type Tone,
   ViewSwitcher,
 } from "@barqjs/arc";
-import { gap, layout, space, surface } from "@barqjs/arc/style";
+import { edge, gap, layout, space, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { Calendar } from "@barqjs/lucide/icons/calendar";
 import { LayoutGrid } from "@barqjs/lucide/icons/layout-grid";
@@ -24,8 +25,27 @@ import { Table2 } from "@barqjs/lucide/icons/table-2";
 import { PROJECTS } from "../../data/people.ts";
 
 const demo = layer("demo");
-const card = demo(surface.card, layout.column, gap[2], { padding: space.x3 });
-const listRow = demo(layout.row, layout.between, gap[3], { paddingBlock: space.x2 });
+const card = demo(surface.card, layout.column, gap[2], {
+  alignItems: "flex-start",
+  padding: space.x3,
+});
+const listRow = demo(layout.row, layout.between, edge.bottom, gap[3], {
+  paddingBlock: space.x2_5,
+  "&:last-child": { borderBlockEndWidth: "0" },
+});
+
+function statusTone(status: string): Tone {
+  switch (status) {
+    case "Done":
+      return "success";
+    case "At risk":
+      return "warning";
+    case "On track":
+      return "info";
+    default:
+      return "neutral";
+  }
+}
 
 const STATUS = [
   "On track",
@@ -72,6 +92,7 @@ export default function ViewSwitcherExample() {
         toolbar={
           <Input
             type="search"
+            size="sm"
             aria-label="Search projects"
             placeholder="Search projects"
             value={query()}
@@ -91,7 +112,9 @@ export default function ViewSwitcherExample() {
                   {(project) => (
                     <div class={listRow}>
                       <Text weight="medium">{project.name}</Text>
-                      <Badge variant="secondary">{project.status}</Badge>
+                      <Status variant="subtle" tone={statusTone(project.status)}>
+                        {project.status}
+                      </Status>
                     </div>
                   )}
                 </For>
@@ -111,7 +134,9 @@ export default function ViewSwitcherExample() {
                         {project.key}
                       </Text>
                       <Text weight="medium">{project.name}</Text>
-                      <Badge variant="outline">{project.status}</Badge>
+                      <Status variant="subtle" tone={statusTone(project.status)}>
+                        {project.status}
+                      </Status>
                     </div>
                   )}
                 </For>

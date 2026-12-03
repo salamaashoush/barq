@@ -1,10 +1,12 @@
 import { createSignal } from "@barqjs/core";
 import {
+  Code,
   CopyableField,
   Grid,
   SecretReferenceField,
   Stack,
   StoredSecretField,
+  Text,
   useArcForm,
 } from "@barqjs/arc";
 
@@ -19,26 +21,28 @@ export default function StoredSecrets() {
   return (
     <Grid columns={{ base: 1, md: 2 }} gap={6}>
       <Stack gap={6}>
-        <StoredSecretField
-          label="Signing secret"
-          stored={{ hint: "x7Qa", since: "2026-03-14T10:00:00Z" }}
-          forgettable
-          forgetLabel="Stop signing"
-          forgottenText="Requests go unsigned once you save."
-          keepLabel="Keep the secret"
-          value={signing()}
-          onChange={setSigning}
-        />
-        <p>
-          Sends:{" "}
-          <code>
-            {signing() === null
-              ? "null (forget)"
-              : signing() === ""
-                ? "nothing (keep)"
-                : "the new secret"}
-          </code>
-        </p>
+        <Stack gap={2}>
+          <StoredSecretField
+            label="Signing secret"
+            stored={{ hint: "x7Qa", since: "2026-03-14T10:00:00Z" }}
+            forgettable
+            forgetLabel="Stop signing"
+            forgottenText="Requests go unsigned once you save."
+            keepLabel="Keep the secret"
+            value={signing()}
+            onChange={setSigning}
+          />
+          <Text size="xs" color="muted">
+            Sends:{" "}
+            <Code>
+              {signing() === null
+                ? "null (forget)"
+                : signing() === ""
+                  ? "nothing (keep)"
+                  : "the new secret"}
+            </Code>
+          </Text>
+        </Stack>
         <StoredSecretField
           label="Anthropic key"
           isRequired

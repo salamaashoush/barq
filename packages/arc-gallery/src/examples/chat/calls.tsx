@@ -9,7 +9,7 @@ import {
   IncomingCall,
   ParticipantTile,
   useMediaDevices,
-} from "@barqjs/arc/chat";
+} from "@barqjs/arc-chat";
 import { layout, surface } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 
@@ -29,9 +29,8 @@ function testCard(label: string, hue: number): TestCard {
   canvas.height = 360;
   const context = canvas.getContext("2d");
   let frame = 0;
-  const timer = setInterval(() => {
+  function draw(): void {
     if (context === null) return;
-    frame++;
     context.fillStyle = `hsl(${hue} 45% 35%)`;
     context.fillRect(0, 0, 640, 360);
     context.fillStyle = `hsl(${hue} 60% 60%)`;
@@ -39,10 +38,13 @@ function testCard(label: string, hue: number): TestCard {
     context.arc(320 + Math.sin(frame / 20) * 120, 180, 60, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "white";
-    context.font = "600 32px system-ui, sans-serif";
-    context.fillText(label, 24, 336);
-  }, 1000 / 15);
+    context.font = "600 28px system-ui, sans-serif";
+    context.fillText(label, 28, 96);
+    frame++;
+  }
+  draw();
   const stream = canvas.captureStream(15);
+  const timer = setInterval(draw, 1000 / 15);
   return {
     stream,
     stop: () => {

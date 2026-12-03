@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
-import { CheckResults, type SourceLocation, Stack, Text, documentName } from "@barqjs/arc";
+import { type SourceLocation, Stack, Text, documentName } from "@barqjs/arc";
+import { CheckResults } from "@barqjs/arc-workbench";
 import { CircleSlash } from "@barqjs/lucide/icons/circle-slash";
 
 import { CHECKS } from "./data.ts";

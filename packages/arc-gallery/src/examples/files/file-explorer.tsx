@@ -1,8 +1,14 @@
-import { CodeBlock } from "@barqjs/arc/code";
-import { FileExplorer, Grid, Stack, Text, virtualFs } from "@barqjs/arc";
-import { createSignal } from "@barqjs/core";
+import { CodeBlock } from "@barqjs/arc-code";
+import { Grid, Stack, Text } from "@barqjs/arc";
+import { space } from "@barqjs/arc/style";
+import { FileExplorer, virtualFs } from "@barqjs/arc-workbench";
+import { Show, createSignal } from "@barqjs/core";
+import { layer } from "@barqjs/css";
 
 import { WORKSPACE } from "./data.ts";
+
+const demo = layer("demo");
+const statusNote = demo({ paddingInline: space.x3 });
 
 export default function FileExplorerExample() {
   const fs = virtualFs(WORKSPACE);
@@ -12,7 +18,7 @@ export default function FileExplorerExample() {
     setLog([line, ...log()].slice(0, 4));
   }
   return (
-    <Grid columns={{ base: 1, md: 2 }} gap={6}>
+    <Grid columns={{ base: 1, md: 2 }} gap={6} align="start">
       <Stack gap={3}>
         <FileExplorer
           fs={fs}
@@ -30,12 +36,25 @@ export default function FileExplorerExample() {
           }}
           onDelete={(path) => heard(`deleted ${path}`)}
         />
-        <Text size="sm" color="muted">
-          {open() === undefined ? "Nothing open" : `Open: ${open() ?? ""}`}
-        </Text>
-        <Text size="sm" color="muted">
-          {log().join(" · ")}
-        </Text>
+        <Stack gap={1} class={statusNote}>
+          <Text size="sm" color="muted">
+            {open() === undefined ? (
+              "Nothing open"
+            ) : (
+              <>
+                Open:{" "}
+                <Text as="span" size="sm" mono>
+                  {open()}
+                </Text>
+              </>
+            )}
+          </Text>
+          <Show when={log().length > 0}>
+            <Text size="xs" color="muted">
+              {log().join(" · ")}
+            </Text>
+          </Show>
+        </Stack>
         <FileExplorer fs={virtualFs({ "README.md": "" })} title="Shared with you" readOnly />
         <FileExplorer fs={virtualFs()} title="New project" empty="No files yet. Add one above." />
       </Stack>
@@ -43,7 +62,7 @@ export default function FileExplorerExample() {
         filename="workspace.json"
         language="json"
         code={JSON.stringify(fs.toJSON(), null, 2)}
-        maxHeight={420}
+        maxHeight={428}
       />
     </Grid>
   );

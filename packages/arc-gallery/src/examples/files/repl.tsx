@@ -1,4 +1,5 @@
-import { Repl, Stack, Text } from "@barqjs/arc";
+import { Stack, Text } from "@barqjs/arc";
+import { Repl } from "@barqjs/arc-workbench";
 
 import { Calculator } from "./data.ts";
 

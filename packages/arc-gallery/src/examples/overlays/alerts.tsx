@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "@barqjs/core";
-import { Banner, Button, InlineAlert, Stack, TONES, type Tone } from "@barqjs/arc";
+import { Banner, Button, Inline, InlineAlert, Stack, TONES, type Tone, toast } from "@barqjs/arc";
 
 interface AlertCopy {
   title: string;
@@ -27,7 +27,11 @@ export default function Alerts() {
           tone="info"
           title="A new billing page is here"
           actions={
-            <Button size="sm" variant="outline">
+            <Button
+              size="sm"
+              variant="outline"
+              onPress={() => toast.info("Opened the new billing page.")}
+            >
               Take a look
             </Button>
           }
@@ -52,17 +56,19 @@ export default function Alerts() {
       <InlineAlert tone="warning" icon={null} live="none">
         No icon and no title, only the words.
       </InlineAlert>
-      <Button
-        variant="ghost"
-        size="sm"
-        isDisabled={dismissed().size === 0 && banner()}
-        onPress={() => {
-          setDismissed(new Set<Tone>());
-          setBanner(true);
-        }}
-      >
-        Bring them back
-      </Button>
+      <Inline>
+        <Button
+          variant="ghost"
+          size="sm"
+          isDisabled={dismissed().size === 0 && banner()}
+          onPress={() => {
+            setDismissed(new Set<Tone>());
+            setBanner(true);
+          }}
+        >
+          Bring them back
+        </Button>
+      </Inline>
     </Stack>
   );
 }

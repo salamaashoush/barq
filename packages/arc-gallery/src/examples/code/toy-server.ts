@@ -1,4 +1,4 @@
-import { defineLanguage, portTransport, registerLanguage, type Transport } from "@barqjs/arc/code";
+import { defineLanguage, portTransport, registerLanguage, type Transport } from "@barqjs/arc-code";
 import {
   type ServedDocument,
   type ServerContext,
@@ -6,7 +6,7 @@ import {
   offsetAt,
   positionAt,
   serveLanguageServer,
-} from "@barqjs/arc/code/worker";
+} from "@barqjs/arc-code/worker";
 
 /**
  * A toy language and its language server, run in the page over a

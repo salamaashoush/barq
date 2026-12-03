@@ -1,6 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { Stack, Text, toast } from "@barqjs/arc";
-import { type ConversationGroup, ConversationList } from "@barqjs/arc/chat";
+import { type ConversationGroup, ConversationList } from "@barqjs/arc-chat";
 import { surface, space } from "@barqjs/arc/style";
 import { layer } from "@barqjs/css";
 import { Megaphone } from "@barqjs/lucide/icons/megaphone";
@@ -14,8 +14,8 @@ const GROUPS: ConversationGroup[] = [
     label: "Channels",
     action: { label: "New channel", onPress: () => toast("New channel") },
     conversations: [
-      { id: "design", name: "design", unread: 12, mentions: 2 },
-      { id: "engineering", name: "engineering", unread: 3 },
+      { id: "design", name: "design" },
+      { id: "engineering", name: "engineering", unread: 12, mentions: 2 },
       { id: "announcements", name: "announcements", icon: Megaphone, muted: true, unread: 8 },
       { id: "billing-revamp", name: "billing-revamp", private: true, draft: true },
       { id: "random", name: "random", muted: true },

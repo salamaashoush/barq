@@ -1,4 +1,5 @@
-import { FunnelChart, Grid } from "@barqjs/arc";
+import { Grid } from "@barqjs/arc";
+import { FunnelChart } from "@barqjs/arc-charts";
 
 export default function FunnelChartExample() {
   return (

@@ -6,11 +6,11 @@ import {
   FieldLabel,
   Inline,
   Input,
+  Link,
   Stack,
   Text,
   UnsavedChangesGuard,
 } from "@barqjs/arc";
-import { Link } from "@barqjs/router";
 
 export default function UnsavedChanges() {
   const [saved, setSaved] = createSignal("Acme status page");
@@ -44,7 +44,7 @@ export default function UnsavedChanges() {
           Discard
         </Button>
         <Text size="sm">
-          Edit the title, then try <Link to="/foundations">another page</Link>.
+          Edit the title, then try <Link href="/foundations">another page</Link>.
         </Text>
       </Inline>
     </Stack>

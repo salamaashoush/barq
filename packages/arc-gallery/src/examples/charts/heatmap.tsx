@@ -1,4 +1,5 @@
-import { Grid, Heatmap } from "@barqjs/arc";
+import { Grid } from "@barqjs/arc";
+import { Heatmap } from "@barqjs/arc-charts";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = ["00", "03", "06", "09", "12", "15", "18", "21"];

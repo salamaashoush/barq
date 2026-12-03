@@ -6,7 +6,7 @@ import {
   languageForContentType,
   prettyJson,
   rangeAround,
-} from "@barqjs/arc/code";
+} from "@barqjs/arc-code";
 
 const SCRIPT = `import { expect, test } from "@acme/check";
 
@@ -75,7 +75,7 @@ export default function CodeExcerpt() {
           code={language() === "json" ? prettyJson(body()) : body()}
           lineNumbers
           marks={language() === "json" ? [{ line: 3, tone: "info", label: "Read here" }] : []}
-          maxHeight={220}
+          maxHeight={248}
         />
       </Stack>
       <Grid columns={{ base: 1, cqLg: 2 }} gap={4}>

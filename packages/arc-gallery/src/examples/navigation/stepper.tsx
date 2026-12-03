@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { Button, Grid, Inline, Stack, Stepper, Text, type StepItem } from "@barqjs/arc";
+import { Button, Inline, Stack, Stepper, Text, type StepItem } from "@barqjs/arc";
 
 const STEPS: StepItem[] = [
   { id: "account", label: "Account", description: "Name and email" },
@@ -21,8 +21,11 @@ export default function Steppers() {
     setStep(next.id);
   }
   return (
-    <Grid columns={{ base: 1, cqLg: 2 }} gap={8}>
+    <Stack gap={8}>
       <Stack gap={4}>
+        <Text size="sm" weight="medium">
+          Interactive
+        </Text>
         <Stepper
           aria-label="Workspace setup"
           items={STEPS}
@@ -43,7 +46,22 @@ export default function Steppers() {
           </Button>
         </Inline>
       </Stack>
-      <Stack gap={6}>
+      <Stack gap={3}>
+        <Text size="sm" weight="medium">
+          Disabled
+        </Text>
+        <Stepper
+          aria-label="Disabled"
+          isDisabled
+          items={STEPS.slice(0, 3)}
+          defaultSelectedKey="team"
+          defaultLastCompletedStep="account"
+        />
+      </Stack>
+      <Stack gap={3}>
+        <Text size="sm" weight="medium">
+          Vertical, read-only
+        </Text>
         <Stepper
           aria-label="Deploy, vertical"
           orientation="vertical"
@@ -56,14 +74,7 @@ export default function Steppers() {
           defaultSelectedKey="test"
           defaultLastCompletedStep="build"
         />
-        <Stepper
-          aria-label="Disabled"
-          isDisabled
-          items={STEPS.slice(0, 3)}
-          defaultSelectedKey="team"
-          defaultLastCompletedStep="account"
-        />
       </Stack>
-    </Grid>
+    </Stack>
   );
 }

@@ -1,5 +1,6 @@
 import { createSignal } from "@barqjs/core";
 import { Button, SegmentedBar, Stack, TallyProgress } from "@barqjs/arc";
+import { layout } from "@barqjs/arc/style";
 
 export default function SegmentedBars() {
   const [passed, setPassed] = createSignal(31);
@@ -28,8 +29,9 @@ export default function SegmentedBars() {
           { key: "documents", label: "Documents", value: 0.7 },
         ]}
       />
-      <Stack gap={3}>
+      <Stack gap={3} align="start">
         <TallyProgress
+          class={layout.fill}
           label="Tests finished"
           total={48}
           segments={[

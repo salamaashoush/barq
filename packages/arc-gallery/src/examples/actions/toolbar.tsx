@@ -36,6 +36,7 @@ export default function Toolbars() {
         <ToggleGroup
           type="multiple"
           size="sm"
+          spacing={1}
           aria-label="Text style"
           value={marks()}
           onChange={setMarks}

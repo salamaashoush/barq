@@ -16,9 +16,15 @@ import {
   insertTable,
   useCharacterCount,
   useEditorAutosave,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
+import { edge, space } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
 import { Minus } from "@barqjs/lucide/icons/minus";
 import { Table2 } from "@barqjs/lucide/icons/table-2";
+
+const demo = layer("demo");
+const footer = demo(edge.top, { paddingInline: space.x3, paddingBlock: space.x2 });
+const hiddenFooter = demo({ display: "none" });
 
 const NOTES = `### Standup, Tuesday
 
@@ -38,7 +44,7 @@ function Footer() {
     save: () => new Promise((resolve) => setTimeout(resolve, 500)),
   });
   return (
-    <Inline gap={3} align="center" justify="between">
+    <Inline class={footer} gap={3} align="center" justify="between">
       <Status
         tone={
           autosave.status() === "error"
@@ -99,6 +105,7 @@ export default function EditorParts() {
         defaultMarkdown={NOTES}
         toolbar={["history", "marks", "link", "lists", "insert"]}
         floatingToolbar={false}
+        classes={{ footer: hiddenFooter }}
         onEditor={(made) => {
           editor = made;
         }}

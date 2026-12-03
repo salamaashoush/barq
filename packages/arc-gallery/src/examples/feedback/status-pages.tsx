@@ -13,14 +13,19 @@ import { edge, rounded } from "@barqjs/arc/style";
 const gallery = layer("gallery");
 const framed = gallery(edge.all, rounded.lg, { minBlockSize: "26rem" });
 
-const KINDS: readonly ServerErrorKind[] = [
-  "not-found",
-  "forbidden",
-  "gone",
-  "signed-out",
-  "offline",
-  "unreachable",
-  "failed",
+interface KindOption {
+  value: ServerErrorKind;
+  label: string;
+}
+
+const KINDS: readonly KindOption[] = [
+  { value: "not-found", label: "Not found" },
+  { value: "forbidden", label: "Forbidden" },
+  { value: "gone", label: "Gone" },
+  { value: "signed-out", label: "Signed out" },
+  { value: "offline", label: "Offline" },
+  { value: "unreachable", label: "Unreachable" },
+  { value: "failed", label: "Failed" },
 ];
 
 class ApiError extends Error {
@@ -46,7 +51,7 @@ export default function StatusPages() {
         }
       >
         {KINDS.map((one) => (
-          <NativeSelectOption value={one}>{one}</NativeSelectOption>
+          <NativeSelectOption value={one.value}>{one.label}</NativeSelectOption>
         ))}
       </NativeSelect>
       <StatusPage

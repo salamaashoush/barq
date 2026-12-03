@@ -1,6 +1,6 @@
 import { For } from "@barqjs/core";
 import { InlineAlert, Input, Stack, Text, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
-import { BlockEditor, defineBlock } from "@barqjs/arc/editor";
+import { BlockEditor, defineBlock } from "@barqjs/arc-editor";
 import { Gauge } from "@barqjs/lucide/icons/gauge";
 import { ListChecks } from "@barqjs/lucide/icons/list-checks";
 

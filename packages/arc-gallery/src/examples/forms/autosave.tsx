@@ -63,14 +63,29 @@ export default function AutosaveExample() {
         checked={failing()}
         onCheckedChange={(on: boolean) => setFailing(on)}
       />
-      <Inline gap={4}>
-        <SaveStatus state="saving" />
-        <SaveStatus state="saved" />
-        <SaveStatus state="offline" />
-        <SaveStatus state="blocked" reason="A lesson needs a title" />
-        <SaveStatus state="error" reason="The server is not answering." onRetry={() => {}} />
-      </Inline>
-      <Text size="sm" color="muted">{`Saves so far: ${String(saves())}`}</Text>
+      <Stack
+        gap={2}
+        style={{
+          padding: "0.875rem 1rem",
+          background: "var(--sunken, var(--muted))",
+          border: "1px solid var(--border)",
+          "border-radius": "var(--radius-lg, 0.75rem)",
+        }}
+      >
+        <Inline gap={3} align="center" justify="between">
+          <Text size="xs" weight="medium" color="muted">
+            Save indicator states
+          </Text>
+          <Text size="xs" color="muted">{`Saves so far: ${String(saves())}`}</Text>
+        </Inline>
+        <Inline gap={4} wrap>
+          <SaveStatus state="saving" />
+          <SaveStatus state="saved" />
+          <SaveStatus state="offline" />
+          <SaveStatus state="blocked" reason="A lesson needs a title" />
+          <SaveStatus state="error" reason="The server is not answering." onRetry={() => {}} />
+        </Inline>
+      </Stack>
     </Stack>
   );
 }

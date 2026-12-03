@@ -1,7 +1,13 @@
 import { For } from "@barqjs/core";
 import { Grid, Inline, Sparkline, Stack, Text } from "@barqjs/arc";
+import { layout } from "@barqjs/arc/style";
+import { layer } from "@barqjs/css";
 
 import { DAYS } from "../../data/operations.ts";
+
+const demo = layer("demo");
+const serviceLabel = demo(layout.noShrink, { minWidth: "4rem" });
+const spark = demo(layout.grow, layout.minZero, { maxWidth: "24rem" });
 
 const SERVICES = [
   { name: "api", values: [212, 204, 198, 231, 176, 169, 207, 268, 221, 201] },
@@ -44,10 +50,11 @@ export default function SparklineExample() {
         <For each={SERVICES}>
           {(service) => (
             <Inline gap={3} align="center">
-              <Text as="span" mono size="sm">
+              <Text as="span" mono size="sm" class={serviceLabel}>
                 {service.name}
               </Text>
               <Sparkline
+                class={spark}
                 data={service.values}
                 domain={[0, 280]}
                 tone={service.name === "search" ? "danger" : "success"}

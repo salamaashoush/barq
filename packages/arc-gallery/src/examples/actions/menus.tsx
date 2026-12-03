@@ -65,7 +65,7 @@ export default function Menus() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuLabel>salama@example.com</DropdownMenuLabel>
+            <DropdownMenuLabel inset>salama@example.com</DropdownMenuLabel>
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={() => setLast("Profile")}>
                 <User />
@@ -82,11 +82,11 @@ export default function Menus() {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem checked={compact()} onCheckedChange={setCompact}>
+            <DropdownMenuCheckboxItem inset checked={compact()} onCheckedChange={setCompact}>
               Compact rows
             </DropdownMenuCheckboxItem>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Sort by</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger inset>Sort by</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuRadioGroup value={sort()} onValueChange={setSort}>
                   <DropdownMenuRadioItem value="updated">Last updated</DropdownMenuRadioItem>

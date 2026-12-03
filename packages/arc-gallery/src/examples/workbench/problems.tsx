@@ -1,12 +1,6 @@
 import { createSignal } from "@barqjs/core";
-import {
-  ProblemsPanel,
-  type SourceLocation,
-  Stack,
-  Text,
-  documentName,
-  positionText,
-} from "@barqjs/arc";
+import { type SourceLocation, Stack, Text, documentName, positionText } from "@barqjs/arc";
+import { ProblemsPanel } from "@barqjs/arc-workbench";
 
 import { PROBLEMS } from "./data.ts";
 

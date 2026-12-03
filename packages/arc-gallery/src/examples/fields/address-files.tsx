@@ -3,6 +3,7 @@ import {
   type Address,
   AddressFields,
   Grid,
+  Inline,
   Stack,
   type StoredFile,
   SubmitButton,
@@ -84,35 +85,43 @@ export default function AddressFiles() {
         <AddressFields label="Billing address" section="billing" defaultValue={HOME} />
         <AddressFields label="Office" section="office" defaultValue={OFFICE} />
       </Grid>
-      <div dir="rtl" lang="ar">
-        <AddressFields label="العنوان" countries={["EG", "SA", "AE", "JO"]} defaultValue={CAIRO} />
-      </div>
-      <form.AppForm>
-        <form
-          onSubmit={(event: Event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <Stack gap={4}>
-            <form.AppField name="files">
-              {(field) => (
-                <field.FileField
-                  label="Reports"
-                  description="A file named with “fail” is refused, to show Retry."
-                  accept={[".pdf", "image/*"]}
-                  maxSize={10_000_000}
-                  upload={upload}
-                />
-              )}
-            </form.AppField>
-            <SubmitButton>Send reports</SubmitButton>
-            <Text size="xs" color="muted">
-              {sent() === "" ? "Submit waits for every upload to finish." : `Sent ${sent()}`}
-            </Text>
-          </Stack>
-        </form>
-      </form.AppForm>
+      <Grid columns={{ base: 1, md: 2 }} gap={6}>
+        <div dir="rtl" lang="ar">
+          <AddressFields
+            label="العنوان"
+            countries={["EG", "SA", "AE", "JO"]}
+            defaultValue={CAIRO}
+          />
+        </div>
+        <form.AppForm>
+          <form
+            onSubmit={(event: Event) => {
+              event.preventDefault();
+              void form.handleSubmit();
+            }}
+          >
+            <Stack gap={4}>
+              <form.AppField name="files">
+                {(field) => (
+                  <field.FileField
+                    label="Reports"
+                    description="A file named with “fail” is refused, to show Retry."
+                    accept={[".pdf", "image/*"]}
+                    maxSize={10_000_000}
+                    upload={upload}
+                  />
+                )}
+              </form.AppField>
+              <Inline>
+                <SubmitButton>Send reports</SubmitButton>
+              </Inline>
+              <Text size="xs" color="muted">
+                {sent() === "" ? "Submit waits for every upload to finish." : `Sent ${sent()}`}
+              </Text>
+            </Stack>
+          </form>
+        </form.AppForm>
+      </Grid>
     </Stack>
   );
 }

@@ -1,5 +1,9 @@
-import { Button, Container, Link, SignInForm, Text, toast } from "@barqjs/arc";
-import { KeyRound } from "@barqjs/lucide/icons/key-round";
+import { Button, Link, SignInForm, Text, toast } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+import { Building2 } from "@barqjs/lucide/icons/building-2";
+
+const demo = layer("demo");
+const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -7,13 +11,13 @@ function wait(ms: number) {
 
 export default function SignIn() {
   return (
-    <Container size="sm">
+    <div class={column}>
       <SignInForm
         description="Use salama@example.com with any password. Any other address is refused."
         defaultEmail="salama@example.com"
         providers={
           <Button variant="outline" onPress={() => toast("Redirecting to your identity provider")}>
-            <KeyRound aria-hidden="true" />
+            <Building2 aria-hidden="true" />
             Continue with Acme SSO
           </Button>
         }
@@ -41,6 +45,6 @@ export default function SignIn() {
           </Text>
         }
       />
-    </Container>
+    </div>
   );
 }

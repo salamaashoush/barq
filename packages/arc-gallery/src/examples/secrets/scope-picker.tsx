@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { Grid, PermissionScopePicker, Stack, scopeSummary } from "@barqjs/arc";
+import { Code, Grid, PermissionScopePicker, Stack, Text, scopeSummary } from "@barqjs/arc";
 
 import { SCOPES } from "./data.ts";
 
@@ -23,9 +23,9 @@ export default function ScopePicker() {
           value={scopes()}
           onChange={setScopes}
         />
-        <p>
-          In a table cell: <code>{scopeSummary(scopes(), SCOPES).join(", ") || "none"}</code>
-        </p>
+        <Text size="xs" color="muted">
+          In a table cell: <Code>{scopeSummary(scopes(), SCOPES).join(", ") || "none"}</Code>
+        </Text>
       </Stack>
       <Stack gap={6}>
         <PermissionScopePicker

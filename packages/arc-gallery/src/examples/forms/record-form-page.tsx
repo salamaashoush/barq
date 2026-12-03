@@ -10,6 +10,10 @@ import {
   toast,
   useArcForm,
 } from "@barqjs/arc";
+import { layer } from "@barqjs/css";
+
+const demo = layer("demo");
+const staticBar = demo({ position: "static" });
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -122,7 +126,7 @@ function Window() {
           <form.AppField name="minutes">
             {(field) => <field.NumberField label="Length" unit="min" />}
           </form.AppField>
-          <FormActionBar submitLabel="Save window" />
+          <FormActionBar submitLabel="Save window" class={staticBar} />
         </Stack>
       </form>
     </form.AppForm>

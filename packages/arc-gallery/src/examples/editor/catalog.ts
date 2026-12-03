@@ -99,6 +99,22 @@ export const catalog: GroupCatalog = {
       ],
     },
     {
+      id: "generic-blocks",
+      title: "Math, charts, graphs, drawings, glossary & citations",
+      description:
+        "Inline and display LaTeX formulas, interactive bar/line/pie charts with spreadsheet paste and table view, function graphs, whiteboard drawings, runnable code slots, inline term definitions with a live glossary, and APA/MLA/Chicago citations with an automatic bibliography.",
+      covers: [
+        "mathExtension",
+        "chartExtension",
+        "graphExtension",
+        "drawingExtension",
+        "codeRunExtension",
+        "glossaryExtension",
+        "bibliographyExtension",
+        "BlockEditDialog",
+      ],
+    },
+    {
       id: "renderer",
       title: "Rich text renderer",
       description:

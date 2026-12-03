@@ -12,6 +12,8 @@ import {
   Input,
   Popover,
   PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
   PopoverTrigger,
   Stack,
   Text,
@@ -29,9 +31,11 @@ export default function Popovers() {
         <PopoverTrigger>
           <Button variant="outline">Rate limit: {limit()} / min</Button>
         </PopoverTrigger>
-        <PopoverContent>
+        <PopoverContent align="start">
           <Stack gap={3}>
-            <Text weight="medium">Rate limit</Text>
+            <PopoverHeader>
+              <PopoverTitle>Rate limit</PopoverTitle>
+            </PopoverHeader>
             <Field>
               <FieldLabel for="rate-limit">Requests per minute</FieldLabel>
               <Input

@@ -1,6 +1,6 @@
 import { For, createSignal } from "@barqjs/core";
 import { Grid, Stack, Text, ToggleGroup, ToggleGroupItem } from "@barqjs/arc";
-import { type ChatMessage, MessageItem } from "@barqjs/arc/chat";
+import { type ChatMessage, MessageItem } from "@barqjs/arc-chat";
 
 import { ME, TEAM } from "../../data/chat.ts";
 

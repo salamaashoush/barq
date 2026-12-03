@@ -117,6 +117,7 @@ export default function NotificationPreferencesExample() {
           {() => (
             <PreferenceMatrix
               label="Paging"
+              kindLabel="Urgency"
               channels={PAGING}
               groups={URGENCY}
               groupDefaults={false}

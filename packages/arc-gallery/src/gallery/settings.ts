@@ -32,6 +32,7 @@ const ACME: Preset = {
   label: "Acme brand",
   theme: {
     base: "stone",
+    chart: "orange",
     radius: "0.875rem",
     tokens: {
       light: {
@@ -41,6 +42,10 @@ const ACME: Preset = {
         "primary-foreground": "oklch(0.99 0 0)",
         ring: "oklch(0.56 0.17 38)",
         link: "oklch(0.5 0.16 38)",
+        selection: "oklch(0.56 0.17 38 / 0.18)",
+        "sidebar-primary": "oklch(0.56 0.17 38)",
+        "sidebar-primary-foreground": "oklch(0.99 0 0)",
+        "sidebar-ring": "oklch(0.56 0.17 38)",
       },
       dark: {
         brand: "oklch(0.72 0.14 45)",
@@ -49,6 +54,10 @@ const ACME: Preset = {
         "primary-foreground": "oklch(0.2 0.02 40)",
         ring: "oklch(0.72 0.14 45)",
         link: "oklch(0.78 0.12 45)",
+        selection: "oklch(0.72 0.14 45 / 0.3)",
+        "sidebar-primary": "oklch(0.72 0.14 45)",
+        "sidebar-primary-foreground": "oklch(0.2 0.02 40)",
+        "sidebar-ring": "oklch(0.72 0.14 45)",
       },
     },
   },
@@ -137,9 +146,11 @@ export function localeOf(dir: Direction): string {
 
 export interface SettingsApi {
   readonly settings: () => Settings;
+  readonly hasCustom: () => boolean;
   readonly set: (
     change: Partial<Record<"theme" | "density" | "dir" | "contrast" | "viewport", string>>,
   ) => void;
+  readonly reset: () => void;
 }
 
 /**
@@ -150,20 +161,39 @@ export interface SettingsApi {
 export function useSettings(): SettingsApi {
   const [search] = useSearchParams();
   const router = useRouter();
+  function write(patch: Record<string, string | undefined>): void {
+    const next: Record<string, string | undefined> = {};
+    for (const [key, value] of search()) next[key] = value;
+    for (const [key, value] of Object.entries(patch)) {
+      // Explicit `undefined` tells `retainSearchParams` on `__root__` to clear
+      // the key rather than carrying the previous value forward.
+      next[key] = value === undefined || value === "" ? undefined : value;
+    }
+    const { pathname, hash } = router.location();
+    void router.navigate({
+      to: pathname,
+      hash: hash === "" ? undefined : hash.slice(1),
+      search: next,
+      replace: true,
+      resetScroll: false,
+    });
+  }
   return {
     settings: () => readSettings(search()),
+    hasCustom() {
+      const current = readSettings(search());
+      return (
+        current.preset.id !== "neutral" ||
+        current.density !== "comfortable" ||
+        current.dir !== "ltr" ||
+        current.contrast
+      );
+    },
     set(change) {
-      const next = new URLSearchParams(search());
-      for (const [key, value] of Object.entries(change)) {
-        if (value === undefined || value === "") next.delete(key);
-        else next.set(key, value);
-      }
-      const { pathname, hash } = router.location();
-      const query = next.toString();
-      void router.navigate(`${pathname}${query === "" ? "" : `?${query}`}${hash}`, {
-        replace: true,
-        resetScroll: false,
-      });
+      write(change);
+    },
+    reset() {
+      write({ theme: undefined, density: undefined, dir: undefined, contrast: undefined });
     },
   };
 }

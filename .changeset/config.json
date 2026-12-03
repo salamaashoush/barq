@@ -5,6 +5,13 @@
   "fixed": [
     [
       "@barqjs/arc",
+      "@barqjs/arc-charts",
+      "@barqjs/arc-chat",
+      "@barqjs/arc-code",
+      "@barqjs/arc-editor",
+      "@barqjs/arc-monaco",
+      "@barqjs/arc-terminal",
+      "@barqjs/arc-workbench",
       "@barqjs/aria",
       "@barqjs/cli",
       "@barqjs/compiler",

@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { CheckboxCards, RadioCards, Stack, Text } from "@barqjs/arc";
+import { CheckboxCards, RadioCards, Stack } from "@barqjs/arc";
 import { Bell } from "@barqjs/lucide/icons/bell";
 import { Mail } from "@barqjs/lucide/icons/mail";
 import { MessageSquare } from "@barqjs/lucide/icons/message-square";
@@ -28,6 +28,7 @@ export default function ChoiceCards() {
       />
       <CheckboxCards
         label="Notify me by"
+        description={`Channels: ${channels().join(", ") || "none"}.`}
         value={channels()}
         onChange={setChannels}
         minCardWidth="12rem"
@@ -43,9 +44,6 @@ export default function ChoiceCards() {
           },
         ]}
       />
-      <Text size="xs" color="muted">
-        Channels: {channels().join(", ") || "none"}
-      </Text>
       <RadioCards
         label="Region"
         isRequired

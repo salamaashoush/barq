@@ -22,13 +22,14 @@ function Overview() {
               <For each={section.groups}>
                 {(group: Group) => {
                   const Icon = group.icon;
+                  const count = group.catalog.examples.length;
                   return (
                     <Tile
                       onPress={() => void navigate({ to: pathOf(group.catalog) })}
                       eyebrow={
                         <Inline gap={2} align="center">
                           <Icon />
-                          {group.catalog.examples.length} examples
+                          {count} {count === 1 ? "example" : "examples"}
                         </Inline>
                       }
                       title={group.catalog.title}
