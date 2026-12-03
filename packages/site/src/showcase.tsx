@@ -368,9 +368,7 @@ export function Showcase() {
           </div>
         </CardContent>
         <CardFooter>
-          <Button variant="outline" style={{ width: "100%" }}>
-            View Full Report
-          </Button>
+          <Button style={{ width: "100%" }}>View Full Report</Button>
         </CardFooter>
       </Card>
 

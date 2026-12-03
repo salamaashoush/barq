@@ -88,7 +88,7 @@ export const DEFAULTS: Params = {
   style: "nova",
   baseColor: "neutral",
   theme: "none",
-  chartColor: "blue",
+  chartColor: "none",
   radius: "none",
   font: "geist",
   fontHeading: "inherit",
@@ -211,10 +211,20 @@ export function selectionOf(params: Params): ThemeSelection {
     ...(mono === undefined ? {} : { mono }),
     ...(heading === undefined ? {} : { heading }),
   };
+  // When Chart Color is left on "Theme's own" (`none`):
+  // - if an accent Theme is chosen, let that Theme's own chart ramp shine;
+  // - if both Theme and Chart Color are `none` with default neutral base,
+  //   use the site's clean blue chart ramp.
+  const chart =
+    params.chartColor !== NONE
+      ? params.chartColor
+      : params.theme === NONE && params.baseColor === DEFAULTS.baseColor
+        ? "blue"
+        : undefined;
   return {
     base: params.baseColor,
     ...(params.theme === NONE ? {} : { accent: params.theme }),
-    ...(params.chartColor === NONE ? {} : { chart: params.chartColor }),
+    ...(chart === undefined ? {} : { chart }),
     ...(radiusFor(params) === NONE ? {} : { radius: radiusFor(params) }),
     ...(Object.keys(fonts).length === 0 ? {} : { fonts }),
   };
@@ -327,13 +337,38 @@ export function installSite(): SiteParams {
   const here = useLocation();
   const [current, setCurrent] = createSignal<Params>(read(here().search));
 
+  function isCustomized(now: Params): boolean {
+    return (
+      now.baseColor !== DEFAULTS.baseColor ||
+      now.theme !== DEFAULTS.theme ||
+      now.chartColor !== DEFAULTS.chartColor ||
+      now.radius !== DEFAULTS.radius ||
+      now.font !== DEFAULTS.font ||
+      now.fontHeading !== DEFAULTS.fontHeading ||
+      now.mono !== DEFAULTS.mono
+    );
+  }
+
   function apply(now: Params): void {
+    const onCreate = here().pathname === "/create";
+    // Outside `/create`, the whole gallery wears whatever theme, accent,
+    // chart ramp, radius, and fonts the user configured. On `/create`, keep
+    // the outer chrome neutral while `[data-slot="preview"]` wears the choice.
+    if (onCreate) {
+      installTheme(CHROME);
+    } else if (isCustomized(now)) {
+      installTheme(selectionOf(now));
+      installTheme({ ...selectionOf(now), scope: DEMO_SCOPE });
+    } else {
+      installTheme({ base: "neutral", chart: "blue" });
+      installTheme({ base: "neutral", scope: DEMO_SCOPE });
+    }
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.classList.toggle("dark", now.dark);
     wearStyleOn(
       root,
-      now.style === DEFAULTS.style ? NONE : now.style,
+      onCreate || now.style === DEFAULTS.style ? NONE : now.style,
       () => current().style === now.style,
     );
   }
@@ -345,7 +380,10 @@ export function installSite(): SiteParams {
   }
 
   installTheme({ base: "neutral", scope: DEMO_SCOPE });
-  createEffect(current, apply);
+  createEffect(
+    () => [current(), here().pathname] as const,
+    ([now]) => apply(now),
+  );
 
   // Sync on real route navigations: if the incoming URL explicitly carries
   // query params (e.g. a shared link or Back/Forward), adopt them; otherwise
