@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-workbench",
-  "version": "0.2.0-next.3",
+  "version": "0.2.0-next.4",
   "description": "IDE and playground chrome for @barqjs/arc: Workbench, REPL, FileExplorer, VirtualFs, ProblemsPanel, TestResults, ConsoleLogView, CheckResults, OutlineView, and StatusBar",
   "keywords": [
     "arc",
@@ -71,15 +71,15 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.3",
-    "@barqjs/arc-code": ">=0.2.0-next.3",
-    "@barqjs/aria": ">=0.2.0-next.3",
-    "@barqjs/core": ">=0.2.0-next.3",
-    "@barqjs/css": ">=0.2.0-next.3",
-    "@barqjs/lucide": ">=0.2.0-next.3",
-    "@barqjs/primitives": ">=0.2.0-next.3",
-    "@barqjs/ui": ">=0.2.0-next.3",
-    "@barqjs/web": ">=0.2.0-next.3"
+    "@barqjs/arc": ">=0.2.0-next.4",
+    "@barqjs/arc-code": ">=0.2.0-next.4",
+    "@barqjs/aria": ">=0.2.0-next.4",
+    "@barqjs/core": ">=0.2.0-next.4",
+    "@barqjs/css": ">=0.2.0-next.4",
+    "@barqjs/lucide": ">=0.2.0-next.4",
+    "@barqjs/primitives": ">=0.2.0-next.4",
+    "@barqjs/ui": ">=0.2.0-next.4",
+    "@barqjs/web": ">=0.2.0-next.4"
   },
   "peerDependenciesMeta": {
     "@barqjs/arc-code": {

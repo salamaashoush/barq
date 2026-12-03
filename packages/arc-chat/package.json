@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-chat",
-  "version": "0.2.0-next.3",
+  "version": "0.2.0-next.4",
   "description": "Messaging, AI chat, calls, emoji picker, chat composer, and message editing for @barqjs/arc",
   "keywords": [
     "ai-chat",
@@ -80,17 +80,17 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.3",
-    "@barqjs/arc-editor": ">=0.2.0-next.3",
-    "@barqjs/aria": ">=0.2.0-next.3",
-    "@barqjs/core": ">=0.2.0-next.3",
-    "@barqjs/css": ">=0.2.0-next.3",
-    "@barqjs/db": ">=0.2.0-next.3",
-    "@barqjs/lexical": ">=0.2.0-next.3",
-    "@barqjs/lucide": ">=0.2.0-next.3",
-    "@barqjs/primitives": ">=0.2.0-next.3",
-    "@barqjs/ui": ">=0.2.0-next.3",
-    "@barqjs/web": ">=0.2.0-next.3"
+    "@barqjs/arc": ">=0.2.0-next.4",
+    "@barqjs/arc-editor": ">=0.2.0-next.4",
+    "@barqjs/aria": ">=0.2.0-next.4",
+    "@barqjs/core": ">=0.2.0-next.4",
+    "@barqjs/css": ">=0.2.0-next.4",
+    "@barqjs/db": ">=0.2.0-next.4",
+    "@barqjs/lexical": ">=0.2.0-next.4",
+    "@barqjs/lucide": ">=0.2.0-next.4",
+    "@barqjs/primitives": ">=0.2.0-next.4",
+    "@barqjs/ui": ">=0.2.0-next.4",
+    "@barqjs/web": ">=0.2.0-next.4"
   },
   "peerDependenciesMeta": {
     "@barqjs/db": {
