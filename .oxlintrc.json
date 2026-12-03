@@ -171,6 +171,8 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/*.d.ts",
-    "packages/core/solid-parity/**"
+    "packages/core/solid-parity/**",
+    "packages/db/conformance/**",
+    "packages/diagram/bench/**"
   ]
 }
