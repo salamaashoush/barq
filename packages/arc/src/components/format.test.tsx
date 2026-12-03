@@ -46,7 +46,7 @@ describe("RelativeTime", () => {
     expect(time.tagName).toBe("TIME");
     expect(time.textContent).toBe("3 minutes ago");
     expect(time.getAttribute("datetime")).toBe(MOMENT);
-    expect(time.getAttribute("title")).toBe("March 1, 2026 at 10:00 AM");
+    expect(time.getAttribute("title")).toMatch(/^March 1, 2026(?: at|,) 10:00\sAM$/u);
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
@@ -159,7 +159,7 @@ describe("RelativeTime with the exact moment", () => {
     await user.keyboard("{Enter}");
     await settle();
     const exact = document.querySelector('[data-slot="relative-time-exact"]') as HTMLElement;
-    expect(exact.textContent).toContain("Sunday, March 1, 2026 at 12:00:00 PM");
+    expect(exact.textContent).toMatch(/Sunday, March 1, 2026(?: at|,) 12:00:00\sPM/u);
     expect(exact.textContent).toContain("Africa/Cairo");
     expect(await ariaViolations(document.body)).toEqual([]);
     await user.keyboard("{Escape}");

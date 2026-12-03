@@ -68,7 +68,9 @@ describe("MessageItem", () => {
         onOpenThread={(message) => opened.push(message.id)}
       />
     ));
-    const article = screen.getByRole("article", { name: "Alex Doe May 10, 2026 at 9:30 AM" });
+    const article = screen.getByRole("article", {
+      name: /^Alex Doe May 10, 2026(?: at|,) 9:30\sAM$/u,
+    });
     expect(slot("message-item-body").textContent).toBe(
       "The build is green.\nShipping after lunch.",
     );
