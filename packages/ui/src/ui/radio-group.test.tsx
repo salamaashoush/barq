@@ -287,4 +287,22 @@ describe("RadioGroup, required as shadcn means it", () => {
 
     expect(form.checkValidity()).toBe(true);
   });
+
+  test("focus-suppression rules inside a label target real field-label data-slot markers", () => {
+    render(() => (
+      <Field>
+        <FieldLabel>
+          <RadioGroup aria-label="Size" defaultValue="m">
+            <RadioGroupItem value="m" aria-label="Medium" />
+          </RadioGroup>
+        </FieldLabel>
+      </Field>
+    ));
+    const indicator = slots("radio-group-item")[0] as HTMLElement;
+    const rules = rulesFor(indicator.className);
+    expect(rules).toContain('[data-slot="field-label"]');
+    expect(rules).not.toContain(".group\\/field-label");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 32%, transparent)");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 40%, transparent)");
+  });
 });

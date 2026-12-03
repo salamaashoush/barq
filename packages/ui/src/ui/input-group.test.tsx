@@ -162,16 +162,26 @@ describe("InputGroup", () => {
     expect(rulesFor(text.className)).toContain("color: var(--muted-foreground)");
   });
 
-  test("disabled dims the addons through the group", () => {
+  test("disabled keeps the outer border at full opacity and dims inner controls and addons cleanly", () => {
     render(() => (
       <InputGroup isDisabled>
         <InputGroupAddon>@</InputGroupAddon>
+        <InputGroupInput aria-label="Handle" disabled />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton disabled>Clear</InputGroupButton>
+        </InputGroupAddon>
       </InputGroup>
     ));
     expect(slot("input-group").getAttribute("data-disabled")).toBe("");
-    expect(rulesFor(slot("input-group-addon").className)).toContain(
-      '[data-slot="input-group"][data-disabled] .',
-    );
+    const groupRules = rulesFor(slot("input-group").className);
+    expect(groupRules).not.toContain("opacity: 50%");
+    expect(groupRules).toContain("background-color: var(--muted)");
+    expect(groupRules).toContain("color: var(--muted-foreground)");
+    expect(groupRules).toContain('[data-slot="input-group-control"]{opacity: 65%}');
+    expect(groupRules).toContain('[data-slot="input-group-addon"]{opacity: 65%}');
+    expect(rulesFor(slot("input-group-addon").className)).not.toContain("opacity: 50%");
+    expect(rulesFor(slot("input-group-control").className)).toContain(":disabled{opacity: 65%}");
+    expect(rulesFor(slot("input-group-button").className)).toContain("opacity: 100%");
   });
 });
 

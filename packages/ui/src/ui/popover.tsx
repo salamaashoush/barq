@@ -25,7 +25,7 @@ const content = ui(box.shadow, box.outline, box.forcedColors, text.sm, when.clos
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
   borderRadius: "var(--radius)",
   backgroundColor: "var(--popover)",
-  padding: "calc(var(--spacing) * 2.5)",
+  padding: "calc(var(--spacing) * 3.5)",
   color: "var(--popover-foreground)",
   "--ui-shadow":
     "0 4px 6px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--ui-shadow-color, rgb(0 0 0 / 0.1))",
@@ -38,7 +38,6 @@ const content = ui(box.shadow, box.outline, box.forcedColors, text.sm, when.clos
     "--ui-ring-color": "color-mix(in oklab, var(--foreground) 10%, transparent)",
   },
   "--ui-duration": "100ms",
-  transitionDuration: "100ms",
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "--ui-enter-scale": firstThatWorks("0.95", "calc(95*1%)"),
   '[data-placement="bottom"]': {
@@ -65,7 +64,10 @@ const header = ui(text.sm, {
   gap: "calc(var(--spacing) * 0.5)",
 });
 
-const title = ui(text.medium);
+const title = ui({
+  "--ui-font-weight": "var(--font-weight-semibold)",
+  fontWeight: "var(--font-weight-semibold)",
+});
 
 const description = ui({
   color: "var(--muted-foreground)",

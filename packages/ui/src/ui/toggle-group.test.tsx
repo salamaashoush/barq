@@ -396,8 +396,12 @@ describe("ToggleGroup attributes", () => {
       '[data-spacing="0"][data-variant="outline"]{border-inline-start-width: 0px',
     );
     expect(rules).not.toContain('[data-variant="outline"]{border-left-width');
+    expect(rules).not.toContain('[data-variant="outline"]{border-left-style');
+    expect(rules).toContain("border-inline-start-style: var(--ui-border-style)");
     expect(rules).not.toContain("padding-left");
     expect(rules).not.toContain("padding-right");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 22%, transparent)");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 28%, transparent)");
   });
 
   test("an item's own handlers and attributes reach the button", async () => {

@@ -207,4 +207,49 @@ describe("Switch, required as shadcn means it", () => {
 
     expect(form.checkValidity()).toBe(true);
   });
+
+  test("unchecked switch carries a visible border and targets real field-label slots", () => {
+    render(() => (
+      <Field>
+        <FieldLabel>
+          <Switch aria-label="Notifications" />
+        </FieldLabel>
+      </Field>
+    ));
+    const rules = rulesFor(slot("switch").className);
+    expect(rules).toContain(":where(:not([data-selected]))");
+    expect(rules).toContain("border-top-color:");
+    expect(rules).toContain('[data-slot="field-label"]');
+    expect(rules).not.toContain(".group\\/field-label");
+  });
+
+  test("dark thumbs distinguish OFF and ON cleanly with pill track framing", () => {
+    render(() => <Switch aria-label="Dark mode" defaultChecked />);
+    const trackRules = rulesFor(slot("switch").className);
+    expect(trackRules).toContain("height: calc(var(--spacing) * 5)");
+    expect(trackRules).toContain("padding-top: 2px");
+
+    const thumbRules = rulesFor(slot("switch-thumb").className);
+    expect(thumbRules).toContain("width: 14px");
+    expect(thumbRules).toContain("height: 14px");
+    expect(thumbRules).toContain("background-color: var(--muted-foreground)");
+    expect(thumbRules).toContain(
+      "background-color: color-mix(in oklab, var(--foreground) 60%, var(--background))",
+    );
+    expect(thumbRules).toContain("background-color: var(--primary-foreground)");
+    expect(thumbRules).toContain("color-mix(in oklab, var(--primary) 60%, transparent)");
+  });
+
+  test("a sibling Label dims when a disabled peer switch carries data-disabled", () => {
+    render(() => (
+      <>
+        <Switch id="disabled-wifi" disabled />
+        <Label for="disabled-wifi">Wi-Fi</Label>
+      </>
+    ));
+    const label = document.querySelector('[data-slot="label"]') as HTMLElement;
+    expect(rulesFor(label.className)).toContain(
+      ":is(:where(.peer):is(:disabled, [data-disabled]) ~ *)",
+    );
+  });
 });

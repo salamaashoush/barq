@@ -17,7 +17,11 @@ async function opened(): Promise<void> {
 describe("DatePicker", () => {
   test("says what to do before a date is chosen", () => {
     render(() => <DatePicker />);
-    expect(screen.getByRole("button").textContent).toContain("Pick a date");
+    const button = screen.getByRole("button");
+    expect(button.textContent).toContain("Pick a date");
+    const rules = rulesFor([...button.classList].join(" "));
+    expect(rules).toContain("width: 100%");
+    expect(rules).toContain("min-width: 15rem");
   });
 
   test("the placeholder is the caller's if they gave one", () => {

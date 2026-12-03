@@ -15,7 +15,6 @@ import { layer } from "@barqjs/css";
 
 import "../theme/layers.ts";
 import { box } from "../lib/shared-box.ts";
-import { when } from "../lib/shared-when.ts";
 
 const ui = layer("barq.ui");
 
@@ -41,6 +40,14 @@ const track = ui({
   flexGrow: "1",
   borderRadius: "calc(infinity * 1px)",
   backgroundColor: "var(--muted)",
+  "@supports (color: color-mix(in lab, red, red))": {
+    backgroundColor: "color-mix(in oklab, var(--foreground) 12%, transparent)",
+  },
+  ":is(.dark *)": {
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "color-mix(in oklab, var(--foreground) 18%, transparent)",
+    },
+  },
   '[data-orientation="horizontal"]': {
     height: "var(--spacing)",
     width: "100%",
@@ -51,7 +58,7 @@ const track = ui({
   },
 });
 
-const thumb = ui(box.border, box.transition, box.noSelect, box.forcedColors, when.disabled, {
+const thumb = ui(box.border, box.transition, box.noSelect, box.forcedColors, {
   position: "absolute",
   display: "block",
   width: "calc(var(--spacing) * 3)",
@@ -95,6 +102,9 @@ const thumb = ui(box.border, box.transition, box.noSelect, box.forcedColors, whe
       "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
     "--ui-outline-style": "none",
     outlineStyle: "none",
+  },
+  "[data-disabled]": {
+    pointerEvents: "none",
   },
   ":disabled": {
     pointerEvents: "none",

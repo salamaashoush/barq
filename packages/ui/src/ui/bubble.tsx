@@ -174,7 +174,7 @@ const content = ui(text.sm, {
     alignSelf: "flex-end",
   },
   "&:is(button)": {
-    textAlign: "left",
+    textAlign: "start",
   },
   "&:is(button, a)": {
     transitionProperty: "color, background-color, border-color",
@@ -231,8 +231,8 @@ export const bubbleReactionsVariants = variants({
       }),
     },
     align: {
-      start: ui({ left: "calc(var(--spacing) * 3)" }),
-      end: ui({ right: "calc(var(--spacing) * 3)" }),
+      start: ui({ insetInlineStart: "calc(var(--spacing) * 3)" }),
+      end: ui({ insetInlineEnd: "calc(var(--spacing) * 3)" }),
     },
   },
   defaults: { side: "bottom", align: "end" },

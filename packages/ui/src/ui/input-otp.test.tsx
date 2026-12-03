@@ -233,6 +233,7 @@ describe("InputOTP", () => {
     const row = document.querySelector('[data-slot="input-otp-slot"]')?.closest("[aria-hidden]");
     const rules = rulesFor([...(row?.classList ?? [])].join(" "));
     expect(rules).toContain("pointer-events: none");
+    expect(rules).toContain("gap: calc(var(--spacing) * 2)");
   });
 
   test("the separator is one, and says so", () => {
@@ -417,9 +418,28 @@ describe("InputOTP parts and attributes", () => {
     expect(field().id).toBe("code");
   });
 
+  test("container-only props and hidden are omitted from the underlying input", () => {
+    render(() => (
+      <InputOTP maxLength={4} containerClass="c-a" containerClassName="c-b" hidden>
+        <InputOTPGroup>
+          <InputOTPSlot index={0} />
+        </InputOTPGroup>
+      </InputOTP>
+    ));
+    expect(box().classList.contains("c-a")).toBe(true);
+    expect(box().classList.contains("c-b")).toBe(true);
+    expect(box().hidden).toBe(true);
+    expect(field().classList.contains("c-a")).toBe(false);
+    expect(field().classList.contains("c-b")).toBe(false);
+    expect(field().hasAttribute("containerClass")).toBe(false);
+    expect(field().hasAttribute("containerClassName")).toBe(false);
+    expect(field().hidden).toBe(false);
+  });
+
   test("upstream's markers are on the container and the control", () => {
     render(() => <Four />);
     expect(box().hasAttribute("data-input-otp-container")).toBe(true);
+    expect(box().getAttribute("dir")).toBe("ltr");
     expect(field().hasAttribute("data-input-otp")).toBe(true);
   });
 
@@ -466,6 +486,16 @@ describe("InputOTP parts and attributes", () => {
     expect(rules).not.toContain("border-right-width");
     expect(rules).not.toContain("border-left-width");
     expect(rules).not.toContain("border-top-left-radius");
+  });
+
+  test("slots size to 40px with base typography and keep the active focus ring inset", () => {
+    render(() => <Four />);
+    const rules = rulesFor([...(slots()[0]?.classList ?? [])].join(" "));
+    expect(rules).toContain("height: calc(var(--spacing) * 10)");
+    expect(rules).toContain("width: calc(var(--spacing) * 10)");
+    expect(rules).toContain("font-size: var(--text-base)");
+    expect(rules).toContain("box-shadow: inset 0 0 0 2px var(--ring)");
+    expect(rules).toContain("box-shadow: inset 0 0 0 2px var(--destructive)");
   });
 });
 

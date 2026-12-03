@@ -68,6 +68,9 @@ export const fieldVariants = variants({
     "[data-invalid]": {
       color: "var(--destructive)",
     },
+    '& > :is(label, span, div):empty, & > input[type="hidden"]': {
+      display: "none",
+    },
   }),
   variants: {
     orientation: {
@@ -90,6 +93,9 @@ export const fieldVariants = variants({
           {
             marginTop: "1px",
           },
+        ':has(> [data-slot="field-content"]) > [data-slot="checkbox"]': {
+          marginTop: "2px",
+        },
       }),
       responsive: ui({
         flexDirection: "column",
@@ -114,6 +120,9 @@ export const fieldVariants = variants({
             {
               marginTop: "1px",
             },
+          ':has(> [data-slot="field-content"]) > [data-slot="checkbox"]': {
+            marginTop: "2px",
+          },
         },
       }),
     },
@@ -123,6 +132,7 @@ export const fieldVariants = variants({
 
 const fieldContent = ui("group/field-content", {
   display: "flex",
+  minWidth: "0px",
   flex: "1",
   flexDirection: "column",
   gap: "calc(var(--spacing) * 0.5)",
@@ -136,6 +146,10 @@ const fieldLabel = ui({
   gap: "calc(var(--spacing) * 2)",
   "--ui-leading": "var(--leading-snug)",
   lineHeight: "var(--leading-snug)",
+  ':has(> a):not(:has(> [data-slot="field"], > [data-slot="checkbox"], > [data-slot="switch"], > [data-slot="radio-group-item"]))':
+    {
+      display: "inline",
+    },
   ":has(:is([data-selected]))": {
     borderColor: "var(--primary)",
     backgroundColor: "var(--primary)",
@@ -150,6 +164,16 @@ const fieldLabel = ui({
     borderStyle: "var(--ui-border-style)",
     borderWidth: "1px",
   },
+  ':has(> [data-slot="field"][data-disabled])': {
+    opacity: "50%",
+    cursor: "not-allowed",
+  },
+  // Avoid compounding 0.5 × 0.5 = 0.25 disabled opacity on inner title/controls
+  // when the whole card label is already dimmed once at 50%.
+  ':has(> [data-slot="field"][data-disabled]) :is([data-disabled], [data-slot="field-content"] > :first-child, [data-slot="field-description"])':
+    {
+      opacity: "100%",
+    },
   ":is(.dark *):has(:is([data-selected]))": {
     backgroundColor: "var(--primary)",
     "@supports (color: color-mix(in lab, red, red))": {
@@ -209,6 +233,9 @@ const fieldDescription = ui({
   },
   '[data-slot="field"]:has([data-orientation="horizontal"]) &': {
     textWrap: "balance",
+  },
+  '[data-slot="field"][data-disabled] &': {
+    opacity: "60%",
   },
 });
 
@@ -329,15 +356,19 @@ function marked(value: unknown): boolean {
 
 interface InvalidMark {
   "data-invalid"?: () => unknown;
+  "data-disabled"?: () => unknown;
 }
 
 export function Field(props: FieldProps) {
   function isInvalid(): boolean {
     return props.isInvalid === true || marked((cells(props) as InvalidMark)["data-invalid"]?.());
   }
+  function isDisabled(): boolean {
+    return props.isDisabled === true || marked((cells(props) as InvalidMark)["data-disabled"]?.());
+  }
   return (
     <FieldProvider state={{ isInvalid }}>
-      <FieldElement {...props} isInvalid={isInvalid()} />
+      <FieldElement {...props} isInvalid={isInvalid()} isDisabled={isDisabled()} />
     </FieldProvider>
   );
 }

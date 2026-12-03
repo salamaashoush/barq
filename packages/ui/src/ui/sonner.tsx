@@ -274,6 +274,9 @@ const look = ui({
   display: "flex",
   alignItems: "flex-start",
   gap: "calc(var(--spacing) * 2)",
+  ':not(:has([data-slot="toast-description"]))': {
+    alignItems: "center",
+  },
   borderRadius: "var(--border-radius)",
   borderStyle: "var(--ui-border-style)",
   borderWidth: "1px",
@@ -328,6 +331,21 @@ const icon = ui({
   flexShrink: "0",
   alignItems: "center",
   justifyContent: "center",
+  ':is([data-slot="toast"]:not(:has([data-slot="toast-description"])) *)': {
+    marginTop: "0px",
+  },
+  ':is([data-slot="toast"][data-type="success"] *)': {
+    color: "var(--success-text)",
+  },
+  ':is([data-slot="toast"][data-type="info"] *)': {
+    color: "var(--info-text)",
+  },
+  ':is([data-slot="toast"][data-type="warning"] *)': {
+    color: "var(--warning-text)",
+  },
+  ':is([data-slot="toast"][data-type="error"] *)': {
+    color: "var(--error-text)",
+  },
   "& > svg": {
     width: "calc(var(--spacing) * 4)",
     height: "calc(var(--spacing) * 4)",
@@ -343,8 +361,7 @@ const body = ui({
 });
 
 const title = ui({
-  "--ui-leading": "1",
-  lineHeight: "1",
+  lineHeight: "var(--ui-leading, var(--text-sm--line-height))",
   "--ui-font-weight": "var(--font-weight-medium)",
   fontWeight: "var(--font-weight-medium)",
 });
@@ -370,14 +387,23 @@ const pushed = ui({
 });
 
 const close = ui({
+  display: "inline-flex",
   flexShrink: "0",
+  alignItems: "center",
+  justifyContent: "center",
+  marginBlock: "calc(var(--spacing) * -1)",
+  marginInlineEnd: "calc(var(--spacing) * -1)",
   borderRadius: "calc(var(--radius) * 0.8)",
   padding: "var(--spacing)",
   color: "var(--muted-foreground)",
-  opacity: "0%",
+  opacity: "60%",
   transitionProperty: "opacity",
   transitionTimingFunction: "var(--ui-ease, var(--default-transition-timing-function))",
   transitionDuration: "var(--ui-duration, var(--default-transition-duration))",
+  "& > svg": {
+    width: "calc(var(--spacing) * 3.5)",
+    height: "calc(var(--spacing) * 3.5)",
+  },
   "@media (hover: hover)": {
     ":is(:where(.group\\/toast):hover *)": {
       opacity: "100%",

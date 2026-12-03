@@ -34,6 +34,14 @@ const track = ui({
   overflowX: "hidden",
   borderRadius: "calc(infinity * 1px)",
   backgroundColor: "var(--muted)",
+  "@supports (color: color-mix(in lab, red, red))": {
+    backgroundColor: "color-mix(in oklab, var(--foreground) 12%, transparent)",
+  },
+  ":is(.dark *)": {
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "color-mix(in oklab, var(--foreground) 18%, transparent)",
+    },
+  },
 });
 
 const bar = ui(box.transition, {

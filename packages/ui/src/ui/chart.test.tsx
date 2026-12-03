@@ -94,6 +94,13 @@ describe("Chart", () => {
     // second is drawn on top of the first at the same x.
     const columns = new Set(rects.map((r) => r.getAttribute("x")));
     expect(columns.size).toBe(4);
+    // Clusters keep clear breathing room between them (paddingInner > 0).
+    const sorted = rects
+      .map((r) => ({ x: Number(r.getAttribute("x")), width: Number(r.getAttribute("width")) }))
+      .toSorted((a, b) => a.x - b.x);
+    const firstClusterEnd = (sorted[1]?.x ?? 0) + (sorted[1]?.width ?? 0);
+    const secondClusterStart = sorted[2]?.x ?? 0;
+    expect(secondClusterStart - firstClusterEnd).toBeGreaterThan(4);
   });
 
   test("the taller value draws the taller bar", () => {
@@ -207,8 +214,10 @@ describe("Chart", () => {
       </ChartContainer>
     ));
     const grid = container.querySelector('[data-ts-key="grid"]');
-    expect(grid?.getAttribute("stroke")).toBe("var(--border)");
-    expect(container.querySelector("text")?.getAttribute("fill")).toBe("var(--muted-foreground)");
+    expect(grid?.getAttribute("stroke")).toBe("var(--foreground)");
+    const tickLabel = container.querySelector("text");
+    expect(tickLabel?.getAttribute("fill")).toBe("var(--muted-foreground)");
+    expect(tickLabel?.getAttribute("opacity")).toBe("1");
   });
 
   test("the legend names every series and swatches it", () => {

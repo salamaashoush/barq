@@ -49,6 +49,17 @@ const circle = ui(
     flexShrink: "0",
     borderRadius: "calc(infinity * 1px)",
     borderColor: "var(--input)",
+    ":where(:not([data-selected], [data-focus-visible], [data-invalid]))": {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderColor:
+          "var(--border-strong, color-mix(in oklab, var(--foreground) 32%, transparent))",
+      },
+    },
+    ":is(.dark *):where(:not([data-selected], [data-focus-visible], [data-invalid]))": {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderColor: "color-mix(in oklab, var(--foreground) 40%, transparent)",
+      },
+    },
     // 16px is under the pointer-target minimum; the press area grows past the
     // paint, as it does on the checkbox and the switch.
     "::after": {
@@ -59,18 +70,28 @@ const circle = ui(
     },
     // The row's ring stands for the control's own focus and invalid rings, so
     // inside a focused field label neither is drawn on the control.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *):is([data-focus-visible], [data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):is([data-focus-visible], [data-invalid])':
       {
         "--ui-ring-shadow":
           "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
       },
     // Its border is not the focus colour either, but an invalid one still is.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *):not([data-selected], [data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):not([data-selected], [data-invalid])':
       {
         borderColor: "var(--input)",
+        "@supports (color: color-mix(in lab, red, red))": {
+          borderColor:
+            "var(--border-strong, color-mix(in oklab, var(--foreground) 32%, transparent))",
+        },
+      },
+    ':is(.dark *):is(:where([data-slot="field-label"]):has(:focus-visible) *):not([data-selected], [data-invalid])':
+      {
+        "@supports (color: color-mix(in lab, red, red))": {
+          borderColor: "color-mix(in oklab, var(--foreground) 40%, transparent)",
+        },
       },
     // Chosen, it stays primary, except where the dark invalid border wins.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *)[data-selected]:not(:is(.dark *)[data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *)[data-selected]:not(:is(.dark *)[data-invalid])':
       {
         borderColor: "var(--primary)",
       },

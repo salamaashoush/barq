@@ -104,7 +104,11 @@ describe("Progress, with its parts written out", () => {
     // so it cannot also be the pill that clips the fill.
     expect(rulesFor(root.className)).toContain("flex-wrap: wrap");
     expect(rulesFor(root.className)).not.toContain("overflow-x: hidden");
-    expect(rulesFor(slot("progress-track").className)).toContain("overflow-x: hidden");
+    const trackRules = rulesFor(slot("progress-track").className);
+    expect(trackRules).toContain("overflow-x: hidden");
+    expect(trackRules).toContain("background-color: var(--muted)");
+    expect(trackRules).toContain("color-mix(in oklab, var(--foreground) 12%, transparent)");
+    expect(trackRules).toContain("color-mix(in oklab, var(--foreground) 18%, transparent)");
   });
 
   test("the value is the formatted percentage, pushed to the end of the row", () => {

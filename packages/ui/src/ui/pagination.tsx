@@ -127,7 +127,7 @@ export function PaginationPrevious(props: PaginationEdgeProps) {
       {...props}
       size="default"
       aria-label={props["aria-label"] ?? "Go to previous page"}
-      class={ui(edge, props.class)}
+      class={ui(edge, props.class, props.className)}
     >
       <ChevronLeft data-icon="inline-start" class={mirrored} />
       <span class={wide}>{() => props.label ?? props.text ?? "Previous"}</span>
@@ -141,7 +141,7 @@ export function PaginationNext(props: PaginationEdgeProps) {
       {...props}
       size="default"
       aria-label={props["aria-label"] ?? "Go to next page"}
-      class={ui(edge, props.class)}
+      class={ui(edge, props.class, props.className)}
     >
       <span class={wide}>{() => props.label ?? props.text ?? "Next"}</span>
       <ChevronRight data-icon="inline-end" class={mirrored} />

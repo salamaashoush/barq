@@ -10,6 +10,8 @@ import { uiProps } from "../lib/slot.ts";
 const ui = layer("barq.ui");
 
 const kbd = ui(text.medium, box.noSelect, {
+  direction: "ltr",
+  unicodeBidi: "isolate",
   pointerEvents: "none",
   display: "inline-flex",
   height: "calc(var(--spacing) * 5)",
@@ -45,6 +47,8 @@ const kbd = ui(text.medium, box.noSelect, {
 });
 
 const group = ui({
+  direction: "ltr",
+  unicodeBidi: "isolate",
   display: "inline-flex",
   alignItems: "center",
   gap: "var(--spacing)",

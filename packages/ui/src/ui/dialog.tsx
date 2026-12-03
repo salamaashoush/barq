@@ -7,6 +7,7 @@ import { Button, type ButtonProps } from "./button.tsx";
 
 import "../theme/layers.ts";
 import { box } from "../lib/shared-box.ts";
+import { contrast } from "../lib/shared-contrast.ts";
 import { icon } from "../lib/shared-icon.ts";
 import { when } from "../lib/shared-when.ts";
 import { text } from "../lib/shared-text.ts";
@@ -96,6 +97,9 @@ const header = ui({
   display: "flex",
   flexDirection: "column",
   gap: "calc(var(--spacing) * 2)",
+  ':is([data-slot="dialog-content"]:has([data-slot="dialog-close"]) *)': {
+    paddingInlineEnd: "calc(var(--spacing) * 8)",
+  },
 });
 
 // The footer is pulled out to the content's own edges and given the content's
@@ -143,7 +147,7 @@ const description = ui(text.sm, {
   },
 });
 
-const close = ui(box.transition, icon.plain, icon.sized, {
+const close = ui(box.transition, box.outline, contrast.focus, icon.plain, icon.sized, {
   position: "absolute",
   top: "calc(var(--spacing) * 4)",
   insetInlineEnd: "calc(var(--spacing) * 4)",
@@ -156,7 +160,7 @@ const close = ui(box.transition, icon.plain, icon.sized, {
       opacity: "100%",
     },
   },
-  "[data-focus-visible]": {
+  ":is(:focus-visible, [data-focus-visible])": {
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
     boxShadow:
@@ -166,7 +170,7 @@ const close = ui(box.transition, icon.plain, icon.sized, {
     "--ui-ring-offset-shadow":
       "var(--ui-ring-inset,) 0 0 0 var(--ui-ring-offset-width) var(--ui-ring-offset-color)",
   },
-  "[data-disabled]": {
+  ":is(:disabled, [data-disabled])": {
     pointerEvents: "none",
   },
 });

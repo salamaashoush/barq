@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { resetTooltipWarmup } from "@barqjs/aria/tooltip";
-import { flush, type ParentProps } from "@barqjs/core";
+import { flush, createSignal, type ParentProps } from "@barqjs/core";
 import { cleanup, render, screen, tick, user } from "@barqjs/testing";
 
 import { rulesFor } from "../test-rules.ts";
@@ -875,5 +875,52 @@ describe("Sidebar props that reach the element", () => {
     expect(wrapper.style.getPropertyValue("--sidebar-width")).toBe("20rem");
     expect(wrapper.style.getPropertyValue("--sidebar-width-icon")).toBe("3rem");
     expect(wrapper.style.color).toBe("red");
+  });
+
+  test("a menu button with a reactive href updates the anchor in place", () => {
+    const [href, setHref] = createSignal("/forms");
+    render(() => (
+      <SidebarProvider>
+        <Sidebar>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton href={href()}>Forms</SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </Sidebar>
+      </SidebarProvider>
+    ));
+
+    const anchor = document.querySelector(
+      'a[data-slot="sidebar-menu-button"]',
+    ) as HTMLAnchorElement;
+    expect(anchor).not.toBeNull();
+    expect(anchor.getAttribute("href")).toBe("/forms");
+
+    setHref("/forms?theme=blue");
+    flush();
+
+    const after = document.querySelector('a[data-slot="sidebar-menu-button"]') as HTMLAnchorElement;
+    expect(after).toBe(anchor);
+    expect(after.getAttribute("href")).toBe("/forms?theme=blue");
+  });
+
+  test("SidebarInset uses logical margin-inline-start and SidebarSeparator forwards className", () => {
+    render(() => (
+      <SidebarProvider>
+        <Sidebar>
+          <SidebarSeparator className="divider-extra" />
+        </Sidebar>
+        <SidebarInset />
+      </SidebarProvider>
+    ));
+    const insetRules = rulesFor(
+      document.querySelector('[data-slot="sidebar-inset"]')?.className ?? "",
+    );
+    expect(insetRules).toContain("color: var(--foreground)");
+    expect(insetRules).toContain("margin-inline-start:");
+    expect(insetRules).not.toContain("margin-left:");
+    const separator = document.querySelector('[data-slot="sidebar-separator"]');
+    expect(separator?.classList.contains("divider-extra")).toBe(true);
   });
 });

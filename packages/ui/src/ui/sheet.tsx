@@ -5,6 +5,7 @@ import { X } from "@barqjs/lucide/icons/x";
 
 import "../theme/layers.ts";
 import { box } from "../lib/shared-box.ts";
+import { contrast } from "../lib/shared-contrast.ts";
 import { icon } from "../lib/shared-icon.ts";
 import { text } from "../lib/shared-text.ts";
 import {
@@ -56,7 +57,9 @@ const header = ui({
   display: "flex",
   flexDirection: "column",
   gap: "calc(var(--spacing) * 0.5)",
-  padding: "calc(var(--spacing) * 4)",
+  paddingBlock: "calc(var(--spacing) * 4)",
+  paddingInlineStart: "calc(var(--spacing) * 4)",
+  paddingInlineEnd: "calc(var(--spacing) * 10)",
 });
 
 const footer = ui({
@@ -64,7 +67,16 @@ const footer = ui({
   display: "flex",
   flexDirection: "column",
   gap: "calc(var(--spacing) * 2)",
+  borderTopWidth: "1px",
+  borderTopStyle: "var(--ui-border-style)",
+  borderTopColor: "var(--border)",
   padding: "calc(var(--spacing) * 4)",
+  "@media (width >= 40rem)": {
+    "&": {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+    },
+  },
 });
 
 const title = ui(text.heading, text.medium, {
@@ -77,7 +89,7 @@ const description = ui(text.sm, {
   color: "var(--muted-foreground)",
 });
 
-const close = ui(box.transition, icon.plain, icon.sized, {
+const close = ui(box.transition, box.outline, contrast.focus, icon.plain, icon.sized, {
   position: "absolute",
   top: "calc(var(--spacing) * 4)",
   insetInlineEnd: "calc(var(--spacing) * 4)",
@@ -90,7 +102,7 @@ const close = ui(box.transition, icon.plain, icon.sized, {
       opacity: "100%",
     },
   },
-  "[data-focus-visible]": {
+  ":is(:focus-visible, [data-focus-visible])": {
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
     boxShadow:
@@ -100,7 +112,7 @@ const close = ui(box.transition, icon.plain, icon.sized, {
     "--ui-ring-offset-shadow":
       "var(--ui-ring-inset,) 0 0 0 var(--ui-ring-offset-width) var(--ui-ring-offset-color)",
   },
-  "[data-disabled]": {
+  ":is(:disabled, [data-disabled])": {
     pointerEvents: "none",
   },
 });

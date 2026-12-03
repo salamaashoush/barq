@@ -249,6 +249,7 @@ export interface ToastActionProps {
   children?: ToastText;
   onClick?: (event: MouseEvent) => void;
   class?: string;
+  className?: string;
   "aria-label"?: string;
 }
 
@@ -1051,7 +1052,13 @@ export function ToastAction(props: UiProps) {
         <button
           {...uiProps(
             "toast-action",
-            () => ui(buttonVariants({ variant: "outline", size: "sm" }), action, asked()?.class),
+            () =>
+              ui(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                action,
+                asked()?.class,
+                asked()?.className,
+              ),
             cells(props),
           )}
           type="button"

@@ -14,6 +14,7 @@ const separator = ui({
   },
   '[data-orientation="vertical"]': {
     width: "1px",
+    height: "auto",
     alignSelf: "stretch",
   },
 });

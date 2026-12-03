@@ -57,10 +57,10 @@ describe("Textarea", () => {
     expect(seen).toEqual([]);
   });
 
-  test("it grows with what is typed, with no observer to do it", () => {
+  test("it grows with what is typed when rows is omitted, and honors explicit rows", () => {
     render(() => <Textarea aria-label="Notes" />);
     const rules = rulesFor(screen.getByLabelText("Notes").className);
-    expect(rules).toContain("field-sizing: content");
+    expect(rules).toContain(":not([rows]){field-sizing: content");
     expect(rules).toContain("min-height: calc(var(--spacing) * 16)");
   });
 
@@ -74,5 +74,12 @@ describe("Textarea", () => {
 
   test("the input module still exports it, and it is the same component", () => {
     expect(FromInput).toBe(Textarea);
+  });
+
+  test("sets explicit foreground colour so text stays legible inside an invalid Field", () => {
+    render(() => <Textarea aria-label="Notes" />);
+    expect(rulesFor(screen.getByLabelText("Notes").className)).toContain(
+      "color: var(--foreground)",
+    );
   });
 });

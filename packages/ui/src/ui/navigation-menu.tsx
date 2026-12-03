@@ -48,7 +48,7 @@ const list = ui({
   listStyleType: "none",
   alignItems: "center",
   justifyContent: "center",
-  gap: "0px",
+  gap: "var(--spacing)",
 });
 
 const item = ui({
@@ -57,12 +57,12 @@ const item = ui({
 
 const trigger = ui({
   display: "inline-flex",
-  height: "calc(var(--spacing) * 9)",
+  height: "calc(var(--spacing) * 8)",
   width: "max-content",
   alignItems: "center",
   justifyContent: "center",
   borderRadius: "calc(var(--radius) * 0.8)",
-  backgroundColor: "var(--background)",
+  backgroundColor: "transparent",
   paddingInline: "calc(var(--spacing) * 4)",
   paddingBlock: "calc(var(--spacing) * 2)",
   fontSize: "var(--text-sm)",

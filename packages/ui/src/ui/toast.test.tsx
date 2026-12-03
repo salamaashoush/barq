@@ -488,4 +488,40 @@ describe("createToastManager", () => {
     expect(toasts()).toHaveLength(0);
     expect(mine.toasts()).toHaveLength(0);
   });
+
+  test("ToastAction accepts and forwards React-style className", () => {
+    const mine = createToastManager();
+    mine.add({
+      title: "one",
+      timeout: 0,
+      actionProps: { children: "Undo", className: "undo-action" },
+    });
+    function List() {
+      const manager = useToastManager();
+      return (
+        <For each={() => manager.toasts()} keyed={(each: ToastObject) => each.id}>
+          {(each: () => ToastObject) => (
+            <Toast toast={each()}>
+              <ToastContent>
+                <ToastAction className="direct-action" />
+              </ToastContent>
+            </Toast>
+          )}
+        </For>
+      );
+    }
+    render(() => (
+      <ToastProvider toastManager={mine}>
+        <ToastPortal>
+          <ToastViewport>
+            <List />
+          </ToastViewport>
+        </ToastPortal>
+      </ToastProvider>
+    ));
+    flush();
+    expect(all("toast-action")[0]?.classList.contains("undo-action")).toBe(true);
+    expect(all("toast-action")[0]?.classList.contains("direct-action")).toBe(true);
+    mine.close();
+  });
 });

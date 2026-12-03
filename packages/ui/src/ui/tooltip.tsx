@@ -19,7 +19,15 @@ import {
 } from "@barqjs/aria/tooltip";
 import { filterDOMProps, fromProps, mergeProps, styleProps } from "@barqjs/aria/utils";
 import { Portal } from "@barqjs/web";
-import { cells, Show, type Child, type JSXElement } from "@barqjs/core";
+import {
+  cells,
+  Show,
+  untrack,
+  type Accessor,
+  type Child,
+  type Incoming,
+  type JSXElement,
+} from "@barqjs/core";
 import { firstThatWorks, layer } from "@barqjs/css";
 import { ref as makeRef, mergeRefs, type RefTarget } from "@barqjs/primitives/refs";
 
@@ -243,11 +251,51 @@ export interface TooltipContentProps extends Omit<UiProps, "ref"> {
 export function TooltipContent(props: TooltipContentProps) {
   const target = usePortalTarget();
   const domRef = makeRef<HTMLDivElement>();
-  const arrowRef = makeRef<HTMLSpanElement>();
   const trigger = useTooltipTrigger();
   const locale = useLocale();
+  const contentDirection = declaredDirection();
+  const gate = presence({ isOpen: trigger.state.isOpen, ref: domRef });
+
+  return (
+    <Show when={gate.isPresent()}>
+      <Portal mount={portalContainer(target)}>
+        <TooltipContentBody
+          outer={cells(props)}
+          forwardedRef={props.ref}
+          domRef={domRef}
+          trigger={trigger}
+          direction={() => locale().direction}
+          contentDirection={contentDirection}
+          isExiting={gate.isExiting()}
+        >
+          {props.children}
+        </TooltipContentBody>
+      </Portal>
+    </Show>
+  );
+}
+
+interface TooltipContentBodyProps {
+  outer: Incoming<TooltipContentProps>;
+  forwardedRef?: RefTarget<HTMLDivElement>;
+  domRef: ReturnType<typeof makeRef<HTMLDivElement>>;
+  trigger: ReturnType<typeof useTooltipTrigger>;
+  direction: Accessor<"ltr" | "rtl">;
+  contentDirection: Accessor<"ltr" | "rtl" | undefined>;
+  isExiting: boolean;
+  children?: Child;
+}
+
+function TooltipContentBody(props: TooltipContentBodyProps) {
+  const arrowRef = makeRef<HTMLSpanElement>();
+  const outer = props.outer;
+  const trigger = props.trigger;
+  const domRef = props.domRef;
+
   function placement(): Placement {
-    return props.placement ?? placementFor(props.side ?? "top", props.align ?? "center");
+    return (
+      outer.placement?.() ?? placementFor(outer.side?.() ?? "top", outer.align?.() ?? "center")
+    );
   }
 
   const position = overlayPosition({
@@ -258,60 +306,57 @@ export function TooltipContent(props: TooltipContentProps) {
     // tooltip's own text, which is the far corner rather than the trigger.
     arrowRef,
     placement,
-    offset: () => props.offset ?? props.sideOffset ?? 8,
-    crossOffset: () => props.crossOffset ?? props.alignOffset,
-    shouldFlip: () => props.shouldFlip,
-    containerPadding: () => props.containerPadding,
+    offset: () => outer.offset?.() ?? outer.sideOffset?.() ?? 8,
+    crossOffset: () => outer.crossOffset?.() ?? outer.alignOffset?.(),
+    shouldFlip: () => outer.shouldFlip?.(),
+    containerPadding: () => outer.containerPadding?.(),
     isOpen: trigger.state.isOpen,
-    direction: () => locale().direction,
+    direction: () => props.direction(),
   });
 
   const { tooltipProps } = tooltipHook(
     { isHoverable: trigger.isContentHoverable, ref: domRef },
     trigger.state,
   );
-  const gate = presence({ isOpen: trigger.state.isOpen, ref: domRef });
 
-  const contentDirection = declaredDirection();
-  const elementProps = mergeProps(
-    tooltipProps,
-    trigger.tooltipProps,
-    position.overlayProps,
-    filterDOMProps(fromProps(cells(props)), { global: true, labelable: true }),
-    // Portalled out from under the element that carries `dir`.
-    { dir: () => props.dir ?? contentDirection() },
-    styleProps(cells(props)),
-    {
-      "data-slot": "tooltip-content",
-      "data-placement": position.placement,
-      "data-side": position.placement,
-      "data-align": () => alignOf(placement()),
-      "data-skip-animation": trigger.state.shouldSkipAnimation,
-      class: () => ui(content, props.class, props.className),
-    },
-  );
+  const { elementProps, forwardedRef } = untrack(() => ({
+    elementProps: mergeProps(
+      tooltipProps,
+      trigger.tooltipProps,
+      position.overlayProps,
+      filterDOMProps(fromProps(outer), { global: true, labelable: true }),
+      // Portalled out from under the element that carries `dir`.
+      { dir: () => outer.dir?.() ?? props.contentDirection() },
+      styleProps(outer),
+      {
+        "data-slot": "tooltip-content",
+        "data-placement": position.placement,
+        "data-side": position.placement,
+        "data-align": () => alignOf(placement()),
+        "data-skip-animation": trigger.state.shouldSkipAnimation,
+        class: () => ui(content, outer.class?.(), outer.className?.()),
+      },
+    ),
+    forwardedRef: props.forwardedRef,
+  }));
 
   return (
-    <Show when={gate.isPresent()}>
-      <Portal mount={portalContainer(target)}>
-        <div
-          {...elementProps}
-          data-closed={gate.isExiting() ? "" : undefined}
-          ref={mergeRefs(domRef.set, props.ref)}
-        >
-          {props.children}
-          <Show when={props.arrow !== false}>
-            <span
-              {...position.arrowProps}
-              ref={mergeRefs(arrowRef.set)}
-              data-slot="tooltip-arrow"
-              data-placement={position.placement()}
-              data-side={position.placement()}
-              class={ui(arrow, arrowSide)}
-            />
-          </Show>
-        </div>
-      </Portal>
-    </Show>
+    <div
+      {...elementProps}
+      data-closed={props.isExiting ? "" : undefined}
+      ref={mergeRefs(domRef.set, forwardedRef)}
+    >
+      {props.children}
+      <Show when={outer.arrow?.() !== false}>
+        <span
+          {...position.arrowProps}
+          ref={mergeRefs(arrowRef.set)}
+          data-slot="tooltip-arrow"
+          data-placement={position.placement()}
+          data-side={position.placement()}
+          class={ui(arrow, arrowSide)}
+        />
+      </Show>
+    </div>
   );
 }

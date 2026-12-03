@@ -26,12 +26,12 @@ const overlay = ui({
   zIndex: "50",
   animation:
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
-  backgroundColor: "color-mix(in srgb, #000 10%, transparent)",
+  backgroundColor: "color-mix(in srgb, #000 45%, transparent)",
   "--ui-duration": "100ms",
   transitionDuration: "100ms",
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "@supports (color: color-mix(in lab, red, red))": {
-    backgroundColor: "color-mix(in oklab, var(--color-black) 10%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--color-black) 45%, transparent)",
   },
   "@supports (backdrop-filter: var(--tw))": {
     "&": {

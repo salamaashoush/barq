@@ -64,7 +64,24 @@ describe("Tabs", () => {
     expect(document.querySelector('[data-slot="tabs"]')?.getAttribute("data-orientation")).toBe(
       "vertical",
     );
-    expect(rulesFor(list.className)).toContain('[data-slot="tabs"][data-orientation="vertical"] .');
+    expect(rulesFor(list.className)).toContain('.group\\/tabs[data-orientation="vertical"] .');
+  });
+
+  test("the list's variant reaches its triggers when a wrapper renames the slots", () => {
+    render(() => (
+      <Tabs items={SECTIONS} data-slot="wrapped-tabs">
+        <TabsList aria-label="Sections" variant="line" data-slot="wrapped-tabs-list">
+          {(section: (typeof SECTIONS)[number]) => <TabsTrigger>{section.name}</TabsTrigger>}
+        </TabsList>
+        <TabsContent>{() => <p>x</p>}</TabsContent>
+      </Tabs>
+    ));
+    const list = screen.getByRole("tablist");
+    const trigger = screen.getAllByRole("tab")[0]!;
+    expect(list.classList.contains("group/tabs-list")).toBe(true);
+    const rules = rulesFor(trigger.className);
+    expect(rules).toContain('.group\\/tabs-list[data-variant="line"] .');
+    expect(rules).not.toContain('[data-slot="tabs-list"]');
   });
 
   test("the line variant is a different class, not a different component", () => {

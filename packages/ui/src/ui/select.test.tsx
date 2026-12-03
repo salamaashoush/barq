@@ -761,4 +761,28 @@ describe("a Select written as parts", () => {
     await open();
     expectNoAriaViolations(document.body);
   });
+
+  test("the trigger value truncates via inline ellipsis without line-clamp clipping short labels", async () => {
+    render(() => <Written defaultValue="apple" />);
+    await settle();
+    const triggerRules = rulesFor(trigger().className);
+    expect(triggerRules).toContain("padding-block-start: var(--spacing)");
+    expect(triggerRules).toContain("padding-block-end: var(--spacing)");
+    expect(triggerRules).toContain('[data-slot="select-value"]{display: block');
+    expect(triggerRules).toContain('[data-slot="select-value"]{text-overflow: ellipsis');
+    expect(triggerRules).not.toContain("-webkit-line-clamp");
+    expect(triggerRules).not.toContain("display: -webkit-box");
+  });
+
+  test("the trigger sets explicit foreground colour and does not double-dim its chevron", async () => {
+    render(() => <Written defaultValue="apple" />);
+    await settle();
+    const triggerRules = rulesFor(trigger().className);
+    expect(triggerRules).toContain("color: var(--foreground)");
+
+    const chevron = trigger().querySelector('[data-slot="select-icon"]') as SVGElement;
+    const iconRules = rulesFor(chevron.getAttribute("class") ?? "");
+    expect(iconRules).toContain("color: var(--muted-foreground)");
+    expect(iconRules).not.toContain("opacity: 50%");
+  });
 });

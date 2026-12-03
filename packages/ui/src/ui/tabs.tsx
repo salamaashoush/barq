@@ -1,4 +1,4 @@
-import { cells } from "@barqjs/core";
+import { cells, omit } from "@barqjs/core";
 import type { Content } from "../lib/slot.ts";
 import {
   Tab as AriaTab,
@@ -101,10 +101,11 @@ const trigger = ui(
     },
     ":is(.dark *)[data-selected]": {
       borderColor: "var(--input)",
-      backgroundColor: "var(--input)",
+      backgroundColor: "var(--background)",
       color: "var(--foreground)",
       "@supports (color: color-mix(in lab, red, red))": {
-        backgroundColor: "color-mix(in oklab, var(--input) 30%, transparent)",
+        borderColor: "color-mix(in oklab, var(--foreground) 20%, transparent)",
+        backgroundColor: "color-mix(in oklab, var(--foreground) 16%, var(--muted))",
       },
     },
     "[data-focus-visible]": {
@@ -121,40 +122,40 @@ const trigger = ui(
         "--ui-ring-color": "color-mix(in oklab, var(--ring) 50%, transparent)",
       },
     },
-    '[data-slot="tabs-list"][data-variant="default"] &[data-selected]': {
+    '.group\\/tabs-list[data-variant="default"] &[data-selected]': {
       "--ui-shadow":
         "0 1px 3px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1))",
       boxShadow:
         "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
     },
-    '[data-slot="tabs-list"][data-variant="line"] &': {
+    '.group\\/tabs-list[data-variant="line"] &': {
       backgroundColor: "transparent",
     },
-    '[data-slot="tabs-list"][data-variant="line"] &[data-selected]': {
+    '.group\\/tabs-list[data-variant="line"] &[data-selected]': {
       backgroundColor: "transparent",
       "--ui-shadow": "0 0 #0000",
       boxShadow:
         "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
     },
-    '[data-slot="tabs-list"][data-variant="line"] &[data-selected]::after': {
+    '.group\\/tabs-list[data-variant="line"] &[data-selected]::after': {
       content: "var(--ui-content)",
       opacity: "100%",
     },
-    '[data-slot="tabs-list"][data-variant="line"] &:is(.dark *)[data-selected]': {
+    '.group\\/tabs-list[data-variant="line"] &:is(.dark *)[data-selected]': {
       borderColor: "transparent",
       backgroundColor: "transparent",
     },
-    '[data-slot="tabs"][data-orientation="horizontal"] &::after': {
+    '.group\\/tabs[data-orientation="horizontal"] &::after': {
       content: "var(--ui-content)",
       insetInline: "0px",
-      bottom: "-5px",
+      bottom: "-3px",
       height: "calc(var(--spacing) * 0.5)",
     },
-    '[data-slot="tabs"][data-orientation="vertical"] &': {
+    '.group\\/tabs[data-orientation="vertical"] &': {
       width: "100%",
       justifyContent: "flex-start",
     },
-    '[data-slot="tabs"][data-orientation="vertical"] &::after': {
+    '.group\\/tabs[data-orientation="vertical"] &::after': {
       content: "var(--ui-content)",
       insetBlock: "0px",
       insetInlineEnd: "calc(var(--spacing) * -1)",
@@ -181,10 +182,10 @@ export const tabsListVariants = variants({
     '[data-variant="line"]': {
       borderRadius: "0",
     },
-    '[data-slot="tabs"][data-orientation="horizontal"] &': {
+    '.group\\/tabs[data-orientation="horizontal"] &': {
       height: "calc(var(--spacing) * 8)",
     },
-    '[data-slot="tabs"][data-orientation="vertical"] &': {
+    '.group\\/tabs[data-orientation="vertical"] &': {
       height: "fit-content",
       flexDirection: "column",
     },
@@ -197,6 +198,11 @@ export const tabsListVariants = variants({
       line: ui({
         gap: "var(--spacing)",
         backgroundColor: "transparent",
+        '.group\\/tabs[data-orientation="horizontal"] &': {
+          borderBottomWidth: "1px",
+          borderBottomStyle: "var(--ui-border-style)",
+          borderBottomColor: "var(--border)",
+        },
       }),
     },
   },
@@ -247,11 +253,10 @@ export interface TabsProps<T> extends Omit<TabsComponentProps<T>, "items">, Valu
  */
 export function Tabs<T>(props: TabsProps<T>) {
   const items = cells(props).items;
-  const { items: _, ...written } = props;
 
   return items === undefined ? (
     <AriaValueTabs
-      {...written}
+      {...omit(props, "items")}
       data-slot={props["data-slot"] ?? "tabs"}
       class={ui(root, props.class, props.className)}
     />

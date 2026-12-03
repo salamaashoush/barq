@@ -27,13 +27,7 @@ export const contrast = ui.create({
   /** Focus as an outline, which a forced-colours mode keeps, where the ring was a shadow. */
   focus: {
     "@media (forced-colors: active)": {
-      ":focus-visible": {
-        outlineStyle: "solid",
-        outlineWidth: "2px",
-        outlineColor: "Highlight",
-        outlineOffset: "2px",
-      },
-      "[data-focus-visible]": {
+      ":is(:focus-visible, [data-focus-visible])": {
         outlineStyle: "solid",
         outlineWidth: "2px",
         outlineColor: "Highlight",

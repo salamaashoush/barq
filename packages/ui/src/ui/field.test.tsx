@@ -65,15 +65,19 @@ describe("Field", () => {
     expect(rulesFor(fieldVariants())).toContain("[data-invalid]{color: var(--destructive)}");
   });
 
-  test("disabled dims the label through the field, not through a marker class", () => {
+  test("disabled dims the label and description through the field, not through a marker class", () => {
     render(() => (
       <Field isDisabled>
         <FieldLabel>Street</FieldLabel>
+        <FieldDescription>Where the parcel goes.</FieldDescription>
       </Field>
     ));
     expect(slot("field").getAttribute("data-disabled")).toBe("");
     const rules = rulesFor(slot("field-label").className);
     expect(rules).toContain('[data-slot="field"][data-disabled] .');
+    const descriptionRules = rulesFor(slot("field-description").className);
+    expect(descriptionRules).toContain('[data-slot="field"][data-disabled] .');
+    expect(descriptionRules).toContain("opacity: 60%");
   });
 
   test("a screen-reader-only child keeps its own width inside a vertical field", () => {

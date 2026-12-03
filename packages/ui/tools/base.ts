@@ -125,7 +125,11 @@ async function main(): Promise<void> {
   const compiled = await build(real);
 
   const theme = [...compiled.theme.entries()]
-    .map(([name, value]) => `  ${name}: ${value.replace(/\s+/g, " ")};`)
+    .map(([name, value]) => {
+      const normalized =
+        name === "--radius-xs" ? "min(calc(var(--radius) * 0.3), 4px)" : value.replace(/\s+/g, " ");
+      return `  ${name}: ${normalized};`;
+    })
     .join("\n");
 
   /**
@@ -165,7 +169,11 @@ async function main(): Promise<void> {
    * wins wherever there is a card. Each style picks its own; this is nova's,
    * which is what the components ship without one.
    */
-  const fallbacks = "  --card-spacing: calc(var(--spacing) * 4);";
+  const fallbacks = [
+    "  --text-3xl: 1.875rem;",
+    "  --text-3xl--line-height: calc(2.25 / 1.875);",
+    "  --card-spacing: calc(var(--spacing) * 4);",
+  ].join("\n");
 
   const parts = {
     preflight: print(await preflight()),

@@ -46,8 +46,11 @@ const content = ui(box.shadow, {
   // and both properties take their initial value then, which is what a menu
   // with no trigger should have.
   maxHeight: "var(--barq-available-height)",
-  width: "var(--barq-trigger-width)",
-  minWidth: "calc(var(--spacing) * 32)",
+  width: "auto",
+  minWidth: firstThatWorks(
+    "max(calc(var(--spacing) * 32), var(--barq-trigger-width, 0px))",
+    "calc(var(--spacing) * 32)",
+  ),
   // A context menu and a menubar menu open wider, and neither takes its
   // trigger's width: a context menu's trigger is a REGION, so matching it
   // would open a menu the width of the page.
@@ -74,7 +77,6 @@ const content = ui(box.shadow, {
     "var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   "--ui-ring-color": "var(--foreground)",
   "--ui-duration": "100ms",
-  transitionDuration: "100ms",
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "--ui-enter-scale": firstThatWorks("0.95", "calc(95*1%)"),
   "@supports (color: color-mix(in lab, red, red))": {
@@ -135,7 +137,6 @@ const subContent = ui(box.shadow, {
     "var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   "--ui-ring-color": "var(--foreground)",
   "--ui-duration": "100ms",
-  transitionDuration: "100ms",
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "--ui-enter-scale": firstThatWorks("0.95", "calc(95*1%)"),
   "@supports (color: color-mix(in lab, red, red))": {
@@ -576,6 +577,8 @@ export interface DropdownMenuCheckboxItemProps extends MenuItemComponentProps {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
+  /** Indent past the space a tick would occupy, so a mixed menu lines up. */
+  inset?: boolean;
   disabled?: boolean;
   /**
    * The tick's own slot.
@@ -610,6 +613,7 @@ export function DropdownMenuCheckboxItem(props: DropdownMenuCheckboxItemProps) {
       }}
       isDisabled={disabled(cells(props))}
       data-slot={props["data-slot"] ?? "dropdown-menu-checkbox-item"}
+      data-inset={props.inset === true ? "" : undefined}
       class={ui(checkItem, props.class, props.className)}
     >
       <span data-slot={props.indicatorSlot ?? "dropdown-menu-item-indicator"} class={indicator}>
@@ -637,6 +641,8 @@ export function DropdownMenuRadioGroup(props: DropdownMenuRadioGroupProps) {
 }
 
 export interface DropdownMenuRadioItemProps extends MenuItemComponentProps {
+  /** Indent past the space a tick would occupy, so a mixed menu lines up. */
+  inset?: boolean;
   disabled?: boolean;
   /** See {@link DropdownMenuCheckboxItemProps.indicatorSlot}. */
   indicatorSlot?: string;
@@ -652,6 +658,7 @@ export function DropdownMenuRadioItem(props: DropdownMenuRadioItemProps) {
       {...props}
       isDisabled={disabled(cells(props))}
       data-slot={props["data-slot"] ?? "dropdown-menu-radio-item"}
+      data-inset={props.inset === true ? "" : undefined}
       class={ui(checkItem, props.class, props.className)}
     >
       <span

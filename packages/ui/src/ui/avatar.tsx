@@ -1,5 +1,14 @@
-import { cells, Show, createSignal, onCleanup } from "@barqjs/core";
+import {
+  cells,
+  createContext,
+  createSignal,
+  getContext,
+  onCleanup,
+  provide,
+  Show,
+} from "@barqjs/core";
 import { layer } from "@barqjs/css";
+import { mergeRefs, type RefTarget } from "@barqjs/primitives/refs";
 
 import "../theme/layers.ts";
 import { box } from "../lib/shared-box.ts";
@@ -29,6 +38,7 @@ const root = ui(box.noSelect, "group/avatar", {
     borderWidth: "1px",
     borderColor: "var(--border)",
     mixBlendMode: "darken",
+    pointerEvents: "none",
   },
   '[data-size="lg"]': {
     width: "calc(var(--spacing) * 10)",
@@ -45,6 +55,8 @@ const root = ui(box.noSelect, "group/avatar", {
 });
 
 const image = ui({
+  position: "absolute",
+  inset: "0px",
   aspectRatio: "1 / 1",
   width: "100%",
   height: "100%",
@@ -56,6 +68,7 @@ const fallback = ui(text.sm, {
   display: "flex",
   width: "100%",
   height: "100%",
+  flexShrink: "0",
   alignItems: "center",
   justifyContent: "center",
   borderRadius: "calc(infinity * 1px)",
@@ -81,7 +94,7 @@ const badge = ui(box.shadow, box.noSelect, {
   backgroundBlendMode: "color",
   "--ui-ring-shadow":
     "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
-  "--ui-ring-color": "var(--background)",
+  "--ui-ring-color": "var(--ui-surface, var(--arc-surface, var(--background)))",
   '[data-size="default"] &': {
     width: "calc(var(--spacing) * 2.5)",
     height: "calc(var(--spacing) * 2.5)",
@@ -107,6 +120,13 @@ const badge = ui(box.shadow, box.noSelect, {
   },
 });
 
+interface AvatarState {
+  loaded: () => boolean;
+  setLoaded: (value: boolean) => void;
+}
+
+const AvatarContext = createContext<AvatarState | null>(null);
+
 export type AvatarSize = "default" | "sm" | "lg";
 
 export interface AvatarProps extends UiProps {
@@ -122,10 +142,17 @@ export interface AvatarProps extends UiProps {
  * ```
  */
 export function Avatar(props: AvatarProps) {
-  return (
-    <span {...uiProps("avatar", root, cells(props))} data-size={props.size ?? "default"}>
-      {props.children}
-    </span>
+  const [loaded, setLoaded] = createSignal(false);
+  const state: AvatarState = { loaded, setLoaded };
+
+  return provide(
+    AvatarContext,
+    () => state,
+    () => (
+      <span {...uiProps("avatar", root, cells(props))} data-size={props.size ?? "default"}>
+        {props.children}
+      </span>
+    ),
   );
 }
 
@@ -152,12 +179,27 @@ export interface AvatarImageProps extends UiProps {
  * with the document instead of one frame after hydration.
  */
 export function AvatarImage(props: AvatarImageProps) {
+  const avatar = getContext(AvatarContext);
   const [failed, setFailed] = createSignal(false);
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
 
   return (
     <Show when={!failed()}>
       <img
         {...uiProps("avatar-image", image, cells(props))}
+        ref={mergeRefs(
+          (el: HTMLImageElement) => {
+            if (el.complete && el.naturalWidth > 0) {
+              queueMicrotask(() => {
+                if (!disposed && el.complete && el.naturalWidth > 0) avatar?.setLoaded(true);
+              });
+            }
+          },
+          props.ref as RefTarget<HTMLImageElement> | undefined,
+        )}
         src={props.src}
         alt={props.alt ?? ""}
         srcset={props.srcSet}
@@ -170,9 +212,13 @@ export function AvatarImage(props: AvatarImageProps) {
         referrerPolicy={props.referrerPolicy}
         onError={() => {
           setFailed(true);
+          avatar?.setLoaded(false);
           props.onLoadingStatusChange?.("error");
         }}
-        onLoad={() => props.onLoadingStatusChange?.("loaded")}
+        onLoad={() => {
+          avatar?.setLoaded(true);
+          props.onLoadingStatusChange?.("loaded");
+        }}
       />
     </Show>
   );
@@ -185,6 +231,7 @@ export interface AvatarFallbackProps extends UiProps {
 
 /** Initials, or whatever stands in for a photo that is not there. */
 export function AvatarFallback(props: AvatarFallbackProps) {
+  const avatar = getContext(AvatarContext);
   const delay = props.delayMs;
   const [ready, setReady] = createSignal(delay === undefined);
   if (delay !== undefined && typeof window !== "undefined") {
@@ -193,7 +240,7 @@ export function AvatarFallback(props: AvatarFallbackProps) {
   }
 
   return (
-    <Show when={ready()}>
+    <Show when={ready() && !(avatar?.loaded() ?? false)}>
       <span {...uiProps("avatar-fallback", fallback, cells(props))}>{props.children}</span>
     </Show>
   );
@@ -211,12 +258,27 @@ const group = ui({
     marginInlineStart: "calc(calc(var(--spacing) * -2) * var(--ui-space-x-reverse))",
     marginInlineEnd: "calc(calc(var(--spacing) * -2) * calc(1 - var(--ui-space-x-reverse)))",
   },
+  ':has([data-size="sm"]) > :not(:last-child)': {
+    marginInlineStart: "calc(calc(var(--spacing) * -1.5) * var(--ui-space-x-reverse))",
+    marginInlineEnd: "calc(calc(var(--spacing) * -1.5) * calc(1 - var(--ui-space-x-reverse)))",
+  },
+  ':has([data-size="lg"]) > :not(:last-child)': {
+    marginInlineStart: "calc(calc(var(--spacing) * -2.5) * var(--ui-space-x-reverse))",
+    marginInlineEnd: "calc(calc(var(--spacing) * -2.5) * calc(1 - var(--ui-space-x-reverse)))",
+  },
   '& > [data-slot="avatar"]': {
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
     boxShadow:
       "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
-    "--ui-ring-color": "var(--background)",
+    "--ui-ring-color": "var(--ui-surface, var(--arc-surface, var(--background)))",
+  },
+  "& > .group\\/avatar": {
+    "--ui-ring-shadow":
+      "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
+    boxShadow:
+      "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
+    "--ui-ring-color": "var(--ui-surface, var(--arc-surface, var(--background)))",
   },
 });
 
@@ -228,6 +290,8 @@ const groupCount = ui(text.sm, {
   flexShrink: "0",
   alignItems: "center",
   justifyContent: "center",
+  direction: "ltr",
+  unicodeBidi: "isolate",
   borderRadius: "calc(infinity * 1px)",
   backgroundColor: "var(--muted)",
   color: "var(--muted-foreground)",
@@ -235,7 +299,7 @@ const groupCount = ui(text.sm, {
     "var(--ui-ring-inset,) 0 0 0 calc(2px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   boxShadow:
     "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
-  "--ui-ring-color": "var(--background)",
+  "--ui-ring-color": "var(--ui-surface, var(--arc-surface, var(--background)))",
   // Off the GROUP's own size, through `:has`, rather than off a marker class:
   // the count is not an avatar and has no `data-size` of its own, and it has
   // to match the avatars beside it.
@@ -243,9 +307,19 @@ const groupCount = ui(text.sm, {
     width: "calc(var(--spacing) * 10)",
     height: "calc(var(--spacing) * 10)",
   },
+  '.group\\/avatar-group:has([data-size="lg"]) &': {
+    width: "calc(var(--spacing) * 10)",
+    height: "calc(var(--spacing) * 10)",
+  },
   '[data-slot="avatar-group"]:has([data-size="sm"]) &': {
     width: "calc(var(--spacing) * 6)",
     height: "calc(var(--spacing) * 6)",
+  },
+  '.group\\/avatar-group:has([data-size="sm"]) &': {
+    width: "calc(var(--spacing) * 6)",
+    height: "calc(var(--spacing) * 6)",
+    fontSize: "var(--text-xs)",
+    lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
   },
   "& > svg": {
     width: "calc(var(--spacing) * 4)",
@@ -255,7 +329,15 @@ const groupCount = ui(text.sm, {
     width: "calc(var(--spacing) * 5)",
     height: "calc(var(--spacing) * 5)",
   },
+  '.group\\/avatar-group:has([data-size="lg"]) & > svg': {
+    width: "calc(var(--spacing) * 5)",
+    height: "calc(var(--spacing) * 5)",
+  },
   '[data-slot="avatar-group"]:has([data-size="sm"]) & > svg': {
+    width: "calc(var(--spacing) * 3)",
+    height: "calc(var(--spacing) * 3)",
+  },
+  '.group\\/avatar-group:has([data-size="sm"]) & > svg': {
     width: "calc(var(--spacing) * 3)",
     height: "calc(var(--spacing) * 3)",
   },

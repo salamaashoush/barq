@@ -39,6 +39,10 @@ export const buttonGroupVariants = variants({
   variants: {
     orientation: {
       horizontal: ui({
+        "& > :first-child": {
+          borderStartStartRadius: "var(--radius)",
+          borderEndStartRadius: "var(--radius)",
+        },
         "& > :not(:first-child)": {
           borderStartStartRadius: "0",
           borderEndStartRadius: "0",
@@ -49,6 +53,25 @@ export const buttonGroupVariants = variants({
           borderStartEndRadius: "0",
           borderEndEndRadius: "0",
         },
+        // Solid buttons carry a transparent 1px border with `background-clip:
+        // padding-box`, so keeping the trailing border opens a 1px slit between
+        // adjacent solid buttons. Collapse it and draw a subtle inset divider.
+        '& > :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"]):not(:last-child)':
+          {
+            borderInlineEndWidth: "0px",
+          },
+        '& > :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"]) + :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"])':
+          {
+            "--ui-inset-shadow":
+              "inset 1px 0 0 0 color-mix(in oklab, currentColor 20%, transparent)",
+            boxShadow:
+              "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
+          },
+        ':where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) & > :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"]) + :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"])':
+          {
+            "--ui-inset-shadow":
+              "inset -1px 0 0 0 color-mix(in oklab, currentColor 20%, transparent)",
+          },
         // The LAST slotted child, which is not always `:last-child`: a select
         // renders a hidden native `<select>` after its trigger, and the trigger
         // is what has to keep the group's outer corner.
@@ -59,6 +82,10 @@ export const buttonGroupVariants = variants({
       }),
       vertical: ui({
         flexDirection: "column",
+        "& > :first-child": {
+          borderStartStartRadius: "var(--radius)",
+          borderStartEndRadius: "var(--radius)",
+        },
         "& > :not(:first-child)": {
           borderTopLeftRadius: "0",
           borderTopRightRadius: "0",
@@ -69,6 +96,17 @@ export const buttonGroupVariants = variants({
           borderBottomRightRadius: "0",
           borderBottomLeftRadius: "0",
         },
+        '& > :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"]):not(:last-child)':
+          {
+            borderBottomWidth: "0px",
+          },
+        '& > :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"]) + :where([data-variant="default"], [data-variant="secondary"], [data-variant="destructive"])':
+          {
+            "--ui-inset-shadow":
+              "inset 0 1px 0 0 color-mix(in oklab, currentColor 20%, transparent)",
+            boxShadow:
+              "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
+          },
         "& > [data-slot]:not(:has(~ [data-slot]))": {
           borderBottomRightRadius: "var(--radius) !important",
           borderBottomLeftRadius: "var(--radius) !important",

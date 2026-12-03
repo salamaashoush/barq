@@ -61,6 +61,23 @@ describe("Input, as a native input", () => {
     render(() => <Input type="checkbox" aria-label="Agree" checked />);
     expect(screen.getByLabelText<HTMLInputElement>("Agree").checked).toBe(true);
   });
+
+  test("email, url, and tel inputs default to dir=ltr unless overridden", () => {
+    render(() => (
+      <>
+        <Input type="email" aria-label="Email" />
+        <Input type="url" aria-label="Website" />
+        <Input type="tel" aria-label="Phone" />
+        <Input type="email" dir="rtl" aria-label="Custom Email" />
+        <Input type="text" aria-label="Name" />
+      </>
+    ));
+    expect(screen.getByLabelText("Email").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByLabelText("Website").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByLabelText("Phone").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByLabelText("Custom Email").getAttribute("dir")).toBe("rtl");
+    expect(screen.getByLabelText("Name").hasAttribute("dir")).toBe(false);
+  });
 });
 
 describe("inputVariants", () => {
@@ -68,5 +85,9 @@ describe("inputVariants", () => {
     render(() => <Input aria-label="Name" />);
     const drawn = screen.getByRole("textbox").className.split(" ");
     for (const one of inputVariants().split(" ")) expect(drawn).toContain(one);
+  });
+
+  test("sets explicit foreground colour so text stays legible inside an invalid Field", () => {
+    expect(rulesFor(inputVariants())).toContain("color: var(--foreground)");
   });
 });

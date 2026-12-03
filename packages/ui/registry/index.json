@@ -521,7 +521,8 @@
       "title": "Avatar",
       "dependencies": [
         "@barqjs/core",
-        "@barqjs/css"
+        "@barqjs/css",
+        "@barqjs/primitives"
       ],
       "registryDependencies": [
         "layers",
@@ -1123,6 +1124,7 @@
         "overlay",
         "props",
         "shared-box",
+        "shared-contrast",
         "shared-icon",
         "shared-text",
         "shared-when",
@@ -1427,7 +1429,6 @@
       "registryDependencies": [
         "layers",
         "props",
-        "shared-text",
         "slot"
       ],
       "files": [
@@ -2133,6 +2134,7 @@
         "overlay",
         "props",
         "shared-box",
+        "shared-contrast",
         "shared-icon",
         "shared-text",
         "slot",
@@ -2200,6 +2202,7 @@
         "layers",
         "props",
         "separator",
+        "shared-icon",
         "sheet",
         "skeleton",
         "slot",
@@ -2282,8 +2285,7 @@
       ],
       "registryDependencies": [
         "layers",
-        "shared-box",
-        "shared-when"
+        "shared-box"
       ],
       "files": [
         "ui/slider.tsx"

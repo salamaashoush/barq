@@ -80,11 +80,16 @@ describe("Pagination", () => {
       <Pagination>
         <PaginationContent>
           <PaginationItem>
+            <PaginationPrevious href="?page=1" className="prev-mine" />
+          </PaginationItem>
+          <PaginationItem>
             <PaginationNext href="?page=2" className="mine" />
           </PaginationItem>
         </PaginationContent>
       </Pagination>
     ));
-    expect(screen.getByRole("link").classList.contains("mine")).toBe(true);
+    const links = screen.getAllByRole("link");
+    expect(links[0]?.classList.contains("prev-mine")).toBe(true);
+    expect(links[1]?.classList.contains("mine")).toBe(true);
   });
 });

@@ -241,7 +241,9 @@ describe("Avatar", () => {
     ));
     const rules = rulesFor(slot("avatar-group").className);
     expect(rules).toContain('[data-slot="avatar"]');
-    expect(rules).toContain("--ui-ring-color: var(--background)");
+    expect(rules).toContain(
+      "--ui-ring-color: var(--ui-surface, var(--arc-surface, var(--background)))",
+    );
     expect(rulesFor(slot("avatar").className)).not.toContain("--ui-ring-color");
   });
 

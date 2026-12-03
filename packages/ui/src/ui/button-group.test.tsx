@@ -50,6 +50,20 @@ describe("ButtonGroup", () => {
     const rules = rulesFor(vertical);
     expect(rules).toContain("flex-direction: column");
     expect(rules).toContain("border-top-width: 0px");
+    expect(rules).toContain("> :first-child{border-start-start-radius: var(--radius)}");
+    expect(rules).toContain("> :first-child{border-start-end-radius: var(--radius)}");
+  });
+
+  test("horizontal owns the outer first-child corner radii regardless of data-slot overrides", () => {
+    render(() => (
+      <ButtonGroup data-slot="split-button">
+        <Button size="sm">Save</Button>
+        <Button size="icon-sm" aria-label="More" />
+      </ButtonGroup>
+    ));
+    const rules = rulesFor(slot("split-button").className);
+    expect(rules).toContain("> :first-child{border-start-start-radius: var(--radius)}");
+    expect(rules).toContain("> :first-child{border-end-start-radius: var(--radius)}");
   });
 
   test("the seam is drawn on any child, not only on a Button", () => {

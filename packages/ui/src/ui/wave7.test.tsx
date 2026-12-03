@@ -92,7 +92,7 @@ describe("ToggleGroup", () => {
     expect(item.getAttribute("data-spacing")).toBe("0");
     const rules = rulesFor(item.className);
     expect(rules).toContain('[data-spacing="0"]:first-child{border-top-left-radius');
-    expect(rules).toContain('[data-spacing="0"][data-variant="outline"]{border-left-style');
+    expect(rules).toContain('[data-spacing="0"][data-variant="outline"]{border-inline-start-style');
   });
 
   test("an item takes the group's variant, not its own default", () => {

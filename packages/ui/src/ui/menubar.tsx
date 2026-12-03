@@ -54,6 +54,7 @@ const ui = layer("barq.ui");
 const bar = ui(box.border, {
   display: "flex",
   height: "calc(var(--spacing) * 8)",
+  width: "fit-content",
   alignItems: "center",
   gap: "calc(var(--spacing) * 0.5)",
   borderRadius: "var(--radius)",

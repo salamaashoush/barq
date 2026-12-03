@@ -71,7 +71,8 @@ const trigger = ui(
     borderRadius: "var(--radius)",
     borderColor: "var(--input)",
     backgroundColor: "transparent",
-    paddingBlock: "calc(var(--spacing) * 2)",
+    color: "var(--foreground)",
+    paddingBlock: "var(--spacing)",
     paddingInlineEnd: "calc(var(--spacing) * 2)",
     paddingInlineStart: "calc(var(--spacing) * 2.5)",
     whiteSpace: "nowrap",
@@ -98,12 +99,22 @@ const trigger = ui(
       color: "var(--muted-foreground)",
     },
     '& > [data-slot="select-value"]': {
+      display: "block",
+      minWidth: "0px",
       overflow: "hidden",
-      display: firstThatWorks("flex", "-webkit-box"),
-      "-webkit-box-orient": "vertical",
-      "-webkit-line-clamp": "1",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+    },
+    '& > [data-slot="select-value"]:has(> *)': {
+      display: "flex",
       alignItems: "center",
       gap: "calc(var(--spacing) * 1.5)",
+    },
+    '& > [data-slot="select-value"] > :not(svg)': {
+      minWidth: "0px",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
     },
   },
 );
@@ -137,7 +148,6 @@ const list = ui(box.shadow, {
     "var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   "--ui-ring-color": "var(--foreground)",
   "--ui-duration": "100ms",
-  transitionDuration: "100ms",
   "@supports (color: color-mix(in lab, red, red))": {
     "--ui-ring-color": "color-mix(in oklab, var(--foreground) 10%, transparent)",
   },
@@ -304,6 +314,7 @@ const viewport = ui({
   flexBasis: "0%",
   listStyleType: "none",
   padding: "0px",
+  scrollPaddingBlock: "var(--spacing)",
   overflowX: "hidden",
   overflowY: "auto",
   scrollbarWidth: "none",
@@ -327,11 +338,28 @@ const scrollButton = ui(icon.plain, icon.sized, {
   paddingBlock: "var(--spacing)",
 });
 
+const scrollUpButton = ui(scrollButton, {
+  borderBlockEndStyle: "var(--ui-border-style)",
+  borderBlockEndWidth: "1px",
+  borderBlockEndColor: "var(--border)",
+  "@supports (color: color-mix(in lab, red, red))": {
+    borderBlockEndColor: "color-mix(in oklab, var(--border) 60%, transparent)",
+  },
+});
+
+const scrollDownButton = ui(scrollButton, {
+  borderBlockStartStyle: "var(--ui-border-style)",
+  borderBlockStartWidth: "1px",
+  borderBlockStartColor: "var(--border)",
+  "@supports (color: color-mix(in lab, red, red))": {
+    borderBlockStartColor: "color-mix(in oklab, var(--border) 60%, transparent)",
+  },
+});
+
 const triggerIcon = ui({
   width: "calc(var(--spacing) * 4)",
   height: "calc(var(--spacing) * 4)",
   flexShrink: "0",
-  opacity: "50%",
   color: "var(--muted-foreground)",
 });
 
@@ -554,6 +582,13 @@ export interface SelectItemProps extends OptionComponentProps {
  */
 export function SelectItem(props: SelectItemProps) {
   const listbox = useListBox();
+  if (listbox.isRegistering === true) {
+    return (
+      <Option {...props} isDisabled={(props.isDisabled ?? props.disabled) === true}>
+        <SelectItemText>{props.children}</SelectItemText>
+      </Option>
+    );
+  }
   const key = listbox.staticItems === undefined ? useItemNode().key : props.value;
   function isChecked(): boolean {
     return key !== undefined && listbox.state.selectionManager().isSelected(key);
@@ -617,7 +652,7 @@ export function SelectScrollUpButton(props: UiProps) {
       {...props}
       direction="up"
       data-slot={props["data-slot"] ?? "select-scroll-up-button"}
-      class={ui(scrollButton, props.class, props.className)}
+      class={ui(scrollUpButton, props.class, props.className)}
     >
       <ChevronUp />
     </SelectScrollButton>
@@ -631,7 +666,7 @@ export function SelectScrollDownButton(props: UiProps) {
       {...props}
       direction="down"
       data-slot={props["data-slot"] ?? "select-scroll-down-button"}
-      class={ui(scrollButton, props.class, props.className)}
+      class={ui(scrollDownButton, props.class, props.className)}
     >
       <ChevronDown />
     </SelectScrollButton>

@@ -744,6 +744,35 @@ describe("toast, how it looks", () => {
       expect(rules, slot).not.toMatch(/[{;\s](left|right):/);
     }
   });
+
+  test("the title keeps body leading, semantic icons take their kind colour, and the close button rests visible", () => {
+    render(() => <Toaster />);
+    toast.success("Saved", { description: "All changes synced." });
+    flush();
+
+    const titleEl = document.querySelector('[data-slot="toast-title"]') as HTMLElement;
+    const titleRules = rulesFor(titleEl.className);
+    expect(titleRules).toContain("line-height: var(--ui-leading, var(--text-sm--line-height))");
+    expect(titleRules).not.toContain("line-height: 1;");
+    expect(titleRules).not.toContain("--ui-leading: 1");
+
+    const iconEl = document.querySelector('[data-slot="toast-icon"]') as HTMLElement;
+    const iconRules = rulesFor(iconEl.className);
+    expect(iconRules).toContain(':is([data-slot="toast"][data-type="success"] *)');
+    expect(iconRules).toContain("color: var(--success-text)");
+    expect(iconRules).toContain(':is([data-slot="toast"][data-type="info"] *)');
+    expect(iconRules).toContain("color: var(--info-text)");
+    expect(iconRules).toContain(':is([data-slot="toast"][data-type="warning"] *)');
+    expect(iconRules).toContain("color: var(--warning-text)");
+    expect(iconRules).toContain(':is([data-slot="toast"][data-type="error"] *)');
+    expect(iconRules).toContain("color: var(--error-text)");
+
+    const closeEl = document.querySelector('[data-slot="toast-close"]') as HTMLElement;
+    const closeRules = rulesFor(closeEl.className);
+    expect(closeRules).toContain("opacity: 60%");
+    expect(closeRules).toContain("opacity: 100%");
+    expect(closeRules).not.toContain("opacity: 0%");
+  });
 });
 
 interface DragOffset {

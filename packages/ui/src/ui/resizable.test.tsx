@@ -68,6 +68,16 @@ describe("Resizable", () => {
     expect(sizeOf(panels()[1] as HTMLElement)).toBe(70);
   });
 
+  test("a panel clips what is absolutely positioned inside it", () => {
+    // Overflow clips an absolute box only when the box's containing block is
+    // the clipping element or inside it.
+    render(() => <Two />);
+    for (const panel of panels()) {
+      expect(panel.style.overflow).toBe("hidden");
+      expect(panel.style.position).toBe("relative");
+    }
+  });
+
   test("panels naming no size share what is left", () => {
     render(() => (
       <ResizablePanelGroup>
@@ -585,6 +595,22 @@ describe("Resizable drag", () => {
       '[aria-orientation="horizontal"]:not([aria-disabled="true"]){cursor: row-resize',
     );
     expect(rules).not.toContain("left:");
+  });
+
+  test("the divider keeps its hairline while the panels take the whole group", () => {
+    render(() => <Dragged />);
+    expect(rulesFor(handle().className)).toContain("flex-shrink: 0");
+  });
+
+  test("the grip pill uses an opaque surface with a solid border so the divider never bleeds through", () => {
+    render(() => <Two />);
+    const grip = handle().firstElementChild as HTMLElement;
+    const rules = rulesFor(grip.className);
+    expect(rules).toContain("background-color: var(--muted)");
+    expect(rules).toContain("border-top-style: solid");
+    expect(rules).toContain("border-top-width: 1px");
+    expect(rules).toContain("border-top-color: var(--border)");
+    expect(rules).not.toContain("background-color: var(--border)");
   });
 });
 

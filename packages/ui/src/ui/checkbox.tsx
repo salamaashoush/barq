@@ -43,8 +43,29 @@ const control = ui(
     flexShrink: "0",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: "4px",
+    borderRadius: "min(calc(var(--radius) * 0.45), 6px)",
     borderColor: "var(--input)",
+    ":where(:not([data-selected], [data-indeterminate], [data-focus-visible], [data-invalid]))": {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderColor:
+          "var(--border-strong, color-mix(in oklab, var(--foreground) 32%, transparent))",
+      },
+    },
+    ":is(.dark *):where(:not([data-selected], [data-indeterminate], [data-focus-visible], [data-invalid]))":
+      {
+        "@supports (color: color-mix(in lab, red, red))": {
+          borderColor: "color-mix(in oklab, var(--foreground) 40%, transparent)",
+        },
+      },
+    "[data-disabled]:not([data-selected]):not([data-indeterminate])": {
+      backgroundColor: "var(--muted)",
+    },
+    "[data-disabled]:not([data-selected]):not([data-indeterminate]):not([data-invalid])": {
+      borderColor: "var(--border)",
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderColor: "color-mix(in oklab, var(--foreground) 35%, transparent)",
+      },
+    },
     transitionProperty:
       "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --ui-gradient-from, --ui-gradient-via, --ui-gradient-to",
     // 16px is under the pointer-target minimum, so the press area is grown
@@ -57,23 +78,33 @@ const control = ui(
     },
     // Inside a field the ROW carries the ring and the box carries none, or
     // there are two rings around one control.
-    ":is(:where(.group\\/field):has(:disabled) *)": {
+    ':is(:where([data-slot="field"]):is([data-disabled], :has(:disabled)) *)': {
       opacity: "50%",
     },
     // The row's ring stands for the control's own focus and invalid rings, so
     // inside a focused field label neither is drawn on the control.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *):is([data-focus-visible], [data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):is([data-focus-visible], [data-invalid])':
       {
         "--ui-ring-shadow":
           "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
       },
     // Its border is not the focus colour either, but an invalid one still is.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *):not([data-selected], [data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):not([data-selected], [data-invalid])':
       {
         borderColor: "var(--input)",
+        "@supports (color: color-mix(in lab, red, red))": {
+          borderColor:
+            "var(--border-strong, color-mix(in oklab, var(--foreground) 32%, transparent))",
+        },
+      },
+    ':is(.dark *):is(:where([data-slot="field-label"]):has(:focus-visible) *):not([data-selected], [data-invalid])':
+      {
+        "@supports (color: color-mix(in lab, red, red))": {
+          borderColor: "color-mix(in oklab, var(--foreground) 40%, transparent)",
+        },
       },
     // Chosen, it stays primary, except where the dark invalid border wins.
-    ":is(:where(.group\\/field-label):has(:is(:focus-visible)) *)[data-selected]:not(:is(.dark *)[data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *)[data-selected]:not(:is(.dark *)[data-invalid])':
       {
         borderColor: "var(--primary)",
       },
@@ -104,7 +135,25 @@ const control = ui(
   },
 );
 
+/**
+ * Covers the box so pointer hit-testing on `[role="checkbox"]` /
+ * `input[type="checkbox"]` lands directly on the native input instead of being
+ * intercepted by the outer `<span>` or its `::after` hit-area pseudo-element.
+ */
+const input = ui({
+  position: "absolute",
+  inset: "0px",
+  zIndex: "1",
+  margin: "0px",
+  padding: "0px",
+  width: "100%",
+  height: "100%",
+  cursor: "inherit",
+  opacity: "0%",
+});
+
 const indicator = ui({
+  pointerEvents: "none",
   display: "none",
   placeContent: "center",
   color: "currentcolor",
@@ -172,6 +221,7 @@ export function Checkbox(props: CheckboxProps) {
       elementType={props.children === undefined ? "span" : "label"}
       data-slot={props["data-slot"] ?? "checkbox"}
       class={ui(control, props.class, props.className)}
+      inputClass={ui(input, props.inputClass)}
       isSelected={
         props.isSelected ?? (props.checked === undefined ? undefined : props.checked === true)
       }

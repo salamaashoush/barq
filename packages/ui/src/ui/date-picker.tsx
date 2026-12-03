@@ -25,7 +25,8 @@ import type { UiProps } from "../lib/props.ts";
 const ui = layer("barq.ui");
 
 const trigger = ui({
-  width: "240px",
+  width: "100%",
+  minWidth: "15rem",
   justifyContent: "flex-start",
   textAlign: "start",
   "--ui-font-weight": "var(--font-weight-normal)",
@@ -33,7 +34,8 @@ const trigger = ui({
 });
 
 const rangeTrigger = ui({
-  width: "300px",
+  width: "100%",
+  minWidth: "15rem",
   justifyContent: "flex-start",
   textAlign: "start",
   "--ui-font-weight": "var(--font-weight-normal)",

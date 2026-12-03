@@ -65,11 +65,29 @@ const item_ = ui({
       borderBottomRightRadius: "var(--radius)",
       borderBottomLeftRadius: "var(--radius)",
     },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-size="sm"]:first-child':
+    {
+      borderStartStartRadius: "min(var(--radius-md), 10px)",
+      borderEndStartRadius: "min(var(--radius-md), 10px)",
+    },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-size="sm"]:first-child':
+    {
+      borderTopLeftRadius: "min(var(--radius-md), 10px)",
+      borderTopRightRadius: "min(var(--radius-md), 10px)",
+    },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-size="sm"]:last-child':
+    {
+      borderStartEndRadius: "min(var(--radius-md), 10px)",
+      borderEndEndRadius: "min(var(--radius-md), 10px)",
+    },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-size="sm"]:last-child':
+    {
+      borderBottomRightRadius: "min(var(--radius-md), 10px)",
+      borderBottomLeftRadius: "min(var(--radius-md), 10px)",
+    },
   ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-variant="outline"]':
     {
-      // The style is the same on all four sides, so naming the left one is
-      // right in either direction; the WIDTH is what follows the reading order.
-      borderLeftStyle: "var(--ui-border-style)",
+      borderInlineStartStyle: "var(--ui-border-style)",
       borderInlineStartWidth: "0px",
     },
   ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-variant="outline"]':
@@ -86,6 +104,30 @@ const item_ = ui({
     {
       borderTopStyle: "var(--ui-border-style)",
       borderTopWidth: "1px",
+    },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-variant="outline"]:has(+ :is([aria-pressed="true"], [data-selected]))':
+    {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderInlineEndColor: "color-mix(in oklab, var(--foreground) 22%, transparent)",
+      },
+    },
+  ':is(.dark *):is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-variant="outline"]:has(+ :is([aria-pressed="true"], [data-selected]))':
+    {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderInlineEndColor: "color-mix(in oklab, var(--foreground) 28%, transparent)",
+      },
+    },
+  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-variant="outline"]:has(+ :is([aria-pressed="true"], [data-selected]))':
+    {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderBottomColor: "color-mix(in oklab, var(--foreground) 22%, transparent)",
+      },
+    },
+  ':is(.dark *):is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-variant="outline"]:has(+ :is([aria-pressed="true"], [data-selected]))':
+    {
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderBottomColor: "color-mix(in oklab, var(--foreground) 28%, transparent)",
+      },
     },
   ":focus": {
     zIndex: "10",

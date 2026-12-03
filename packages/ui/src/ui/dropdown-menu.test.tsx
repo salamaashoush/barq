@@ -614,6 +614,45 @@ describe("a DropdownMenu written as children", () => {
     expectNoAriaViolations(document.body);
   });
 
+  test("checkbox and radio items forward inset as data-inset for the 28px indent rule", async () => {
+    render(() => (
+      <DropdownMenu>
+        <DropdownMenuTrigger>
+          <Button>Options</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuCheckboxItem inset>Indented check</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem>Plain check</DropdownMenuCheckboxItem>
+          <DropdownMenuRadioGroup value="a">
+            <DropdownMenuRadioItem value="a" inset>
+              Indented radio
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="b">Plain radio</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ));
+    await user.click(screen.getByRole("button", { name: "Options" }));
+    await settle();
+
+    const indentedCheck = screen.getByRole("menuitemcheckbox", { name: "Indented check" });
+    const plainCheck = screen.getByRole("menuitemcheckbox", { name: "Plain check" });
+    const indentedRadio = screen.getByRole("menuitemradio", { name: "Indented radio" });
+    const plainRadio = screen.getByRole("menuitemradio", { name: "Plain radio" });
+
+    expect(indentedCheck.getAttribute("data-inset")).toBe("");
+    expect(plainCheck.getAttribute("data-inset")).toBeNull();
+    expect(indentedRadio.getAttribute("data-inset")).toBe("");
+    expect(plainRadio.getAttribute("data-inset")).toBeNull();
+
+    expect(rulesFor(indentedCheck.className)).toContain(
+      "[data-inset]{padding-inline-start: calc(var(--spacing) * 7)}",
+    );
+    expect(rulesFor(indentedRadio.className)).toContain(
+      "[data-inset]{padding-inline-start: calc(var(--spacing) * 7)}",
+    );
+  });
+
   test("an item with an href is a link that is still a menu item, and choosing it closes", async () => {
     render(() => (
       <DropdownMenu>

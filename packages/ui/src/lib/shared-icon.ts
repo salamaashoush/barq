@@ -32,6 +32,14 @@ export const icon = ui.create({
     ":dir(rtl)": { rotate: "180deg" },
   },
 
+  /**
+   * An icon with asymmetric left-to-right chrome (a sidebar panel, a reply
+   * glyph) that mirrors horizontally in RTL without turning upside down.
+   */
+  mirrored: {
+    ":dir(rtl)": { scale: "-1 1" },
+  },
+
   /** And the colour, on the same terms. */
   muted: {
     '& svg:not([class*="text-"])': { color: "var(--muted-foreground)" },

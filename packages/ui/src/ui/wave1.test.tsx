@@ -82,8 +82,14 @@ describe("Skeleton, Kbd and Spinner", () => {
   test("a skeleton is a slot with no size of its own", () => {
     const { container } = render(() => <Skeleton />);
     const node = container.querySelector('[data-slot="skeleton"]')!;
-    expect(rulesFor(node.className)).not.toContain("width");
-    expect(rulesFor(node.className)).toContain("animation: var(--animate-pulse)");
+    const rules = rulesFor(node.className);
+    expect(rules).not.toContain("width");
+    expect(rules).toContain("animation: var(--animate-pulse)");
+    expect(rules).toContain("background-color: var(--muted)");
+    expect(rules).toContain(":is(.dark *)");
+    expect(rules).toContain(
+      "background-color: color-mix(in oklab, var(--foreground) 14%, transparent)",
+    );
   });
 
   test("a key renders as <kbd> inside a group", () => {

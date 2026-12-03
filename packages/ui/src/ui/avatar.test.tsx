@@ -4,7 +4,14 @@ import { cleanup, render } from "@barqjs/testing";
 
 import { rulesFor } from "../test-rules.ts";
 
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "./avatar.tsx";
+import {
+  Avatar,
+  AvatarBadge,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarGroupCount,
+  AvatarImage,
+} from "./avatar.tsx";
 
 afterEach(() => {
   cleanup();
@@ -73,5 +80,27 @@ describe("Avatar", () => {
     expect(image.getAttribute("crossorigin")).toBe("anonymous");
     expect(image.getAttribute("loading")).toBe("lazy");
     expect(image.alt).toBe("salama");
+  });
+
+  test("cutout rings inherit the enclosing surface before falling back to background", () => {
+    render(() => (
+      <AvatarGroup>
+        <Avatar>
+          <AvatarFallback>SA</AvatarFallback>
+          <AvatarBadge />
+        </Avatar>
+        <AvatarGroupCount>+2</AvatarGroupCount>
+      </AvatarGroup>
+    ));
+    const surfaceRing = "--ui-ring-color: var(--ui-surface, var(--arc-surface, var(--background)))";
+    for (const name of ["avatar-badge", "avatar-group", "avatar-group-count"]) {
+      const classes = (slot(name)?.className ?? "")
+        .split(" ")
+        .filter((token) => !token.startsWith("group/"))
+        .join(" ");
+      const rules = rulesFor(classes);
+      expect(rules, name).toContain(surfaceRing);
+      expect(rules, name).not.toContain("--ui-ring-color: var(--background)");
+    }
   });
 });

@@ -19,6 +19,9 @@ const root = ui(box.border, box.transition, box.outline, when.darkInput, "group/
   position: "relative",
   display: "flex",
   height: "calc(var(--spacing) * 8)",
+  '&[data-size="sm"]': {
+    height: "calc(var(--spacing) * 7)",
+  },
   width: "100%",
   minWidth: "0px",
   alignItems: "center",
@@ -35,14 +38,21 @@ const root = ui(box.border, box.transition, box.outline, when.darkInput, "group/
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   },
-  ":has(:disabled)": {
-    backgroundColor: "var(--input)",
-    opacity: "50%",
-    "@supports (color: color-mix(in lab, red, red))": {
-      backgroundColor: "color-mix(in oklab, var(--input) 50%, transparent)",
-    },
+  ':has([data-slot="input-group-control"]:disabled), &[data-disabled]': {
+    backgroundColor: "var(--muted)",
+    color: "var(--muted-foreground)",
+    cursor: "not-allowed",
   },
-  ":is(.dark *):has(:disabled)": {
+  ':has([data-slot="input-group-control"]:disabled) [data-slot="input-group-control"], &[data-disabled] [data-slot="input-group-control"]':
+    {
+      opacity: "65%",
+    },
+  ':has([data-slot="input-group-control"]:disabled) [data-slot="input-group-addon"], &[data-disabled] [data-slot="input-group-addon"]':
+    {
+      opacity: "65%",
+      cursor: "not-allowed",
+    },
+  ':is(.dark *):has([data-slot="input-group-control"]:disabled), :is(.dark *)&[data-disabled]': {
     backgroundColor: "var(--input)",
     "@supports (color: color-mix(in lab, red, red))": {
       backgroundColor: "color-mix(in oklab, var(--input) 80%, transparent)",
@@ -128,9 +138,6 @@ const addon = ui(text.sm, text.medium, box.noSelect, {
     width: "calc(var(--spacing) * 4)",
     height: "calc(var(--spacing) * 4)",
   },
-  '[data-slot="input-group"][data-disabled] &': {
-    opacity: "50%",
-  },
   // A button or a key cap carries its own padding, so the addon pulls back by
   // that much and the control's text still starts where it would.
   '[data-align="inline-start"]': {
@@ -190,6 +197,16 @@ export const inputGroupButtonVariants = variants({
     alignItems: "center",
     gap: "calc(var(--spacing) * 2)",
     "--ui-shadow": "0 0 #0000",
+    // Once the enclosing group dims its addons, a disabled button inside one
+    // must not compound a second 50% opacity on top.
+    '[data-slot="input-group"]:is([data-disabled], :has([data-slot="input-group-control"]:disabled)) &:disabled':
+      {
+        opacity: "100%",
+      },
+    '[data-slot="input-group"]:is([data-disabled], :has([data-slot="input-group-control"]:disabled)) &[aria-disabled="true"]':
+      {
+        opacity: "100%",
+      },
   }),
   variants: {
     size: {
@@ -247,14 +264,35 @@ const control = ui(box.shadow, {
   borderWidth: "0px",
   backgroundColor: "transparent",
   "--ui-shadow": "0 0 #0000",
+  '[aria-invalid="true"]': {
+    "--ui-ring-shadow":
+      "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
+    boxShadow: "none",
+  },
   ":focus-visible": {
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
     boxShadow:
       "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
   },
+  ":disabled": {
+    backgroundColor: "transparent",
+    opacity: "65%",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
+  },
   ":is(.dark *)": {
     backgroundColor: "transparent",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
+  },
+  ":is(.dark *):disabled": {
+    backgroundColor: "transparent",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
   },
 });
 
@@ -267,20 +305,43 @@ const controlTextarea = ui(box.shadow, {
   backgroundColor: "transparent",
   paddingBlock: "calc(var(--spacing) * 3)",
   "--ui-shadow": "0 0 #0000",
+  '[aria-invalid="true"]': {
+    "--ui-ring-shadow":
+      "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
+    boxShadow: "none",
+  },
   ":focus-visible": {
     "--ui-ring-shadow":
       "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
     boxShadow:
       "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
   },
+  ":disabled": {
+    backgroundColor: "transparent",
+    opacity: "65%",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
+  },
   ":is(.dark *)": {
     backgroundColor: "transparent",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
+  },
+  ":is(.dark *):disabled": {
+    backgroundColor: "transparent",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "transparent",
+    },
   },
 });
 
 export interface InputGroupProps extends UiProps {
   /** Dims the addons. The control is disabled by its own prop. */
   isDisabled?: boolean;
+  /** Compact height (`28px`) for dense toolbars and IDE sidebars. @default "default" */
+  size?: "default" | "sm";
 }
 
 /**
@@ -306,6 +367,7 @@ export function InputGroup(props: InputGroupProps) {
     <div
       {...uiProps("input-group", root, cells(props))}
       role={props.role ?? "group"}
+      data-size={props.size ?? "default"}
       data-disabled={props.isDisabled === true ? "" : undefined}
     >
       {props.children}

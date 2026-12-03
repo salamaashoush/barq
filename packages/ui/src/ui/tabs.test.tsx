@@ -65,6 +65,39 @@ function slot(name: string): HTMLElement {
   return document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
 }
 
+interface OpenFile {
+  id: string;
+  label: string;
+}
+
+describe("Tabs inside tabs", () => {
+  test("tabs of items inside written-out ones keep their own list", () => {
+    const FILES: OpenFile[] = [
+      { id: "main", label: "main.pact" },
+      { id: "test", label: "test.repl" },
+    ];
+    render(() => (
+      <Tabs defaultValue="files" orientation="vertical">
+        <TabsList aria-label="Views">
+          <TabsTrigger value="files">Files</TabsTrigger>
+        </TabsList>
+        <TabsContent value="files">The files</TabsContent>
+        <Tabs items={FILES} getKey={(file: OpenFile) => file.id}>
+          <TabsList aria-label="Open files">
+            {(file: OpenFile) => <TabsTrigger>{file.label}</TabsTrigger>}
+          </TabsList>
+        </Tabs>
+      </Tabs>
+    ));
+    expect(screen.getByRole("tablist", { name: "Open files" })).toBeDefined();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Files",
+      "main.pact",
+      "test.repl",
+    ]);
+  });
+});
+
 describe("Tabs written out with values", () => {
   test("each trigger and panel names its value, and the default one shows", () => {
     render(() => <Settings defaultValue="password" />);

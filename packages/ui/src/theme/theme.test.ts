@@ -189,4 +189,47 @@ describe("the base stylesheet", () => {
       expect(sheet).toContain(`${token}:`);
     }
   });
+
+  test("body sets background and foreground tokens inside barq.base for dark mode inheritance", async () => {
+    await import("./base.ts");
+    const sheet = collectCss();
+    expect(sheet).toMatch(
+      /@layer barq\.base\s*\{[\s\S]*body\s*\{[^}]*background-color:\s*var\(--background\);[^}]*color:\s*var\(--foreground\)/,
+    );
+    expect(sheet).toContain("--radius-xs: min(calc(var(--radius) * 0.3), 4px);");
+  });
+
+  test("dark base themes separate chart-1..5 across an accessible lightness ramp", () => {
+    for (const theme of BASE_THEMES) {
+      const steps = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"].map((token) => {
+        const match = /^oklch\(([\d.]+)/.exec(theme.dark[token] ?? "");
+        return Number(match?.[1] ?? "0");
+      });
+      expect(steps[0], `${theme.name}.chart-1`).toBe(0.92);
+      expect(steps[4], `${theme.name}.chart-5`).toBe(0.5);
+      for (const lightness of steps) {
+        expect(lightness, `${theme.name} lightness`).toBeGreaterThanOrEqual(0.5);
+        expect(lightness, `${theme.name} lightness`).toBeLessThanOrEqual(0.92);
+      }
+      for (let index = 1; index < steps.length; index++) {
+        const delta = (steps[index - 1] ?? 0) - (steps[index] ?? 0);
+        expect(delta, `${theme.name} step ${String(index)}`).toBeGreaterThanOrEqual(0.089);
+      }
+    }
+  });
+
+  test("light base themes separate chart-1..5 across a clear lightness ramp", () => {
+    for (const theme of BASE_THEMES) {
+      const steps = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"].map((token) => {
+        const match = /^oklch\(([\d.]+)/.exec(theme.light[token] ?? "");
+        return Number(match?.[1] ?? "0");
+      });
+      expect(steps[0], `${theme.name}.chart-1`).toBe(0.25);
+      expect(steps[4], `${theme.name}.chart-5`).toBe(0.84);
+      for (let index = 1; index < steps.length; index++) {
+        const delta = (steps[index] ?? 0) - (steps[index - 1] ?? 0);
+        expect(delta, `${theme.name} step ${String(index)}`).toBeGreaterThanOrEqual(0.099);
+      }
+    }
+  });
 });

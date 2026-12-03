@@ -106,7 +106,7 @@ const tooltipRow = ui({
 
 const tooltipIndicator = ui({
   flexShrink: "0",
-  borderRadius: "2px",
+  borderRadius: "var(--radius-xs)",
   '[data-indicator="dot"]': {
     width: "10px",
     height: "10px",
@@ -209,7 +209,7 @@ const legendSwatch = ui({
   height: "calc(var(--spacing) * 2)",
   width: "calc(var(--spacing) * 2)",
   flexShrink: "0",
-  borderRadius: "2px",
+  borderRadius: "var(--radius-xs)",
   // A dashed series is a dashed stroke in the legend too, so the key matches
   // the drawing in shape as well as colour.
   "&[data-dashed]": {
@@ -237,7 +237,7 @@ export const AXIS_FONT_SIZE = 10;
 export const CHART_THEME = {
   foreground: "var(--foreground)",
   muted: "var(--muted-foreground)",
-  grid: "var(--border)",
+  grid: "var(--foreground)",
   background: "transparent",
 } as const;
 
@@ -774,7 +774,7 @@ function colorScale(config: readonly Series[]): ColorScale {
  * every Nth; the guide measures the text it is about to draw, which is the same
  * decision made from the real number.
  */
-const TICK_LABELS = { fontSize: AXIS_FONT_SIZE, thin: true } as const;
+const TICK_LABELS = { fontSize: AXIS_FONT_SIZE, thin: true, opacity: 1 } as const;
 
 export const CHART_AXIS = { tickLabels: TICK_LABELS } as const;
 
@@ -796,7 +796,7 @@ export function ChartBars(props: ChartPlotProps) {
         }),
       ],
       scales: {
-        x: { scale: scaleBand, axis: CHART_AXIS },
+        x: { scale: () => scaleBand().paddingInner(0.2).paddingOuter(0.1), axis: CHART_AXIS },
         y: { scale: scaleLinear, nice: true, grid: true, axis: CHART_AXIS },
       },
       color: colorScale(config()),

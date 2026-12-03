@@ -301,4 +301,38 @@ describe("a controlled tooltip", () => {
     expect(tip()?.textContent).toContain("Saves to the server");
     expect(accessibleDescription(save())).toBe("Saves to the server");
   });
+
+  test("closed tooltip defers ResizeObserver setup until opened", async () => {
+    let constructed = 0;
+    const RealResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor() {
+        constructed++;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+
+    try {
+      render(() => (
+        <Tooltip delayDuration={0}>
+          <TooltipTrigger>
+            <Button>Save</Button>
+          </TooltipTrigger>
+          <TooltipContent>Saves</TooltipContent>
+        </Tooltip>
+      ));
+      flush();
+      expect(constructed).toBe(0);
+
+      user.hover(save());
+      await after(0);
+      await settle();
+      expect(tip()?.textContent).toContain("Saves");
+      expect(constructed).toBeGreaterThan(0);
+    } finally {
+      globalThis.ResizeObserver = RealResizeObserver;
+    }
+  });
 });

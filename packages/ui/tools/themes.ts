@@ -44,14 +44,60 @@ function tokens(map: Record<string, string>, indent: string): string {
   return `{\n${lines.join("\n")}\n${indent}}`;
 }
 
+/**
+ * Light-mode chart lightness targets for neutral base themes, widening the
+ * series ramp so adjacent bars, slices, and segments stay clearly distinct
+ * instead of clustering in dark charcoal.
+ */
+const LIGHT_BASE_CHART_LIGHTNESS: Readonly<Record<string, string>> = {
+  "chart-1": "0.25",
+  "chart-2": "0.44",
+  "chart-3": "0.6",
+  "chart-4": "0.74",
+  "chart-5": "0.84",
+};
+
+/**
+ * Dark-mode chart lightness targets for neutral base themes, widening the
+ * series ramp across an accessible range over dark cards so adjacent bars,
+ * slices, and segments stay clearly distinct.
+ */
+const DARK_BASE_CHART_LIGHTNESS: Readonly<Record<string, string>> = {
+  "chart-1": "0.92",
+  "chart-2": "0.80",
+  "chart-3": "0.69",
+  "chart-4": "0.59",
+  "chart-5": "0.50",
+};
+
+function tuneBaseCharts(
+  map: Record<string, string>,
+  targets: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [token, value] of Object.entries(map)) {
+    const target = targets[token];
+    out[token] = target !== undefined ? value.replace(/^oklch\([\d.]+/, `oklch(${target}`) : value;
+  }
+  return out;
+}
+
 function theme(item: UpstreamTheme, kind: "base" | "accent"): string {
+  const light =
+    kind === "base"
+      ? tuneBaseCharts(item.cssVars.light, LIGHT_BASE_CHART_LIGHTNESS)
+      : item.cssVars.light;
+  const dark =
+    kind === "base"
+      ? tuneBaseCharts(item.cssVars.dark, DARK_BASE_CHART_LIGHTNESS)
+      : item.cssVars.dark;
   return [
     `  {`,
     `    name: ${quote(item.name)},`,
     `    title: ${quote(item.title)},`,
     `    kind: ${quote(kind)},`,
-    `    light: ${tokens(item.cssVars.light, "    ")},`,
-    `    dark: ${tokens(item.cssVars.dark, "    ")},`,
+    `    light: ${tokens(light, "    ")},`,
+    `    dark: ${tokens(dark, "    ")},`,
     `  },`,
   ].join("\n");
 }

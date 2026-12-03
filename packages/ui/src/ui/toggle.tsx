@@ -61,9 +61,17 @@ export const toggleVariants = variants({
       // not the data attribute, and upstream styles both.
       '[aria-pressed="true"]': {
         backgroundColor: "var(--muted)",
+        color: "var(--foreground)",
+        "@supports (color: color-mix(in lab, red, red))": {
+          backgroundColor: "color-mix(in oklab, var(--foreground) 10%, transparent)",
+        },
       },
       "[data-selected]": {
         backgroundColor: "var(--muted)",
+        color: "var(--foreground)",
+        "@supports (color: color-mix(in lab, red, red))": {
+          backgroundColor: "color-mix(in oklab, var(--foreground) 10%, transparent)",
+        },
       },
     },
   ),
@@ -80,6 +88,18 @@ export const toggleVariants = variants({
             backgroundColor: "var(--muted)",
           },
         },
+        ':where([aria-pressed="true"], [data-selected]):not([data-focus-visible], [aria-invalid="true"])':
+          {
+            "@supports (color: color-mix(in lab, red, red))": {
+              borderColor: "color-mix(in oklab, var(--foreground) 22%, transparent)",
+            },
+          },
+        ':is(.dark *):where([aria-pressed="true"], [data-selected]):not([data-focus-visible], [aria-invalid="true"])':
+          {
+            "@supports (color: color-mix(in lab, red, red))": {
+              borderColor: "color-mix(in oklab, var(--foreground) 28%, transparent)",
+            },
+          },
       }),
     },
     size: {

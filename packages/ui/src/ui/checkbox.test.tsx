@@ -10,6 +10,7 @@ import {
   user,
 } from "@barqjs/testing";
 
+import { rulesFor } from "../test-rules.ts";
 import { Checkbox } from "./checkbox.tsx";
 import { Field, FieldLabel, FieldTitle } from "./field.tsx";
 import { Label } from "./label.tsx";
@@ -200,5 +201,38 @@ describe("Checkbox, required as shadcn means it", () => {
     const box = screen.getByRole<HTMLInputElement>("checkbox");
     expect(box.required).toBe(false);
     expect(box.getAttribute("aria-required")).toBe("true");
+  });
+
+  test("field disabled and focus-suppression rules target real field data-slot markers", () => {
+    render(() => (
+      <Field>
+        <FieldLabel>
+          <Checkbox aria-label="Accept" />
+        </FieldLabel>
+      </Field>
+    ));
+    const rules = rulesFor(slot("checkbox").className);
+    expect(rules).toContain('[data-slot="field"]');
+    expect(rules).toContain('[data-slot="field-label"]');
+    expect(rules).not.toContain(".group\\/field");
+    expect(rules).not.toContain(".group\\/field-label");
+  });
+
+  test("the native checkbox input overlays the control cleanly and scales its radius", () => {
+    render(() => <Checkbox aria-label="Accept" />);
+    const input = screen.getByRole<HTMLInputElement>("checkbox");
+    expect(input.style.clipPath).toBe("");
+    const inputRules = rulesFor(input.className);
+    expect(inputRules).toContain("position: absolute");
+    expect(inputRules).toContain("z-index: 1");
+    expect(inputRules).toContain("width: 100%");
+    expect(inputRules).toContain("height: 100%");
+
+    const boxRules = rulesFor(slot("checkbox").className);
+    expect(boxRules).toContain("min(calc(var(--radius) * 0.45), 6px)");
+    expect(boxRules).toContain("color-mix(in oklab, var(--foreground) 40%, transparent)");
+    expect(boxRules).toContain("background-color: var(--muted)");
+    expect(boxRules).toContain("border-top-color: var(--border)");
+    expect(boxRules).toContain("color-mix(in oklab, var(--foreground) 35%, transparent)");
   });
 });

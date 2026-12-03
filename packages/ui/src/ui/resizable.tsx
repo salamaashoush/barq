@@ -43,6 +43,9 @@ const handle = ui({
   position: "relative",
   display: "flex",
   width: "1px",
+  // The panels' bases add up to the whole group, so a handle that shrinks
+  // is squeezed to nothing and the divider disappears.
+  flexShrink: "0",
   alignItems: "center",
   justifyContent: "center",
   backgroundColor: "var(--border)",
@@ -116,9 +119,10 @@ const grip = ui({
   alignItems: "center",
   justifyContent: "center",
   borderRadius: "var(--radius-xs)",
-  borderStyle: "var(--ui-border-style)",
+  borderStyle: "solid",
   borderWidth: "1px",
-  backgroundColor: "var(--border)",
+  borderColor: "var(--border)",
+  backgroundColor: "var(--muted)",
 });
 
 const gripIcon = ui({
@@ -327,6 +331,10 @@ export function ResizablePanel(props: ResizablePanelProps) {
         // size. `width` would be ignored the moment the container is a flex row.
         flex: `0 0 ${String(size())}%`,
         overflow: "hidden",
+        // The containing block of what is absolutely positioned inside, so
+        // the panel's overflow clips it: visually hidden text in a collapsed
+        // panel otherwise lands below the page and makes the page scroll.
+        position: "relative",
       })}
     >
       {props.children}

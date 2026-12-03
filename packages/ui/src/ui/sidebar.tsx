@@ -7,6 +7,7 @@ import {
   type MaybeAccessor,
 } from "@barqjs/aria/utils";
 import {
+  Show,
   cells,
   createContext,
   getContext,
@@ -22,6 +23,7 @@ import { ref as makeRef, mergeRefs } from "@barqjs/primitives/refs";
 
 import "../theme/layers.ts";
 import { useIsMobile } from "../hooks/use-mobile.ts";
+import { icon } from "../lib/shared-icon.ts";
 import { uiProps } from "../lib/slot.ts";
 import { Button, type ButtonProps } from "./button.tsx";
 import { Input, type InputProps } from "./input.tsx";
@@ -271,10 +273,11 @@ const inset = ui({
   flex: "1",
   flexDirection: "column",
   backgroundColor: "var(--background)",
+  color: "var(--foreground)",
   "@media (width >= 48rem)": {
     ':is(:where(.peer)[data-variant="inset"] ~ *)': {
       margin: "calc(var(--spacing) * 2)",
-      marginLeft: "0px",
+      marginInlineStart: "0px",
       borderRadius: "calc(var(--radius) * 1.4)",
       "--ui-shadow":
         "0 1px 3px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1))",
@@ -282,7 +285,7 @@ const inset = ui({
         "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
     },
     ':is(:where(.peer)[data-variant="inset"] ~ *):is(:where(.peer)[data-state="collapsed"] ~ *)': {
-      marginLeft: "calc(var(--spacing) * 2)",
+      marginInlineStart: "calc(var(--spacing) * 2)",
     },
   },
 });
@@ -1099,7 +1102,7 @@ export function SidebarTrigger(props: ButtonProps) {
         sidebar.toggle();
       }}
     >
-      <PanelLeft />
+      <PanelLeft class={icon.mirrored} />
     </Button>
   );
 }
@@ -1157,7 +1160,7 @@ export function SidebarSeparator(props: Omit<UiProps, "children">) {
       {...props}
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      class={ui(separator, props.class)}
+      class={ui(separator, props.class, props.className)}
     />
   );
 }
@@ -1361,8 +1364,9 @@ function SidebarMenuControl(props: SidebarMenuButtonProps) {
   }
 
   return (
-    <>
-      {props.href === undefined ? (
+    <Show
+      when={props.href !== undefined}
+      fallback={
         <button
           {...mergeProps(taken.props, uiProps("sidebar-menu-button", className, cells(props)))}
           ref={mergeRefs(taken.ref, props.ref)}
@@ -1373,19 +1377,19 @@ function SidebarMenuControl(props: SidebarMenuButtonProps) {
         >
           {props.children}
         </button>
-      ) : (
-        <a
-          {...mergeProps(taken.props, uiProps("sidebar-menu-button", className, cells(props)))}
-          ref={mergeRefs(taken.ref, props.ref)}
-          href={props.href}
-          data-sidebar="menu-button"
-          data-size={() => props.size ?? "default"}
-          data-active={() => (props.isActive === true ? "true" : "false")}
-        >
-          {props.children}
-        </a>
-      )}
-    </>
+      }
+    >
+      <a
+        {...mergeProps(taken.props, uiProps("sidebar-menu-button", className, cells(props)))}
+        ref={mergeRefs(taken.ref, props.ref)}
+        href={props.href}
+        data-sidebar="menu-button"
+        data-size={() => props.size ?? "default"}
+        data-active={() => (props.isActive === true ? "true" : "false")}
+      >
+        {props.children}
+      </a>
+    </Show>
   );
 }
 

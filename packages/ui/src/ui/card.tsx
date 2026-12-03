@@ -22,6 +22,7 @@ const card = ui(
     overflow: "hidden",
     borderRadius: "calc(var(--radius) * 1.4)",
     backgroundColor: "var(--card)",
+    "--ui-surface": "var(--card)",
     paddingBlock: "var(--card-spacing)",
     color: "var(--card-foreground)",
     "--ui-ring-shadow":

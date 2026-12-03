@@ -21,7 +21,6 @@ import { ref as makeRef } from "@barqjs/primitives/refs";
 
 import "../theme/layers.ts";
 import { controlProps, omit, uiProps } from "../lib/slot.ts";
-import { text } from "../lib/shared-text.ts";
 
 import type { UiProps } from "../lib/props.ts";
 
@@ -110,17 +109,19 @@ const root = ui({ position: "relative" });
  * unusable with a mouse while all fifteen of its tests passed. The row is
  * `aria-hidden` decoration, so declining the pointer is what it meant all along.
  */
-const drawn = ui({ pointerEvents: "none" });
+const drawn = ui({ pointerEvents: "none", gap: "calc(var(--spacing) * 2)" });
 
 const group = ui({ display: "flex", alignItems: "center" });
 
-const slotBox = ui(text.sm, {
+const slotBox = ui({
   position: "relative",
   display: "flex",
-  height: "calc(var(--spacing) * 8)",
-  width: "calc(var(--spacing) * 8)",
+  height: "calc(var(--spacing) * 10)",
+  width: "calc(var(--spacing) * 10)",
   alignItems: "center",
   justifyContent: "center",
+  fontSize: "var(--text-base)",
+  lineHeight: "var(--ui-leading, var(--text-base--line-height))",
   borderBlockStyle: "var(--ui-border-style)",
   borderBlockWidth: "1px",
   borderInlineEndStyle: "var(--ui-border-style)",
@@ -150,32 +151,16 @@ const slotBox = ui(text.sm, {
   '&[data-active="true"]': {
     zIndex: "10",
     borderColor: "var(--ring)",
-    "--ui-ring-shadow":
-      "var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
-    boxShadow:
-      "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
-    "--ui-ring-color": "var(--ring)",
-    "@supports (color: color-mix(in lab, red, red))": {
-      "--ui-ring-color": "color-mix(in oklab, var(--ring) 50%, transparent)",
-    },
+    boxShadow: "inset 0 0 0 2px var(--ring)",
   },
   '&[data-active="true"][aria-invalid="true"]': {
     borderColor: "var(--destructive)",
-    "--ui-ring-color": "var(--destructive)",
-    "@supports (color: color-mix(in lab, red, red))": {
-      "--ui-ring-color": "color-mix(in oklab, var(--destructive) 20%, transparent)",
-    },
+    boxShadow: "inset 0 0 0 2px var(--destructive)",
   },
   "&:is(.dark *)": {
     backgroundColor: "var(--input)",
     "@supports (color: color-mix(in lab, red, red))": {
       backgroundColor: "color-mix(in oklab, var(--input) 30%, transparent)",
-    },
-  },
-  '&:is(.dark *)[data-active="true"][aria-invalid="true"]': {
-    "--ui-ring-color": "var(--destructive)",
-    "@supports (color: color-mix(in lab, red, red))": {
-      "--ui-ring-color": "color-mix(in oklab, var(--destructive) 40%, transparent)",
     },
   },
 });
@@ -275,7 +260,16 @@ export interface InputOTPProps extends UiProps {
 }
 
 /** What `controlProps` must not turn into an attribute or a DOM listener. */
-const OWN = ["value", "defaultValue", "pattern", "onChange", "style"] as const;
+const OWN = [
+  "value",
+  "defaultValue",
+  "pattern",
+  "onChange",
+  "style",
+  "hidden",
+  "containerClass",
+  "containerClassName",
+] as const;
 
 /**
  * ```tsx
@@ -397,7 +391,7 @@ export function InputOTP(props: InputOTPProps) {
   );
 
   return (
-    <div data-slot="input-otp-container" data-input-otp-container {...containerProps}>
+    <div data-slot="input-otp-container" data-input-otp-container dir="ltr" {...containerProps}>
       <div class={root} ref={rootRef.set}>
         <input
           {...controlAttributes}

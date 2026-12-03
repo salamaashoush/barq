@@ -289,6 +289,13 @@ describe("the parts shadcn exports beside the content", () => {
     expect(cornerRules).toContain("inset-inline-end:");
     expect(cornerRules).not.toContain("right:");
 
+    const header = document.querySelector('[data-slot="dialog-header"]') as HTMLElement;
+    const headerRules = rulesFor(header.className);
+    expect(headerRules).toContain(
+      ':is([data-slot="dialog-content"]:has([data-slot="dialog-close"]) *)',
+    );
+    expect(headerRules).toContain("padding-inline-end: calc(var(--spacing) * 8)");
+
     const footer = document.querySelector('[data-slot="dialog-footer"]') as HTMLElement;
     const footerRules = rulesFor(footer.className);
     expect(footerRules).toContain("border-end-end-radius:");
@@ -384,5 +391,16 @@ describe("a controlled dialog", () => {
     await user.keyboard("{Escape}");
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the corner close button draws a visible focus ring on keyboard focus", async () => {
+    render(() => <Fixture />);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await settle();
+    const close = screen.getByRole("button", { name: "Close" });
+    const rules = rulesFor(close.className);
+    expect(rules).toContain(":is(:focus-visible, [data-focus-visible])");
+    expect(rules).toContain("outline-style: none");
+    expect(rules).toContain("outline-color: Highlight");
   });
 });

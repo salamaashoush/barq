@@ -3,6 +3,7 @@ import { provideDirection } from "@barqjs/aria/i18n";
 import { flush, type ParentProps } from "@barqjs/core";
 import { accessibleName, cleanup, render, screen, user } from "@barqjs/testing";
 
+import { rulesFor } from "../test-rules.ts";
 import { Label } from "./label.tsx";
 import { Slider } from "./slider.tsx";
 
@@ -196,5 +197,9 @@ describe("Slider, a range with a name per thumb", () => {
     for (const one of document.querySelectorAll('[data-slot="slider-thumb"]')) {
       expect(one.classList.contains("mine-thumb")).toBe(true);
     }
+    const trackRules = rulesFor(slot("slider-track").className);
+    expect(trackRules).toContain("background-color: var(--muted)");
+    expect(trackRules).toContain("color-mix(in oklab, var(--foreground) 12%, transparent)");
+    expect(trackRules).toContain("color-mix(in oklab, var(--foreground) 18%, transparent)");
   });
 });

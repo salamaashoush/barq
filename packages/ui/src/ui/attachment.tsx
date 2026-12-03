@@ -228,7 +228,7 @@ const actions = ui({
   '[data-slot="attachment"][data-orientation="vertical"] &': {
     position: "absolute",
     top: "calc(var(--spacing) * 3)",
-    right: "calc(var(--spacing) * 3)",
+    insetInlineEnd: "calc(var(--spacing) * 3)",
     gap: "var(--spacing)",
   },
 });

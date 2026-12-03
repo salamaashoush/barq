@@ -279,4 +279,39 @@ describe("BubbleContent, as something to press or follow", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer");
   });
+
+  test("marker, bubble reactions, and attachment actions use logical alignment and offsets", () => {
+    render(() => (
+      <>
+        <Marker variant="separator">
+          <MarkerIcon>*</MarkerIcon>
+          <MarkerContent>Today</MarkerContent>
+        </Marker>
+        <Bubble>
+          <BubbleReactions align="start" data-testid="react-start" />
+          <BubbleReactions align="end" data-testid="react-end" />
+        </Bubble>
+        <Attachment orientation="vertical">
+          <AttachmentActions>x</AttachmentActions>
+        </Attachment>
+      </>
+    ));
+    const markerRules = rulesFor(slot("marker").className);
+    expect(markerRules).toContain("text-align: start");
+    expect(markerRules).not.toContain("text-align: left");
+    expect(markerRules).toContain("margin-inline-start: var(--spacing)");
+    expect(markerRules).not.toContain("margin-left:");
+    expect(markerRules).not.toContain("margin-right:");
+
+    const startRules = rulesFor(screen.getByTestId("react-start").className);
+    const endRules = rulesFor(screen.getByTestId("react-end").className);
+    expect(startRules).toContain("inset-inline-start:");
+    expect(endRules).toContain("inset-inline-end:");
+    expect(startRules).not.toMatch(/[{;\s](left|right):/);
+    expect(endRules).not.toMatch(/[{;\s](left|right):/);
+
+    const actionsRules = rulesFor(slot("attachment-actions").className);
+    expect(actionsRules).toContain("inset-inline-end:");
+    expect(actionsRules).not.toMatch(/[{;\s]right:/);
+  });
 });

@@ -594,7 +594,6 @@ const panel = ui(box.shadow, box.outline, box.forcedColors, when.closing, {
     "--ui-ring-color": "color-mix(in oklab, var(--foreground) 10%, transparent)",
   },
   "--ui-duration": "100ms",
-  transitionDuration: "100ms",
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "--ui-enter-scale": firstThatWorks("0.95", "calc(95*1%)"),
   '[data-side="bottom"]': {

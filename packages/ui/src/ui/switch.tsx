@@ -46,17 +46,18 @@ const track = ui(
     // A field label draws the focus ring around the whole row, so the switch
     // inside it draws no ring of its own, focused or invalid, and no focus
     // border; an invalid border still shows.
-    ":is(:where(.group\\/field-label):has(:focus-visible) *):is([data-focus-visible], [data-invalid])":
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):is([data-focus-visible], [data-invalid])':
       {
         "--ui-ring-shadow":
           "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
       },
-    ":is(:where(.group\\/field-label):has(:focus-visible) *):not([data-invalid])": {
+    ':is(:where([data-slot="field-label"]):has(:focus-visible) *):not([data-invalid])': {
       borderColor: "transparent",
     },
     '[data-size="default"]': {
-      height: "18.4px",
+      height: "calc(var(--spacing) * 5)",
       width: "32px",
+      padding: "2px",
     },
     '[data-size="sm"]': {
       height: "14px",
@@ -65,8 +66,17 @@ const track = ui(
     "[data-selected]": {
       backgroundColor: "var(--primary)",
     },
+    ":where(:not([data-selected]))": {
+      borderColor: "var(--ring)",
+      "@supports (color: color-mix(in lab, red, red))": {
+        borderColor: "color-mix(in oklab, var(--foreground) 22%, transparent)",
+      },
+    },
     ":not([data-selected])": {
       backgroundColor: "var(--input)",
+      "@supports (color: color-mix(in lab, red, red))": {
+        backgroundColor: "color-mix(in oklab, var(--foreground) 8%, var(--input))",
+      },
     },
     ":is(.dark *):not([data-selected])": {
       backgroundColor: "var(--input)",
@@ -76,6 +86,23 @@ const track = ui(
     },
   },
 );
+
+/**
+ * Covers the track so pointer hit-testing on `[role="switch"]` lands directly
+ * on the native input instead of being intercepted by the outer `<span>` or
+ * its `::after` hit-area pseudo-element.
+ */
+const input = ui({
+  position: "absolute",
+  inset: "0px",
+  zIndex: "1",
+  margin: "0px",
+  padding: "0px",
+  width: "100%",
+  height: "100%",
+  cursor: "inherit",
+  opacity: "0%",
+});
 
 const thumb = ui(box.shadow, box.transition, {
   pointerEvents: "none",
@@ -88,7 +115,10 @@ const thumb = ui(box.shadow, box.transition, {
     "var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
   transitionProperty: "transform, translate, scale, rotate",
   ":is(.dark *):not([data-selected] *)": {
-    backgroundColor: "var(--foreground)",
+    backgroundColor: "var(--muted-foreground)",
+    "@supports (color: color-mix(in lab, red, red))": {
+      backgroundColor: "color-mix(in oklab, var(--foreground) 60%, var(--background))",
+    },
   },
   "[data-selected] &": {
     "--ui-translate-x": "calc(100% - 2px)",
@@ -101,10 +131,15 @@ const thumb = ui(box.shadow, box.transition, {
   },
   "[data-selected] &:is(.dark *)": {
     backgroundColor: "var(--primary-foreground)",
+    "--ui-ring-shadow": "0 0 0 1px var(--primary)",
+    "--ui-shadow": "0 1px 2px 0 rgb(0 0 0 / 0.45)",
+    "@supports (color: color-mix(in lab, red, red))": {
+      "--ui-ring-shadow": "0 0 0 1px color-mix(in oklab, var(--primary) 60%, transparent)",
+    },
   },
   '[data-size="default"] &': {
-    width: "calc(var(--spacing) * 4)",
-    height: "calc(var(--spacing) * 4)",
+    width: "14px",
+    height: "14px",
   },
   '[data-size="sm"] &': {
     width: "calc(var(--spacing) * 3)",
@@ -162,6 +197,7 @@ export function Switch(props: SwitchProps) {
       data-slot={props["data-slot"] ?? "switch"}
       data-size={props.size ?? "default"}
       class={ui(track, props.class, props.className)}
+      inputClass={input}
       isSelected={props.isSelected ?? props.checked}
       defaultSelected={props.defaultSelected ?? props.defaultChecked}
       isDisabled={props.isDisabled ?? props.disabled}

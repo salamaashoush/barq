@@ -220,9 +220,6 @@ interface Row {
 function ownership(part: string): Row["ownsId"] {
   if (/^(ContextMenu|DropdownMenu|Menubar)\w*(Item|SubTrigger)$/.test(part))
     return "the item's key";
-  if (/^(DropdownMenu|Menubar)Content$|^NavigationMenuTrigger$/.test(part)) {
-    return "what its trigger or panel addresses";
-  }
   return undefined;
 }
 
@@ -416,7 +413,6 @@ const ROWS: readonly Row[] = [
   {
     part: "ComboboxItem",
     slot: "combobox-item",
-    ownsId: "the item's key",
     tree: (caller) => (
       <Combobox aria-label="Fruit" defaultOpen>
         <ComboboxInput placeholder="Search" />

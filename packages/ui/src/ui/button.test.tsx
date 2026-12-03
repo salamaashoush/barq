@@ -107,6 +107,25 @@ describe("buttonVariants", () => {
       "background-color: var(--secondary)",
     );
   });
+
+  test("borderless variants do not clip their background inside the border", () => {
+    const rules = rulesFor(buttonVariants({ variant: "default" }));
+    expect(rules).not.toContain("background-clip: padding-box");
+  });
+
+  test("light-mode destructive uses a tinted border and darkened foreground with fallback", () => {
+    const rules = rulesFor(buttonVariants({ variant: "destructive" }));
+    expect(rules).toContain("color: var(--destructive)");
+    expect(rules).toContain(
+      "border-top-color: color-mix(in oklab, var(--destructive) 25%, transparent)",
+    );
+    expect(rules).toContain("color: color-mix(in oklab, var(--destructive) 82%, black)");
+  });
+
+  test("outline sets explicit foreground colour so it stays legible inside muted containers", () => {
+    const rules = rulesFor(buttonVariants({ variant: "outline" }));
+    expect(rules).toContain("color: var(--foreground)");
+  });
 });
 
 describe("Button, as upstream writes it", () => {

@@ -597,4 +597,25 @@ describe("NavigationMenu: right-to-left", () => {
       /:dir\(rtl\)\[data-motion="from-end"\]\{--ui-enter-translate-x: calc\(52\*var\(--spacing\)\*-1\)\}/,
     );
   });
+
+  test("the trigger height aligns to the 32px control height token", () => {
+    const rules = rulesFor(navigationMenuTriggerStyle());
+    expect(rules).toContain("height: calc(var(--spacing) * 8)");
+    expect(rules).not.toContain("height: calc(var(--spacing) * 9)");
+  });
+
+  test("triggers inherit their host surface and list items keep a spacing gap", () => {
+    render(() => <Site />);
+    const triggerRules = rulesFor(navigationMenuTriggerStyle());
+    expect(triggerRules).toContain("background-color: transparent");
+    expect(triggerRules).not.toContain("background-color: var(--background)");
+
+    const listClasses = (slot("navigation-menu-list")?.getAttribute("class") ?? "")
+      .split(" ")
+      .filter((name) => name !== "group")
+      .join(" ");
+    const listRules = rulesFor(listClasses);
+    expect(listRules).toContain("gap: var(--spacing)");
+    expect(listRules).not.toContain("gap: 0px");
+  });
 });

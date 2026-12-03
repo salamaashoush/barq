@@ -64,14 +64,27 @@ const ui = layer("barq.ui");
 
 const root = ui({
   width: "fit-content",
-  backgroundColor: "var(--background)",
+  backgroundColor: "var(--card)",
+  borderRadius: "var(--radius-md)",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "var(--border)",
   padding: "calc(var(--spacing) * 3)",
   "--cell-size": "calc(var(--spacing) * 8)",
   '[data-slot="card-content"] &': {
     backgroundColor: "transparent",
+    borderWidth: "0px",
+    borderRadius: "0px",
   },
   '[data-slot="popover-content"] &': {
     backgroundColor: "transparent",
+    borderWidth: "0px",
+    borderRadius: "0px",
+  },
+  '[data-slot="property-list-calendar"] &': {
+    backgroundColor: "transparent",
+    borderWidth: "0px",
+    borderRadius: "0px",
   },
 });
 
@@ -79,7 +92,7 @@ const months = ui({
   position: "relative",
   display: "flex",
   flexDirection: "column",
-  gap: "calc(var(--spacing) * 4)",
+  gap: "calc(var(--spacing) * 6)",
   "@media (width >= 48rem)": {
     "&": {
       flexDirection: "row",
@@ -142,7 +155,8 @@ const weekdays = ui({
 const weekday = ui(box.noSelect, {
   flex: "1",
   borderRadius: "calc(var(--radius) * 0.8)",
-  fontSize: "0.8rem",
+  fontSize: "var(--text-xs)",
+  textAlign: "center",
   "--ui-font-weight": "var(--font-weight-normal)",
   fontWeight: "var(--font-weight-normal)",
   color: "var(--muted-foreground)",

@@ -177,4 +177,10 @@ describe("Card corners", () => {
     expect(footer).toContain("border-end-end-radius: calc(var(--radius) * 1.4)");
     expect(footer).not.toContain("border-bottom-left-radius");
   });
+
+  test("the card publishes its surface token for nested cutouts", () => {
+    render(() => <Card>a</Card>);
+    const rules = rulesFor(slot("card").className);
+    expect(rules).toContain("--ui-surface: var(--card)");
+  });
 });

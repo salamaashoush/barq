@@ -65,7 +65,6 @@ export const buttonVariants = variants({
       borderStyle: "var(--ui-border-style)",
       borderWidth: "1px",
       borderColor: "transparent",
-      backgroundClip: "padding-box",
       whiteSpace: "nowrap",
       transitionProperty: "all",
       "-webkit-user-select": "none",
@@ -89,152 +88,6 @@ export const buttonVariants = variants({
     },
   ),
   variants: {
-    variant: {
-      default: ui({
-        backgroundColor: "var(--primary)",
-        color: "var(--primary-foreground)",
-        "@media (hover: hover)": {
-          ":hover": {
-            backgroundColor: "var(--primary)",
-          },
-          "@supports (color: color-mix(in lab, red, red))": {
-            ":hover": {
-              backgroundColor: "color-mix(in oklab, var(--primary) 80%, transparent)",
-            },
-          },
-        },
-      }),
-      destructive: ui({
-        backgroundColor: "var(--destructive)",
-        color: "var(--destructive)",
-        "@supports (color: color-mix(in lab, red, red))": {
-          backgroundColor: "color-mix(in oklab, var(--destructive) 10%, transparent)",
-        },
-        "@media (hover: hover)": {
-          ":hover": {
-            backgroundColor: "var(--destructive)",
-          },
-          ":is(.dark *):hover": {
-            backgroundColor: "var(--destructive)",
-          },
-          "@supports (color: color-mix(in lab, red, red))": {
-            ":hover": {
-              backgroundColor: "color-mix(in oklab, var(--destructive) 20%, transparent)",
-            },
-            ":is(.dark *):hover": {
-              backgroundColor: "color-mix(in oklab, var(--destructive) 30%, transparent)",
-            },
-          },
-        },
-        ":focus-visible": {
-          borderColor: "var(--destructive)",
-          "--ui-ring-color": "var(--destructive)",
-          "@supports (color: color-mix(in lab, red, red))": {
-            borderColor: "color-mix(in oklab, var(--destructive) 40%, transparent)",
-            "--ui-ring-color": "color-mix(in oklab, var(--destructive) 20%, transparent)",
-          },
-        },
-        ":is(.dark *)": {
-          backgroundColor: "var(--destructive)",
-          "@supports (color: color-mix(in lab, red, red))": {
-            backgroundColor: "color-mix(in oklab, var(--destructive) 20%, transparent)",
-          },
-        },
-        ":is(.dark *):focus-visible": {
-          "--ui-ring-color": "var(--destructive)",
-          "@supports (color: color-mix(in lab, red, red))": {
-            "--ui-ring-color": "color-mix(in oklab, var(--destructive) 40%, transparent)",
-          },
-        },
-      }),
-      outline: ui({
-        borderColor: "var(--border)",
-        backgroundColor: "var(--background)",
-        "@media (hover: hover)": {
-          ":hover": {
-            backgroundColor: "var(--muted)",
-            color: "var(--foreground)",
-          },
-          ":is(.dark *):hover": {
-            backgroundColor: "var(--input)",
-          },
-          "@supports (color: color-mix(in lab, red, red))": {
-            ":is(.dark *):hover": {
-              backgroundColor: "color-mix(in oklab, var(--input) 50%, transparent)",
-            },
-          },
-        },
-        '[aria-expanded="true"]': {
-          color: "var(--foreground)",
-        },
-        // In the dark an open button keeps the dark fill, as upstream's
-        // `dark:bg-input/30` follows `aria-expanded:bg-muted`.
-        ':not(:is(.dark *))[aria-expanded="true"]': {
-          backgroundColor: "var(--muted)",
-        },
-        ":is(.dark *)": {
-          borderColor: "var(--input)",
-          backgroundColor: "var(--input)",
-          "@supports (color: color-mix(in lab, red, red))": {
-            backgroundColor: "color-mix(in oklab, var(--input) 30%, transparent)",
-          },
-        },
-        // Focused in the dark, the border stays the input's, as upstream's
-        // `dark:border-input` follows `focus-visible:border-ring`.
-        ":is(.dark *):focus-visible": {
-          borderColor: "var(--input)",
-        },
-      }),
-      secondary: ui({
-        backgroundColor: "var(--secondary)",
-        color: "var(--secondary-foreground)",
-        "@media (hover: hover)": {
-          ":hover": {
-            backgroundColor: "var(--secondary)",
-          },
-          "@supports (color: color-mix(in lab, red, red))": {
-            // An open button keeps its open fill under the pointer, as
-            // upstream's `aria-expanded:` follows `hover:`.
-            ':not([aria-expanded="true"]):hover': {
-              backgroundColor: "color-mix(in oklch,var(--secondary),var(--foreground) 5%)",
-            },
-          },
-        },
-        '[aria-expanded="true"]': {
-          backgroundColor: "var(--secondary)",
-          color: "var(--secondary-foreground)",
-        },
-      }),
-      ghost: ui({
-        "@media (hover: hover)": {
-          ":hover": {
-            backgroundColor: "var(--muted)",
-            color: "var(--foreground)",
-          },
-          ":is(.dark *):hover": {
-            backgroundColor: "var(--muted)",
-          },
-          "@supports (color: color-mix(in lab, red, red))": {
-            ":is(.dark *):hover": {
-              backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)",
-            },
-          },
-        },
-        '[aria-expanded="true"]': {
-          backgroundColor: "var(--muted)",
-          color: "var(--foreground)",
-        },
-      }),
-      link: ui({
-        color: "var(--primary)",
-        textUnderlineOffset: "4px",
-        "@media (hover: hover)": {
-          ":hover": {
-            textDecorationLine: "underline",
-          },
-        },
-      }),
-    },
     size: {
       default: ui({
         height: "calc(var(--spacing) * 8)",
@@ -326,6 +179,189 @@ export const buttonVariants = variants({
       "icon-lg": ui({
         width: "calc(var(--spacing) * 9)",
         height: "calc(var(--spacing) * 9)",
+      }),
+    },
+    variant: {
+      default: ui({
+        backgroundColor: "var(--primary)",
+        color: "var(--primary-foreground)",
+        "@media (hover: hover)": {
+          ":hover": {
+            backgroundColor: "var(--primary)",
+          },
+          "@supports (color: color-mix(in lab, red, red))": {
+            ":hover": {
+              backgroundColor: "color-mix(in oklab, var(--primary) 80%, transparent)",
+            },
+          },
+        },
+      }),
+      destructive: ui({
+        backgroundColor: "var(--destructive)",
+        color: "var(--destructive)",
+        "@supports (color: color-mix(in lab, red, red))": {
+          backgroundColor: "color-mix(in oklab, var(--destructive) 10%, transparent)",
+          borderColor: "color-mix(in oklab, var(--destructive) 25%, transparent)",
+          color: "color-mix(in oklab, var(--destructive) 82%, black)",
+        },
+        "@media (hover: hover)": {
+          ":hover": {
+            backgroundColor: "var(--destructive)",
+          },
+          ":is(.dark *):hover": {
+            backgroundColor: "var(--destructive)",
+          },
+          "@supports (color: color-mix(in lab, red, red))": {
+            ":hover": {
+              backgroundColor: "color-mix(in oklab, var(--destructive) 20%, transparent)",
+            },
+            ":is(.dark *):hover": {
+              backgroundColor: "color-mix(in oklab, var(--destructive) 30%, transparent)",
+            },
+          },
+        },
+        ":focus-visible": {
+          borderColor: "var(--destructive)",
+          "--ui-ring-color": "var(--destructive)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            borderColor: "color-mix(in oklab, var(--destructive) 40%, transparent)",
+            "--ui-ring-color": "color-mix(in oklab, var(--destructive) 20%, transparent)",
+          },
+        },
+        ":is(.dark *)": {
+          backgroundColor: "var(--destructive)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            backgroundColor: "color-mix(in oklab, var(--destructive) 20%, transparent)",
+            borderColor: "color-mix(in oklab, var(--destructive) 35%, transparent)",
+            color: "color-mix(in oklab, var(--destructive) 80%, white)",
+          },
+        },
+        ":is(.dark *):focus-visible": {
+          borderColor: "var(--destructive)",
+          "--ui-ring-color": "var(--destructive)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            borderColor: "color-mix(in oklab, var(--destructive) 40%, transparent)",
+            "--ui-ring-color": "color-mix(in oklab, var(--destructive) 40%, transparent)",
+          },
+        },
+      }),
+      outline: ui({
+        borderColor: "var(--border)",
+        backgroundColor: "var(--background)",
+        color: "var(--foreground)",
+        "@media (hover: hover)": {
+          ":hover": {
+            backgroundColor: "var(--muted)",
+            color: "var(--foreground)",
+          },
+          ":is(.dark *):hover": {
+            backgroundColor: "var(--input)",
+          },
+          "@supports (color: color-mix(in lab, red, red))": {
+            ":is(.dark *):hover": {
+              backgroundColor: "color-mix(in oklab, var(--input) 50%, transparent)",
+            },
+          },
+        },
+        '[aria-expanded="true"]': {
+          color: "var(--foreground)",
+        },
+        '[aria-pressed="true"]': {
+          color: "var(--foreground)",
+        },
+        // In the dark an open button keeps the dark fill, as upstream's
+        // `dark:bg-input/30` follows `aria-expanded:bg-muted`.
+        ':not(:is(.dark *))[aria-expanded="true"]': {
+          backgroundColor: "var(--muted)",
+        },
+        ':not(:is(.dark *))[aria-pressed="true"]': {
+          backgroundColor: "var(--muted)",
+        },
+        ":is(.dark *)": {
+          borderColor: "var(--input)",
+          backgroundColor: "var(--input)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            backgroundColor: "color-mix(in oklab, var(--input) 30%, transparent)",
+          },
+        },
+        ':is(.dark *)[aria-pressed="true"]': {
+          backgroundColor: "var(--input)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            backgroundColor: "color-mix(in oklab, var(--input) 50%, transparent)",
+          },
+        },
+        // Focused in the dark, the border stays the input's, as upstream's
+        // `dark:border-input` follows `focus-visible:border-ring`.
+        ":is(.dark *):focus-visible": {
+          borderColor: "var(--input)",
+        },
+      }),
+      secondary: ui({
+        backgroundColor: "var(--secondary)",
+        color: "var(--secondary-foreground)",
+        "@media (hover: hover)": {
+          ":hover": {
+            backgroundColor: "var(--secondary)",
+          },
+          "@supports (color: color-mix(in lab, red, red))": {
+            // An open button keeps its open fill under the pointer, as
+            // upstream's `aria-expanded:` follows `hover:`.
+            ':not([aria-expanded="true"]):hover': {
+              backgroundColor: "color-mix(in oklch,var(--secondary),var(--foreground) 5%)",
+            },
+          },
+        },
+        '[aria-expanded="true"]': {
+          backgroundColor: "var(--secondary)",
+          color: "var(--secondary-foreground)",
+        },
+      }),
+      ghost: ui({
+        "@media (hover: hover)": {
+          ":hover": {
+            backgroundColor: "var(--muted)",
+            color: "var(--foreground)",
+          },
+          ":is(.dark *):hover": {
+            backgroundColor: "var(--muted)",
+          },
+          "@supports (color: color-mix(in lab, red, red))": {
+            ":is(.dark *):hover": {
+              backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)",
+            },
+          },
+        },
+        '[aria-expanded="true"]': {
+          backgroundColor: "var(--muted)",
+          color: "var(--foreground)",
+        },
+        '[aria-pressed="true"]': {
+          backgroundColor: "var(--muted)",
+          color: "var(--foreground)",
+        },
+        ':is(.dark *)[aria-pressed="true"]': {
+          backgroundColor: "var(--muted)",
+          "@supports (color: color-mix(in lab, red, red))": {
+            backgroundColor: "color-mix(in oklab, var(--muted) 70%, transparent)",
+          },
+        },
+      }),
+      link: ui({
+        height: "auto",
+        paddingInline: "0px",
+        color: "var(--link, var(--primary))",
+        textDecorationLine: "underline",
+        textDecorationColor: "currentColor",
+        textUnderlineOffset: "4px",
+        "@supports (color: color-mix(in lab, red, red))": {
+          textDecorationColor: "color-mix(in oklab, currentColor 45%, transparent)",
+        },
+        "@media (hover: hover)": {
+          ":hover": {
+            textDecorationLine: "underline",
+            textDecorationColor: "currentColor",
+          },
+        },
       }),
     },
   },

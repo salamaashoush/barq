@@ -211,4 +211,19 @@ describe("directional icons", () => {
       new RegExp(`\\.${icon.directional.split(" ")[0] ?? ""}:dir\\(rtl\\)\\{rotate:180deg\\}`),
     );
   });
+
+  test("mirrored icons flip horizontally in right-to-left without turning upside down", () => {
+    expect(sheet()).toMatch(
+      new RegExp(`\\.${icon.mirrored.split(" ")[0] ?? ""}:dir\\(rtl\\)\\{scale:-1 1\\}`),
+    );
+  });
+});
+
+describe("collapsed focus-visible and aria-invalid selectors", () => {
+  test("focus-visible and invalid pairs share a single :is(...) rule instead of duplicating classes", () => {
+    const rules = sheet();
+    expect(rules).toContain(":is(:focus-visible, [data-focus-visible])");
+    expect(rules).toContain('[aria-invalid="true"]:is(*, :focus-visible, [data-focus-visible])');
+    expect(rules).toContain("[data-invalid]:is(*, [data-focus-visible])");
+  });
 });

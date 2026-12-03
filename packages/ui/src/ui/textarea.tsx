@@ -29,18 +29,21 @@ const textarea = ui(
   ring.invalidBorderDark,
   {
     display: "flex",
-    fieldSizing: "content",
     minHeight: "calc(var(--spacing) * 16)",
     width: "100%",
     borderRadius: "var(--radius)",
     borderColor: "var(--input)",
     backgroundColor: "transparent",
+    color: "var(--foreground)",
     paddingInline: "calc(var(--spacing) * 2.5)",
     paddingBlock: "calc(var(--spacing) * 2)",
     fontSize: "var(--text-base)",
     lineHeight: "var(--ui-leading, var(--text-base--line-height))",
     transitionProperty:
       "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --ui-gradient-from, --ui-gradient-via, --ui-gradient-to",
+    "&:not([rows])": {
+      fieldSizing: "content",
+    },
     "::placeholder": {
       color: "var(--muted-foreground)",
     },

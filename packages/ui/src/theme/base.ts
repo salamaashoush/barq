@@ -48,6 +48,8 @@ globalCss`
     --text-xl--line-height: calc(1.75 / 1.25);
     --text-2xl: 1.5rem;
     --text-2xl--line-height: calc(2 / 1.5);
+    --text-3xl: 1.875rem;
+    --text-3xl--line-height: calc(2.25 / 1.875);
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -61,7 +63,7 @@ globalCss`
     --leading-snug: 1.375;
     --leading-normal: 1.5;
     --leading-relaxed: 1.625;
-    --radius-xs: 0.125rem;
+    --radius-xs: min(calc(var(--radius) * 0.3), 4px);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-xl: calc(var(--radius) * 1.4);
@@ -81,6 +83,10 @@ globalCss`
     --default-mono-font-family: var(--font-mono);
     --color-border: var(--border);
     --card-spacing: calc(var(--spacing) * 4);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
   }
 }
 `;

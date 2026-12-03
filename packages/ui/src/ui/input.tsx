@@ -34,6 +34,7 @@ const input = ui(
     borderRadius: "var(--radius)",
     borderColor: "var(--input)",
     backgroundColor: "transparent",
+    color: "var(--foreground)",
     paddingInline: "calc(var(--spacing) * 2.5)",
     paddingBlock: "var(--spacing)",
     fontSize: "var(--text-base)",
@@ -58,10 +59,11 @@ const input = ui(
     ":disabled": {
       pointerEvents: "none",
       cursor: "not-allowed",
-      backgroundColor: "var(--input)",
-      opacity: "50%",
+      color: "var(--muted-foreground)",
+      borderColor: "var(--border)",
+      backgroundColor: "var(--muted)",
       "@supports (color: color-mix(in lab, red, red))": {
-        backgroundColor: "color-mix(in oklab, var(--input) 50%, transparent)",
+        backgroundColor: "color-mix(in oklab, var(--muted) 60%, transparent)",
       },
     },
     // The dense one, matching `NativeSelect`'s: a panel of numbers beside a
@@ -81,9 +83,10 @@ const input = ui(
       },
     },
     ":is(.dark *):disabled": {
-      backgroundColor: "var(--input)",
+      borderColor: "var(--border)",
+      backgroundColor: "var(--muted)",
       "@supports (color: color-mix(in lab, red, red))": {
-        backgroundColor: "color-mix(in oklab, var(--input) 80%, transparent)",
+        backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)",
       },
     },
   },
@@ -149,6 +152,12 @@ export interface InputProps extends Omit<UiProps, "ref"> {
   onSelect?: (event: Event) => void;
 }
 
+function defaultDir(dir: InputProps["dir"], type: InputProps["type"]): InputProps["dir"] {
+  if (dir !== undefined) return dir;
+  if (type === "email" || type === "url" || type === "tel") return "ltr";
+  return undefined;
+}
+
 /**
  * A styled `<input>`, and nothing more.
  *
@@ -160,6 +169,7 @@ export function Input(props: InputProps) {
   return (
     <input
       {...controlProps("input", inputVariants(), omit(cells(props), ["size"]))}
+      dir={defaultDir(props.dir, props.type)}
       data-size={props.size ?? "default"}
       ref={mergeRefs(props.ref)}
     />

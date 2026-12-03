@@ -122,6 +122,13 @@ describe("Sheet", () => {
     expect(rules).toContain("inset-inline-end:");
     expect(rules).not.toContain("right:");
 
+    const header = document.querySelector('[data-slot="sheet-header"]') as HTMLElement;
+    const headerRules = rulesFor(header.className);
+    expect(headerRules).toContain("padding-block-start: calc(var(--spacing) * 4)");
+    expect(headerRules).toContain("padding-block-end: calc(var(--spacing) * 4)");
+    expect(headerRules).toContain("padding-inline-start: calc(var(--spacing) * 4)");
+    expect(headerRules).toContain("padding-inline-end: calc(var(--spacing) * 10)");
+
     await user.click(corner);
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -222,5 +229,16 @@ describe("a controlled sheet", () => {
     await user.keyboard("{Escape}");
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the corner close button draws a visible focus ring on keyboard focus", async () => {
+    render(() => <Fixture />);
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await settle();
+    const close = screen.getByRole("button", { name: "Close" });
+    const rules = rulesFor(close.className);
+    expect(rules).toContain(":is(:focus-visible, [data-focus-visible])");
+    expect(rules).toContain("outline-style: none");
+    expect(rules).toContain("outline-color: Highlight");
   });
 });

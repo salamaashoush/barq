@@ -115,4 +115,10 @@ describe("Toggle", () => {
       expect(rules).not.toContain("padding-right");
     }
   });
+
+  test("pressed outline toggles strengthen their border in light and dark mode", () => {
+    const rules = rulesFor(toggleVariants({ variant: "outline" }) ?? "");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 22%, transparent)");
+    expect(rules).toContain("color-mix(in oklab, var(--foreground) 28%, transparent)");
+  });
 });

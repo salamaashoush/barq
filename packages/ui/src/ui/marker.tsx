@@ -19,7 +19,7 @@ export const markerVariants = variants({
     width: "100%",
     alignItems: "center",
     gap: "calc(var(--spacing) * 2)",
-    textAlign: "left",
+    textAlign: "start",
     color: "var(--muted-foreground)",
     "& a": {
       textDecorationLine: "underline",
@@ -37,7 +37,7 @@ export const markerVariants = variants({
       separator: ui({
         "::before": {
           content: "var(--ui-content)",
-          marginRight: "var(--spacing)",
+          marginInlineEnd: "var(--spacing)",
           height: "1px",
           minWidth: "0px",
           flex: "1",
@@ -45,7 +45,7 @@ export const markerVariants = variants({
         },
         "::after": {
           content: "var(--ui-content)",
-          marginLeft: "var(--spacing)",
+          marginInlineStart: "var(--spacing)",
           height: "1px",
           minWidth: "0px",
           flex: "1",
