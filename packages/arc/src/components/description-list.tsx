@@ -20,32 +20,40 @@ export interface DescriptionItem {
 export const descriptionListStyles = variants({
   slots: {
     root: arc(layout.container, layout.flush, layout.track),
-    row: arc(layout.minZero, gap.line, {
-      display: "grid",
+    row: arc(layout.minZero, layout.baselineGrid, gap.line, {
       gridTemplateColumns: "minmax(0, 1fr) auto",
-      alignItems: "baseline",
       paddingBlock: space.x3,
     }),
     term: arc(type.sm, fg.muted, layout.minZero, { gridColumn: "1 / -1" }),
-    details: arc(type.sm, fg.default, layout.minZero, layout.flush, { overflowWrap: "anywhere" }),
-    action: arc(layout.row, gap[1], { gridRow: "span 1" }),
+    details: arc(type.sm, fg.default, layout.minZero, layout.flush, {
+      overflowWrap: "anywhere",
+      "&:last-child": { gridColumn: "1 / -1" },
+    }),
+    action: arc(layout.row, gap[1], type.sm, { gridRow: "span 1" }),
   },
   variants: {
     layout: {
       auto: {
         row: arc({
-          [on.cqSm]: { gridTemplateColumns: "minmax(8rem, 1fr) minmax(0, 2fr) auto" },
+          [on.cqSm]: { gridTemplateColumns: "minmax(8rem, 14rem) minmax(0, 1fr) auto" },
         }),
         term: arc({ [on.cqSm]: { gridColumn: "auto" } }),
+        details: arc({ [on.cqSm]: { "&:last-child": { gridColumn: "2 / -1" } } }),
       },
       inline: {
-        row: arc({ gridTemplateColumns: "minmax(8rem, 1fr) minmax(0, 2fr) auto" }),
+        row: arc({ gridTemplateColumns: "minmax(8rem, 14rem) minmax(0, 1fr) auto" }),
         term: arc({ gridColumn: "auto" }),
+        details: arc({ "&:last-child": { gridColumn: "2 / -1" } }),
       },
       stacked: {},
     },
     columns: {
-      1: {},
+      1: {
+        row: arc({
+          "&:first-child": { paddingBlockStart: "0px" },
+          "&:last-child": { paddingBlockEnd: "0px" },
+        }),
+      },
       2: {
         root: arc({
           columnGap: space.x8,
@@ -59,10 +67,52 @@ export const descriptionListStyles = variants({
         }),
       },
     },
-    divided: { true: { row: edge.bottom }, false: {} },
+    divided: {
+      true: { row: arc(edge.bottom, { ":last-child": { borderBlockEndWidth: "0px" } }) },
+      false: {},
+    },
     align: { start: {}, end: { details: arc({ textAlign: "end" }) } },
+    // A pane's facts beside an editor's rows: a pair a line apart rather than a card's.
+    density: {
+      default: {},
+      compact: { row: arc({ paddingBlock: space.x1 }) },
+    },
   },
-  defaults: { layout: "auto", columns: 1, divided: true, align: "start" },
+  compound: [
+    {
+      when: { layout: "auto", columns: 2 },
+      use: {
+        row: arc({ [on.cqSm]: { gridTemplateColumns: "minmax(0, auto) minmax(0, 1fr) auto" } }),
+      },
+    },
+    {
+      when: { layout: "inline", columns: 2 },
+      use: { row: arc({ gridTemplateColumns: "minmax(0, auto) minmax(0, 1fr) auto" }) },
+    },
+    {
+      when: { layout: "auto", columns: 3 },
+      use: {
+        row: arc({ [on.cqSm]: { gridTemplateColumns: "minmax(0, auto) minmax(0, 1fr) auto" } }),
+      },
+    },
+    {
+      when: { layout: "inline", columns: 3 },
+      use: { row: arc({ gridTemplateColumns: "minmax(0, auto) minmax(0, 1fr) auto" }) },
+    },
+    {
+      when: { columns: 2, divided: true },
+      use: {
+        row: arc({ [on.cqLg]: { "&:nth-last-child(-n+2)": { borderBlockEndWidth: "0px" } } }),
+      },
+    },
+    {
+      when: { columns: 3, divided: true },
+      use: {
+        row: arc({ [on.cqLg]: { "&:nth-last-child(-n+3)": { borderBlockEndWidth: "0px" } } }),
+      },
+    },
+  ],
+  defaults: { layout: "auto", columns: 1, divided: true, align: "start", density: "default" },
 });
 
 type Slots = ReturnType<typeof descriptionListStyles>;
@@ -86,6 +136,8 @@ export interface DescriptionListProps extends Customisable<Slots> {
   divided?: boolean;
   /** The values at the start or the end of their column. @default "start" */
   align?: "start" | "end";
+  /** `compact` sets pairs a line apart, for a workbench pane among compact rows. @default "default" */
+  density?: "default" | "compact";
   /** Another element for a term or a value: a heading, a link. */
   renders?: DescriptionListRenders;
   "aria-label"?: string;
@@ -117,6 +169,7 @@ export function DescriptionList(props: DescriptionListProps) {
         columns: props.columns ?? 1,
         divided: props.divided !== false,
         align: props.align,
+        density: props.density,
       }),
       props.classes,
     );

@@ -50,7 +50,10 @@ export const versionHistoryStyles = variants({
     heading: arc(type.subheading, layout.minZero, layout.grow),
     controls: arc(layout.row, layout.wrap, gap[2]),
     base: arc({ width: "auto" }),
-    preview: arc(surface.card, layout.minZero, { padding: space.x4, overflow: "auto" }),
+    preview: arc(surface.sunken, rounded.md, layout.minZero, {
+      padding: space.x4,
+      overflow: "auto",
+    }),
     compare: arc(layout.minZero),
     pane: arc(surface.card, layout.column, gap[2], layout.minZero, { padding: space.x3 }),
     paneLabel: arc(type.meta, edge.bottom, { paddingBlockEnd: space.x2 }),
@@ -81,7 +84,7 @@ export interface VersionHistoryProps extends Customisable<Slots> {
   renderPreview?: (version: VersionEntry) => Child;
   /**
    * The compare, in place of two previews side by side: `<CodeDiff>` from
-   * `@barqjs/arc/code` for text, or an app's own.
+   * `@barqjs/arc-code` for text, or an app's own.
    */
   renderCompare?: (older: VersionEntry, newer: VersionEntry) => Child;
   /** Adds Restore, asked through `confirm()`. A promise holds it pending. */
@@ -203,7 +206,13 @@ export function VersionHistory(props: VersionHistoryProps) {
       data-slot="version-history"
       aria-label={props["aria-label"] ?? messages().versionHistory}
     >
-      <Inline class={cls().columns} gap={4} wrap={false} stackBelow="cqLg">
+      <Inline
+        class={cls().columns}
+        gap={4}
+        align={{ base: "stretch", cqLg: "start" }}
+        wrap={false}
+        stackBelow="cqLg"
+      >
         <div class={cls().list} data-slot="version-history-list">
           <Show
             when={!(props.isLoading === true && props.versions.length === 0)}

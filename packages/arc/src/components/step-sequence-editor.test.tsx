@@ -84,7 +84,7 @@ describe("StepSequenceEditor", () => {
       [...document.querySelectorAll('[data-slot="step-sequence-summary"]')].map(
         (one) => one.textContent,
       ),
-    ).toEqual(["POST /login", "GET /cart", "POST /checkout"]);
+    ).toEqual(["GET /cart", "POST /checkout"]);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Log in up" }).disabled).toBe(
       true,
     );

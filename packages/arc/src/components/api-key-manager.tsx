@@ -330,7 +330,7 @@ export function ApiKeyManager(props: ApiKeyManagerProps) {
         id: "expires",
         header: messages().expires,
         align: "end",
-        width: "10rem",
+        width: "12rem",
         cell: (context) => expiry(context.row.original),
       },
     );

@@ -1,4 +1,4 @@
-import { type Accessor, createEffect, createSignal, runWithOwner, untrack } from "@barqjs/core";
+import { type Accessor, createEffect, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Monitor } from "@barqjs/lucide/icons/monitor";
 import { Moon } from "@barqjs/lucide/icons/moon";
@@ -182,7 +182,7 @@ export function useThemeAccountSync(options: ThemeAccountSyncOptions): ThemeAcco
   createEffect(options.saved, (saved) => {
     if (saved === undefined) return;
     known = saved;
-    if (untrack(scheme.choice) !== saved) runWithOwner(null, () => scheme.set(saved));
+    if (untrack(scheme.choice) !== saved) scheme.set(saved);
   });
   createEffect(
     () => scheme.choice(),

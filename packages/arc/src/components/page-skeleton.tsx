@@ -28,6 +28,12 @@ const wide = arc.create({
   fit: { maxWidth: "100%" },
 });
 
+const tableRow = arc(layout.gridRow, gap[6], edge.bottom, {
+  gridTemplateColumns: "10rem 6rem minmax(0, 1fr)",
+  paddingInline: space.x4,
+  [on.belowSm]: { gridTemplateColumns: "minmax(0, 1fr) auto" },
+});
+
 export const pageSkeletonStyles = variants({
   slots: {
     root: arc(layout.column, gap[8]),
@@ -40,15 +46,16 @@ export const pageSkeletonStyles = variants({
     search: arc(tall.x9, wide.fit, { width: "16rem" }),
     filters: arc(tall.x9, wide.fit, { width: "20rem" }),
     table: arc(surface.card, edge.all, rounded.lg, layout.clip),
-    head: arc(bg.sunken, edge.bottom, tall.x10),
-    row: arc(layout.row, gap[6], edge.bottom, tall.x11, {
-      alignItems: "center",
-      paddingInline: space.x4,
+    head: arc(tableRow, bg.sunken, tall.x10),
+    headMain: arc(tall.x3, { width: "5rem" }),
+    headSide: arc(tall.x3, { width: "4rem", [on.belowSm]: { display: "none" } }),
+    headEnd: arc(tall.x3, { width: "3rem", justifySelf: "end" }),
+    row: arc(tableRow, tall.x11, {
       ":last-child": { borderBlockEndWidth: "0px" },
     }),
     cellMain: arc(tall.cell, { width: "10rem" }),
     cellSide: arc(tall.cell, { width: "6rem", [on.belowSm]: { display: "none" } }),
-    cellEnd: arc(tall.cell, { width: "3.5rem", marginInlineStart: "auto" }),
+    cellEnd: arc(tall.cell, { width: "3.5rem", justifySelf: "end" }),
     section: arc(layout.column, gap[3]),
     sectionTitle: arc(tall.x5, { width: "6rem" }),
     strip: arc(layout.row, layout.wrap, edge.all, rounded.lg, layout.clip, bg.muted, {
@@ -82,7 +89,6 @@ export const pageSkeletonStyles = variants({
     tabs: arc(tall.x9, wide.fit, { width: "24rem" }),
     items: arc(edge.all, rounded.lg, layout.clip, layout.column, bg.muted, { gap: "1px" }),
     item: arc(surface.card, layout.row, gap[3], {
-      alignItems: "center",
       height: "3.25rem",
       paddingInline: space.x3,
     }),
@@ -124,7 +130,11 @@ interface TableProps extends PartProps {
 function Table(props: TableProps) {
   return (
     <div class={props.cls.table} data-slot="page-skeleton-table">
-      <div class={props.cls.head} />
+      <div class={props.cls.head}>
+        <Skeleton class={props.cls.headMain} />
+        <Skeleton class={props.cls.headSide} />
+        <Skeleton class={props.cls.headEnd} />
+      </div>
       <For each={range(props.rows)}>
         {() => (
           <div class={props.cls.row}>

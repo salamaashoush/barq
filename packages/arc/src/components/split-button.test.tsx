@@ -56,6 +56,39 @@ describe("SplitButton", () => {
     expect(by("split-button-item")?.classList.contains("i")).toBe(true);
   });
 
+  test("as a form's submit, the default action submits its form once", async () => {
+    const submitted: string[] = [];
+    render(() => (
+      <form
+        aria-label="Call"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitted.push("submit");
+        }}
+      >
+        <label>
+          Amount
+          <input name="amount" />
+        </label>
+        <label>
+          Receiver
+          <input name="receiver" />
+        </label>
+        <SplitButton
+          type="submit"
+          actions={[{ id: "send", label: "Send", onAction: () => submitted.push("send") }]}
+        >
+          Simulate
+        </SplitButton>
+      </form>
+    ));
+    await settle();
+    expect(screen.getByRole("button", { name: "Simulate" }).getAttribute("type")).toBe("submit");
+    await user.click(screen.getByRole("button", { name: "Simulate" }));
+    expect(submitted).toEqual(["submit"]);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { SplitButton } from "<arc>";

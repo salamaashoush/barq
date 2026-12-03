@@ -3,11 +3,19 @@ import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { contrast } from "@barqjs/ui/shared-contrast";
 import { srOnly } from "@barqjs/ui/sr-only";
-import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, fg, layout, rounded, space, tone as tones, type } from "../style/index.ts";
+import {
+  bg,
+  compactPill,
+  fg,
+  layout,
+  rounded,
+  space,
+  tone as tones,
+  type,
+} from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
 import { statusVariants } from "./status.tsx";
@@ -31,11 +39,13 @@ export const indicatorStyles = variants({
       neutral: { badge: tones.neutral },
     },
     variant: {
-      solid: { badge: arc(bg.toneSolid, { color: tokens.background }) },
+      solid: {
+        badge: bg.toneSolid,
+      },
       subtle: { badge: arc(bg.tone, fg.tone) },
     },
     size: {
-      sm: { badge: arc({ minWidth: space.x4, height: space.x4, fontSize: "0.625rem" }) },
+      sm: { badge: compactPill },
       md: { badge: arc(type.xs, { minWidth: space.x5, height: space.x5 }) },
     },
     dot: {
@@ -46,16 +56,48 @@ export const indicatorStyles = variants({
       true: {
         badge: arc({
           position: "absolute",
-          insetBlockStart: "0",
-          insetInlineEnd: "0",
-          translate: "50% -50%",
-          boxShadow: `0 0 0 2px ${tokens.background}`,
-          ":dir(rtl)": { translate: "-50% -50%" },
+          boxShadow: "0 0 0 2px var(--arc-surface, var(--card))",
         }),
       },
       false: {},
     },
   },
+  compound: [
+    {
+      when: { variant: "solid", dot: false },
+      use: {
+        badge: bg.toneFilled,
+      },
+    },
+    {
+      when: { variant: "subtle", tone: "neutral" },
+      use: {
+        badge: bg.neutralLift,
+      },
+    },
+    {
+      when: { anchored: true, dot: false },
+      use: {
+        badge: arc(compactPill, {
+          insetBlockStart: "0",
+          insetInlineStart: "calc(100% - 8px)",
+          insetInlineEnd: "auto",
+          translate: "0 -45%",
+          paddingInline: space.x1,
+        }),
+      },
+    },
+    {
+      when: { anchored: true, dot: true },
+      use: {
+        badge: arc({
+          insetBlockStart: "2px",
+          insetInlineEnd: "2px",
+          translate: "0% 0%",
+        }),
+      },
+    },
+  ],
   defaults: { tone: "neutral", variant: "solid", size: "md", dot: false, anchored: false },
 });
 

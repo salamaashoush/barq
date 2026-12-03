@@ -21,7 +21,7 @@ import {
   type,
 } from "../style/index.ts";
 import type { NavGroup, NavItem, NavSubItem } from "./app-shell.tsx";
-import { routerLink } from "./link.ts";
+import { isNavActive, routerLink } from "./link.ts";
 
 export const sideNavStyles = variants({
   slots: {
@@ -48,8 +48,9 @@ export const sideNavStyles = variants({
         paddingInline: space.x2,
         minHeight: space.x9,
         "@media (hover: hover)": { ":hover": { backgroundColor: tokens.muted } },
-        "[aria-current]": {
+        ':is([aria-current], [data-active="true"])': {
           backgroundColor: tokens.muted,
+          color: tokens.foreground,
           fontWeight: "var(--font-weight-medium)",
         },
       },
@@ -163,6 +164,9 @@ function Entry(props: EntryProps) {
   const badgeId = createUniqueId();
   const own = item as NavItem;
   const Icon = own.icon;
+  function active(): boolean {
+    return isNavActive(item.isActive, link);
+  }
   return (
     <li class={props.classes.item} data-slot="side-nav-item">
       <Show
@@ -177,7 +181,8 @@ function Entry(props: EntryProps) {
           class={props.classes.link}
           data-slot="side-nav-link"
           href={link?.href()}
-          aria-current={link?.isActive() === true ? "page" : undefined}
+          aria-current={active() ? "page" : undefined}
+          data-active={active() ? "true" : "false"}
           aria-describedby={own.badge === undefined ? undefined : badgeId}
           onClick={(event: MouseEvent) => link?.onClick(event)}
           onMouseEnter={(event: MouseEvent) => link?.onMouseEnter(event)}

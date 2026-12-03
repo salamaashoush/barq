@@ -23,6 +23,7 @@ export const space = {
   x4: "calc(var(--spacing) * 4)",
   x5: "calc(var(--spacing) * 5)",
   x6: "calc(var(--spacing) * 6)",
+  x7: "calc(var(--spacing) * 7)",
   x8: "calc(var(--spacing) * 8)",
   x9: "calc(var(--spacing) * 9)",
   x10: "calc(var(--spacing) * 10)",
@@ -38,6 +39,7 @@ export const radius = {
   sm: "calc(var(--radius) * 0.6)",
   md: tokens.radius,
   lg: "calc(var(--radius) * 1.4)",
+  lgInner: "calc(var(--radius) * 1.4 - 1px)",
   xl: "calc(var(--radius) * 2)",
   full: "9999px",
 } as const;

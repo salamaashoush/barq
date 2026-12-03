@@ -1,4 +1,4 @@
-import { type Child, cells } from "@barqjs/core";
+import { type Child, Show, cells } from "@barqjs/core";
 import { keyframes, variants } from "@barqjs/css";
 import { on } from "@barqjs/ui/conditions";
 import type { UiProps } from "@barqjs/ui/props";
@@ -33,7 +33,7 @@ const pulse = keyframes`
   }
 `;
 
-const pill = arc(rounded.xl, type.xs, { paddingInline: space.x2, paddingBlock: space.x0_5 });
+const pill = arc(rounded.xl, type.caption, { paddingInline: space.x2, paddingBlock: space.x0_5 });
 
 export const statusVariants = variants({
   slots: {
@@ -68,7 +68,9 @@ export const statusVariants = variants({
     variant: {
       dot: {},
       subtle: { root: arc(pill, bg.tone) },
-      solid: { root: arc(pill, bg.toneSolid, { color: "var(--background)" }) },
+      solid: {
+        root: arc(pill, bg.toneFilled),
+      },
     },
   },
   defaults: { tone: "neutral", variant: "dot" },
@@ -111,7 +113,9 @@ export function Status(props: StatusProps) {
         data-pulse={props.pulse ? "" : undefined}
         aria-hidden="true"
       />
-      {props.children}
+      <Show when={props.children !== undefined}>
+        <span>{props.children}</span>
+      </Show>
     </span>
   );
 }

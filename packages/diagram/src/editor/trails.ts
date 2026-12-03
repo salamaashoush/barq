@@ -54,16 +54,13 @@ import { getLassoSelectedElementIds } from "./lasso/utils.ts";
 import type { AppState, Collaborator, SocketId } from "../types.ts";
 import type { DiagramEditor } from "./editor.ts";
 
-interface LaserPointerModule {
-  default: typeof laserPointer;
-}
-
 // The package's `main` is a CommonJS build whose exports Node cannot read by
 // name, and Node is what loads it when a dev server renders on the server:
 // `import { LaserPointer }` failed there and took the page down. Its `module`
 // build, which a bundler reads, has the named export and no default.
+const defaultLaserModule = Reflect.get(laserPointer, "default") as typeof laserPointer | undefined;
 const LaserPointer: typeof laserPointer.LaserPointer =
-  laserPointer.LaserPointer ?? (laserPointer as unknown as LaserPointerModule).default.LaserPointer;
+  laserPointer.LaserPointer ?? defaultLaserModule?.LaserPointer ?? laserPointer.LaserPointer;
 type LaserPointer = laserPointer.LaserPointer;
 
 export interface AnimatedTrailOptions {

@@ -17,4 +17,9 @@ export const gap = arc.create({
   12: { gap: space.x12 },
   /** Wide between things along a line and close between the lines it wraps to: a legend, a label and its reading. */
   line: { columnGap: space.x4, rowGap: space.x1 },
+  /** Compact inline metadata facts: medium column separation with tight wrapped rows. */
+  compactLine: { columnGap: space.x3, rowGap: space.x1 },
+  /** Row-only and column-only gaps for grids whose axes separate independently. */
+  row2: { rowGap: space.x2 },
+  col3: { columnGap: space.x3 },
 });

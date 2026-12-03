@@ -65,14 +65,14 @@ export function arcThemeValues(selection: ArcThemeSelection): ArcThemeValues {
     ...base.light,
     ...ARC_LIGHT,
     ...(selection.density === undefined ? {} : DENSITY[selection.density]),
-    ...(high ? ARC_CONTRAST_LIGHT : {}),
     ...selection.tokens?.light,
+    ...(high ? ARC_CONTRAST_LIGHT : {}),
   };
   const dark = {
     ...base.dark,
     ...ARC_DARK,
-    ...(high ? ARC_CONTRAST_DARK : {}),
     ...selection.tokens?.dark,
+    ...(high ? ARC_CONTRAST_DARK : {}),
   };
   return { light, dark };
 }

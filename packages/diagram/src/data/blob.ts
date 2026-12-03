@@ -33,7 +33,7 @@ async function parseFileContents(blob: Blob | File): Promise<string> {
 
   if (blob.type === MIME_TYPES.png) {
     try {
-      return await (await import("./image")).decodePngMetadata(blob);
+      return await (await import("./image.ts")).decodePngMetadata(blob);
     } catch (error: unknown) {
       if ((error as Error).message === "INVALID") {
         throw new ImageSceneDataError(

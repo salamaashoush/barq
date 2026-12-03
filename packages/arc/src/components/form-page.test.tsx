@@ -81,6 +81,23 @@ describe("RecordFormPage", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("editing fields after an onSubmit validation failure clears stale errors and re-enables Save", async () => {
+    const saved: StudentProps["saved"] = [];
+    render(() => <Student saved={saved} fields={["first", "last"]} />);
+    await settle();
+    const save = screen.getByRole("button", { name: "Save" });
+    await user.click(save);
+    await waitFor(() => expect(save.hasAttribute("disabled")).toBe(true));
+
+    await user.type(screen.getByRole("textbox", { name: "First" }), "Salama");
+    await user.type(screen.getByRole("textbox", { name: "Last" }), "Ashoush");
+    await waitFor(() => expect(save.hasAttribute("disabled")).toBe(false));
+
+    await user.click(save);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.value).toEqual({ first: "Salama", last: "Ashoush" });
+  });
+
   test("a short form's failed submit puts focus on the first field marked", async () => {
     render(() => <Student saved={[]} fields={["title", "code"]} />);
     await settle();

@@ -44,7 +44,7 @@ const pressable = arc(
   edge.none,
   fg.inherit,
   interaction.pressable,
-  when.disabledCursor,
+  { "[data-disabled]": { cursor: "not-allowed" } },
 );
 
 export const chipVariants = variants({
@@ -63,7 +63,6 @@ export const chipVariants = variants({
       {
         maxWidth: "100%",
         verticalAlign: "middle",
-        "[data-selected]": { backgroundColor: "var(--arc-tone-subtle)" },
       },
     ),
     action: arc(layout.inlineRow, layout.minZero, gap[1], glyph.sm, pressable, {
@@ -89,15 +88,30 @@ export const chipVariants = variants({
       neutral: { root: tones.neutral },
     },
     variant: {
-      outline: { root: edge.all },
-      subtle: { root: arc(bg.tone, edge.all, { borderColor: "transparent" }) },
+      outline: {
+        root: arc(edge.all, {
+          '&[data-selected], &[aria-selected="true"], &[aria-pressed="true"]': {
+            backgroundColor: "var(--arc-tone-subtle)",
+            borderColor: "color-mix(in oklab, var(--arc-tone) 45%, transparent)",
+          },
+        }),
+      },
+      subtle: {
+        root: arc(bg.tone, edge.all, { borderColor: "transparent" }, interaction.chipTone),
+      },
     },
     size: {
       sm: { root: arc(type.xs, { minHeight: space.x6 }), action: arc({ paddingInline: space.x2 }) },
       md: { root: arc({ minHeight: space.x8 }) },
     },
     plain: {
-      true: { label: arc({ paddingInline: space.x2_5 }) },
+      true: {
+        icon: arc({ marginInlineStart: space.x2 }),
+        label: arc({
+          paddingInline: space.x2_5,
+          '[data-slot="chip-icon"] + &': { paddingInlineStart: space.x1 },
+        }),
+      },
       false: {},
     },
   },
@@ -124,6 +138,8 @@ export interface ChipProps extends Customisable<ChipSlots> {
   selected?: boolean;
   defaultSelected?: boolean;
   onSelectedChange?: (selected: boolean) => void;
+  /** Hide the leading check icon while selected, where selection is shown another way. */
+  hideCheck?: boolean;
   /** An action chip: the chip is a button. */
   onPress?: () => void;
   /** An input chip: a button at the end removes it, named "Remove" and the chip's words. */
@@ -179,15 +195,19 @@ export function Chip(props: ChipProps) {
     );
   }
 
+  function showCheck(): boolean {
+    return selectable() && selected() && props.hideCheck !== true;
+  }
+
   function content() {
     return (
       <>
-        <Show when={selectable() && selected()}>
+        <Show when={showCheck()}>
           <span class={cls().check} data-slot="chip-check" aria-hidden="true">
             <Check />
           </span>
         </Show>
-        <Show when={props.icon !== undefined}>
+        <Show when={props.icon !== undefined && !showCheck()}>
           <span class={cls().icon} data-slot="chip-icon" aria-hidden="true">
             {props.icon}
           </span>

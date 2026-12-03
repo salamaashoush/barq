@@ -17,7 +17,7 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, layout, rounded, square } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
-import { chartNumbers, toneColour } from "./chart-frame.tsx";
+import { chartNumbers, toneColour } from "../lib/metrics.ts";
 import { Chip } from "./chip.tsx";
 import { useArcMessages } from "./messages.ts";
 
@@ -40,6 +40,13 @@ export const legendFilterStyles = variants({
     root: arc(layout.container, layout.minZero),
     chips: arc(layout.row, layout.wrap, gap[2], {
       display: { default: "none", [on.cqSm]: "flex" },
+      '& > [data-slot="chip"]:not([data-selected])': {
+        opacity: "0.62",
+        borderStyle: "dashed",
+      },
+      '& > [data-slot="chip"]:not([data-selected]) [data-slot="legend-filter-swatch"]': {
+        filter: "grayscale(1)",
+      },
     }),
     menu: arc({ display: { default: "block", [on.cqSm]: "none" } }),
     swatch: arc(rounded.xs, square.x2, {
@@ -143,6 +150,7 @@ export function LegendFilter(props: LegendFilterProps) {
             <Chip
               size="sm"
               selected={!hidden().includes(item.key)}
+              hideCheck
               onSelectedChange={(shown: boolean) => toggle(item.key, shown)}
               icon={<Swatch class={cls().swatch} item={item} at={at()} />}
             >

@@ -131,6 +131,15 @@ describe("RelativeTime", () => {
     expect(plain?.getAttribute("datetime")).toBe(MOMENT);
     result.unmount();
   });
+
+  test("stays pinned to `now` after hydration when `live={false}`", async () => {
+    Date.now = () => new Date("2030-01-01T00:00:00.000Z").getTime();
+    render(() => (
+      <RelativeTime value={MOMENT} now="2026-03-01T12:00:00.000Z" live={false} timeZone="UTC" />
+    ));
+    await settle();
+    expect(slot("relative-time").textContent).toBe("2 hours ago");
+  });
 });
 
 describe("RelativeTime with the exact moment", () => {

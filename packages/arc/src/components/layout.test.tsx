@@ -126,8 +126,8 @@ describe("layout components", () => {
       ));
       return container.textContent ?? "";
     }
-    expect(refused(() => <Stack gap={7 as SpaceStep} />)).toBe(
-      "7 is not a step of arc's spacing scale",
+    expect(refused(() => <Stack gap={13 as SpaceStep} />)).toBe(
+      "13 is not a step of arc's spacing scale",
     );
     expect(refused(() => <Inline align={"middle" as Align} />)).toBe("middle is not an alignment");
     expect(refused(() => <Grid columns={2.5} />)).toBe("2.5 is not a column count");

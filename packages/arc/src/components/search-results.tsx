@@ -69,11 +69,9 @@ export const searchResultsStyles = variants({
     root: arc(layout.column, gap[4], layout.minZero),
     status: arc(type.meta, { paddingBlock: space.x4 }),
     error: arc(layout.row, layout.wrap, gap[3], type.sm, fg.danger, { paddingBlock: space.x4 }),
-    groups: arc(layout.column, gap[6]),
+    groups: arc(layout.column, gap[6], { paddingBlockStart: space.x2 }),
     group: arc(layout.column, gap[1], layout.minZero),
-    heading: arc(layout.row, gap[2], type.label, fg.muted, layout.flush, {
-      paddingInline: space.x3,
-    }),
+    heading: arc(layout.row, gap[2], type.label, fg.muted, layout.flush),
     count: arc({}),
     list: arc(plainList, layout.column, surface.card, rounded.lg, { padding: space.x1 }),
     result: arc(
@@ -398,7 +396,7 @@ function SearchResultRow(props: SearchResultRowProps) {
         </span>
         <Show when={props.result.description !== undefined}>
           <span class={cls().description} dir="auto" data-slot="search-results-description">
-            {props.result.description}
+            <HighlightMatches text={props.result.description ?? ""} query={owner.query} />
           </span>
         </Show>
         <Show when={props.result.snippet !== undefined}>

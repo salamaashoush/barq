@@ -6,7 +6,6 @@ import { numberFormatter } from "@barqjs/aria/i18n";
 import { StepList, stepListItem, useStepList } from "@barqjs/aria/step-list";
 import { mergeProps } from "@barqjs/aria/utils";
 import { Check } from "@barqjs/lucide/icons/check";
-import { CircleAlert } from "@barqjs/lucide/icons/circle-alert";
 import { ref as makeRef } from "@barqjs/primitives/refs";
 import { on } from "@barqjs/ui/conditions";
 import { contrast } from "@barqjs/ui/shared-contrast";
@@ -55,23 +54,30 @@ const filled = {
 
 export const stepperStyles = variants({
   slots: {
-    root: arc(layout.container, layout.minZero),
-    list: arc(plainList, layout.row, { alignItems: "flex-start" }),
-    step: arc(layout.row, layout.minZero, gap[2], { flex: "1 1 0", alignItems: "flex-start" }),
+    root: arc(layout.container, layout.minZero, {
+      "[data-disabled]": { opacity: "65%", pointerEvents: "none" },
+    }),
+    list: arc(plainList, layout.rowStart),
+    step: arc(layout.columnCentre, layout.minZero, layout.relative, gap[2], {
+      flex: "1 1 0",
+    }),
     link: arc(
-      layout.row,
+      layout.columnCentre,
+      layout.centreAlign,
+      layout.raised,
       layout.minZero,
+      layout.relative,
       gap[2],
       rounded.md,
+      fg.inherit,
       focus.slot,
       motion.colours,
       target.size,
       {
-        alignItems: "flex-start",
+        maxInlineSize: "100%",
         textDecorationLine: "none",
-        color: "inherit",
-        "[data-selectable]": { cursor: "pointer" },
         "[aria-disabled]": { cursor: "default" },
+        "[data-selectable]": { cursor: "pointer" },
       },
     ),
     marker: arc(
@@ -85,16 +91,20 @@ export const stepperStyles = variants({
       contrast.edge,
       square.x8,
       edge.all,
-      { borderWidth: "2px", color: tokens.mutedForeground },
+      { borderWidth: "2px", backgroundColor: tokens.card, color: tokens.mutedForeground },
     ),
-    text: arc(layout.column, layout.minZero, gap[0.5], { paddingBlockStart: space.x1_5 }),
+    text: arc(layout.columnCentre, layout.minZero, gap[0.5], {
+      maxInlineSize: "12rem",
+    }),
     label: arc(type.label, fg.muted),
     description: arc(type.meta),
     optional: arc(type.meta, { fontStyle: "italic" }),
-    connector: arc(layout.grow, rounded.full, {
-      minWidth: space.x4,
+    connector: arc(rounded.full, {
+      position: "absolute",
+      insetBlockStart: "calc(var(--spacing) * 4 - 1px)",
+      insetInlineStart: "calc(50% + var(--spacing) * 5)",
+      insetInlineEnd: "calc(-50% + var(--spacing) * 5)",
       height: "2px",
-      marginBlockStart: "calc(var(--spacing) * 4 - 1px)",
       backgroundColor: tokens.border,
       "li:last-child > &": { display: "none" },
     }),
@@ -111,16 +121,27 @@ export const stepperStyles = variants({
         }),
       },
       vertical: {
-        list: arc({ flexDirection: "column", alignItems: "stretch" }),
-        step: arc(layout.column, gap[0], { flex: "0 0 auto" }),
-        connector: arc({
+        list: layout.columnStretch,
+        step: arc(layout.columnStretch, gap[0], {
           flex: "0 0 auto",
+          paddingBlockEnd: space.x6,
+          "&:last-child": { paddingBlockEnd: space.x0 },
+        }),
+        link: arc(layout.rowStart, layout.startAlign),
+        text: arc({
+          alignItems: "flex-start",
+          maxInlineSize: "none",
+          paddingBlockStart: space.x1_5,
+        }),
+        connector: arc({
+          position: "absolute",
+          insetBlockStart: space.x9,
+          insetBlockEnd: space.x1,
+          insetInlineStart: "calc(var(--spacing) * 4 - 1px)",
+          insetInlineEnd: "auto",
           width: "2px",
-          minWidth: "2px",
-          minHeight: space.x6,
           height: "auto",
-          marginBlock: space.x1,
-          marginInlineStart: "calc(var(--spacing) * 4 - 1px)",
+          marginBlock: space.x0,
         }),
       },
     },
@@ -133,11 +154,14 @@ export const stepperStyles = variants({
       completed: {
         marker: arc(filled),
         label: fg.default,
-        connector: arc({ backgroundColor: tokens.primary }),
+        connector: arc({
+          backgroundColor: tokens.primary,
+          '[data-slot="stepper"][data-disabled] &': { backgroundColor: tokens.border },
+        }),
       },
       invalid: {
         step: tones.danger,
-        marker: arc(bg.tone, fg.tone, edge.tone),
+        marker: arc(bg.tone, fg.tone, edge.toneSolid),
         label: fg.tone,
       },
     },
@@ -204,6 +228,7 @@ export function Stepper(props: StepperProps) {
       id={props.id}
       data-slot="stepper"
       data-orientation={props.orientation ?? "horizontal"}
+      data-disabled={props.isDisabled === true ? "" : undefined}
     >
       <StepList<StepItem>
         class={cls().list}
@@ -296,7 +321,7 @@ function Step(props: StepProps) {
         </span>
         <span class={cls().marker} data-slot="stepper-marker" aria-hidden="true">
           {stateOf() === "invalid" ? (
-            <CircleAlert />
+            <span aria-hidden="true">!</span>
           ) : stateOf() === "completed" ? (
             <Check />
           ) : (

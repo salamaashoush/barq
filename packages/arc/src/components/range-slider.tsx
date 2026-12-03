@@ -13,7 +13,7 @@ import {
   fieldStyles,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { layout, space, target, type } from "../style/index.ts";
+import { interaction, layout, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 export type Range = readonly [number, number];
@@ -22,9 +22,19 @@ export const rangeSliderStyles = variants({
   slots: {
     slider: arc(layout.fill, { paddingBlock: space.x2 }),
     track: arc({}),
-    thumb: target.size,
+    thumb: arc({}),
     values: arc(type.meta, type.numeric, { textAlign: "end" }),
   },
+  variants: {
+    invalid: {
+      true: {
+        track: interaction.invalidRangeTrack,
+        thumb: interaction.invalidRangeThumb,
+      },
+      false: {},
+    },
+  },
+  defaults: { invalid: false },
 });
 
 type Slots = ReturnType<typeof rangeSliderStyles> & FieldSlots;
@@ -76,7 +86,10 @@ export function RangeSlider(props: RangeSliderProps) {
     return format().formatRange(low, high);
   }
   function cls() {
-    return parts({ ...fieldStyles(), ...rangeSliderStyles() }, props.classes);
+    return parts(
+      { ...fieldStyles(), ...rangeSliderStyles({ invalid: of.isInvalid() }) },
+      props.classes,
+    );
   }
   return (
     <Frame
@@ -99,6 +112,7 @@ export function RangeSlider(props: RangeSliderProps) {
         trackClass={cls().track}
         thumbClass={cls().thumb}
         data-slot="range-slider-control"
+        data-invalid={of.isInvalid() ? "" : undefined}
         aria-labelledby={of.ids.label}
         aria-describedby={of.describedBy(props.description !== undefined)}
         value={[...of.value()]}

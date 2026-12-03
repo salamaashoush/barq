@@ -24,7 +24,7 @@ import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, glyph, layout, tone, type } from "../style/index.ts";
+import { fg, gap, glyph, layout, space, tone, type } from "../style/index.ts";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
@@ -136,7 +136,7 @@ export function useAutosave<T>(options: AutosaveOptions<T>): Autosave<T> {
         setState("blocked");
         return false;
       }
-      if (!connected()) {
+      if (!untrack(connected)) {
         setReason(undefined);
         setState("offline");
         return false;
@@ -283,7 +283,13 @@ export const saveStatusStyles = variants({
     root: arc(layout.inlineRow, gap[2], layout.minZero, type.meta),
     status: arc(layout.inlineRow, gap[1.5], layout.minZero, glyph.sm),
     label: arc(layout.clip, layout.nowrap),
-    reason: arc(layout.clip, layout.nowrap, fg.muted),
+    reason: arc(layout.clip, layout.nowrap, fg.muted, {
+      "::before": {
+        content: '"·"',
+        marginInlineEnd: space.x1_5,
+        opacity: "0.55",
+      },
+    }),
     retry: arc({}),
   },
   variants: {

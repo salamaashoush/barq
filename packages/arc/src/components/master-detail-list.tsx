@@ -9,13 +9,13 @@ import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { gap, layout, place, space } from "../style/index.ts";
+import { gap, layout, place, space, surface } from "../style/index.ts";
 import { List, type ListProps } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
 
 export const masterDetailListStyles = variants({
   slots: {
-    root: arc(layout.minZero, layout.scrollBlock),
+    root: arc(surface.card, layout.minZero, layout.scrollBlock),
     row: arc(layout.relative, place.afterLayer, {
       "[data-selected]::after": {
         insetBlock: "0",
@@ -24,9 +24,11 @@ export const masterDetailListStyles = variants({
         backgroundColor: tokens.primary,
       },
     }),
-    line: arc(layout.row, layout.minZero, gap[1], { paddingInlineStart: space.x3 }),
+    line: arc(layout.row, layout.minZero, gap[2], { paddingInlineStart: space.x3 }),
     check: arc(layout.noShrink),
-    content: arc(layout.grow, layout.minZero),
+    content: arc(layout.grow, layout.minZero, {
+      '& [data-slot="list-item"]': { paddingInlineStart: "0px" },
+    }),
   },
 });
 
@@ -129,10 +131,15 @@ export function MasterDetailList<T>(props: MasterDetailListProps<T>) {
   }
 
   if (!isServer) {
+    let seen = false;
     createEffect(
       () => [current(), root()] as const,
       ([key, element]) => {
         if (key === undefined || element === null) return;
+        if (!seen) {
+          seen = true;
+          return;
+        }
         const row = element.querySelector(`[data-row-key="${CSS.escape(String(key))}"]`);
         row?.closest('[role="row"]')?.scrollIntoView?.({ block: "nearest" });
       },

@@ -14,7 +14,21 @@ import {
   fieldStyles,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, fg, gap, glyph, layout, place, target } from "../style/index.ts";
+import {
+  bg,
+  edge,
+  fg,
+  gap,
+  glyph,
+  interaction,
+  layout,
+  motion,
+  place,
+  rounded,
+  space,
+  target,
+} from "../style/index.ts";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 export interface ChoiceOption {
   value: string;
@@ -35,9 +49,28 @@ export const choiceCardsStyles = variants({
     group: arc(layout.fill, gap[3], {
       display: "grid",
       gridTemplateColumns:
-        "repeat(auto-fill, minmax(min(100%, var(--choice-card-min, 14rem)), 1fr))",
+        "repeat(auto-fit, minmax(min(100%, var(--choice-card-min, 14rem)), 1fr))",
     }),
-    card: arc(target.size, { cursor: "pointer", overflow: "hidden" }),
+    card: arc(
+      target.size,
+      bg.card,
+      rounded.lg,
+      motion.colours,
+      interaction.hoverEdge,
+      interaction.hasSelectedCard,
+      {
+        cursor: "pointer",
+        overflow: "hidden",
+        gap: space.x0,
+        borderColor: tokens.border,
+        '[data-slot="radio-cards"][data-invalid] &, [data-slot="checkbox-cards"][data-invalid] &': {
+          borderColor: `color-mix(in oklab, ${tokens.destructive} 55%, transparent)`,
+        },
+        ':has(> [data-slot="field"][data-disabled]):hover': {
+          borderColor: tokens.border,
+        },
+      },
+    ),
     media: arc(edge.bottom, bg.muted, layout.fill, place.media, {
       display: "block",
       alignSelf: "stretch",
@@ -46,7 +79,7 @@ export const choiceCardsStyles = variants({
     }),
     body: arc({ alignItems: "flex-start" }),
     icon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.md),
-    title: arc({}),
+    title: arc(fg.default),
     description: arc({}),
     control: arc({}),
   },
@@ -72,6 +105,7 @@ function cardVars(props: CardsProps): Record<string, string> | undefined {
 interface CardProps {
   option: ChoiceOption;
   cls: Slots;
+  isDisabled?: boolean;
   /**
    * The control, given the ids its card wires: its own, its title's (so the
    * card's description is not read into its name) and its description's.
@@ -94,7 +128,7 @@ function Card(props: CardProps) {
       <Field
         orientation="horizontal"
         class={props.cls.body}
-        data-disabled={props.option.isDisabled === true ? "" : undefined}
+        isDisabled={props.isDisabled === true || props.option.isDisabled === true}
       >
         <Show when={props.option.icon !== undefined}>
           <span class={props.cls.icon} data-slot="choice-card-icon" aria-hidden="true">
@@ -171,6 +205,7 @@ export function RadioCards(props: RadioCardsProps) {
             <Card
               option={option}
               cls={cls()}
+              isDisabled={props.isDisabled}
               control={(id, labelledBy, describedBy) => (
                 <RadioGroupItem
                   id={id}
@@ -233,6 +268,7 @@ export function CheckboxCards(props: CheckboxCardsProps) {
             <Card
               option={option}
               cls={cls()}
+              isDisabled={props.isDisabled}
               control={(id, labelledBy, describedBy) => (
                 <Checkbox
                   id={id}

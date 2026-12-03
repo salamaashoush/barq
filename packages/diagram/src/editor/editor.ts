@@ -897,6 +897,8 @@ export class DiagramEditor {
   private newElementCanvasDrawn = false;
   private cachedSelectionColor: SelectionColorCache | null = null;
   private destroyed = false;
+  private loadingScene = false;
+  private themeUpdated = false;
   /**
    * A secondary-button press: a pan when it drags, the context menu when it
    * does not. Browsers send `contextmenu` with the press (macOS, Linux) or
@@ -936,7 +938,12 @@ export class DiagramEditor {
     };
     this.committedState = this._state;
 
-    this.sceneCanvas = new SceneCanvas(options.canvas, [], () => this.onSceneUpdate());
+    this.sceneCanvas = new SceneCanvas(
+      options.canvas,
+      [],
+      () => this.onSceneUpdate(),
+      this.ownerDocument,
+    );
     this.sceneCanvas.renderEnvironment = options.renderEnvironment;
     this.scene = this.sceneCanvas.scene;
     this.store = new Store(this);
@@ -1091,6 +1098,9 @@ export class DiagramEditor {
   public setState(update: StateUpdate, callback?: () => void): void {
     const next = typeof update === "function" ? update(this._state) : update;
     if (next) {
+      if (!this.loadingScene && next.theme !== undefined) {
+        this.themeUpdated = true;
+      }
       this._state = { ...this._state, ...next };
       this.stateDirty = true;
     }
@@ -2383,23 +2393,30 @@ export class DiagramEditor {
     this.store.clear();
     this.history.clear();
     this.files = restored.files;
-    this.syncActionResult({
-      elements: restored.elements,
-      appState: {
-        ...restored.appState,
-        width,
-        height,
-        offsetLeft,
-        offsetTop,
-        theme: this.options.theme ?? (data?.appState?.theme ? restored.appState.theme : theme),
-        viewModeEnabled,
-        gridModeEnabled: data?.appState?.gridModeEnabled ?? gridModeEnabled,
-        objectsSnapModeEnabled:
-          this.options.objectsSnapModeEnabled ?? restored.appState.objectsSnapModeEnabled,
-        isLoading: false,
-      },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
+    this.loadingScene = true;
+    try {
+      this.syncActionResult({
+        elements: restored.elements,
+        appState: {
+          ...restored.appState,
+          width,
+          height,
+          offsetLeft,
+          offsetTop,
+          theme: this.themeUpdated
+            ? theme
+            : (this.options.theme ?? (data?.appState?.theme ? restored.appState.theme : theme)),
+          viewModeEnabled,
+          gridModeEnabled: data?.appState?.gridModeEnabled ?? gridModeEnabled,
+          objectsSnapModeEnabled:
+            this.options.objectsSnapModeEnabled ?? restored.appState.objectsSnapModeEnabled,
+          isLoading: false,
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    } finally {
+      this.loadingScene = false;
+    }
     if (this.started) {
       const viewport = this.initialViewport();
       if (viewport) {

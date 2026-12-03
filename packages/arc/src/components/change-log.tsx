@@ -8,10 +8,10 @@ import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, glyph, layout, square, type } from "../style/index.ts";
+import { bg, edge, fg, gap, glyph, layout, rounded, square, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { type DataToolbarFilter, DataToolbar } from "./data-toolbar.tsx";
-import type { Moment } from "./format.tsx";
+import { type Moment, dayKey } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { Timeline, type TimelineEvent } from "./timeline.tsx";
@@ -65,8 +65,10 @@ export interface ChangeLogFilter {
 
 export const fieldChangesStyles = variants({
   slots: {
-    root: arc(layout.column, gap[1], type.sm, layout.flush),
-    row: arc(layout.row, layout.wrap, gap[2], { alignItems: "baseline" }),
+    root: arc(layout.baselineGrid, type.sm, layout.flush, gap.compactLine, {
+      gridTemplateColumns: "auto minmax(0, 1fr)",
+    }),
+    row: arc({ display: "contents" }),
     field: arc(fg.muted),
     values: arc(layout.row, layout.wrap, layout.minZero, gap[1.5], layout.flush, {
       alignItems: "baseline",
@@ -151,12 +153,7 @@ function blank(value: string | null | undefined): boolean {
 
 /** The day a moment falls on in a zone, as `2026-03-04`. */
 function dayOf(moment: Moment, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone,
-  }).format(new Date(moment));
+  return dayKey(moment, timeZone);
 }
 
 /**
@@ -182,7 +179,16 @@ export const changeLogStyles = variants({
     toolbar: arc({}),
     actor: arc(layout.inlineRow, gap[1.5]),
     avatar: arc({}),
-    system: arc(layout.inlineCentre, fg.muted, glyph.sm, square.x5),
+    system: arc(
+      layout.inlineCentre,
+      layout.noShrink,
+      rounded.full,
+      bg.muted,
+      edge.all,
+      fg.muted,
+      glyph.sm,
+      square.x6,
+    ),
     target: arc(type.medium),
     reason: arc(type.sm, fg.default),
     entry: arc(layout.column, gap[1.5]),

@@ -8,7 +8,7 @@ import { Textarea } from "@barqjs/ui/textarea";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { textDirection } from "../lib/text-direction.ts";
-import { control, fg, gap, layout, type } from "../style/index.ts";
+import { control, fg, gap, layout, rounded, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
 
@@ -235,9 +235,8 @@ const NONE = "__arc-none";
 export const inlineSelectStyles = variants({
   slots: {
     root: arc(layout.column, gap[1], layout.minZero),
-    trigger: arc(control.quiet, layout.row, gap[2], {
+    trigger: arc(control.quiet, layout.row, layout.between, layout.fitWidth, gap[2], rounded.md, {
       boxShadow: "none",
-      justifyContent: "space-between",
       "[data-disabled]": { opacity: "1" },
     }),
     item: arc(layout.row, gap[2]),
@@ -245,6 +244,13 @@ export const inlineSelectStyles = variants({
     spinner: arc(layout.noShrink, fg.muted),
     error: arc(type.meta, fg.danger),
   },
+  variants: {
+    disabled: {
+      true: { trigger: arc({ '& > [data-slot="select-icon"]': { display: "none" } }) },
+      false: {},
+    },
+  },
+  defaults: { disabled: false },
 });
 
 type InlineSelectSlots = ReturnType<typeof inlineSelectStyles>;
@@ -281,7 +287,7 @@ export function InlineSelect(props: InlineSelectProps) {
   const [error, setError] = createSignal<string | undefined>(undefined);
 
   function cls(): InlineSelectSlots {
-    return parts(inlineSelectStyles(), props.classes);
+    return parts(inlineSelectStyles({ disabled: props.isDisabled === true }), props.classes);
   }
   function shown(): string | null {
     const pending = pendingValue();

@@ -91,7 +91,6 @@ export function ActionBar(props: ActionBarProps) {
     const menu = dropdownMenuVariants();
     return {
       ...own,
-      action: arc(buttonVariants({ variant: props.variant ?? "outline", size }), own.action),
       more: arc(
         buttonVariants({
           variant: props.variant ?? "outline",
@@ -102,6 +101,16 @@ export function ActionBar(props: ActionBarProps) {
       menu: arc(menu.content, own.menu),
       menuItem: arc(menu.item, own.menuItem),
     };
+  }
+  function actionClass(action: BarAction): string {
+    const size = props.size ?? "sm";
+    return arc(
+      buttonVariants({
+        variant: action.tone === "danger" ? "destructive" : (props.variant ?? "outline"),
+        size: action.iconOnly === true ? (size === "sm" ? "icon-sm" : "icon") : size,
+      }),
+      cls().action,
+    );
   }
   function byId(id: Key): BarAction | undefined {
     return props.actions.find((one) => one.id === id);
@@ -130,7 +139,7 @@ export function ActionBar(props: ActionBarProps) {
       >
         {(action: BarAction) => (
           <ActionGroupItem
-            class={cls().action}
+            class={actionClass(action)}
             data-slot="action-bar-action"
             data-variant={action.tone === "danger" ? "destructive" : undefined}
             aria-label={action.iconOnly === true ? action.label : undefined}

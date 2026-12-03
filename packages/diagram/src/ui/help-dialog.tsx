@@ -4,7 +4,7 @@ import { isDarwin, isFirefox, isWindows } from "@excalidraw/common";
 
 import { actionShortcuts, actionToggleTheme } from "../editor/actions/toggles.ts";
 import { useDiagramUI } from "./context.tsx";
-import { bg, fg, gap, layout, rounded, space, surface, type } from "@barqjs/arc/style";
+import { bg, fg, gap, layout, place, rounded, space, surface, type } from "@barqjs/arc/style";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { diagramLayer as d } from "./layer.ts";
@@ -32,10 +32,8 @@ const row = d(layout.row, layout.between, gap[3], type.sm, {
 
 const keys = d(layout.row, layout.wrap, layout.end, layout.noShrink, gap[1], type.meta);
 
-const key = d(layout.inlineCentre, rounded.xs, type.xs, fg.default, bg.muted, {
+const key = d(layout.inlineCentre, place.paddedChip, rounded.xs, type.xs, fg.default, bg.muted, {
   minWidth: "20px",
-  paddingInline: space.x1_5,
-  paddingBlock: space.x0_5,
   fontFamily: "inherit",
   boxShadow: "inset 0 -1px 0 var(--border)",
 });

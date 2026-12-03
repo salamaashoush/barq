@@ -29,10 +29,10 @@ import {
   type,
 } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
-import type { GaugeThreshold } from "./gauge.tsx";
+import type { GaugeThreshold } from "../lib/metrics.ts";
 import { Meter } from "./meter.tsx";
 import { MetricRating, type MetricRatingLevel, RATING_TONE } from "./metric-rating.tsx";
-import { Sparkline } from "./sparkline.tsx";
+import { Sparkline, type SparklineTone } from "./sparkline.tsx";
 
 export const statCardStyles = variants({
   slots: {
@@ -51,9 +51,11 @@ export const statCardStyles = variants({
     footer: arc(layout.row, layout.wrap, type.meta, { columnGap: space.x2, rowGap: space.x1 }),
     delta: arc(layout.inlineRow, gap[1], type.medium, type.numeric, fg.tone, glyph.sm),
     deltaLabel: arc({}),
-    description: arc(layout.inlineRow, gap[1.5]),
-    descriptionDot: arc(rounded.full, bg.toneSolid, layout.noShrink, square.x2),
-    trend: arc({ marginBlockStart: space.x2 }),
+    description: arc(layout.inlineRow, gap[1.5], { alignItems: "flex-start" }),
+    descriptionDot: arc(rounded.full, bg.toneSolid, layout.noShrink, square.x2, {
+      marginBlockStart: "0.35em",
+    }),
+    trend: layout.pushFooter,
     valueSkeleton: arc({ blockSize: space.x8, inlineSize: "60%", marginBlock: space.x0_5 }),
     footerSkeleton: arc({ blockSize: space.x4, inlineSize: "40%" }),
   },
@@ -127,8 +129,8 @@ export interface StatCardProps extends Omit<UiProps, "class" | "className">, Cus
   trend?: readonly number[];
   /** The sparkline in words. Left out, one is written from the values. */
   trendLabel?: string;
-  /** @default the delta's tone, else "info" */
-  trendTone?: Tone;
+  /** @default the delta's tone, else "primary" */
+  trendTone?: SparklineTone;
   /** The whole card opens this, its label the link's name. */
   href?: string;
   /** The whole card presses, its label the button's name. */
@@ -317,7 +319,7 @@ export function StatCard(props: StatCardProps) {
             class={cls().trend}
             data={points()}
             variant="area"
-            tone={props.trendTone ?? props.delta?.tone ?? "info"}
+            tone={props.trendTone ?? props.delta?.tone}
             label={props.trendLabel}
           />
         </Show>

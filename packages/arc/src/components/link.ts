@@ -30,9 +30,13 @@ export interface RouterLink {
 export function routerLink(target: LinkTarget): RouterLink {
   const options: Record<string, unknown> = {
     to: target.to,
-    // A target that names a search is a place of its own on that path, a
-    // section or a tab, so it is current only while that search holds.
-    activeOptions: { exact: target.exact === true, includeSearch: target.search !== undefined },
+    // A target that names a search or hash is a place of its own on that path,
+    // a section or a tab, so it is current only while that search or hash holds.
+    activeOptions: {
+      exact: target.exact === true,
+      includeSearch: target.search !== undefined,
+      includeHash: target.hash !== undefined,
+    },
   };
   if (target.params !== undefined) options.params = target.params;
   if (target.search !== undefined) options.search = target.search;
@@ -45,6 +49,15 @@ export function routerLink(target: LinkTarget): RouterLink {
     onMouseEnter: link.onMouseEnter as (event: MouseEvent) => void,
     onMouseLeave: link.onMouseLeave as (event: MouseEvent) => void,
   };
+}
+
+/** Whether a navigation item is active, preferring an explicit caller override over router matching. */
+export function isNavActive(
+  override: boolean | (() => boolean) | undefined,
+  link: RouterLink | undefined,
+): boolean {
+  if (override !== undefined) return typeof override === "function" ? override() : override;
+  return link?.isActive() === true;
 }
 
 /** The router this component renders under, or none outside one. */

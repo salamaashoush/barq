@@ -125,7 +125,10 @@ export const selectionBarStyles = variants({
     clear: arc({}),
   },
   variants: {
-    floating: { true: { root: elevation.raised }, false: {} },
+    floating: {
+      true: { root: arc(elevation.raised, { width: "fit-content" }) },
+      false: { clear: layout.pushEnd },
+    },
   },
 });
 

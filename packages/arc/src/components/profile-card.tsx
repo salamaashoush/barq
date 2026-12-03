@@ -1,16 +1,30 @@
 import { type Child, For, Show, createSignal, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { dateFormatter } from "@barqjs/aria/i18n";
+import { Clock } from "@barqjs/lucide/icons/clock";
+import { UserX } from "@barqjs/lucide/icons/user-x";
 import { interval } from "@barqjs/primitives/timer";
 import { Skeleton } from "@barqjs/ui/skeleton";
 import type { RenderPart } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
-import { edge, fg, gap, layout, plainList, rounded, space, surface, type } from "../style/index.ts";
+import {
+  edge,
+  fg,
+  gap,
+  layout,
+  place,
+  plainList,
+  rounded,
+  space,
+  square,
+  surface,
+  type,
+} from "../style/index.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 import type { Person } from "./avatar-stack.tsx";
 import { type Moment, hydrated, toDate } from "./format.tsx";
-import { EmptyState } from "./empty-state.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { type CustomStatus, type Presence, PresenceDot, PresenceStatus } from "./presence.tsx";
@@ -31,39 +45,89 @@ export const profileCardStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, gap[4]),
     header: arc(layout.row, layout.minZero, gap[3]),
-    avatar: arc(layout.noShrink),
-    identity: arc(layout.column, layout.minZero, gap[1]),
-    name: arc(type.heading, { overflowWrap: "anywhere" }),
+    avatar: arc(layout.noShrink, square.x12, {
+      '& [data-slot="avatar-fallback"]': {
+        fontSize: "var(--text-base)",
+        lineHeight: "1",
+      },
+      '& [data-slot="presence-dot"]': {
+        inlineSize: space.x2_5,
+        blockSize: space.x2_5,
+      },
+    }),
+    identity: arc(layout.column, layout.grow, layout.minZero, gap[0.5]),
+    name: arc(type.heading, layout.flush, { overflowWrap: "anywhere" }),
     title: arc(type.sm, fg.muted, layout.flush),
-    presence: arc(type.sm),
+    presence: arc(surface.sunken, edge.all, rounded.md, type.xs, place.paddedPill, {
+      alignSelf: "flex-start",
+      maxInlineSize: "100%",
+    }),
     actions: arc(layout.row, layout.wrap, gap[2]),
     contacts: arc(plainList, layout.column, gap[3]),
-    contact: arc(layout.row, gap[2], { alignItems: "flex-start" }),
-    contactIcon: arc(fg.muted, layout.noShrink, {
-      marginBlockStart: space.x0_5,
-      "& > svg": { inlineSize: space.x4, blockSize: space.x4 },
+    contact: arc(layout.row, gap[3]),
+    contactIcon: arc(
+      surface.sunken,
+      edge.all,
+      rounded.md,
+      layout.centre,
+      layout.noShrink,
+      square.x8,
+      fg.muted,
+      {
+        "& > svg": { inlineSize: space.x4, blockSize: space.x4 },
+      },
+    ),
+    contactBody: arc(layout.column, layout.minZero, gap[0.5]),
+    contactLabel: arc(type.xs, fg.muted),
+    contactValue: arc(type.sm, type.medium, {
+      overflowWrap: "anywhere",
+      "& > a": {
+        color: arcTokens.link,
+        textDecorationLine: "none",
+        ":hover": { textDecorationLine: "underline", textUnderlineOffset: "3px" },
+      },
     }),
-    contactBody: arc(layout.column, layout.minZero),
-    contactLabel: arc(type.meta),
-    contactValue: arc(type.sm, { overflowWrap: "anywhere" }),
-    section: arc(layout.column, gap[1], edge.top, { paddingBlockStart: space.x4 }),
-    sectionHeading: arc(type.label, layout.flush),
-    about: arc(type.body, fg.muted),
-    skeletonAvatar: arc(rounded.full, layout.noShrink, {
-      inlineSize: space.x10,
-      blockSize: space.x10,
+    section: arc(layout.column, gap[2], edge.top, { paddingBlockStart: space.x4 }),
+    sectionHeading: arc(type.xs, type.medium, fg.muted, layout.flush),
+    about: arc(type.sm, fg.muted, { lineHeight: "1.6" }),
+    missing: arc(layout.column, layout.centre, layout.centreAlign, layout.grow, gap[3], {
+      paddingBlock: space.x8,
     }),
-    skeletonName: arc({ blockSize: space.x5, inlineSize: "60%" }),
-    skeletonLine: arc({ blockSize: space.x4, inlineSize: "50%" }),
+    missingIcon: arc(surface.sunken, edge.all, rounded.full, layout.centre, square.x10, fg.muted, {
+      "& > svg": { inlineSize: space.x5, blockSize: space.x5 },
+    }),
+    missingText: arc(type.sm, fg.muted, layout.flush),
+    skeletonAvatar: arc(rounded.full, layout.noShrink, square.x12),
+    skeletonName: arc({ blockSize: space.x4, inlineSize: "55%" }),
+    skeletonLine: arc({ blockSize: space.x3_5, inlineSize: "38%" }),
+    skeletonAction: arc(rounded.md, { blockSize: space.x8, inlineSize: "5.25rem" }),
+    skeletonIcon: arc(rounded.md, layout.noShrink, square.x8),
+    skeletonMeta: arc({ blockSize: space.x3, inlineSize: "3.5rem" }),
+    skeletonValue: arc({ blockSize: space.x3_5, inlineSize: "10rem" }),
   },
   variants: {
     variant: {
       card: { root: arc(surface.card, { padding: space.x5 }) },
       panel: {
-        header: arc(layout.column, { textAlign: "center" }),
-        identity: arc({ alignItems: "center" }),
-        avatar: arc({ inlineSize: "5rem", blockSize: "5rem", fontSize: "var(--text-2xl)" }),
-        actions: arc({ justifyContent: "center" }),
+        root: arc({ padding: space.x5 }),
+        header: arc(layout.columnCentre, layout.centreAlign, gap[3]),
+        identity: arc(layout.columnCentre),
+        avatar: arc({
+          inlineSize: "4.5rem",
+          blockSize: "4.5rem",
+          '& [data-slot="avatar-fallback"]': {
+            fontSize: "var(--text-xl)",
+            lineHeight: "1",
+          },
+          '& [data-slot="presence-dot"]': {
+            insetInlineEnd: space.x0_5,
+            insetBlockEnd: space.x0_5,
+            inlineSize: space.x3,
+            blockSize: space.x3,
+          },
+        }),
+        presence: arc({ alignSelf: "center" }),
+        actions: arc(layout.centre),
       },
     },
   },
@@ -154,18 +218,47 @@ export function ProfileCard(props: ProfileCardProps) {
     >
       <Show
         when={props.missing !== true}
-        fallback={<EmptyState placement="section" heading={messages().personMissing} />}
+        fallback={
+          <div class={cls().missing} data-slot="profile-card-missing">
+            <span class={cls().missingIcon} aria-hidden="true">
+              <UserX />
+            </span>
+            <p class={cls().missingText}>{messages().personMissing}</p>
+          </div>
+        }
       >
         <Show
           when={props.loading !== true}
           fallback={
-            <div class={cls().header} data-slot="profile-card-header">
-              <Skeleton class={cls().skeletonAvatar} />
-              <div class={cls().identity}>
-                <Skeleton class={cls().skeletonName} />
-                <Skeleton class={cls().skeletonLine} />
+            <>
+              <div class={cls().header} data-slot="profile-card-header">
+                <Skeleton class={cls().skeletonAvatar} />
+                <div class={cls().identity}>
+                  <Skeleton class={cls().skeletonName} />
+                  <Skeleton class={cls().skeletonLine} />
+                </div>
               </div>
-            </div>
+              <div class={cls().actions}>
+                <Skeleton class={cls().skeletonAction} />
+                <Skeleton class={cls().skeletonAction} />
+              </div>
+              <div class={arc(cls().contacts, cls().section)}>
+                <div class={cls().contact}>
+                  <Skeleton class={cls().skeletonIcon} />
+                  <div class={cls().contactBody}>
+                    <Skeleton class={cls().skeletonMeta} />
+                    <Skeleton class={cls().skeletonValue} />
+                  </div>
+                </div>
+                <div class={cls().contact}>
+                  <Skeleton class={cls().skeletonIcon} />
+                  <div class={cls().contactBody}>
+                    <Skeleton class={cls().skeletonMeta} />
+                    <Skeleton class={cls().skeletonValue} />
+                  </div>
+                </div>
+              </div>
+            </>
           }
         >
           <div class={cls().header} data-slot="profile-card-header">
@@ -198,18 +291,18 @@ export function ProfileCard(props: ProfileCardProps) {
                   {props.title}
                 </p>
               </Show>
-              <Show when={props.presence}>
-                {(presence: () => Presence) => (
-                  <PresenceStatus
-                    class={cls().presence}
-                    presence={presence()}
-                    status={props.status}
-                    now={props.now}
-                  />
-                )}
-              </Show>
             </div>
           </div>
+          <Show when={props.presence}>
+            {(presence: () => Presence) => (
+              <PresenceStatus
+                class={cls().presence}
+                presence={presence()}
+                status={props.status}
+                now={props.now}
+              />
+            )}
+          </Show>
           <Show when={props.actions !== undefined}>
             <div class={cls().actions} data-slot="profile-card-actions">
               {props.actions}
@@ -233,9 +326,7 @@ export function ProfileCard(props: ProfileCardProps) {
                       <span class={cls().contactLabel}>{contact.label}</span>
                       <span class={cls().contactValue}>
                         <Show when={contact.href !== undefined} fallback={contact.value}>
-                          <a class={fg.link} href={contact.href}>
-                            {contact.value}
-                          </a>
+                          <a href={contact.href}>{contact.value}</a>
                         </Show>
                       </span>
                     </span>
@@ -244,6 +335,9 @@ export function ProfileCard(props: ProfileCardProps) {
               </For>
               <Show when={props.timeZone !== undefined}>
                 <li class={cls().contact} data-slot="profile-card-time">
+                  <span class={cls().contactIcon} aria-hidden="true">
+                    <Clock />
+                  </span>
                   <span class={cls().contactBody}>
                     <span class={cls().contactLabel}>{messages().localTime}</span>
                     <span class={cls().contactValue}>

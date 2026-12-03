@@ -10,7 +10,7 @@ import { isServer } from "@barqjs/web";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type } from "../style/index.ts";
-import { chartNumbers } from "./chart-frame.tsx";
+import { chartNumbers } from "../lib/metrics.ts";
 
 export const countUpStyles = variants({
   slots: {

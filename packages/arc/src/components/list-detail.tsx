@@ -15,9 +15,11 @@ export const listDetailStyles = variants({
   slots: {
     root: arc(layout.minZero, place.fill, { display: "grid", minHeight: "24rem" }),
     group: arc({}),
-    list: arc(layout.column, layout.minZero, layout.minZeroBlock, layout.scrollBlock, focus.none),
+    list: arc(layout.column, layout.minZero, layout.minZeroBlock, layout.scrollBlock, focus.none, {
+      height: "100%",
+    }),
     handle: arc({}),
-    detail: arc(layout.column, layout.minZero, layout.minZeroBlock, focus.none),
+    detail: arc(layout.column, layout.minZero, layout.minZeroBlock, focus.none, { height: "100%" }),
     back: arc(layout.row, edge.bottom, place.paddedLine),
     content: arc(layout.column, layout.grow, layout.minZeroBlock, layout.scrollBlock),
     placeholder: arc(layout.centre, layout.grow, { padding: space.x6 }),
@@ -114,7 +116,7 @@ export interface ListDetailLayoutProps extends Customisable<Slots> {
  *   listLabel="Conversations"
  *   param="thread"
  *   list={<ThreadList />}
- *   placeholder={<EmptyState title="Pick a conversation" />}
+ *   placeholder={<EmptyState heading="Pick a conversation" />}
  * >
  *   <Conversation id={search().get("thread")} />
  * </ListDetailLayout>

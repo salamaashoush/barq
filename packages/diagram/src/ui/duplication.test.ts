@@ -65,7 +65,7 @@ describe("duplication", () => {
         writeFileSync(
           join(dir, name),
           `import { diagramLayer as d } from "${layer}";\n\n` +
-            `export const bar = d({ display: "flex", alignItems: "center", padding: "1px" });\n`,
+            `export const bar = d({ display: "flex", flexDirection: "row", alignItems: "center", padding: "1px" });\n`,
         );
       }
       writeFileSync(
@@ -88,7 +88,7 @@ describe("duplication", () => {
       expect(found).toContain(
         `one.ts:3 (bar) and ${ARC_STYLE}layout.ts:` +
           String(arcTreatments.find((one) => one.name === "layout.row")?.line) +
-          " (layout.row) both write & { display:flex }; & { align-items:center }: compose layout.row from @barqjs/arc/style",
+          " (layout.row) both write & { display:flex }; & { flex-direction:row }; & { align-items:center }: compose layout.row from @barqjs/arc/style",
       );
       expect(
         found.some(

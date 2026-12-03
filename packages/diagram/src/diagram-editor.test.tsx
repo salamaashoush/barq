@@ -9,7 +9,7 @@ import { createSignal, flush, resetChildIds } from "@barqjs/core";
 import { colorScheme } from "@barqjs/primitives/color-scheme";
 import { hydrate, render } from "@barqjs/web";
 
-import { type DiagramEditorApi, DiagramEditor } from "./index.ts";
+import { type DiagramEditorApi, type DiagramScene, DiagramEditor } from "./index.ts";
 import { ENTRY, compile, serve } from "./ssr-harness.ts";
 
 const SIZE = { width: 1280, height: 800 };
@@ -242,6 +242,40 @@ describe("DiagramEditor", () => {
     expect(api.getAppState().viewModeEnabled).toBe(true);
     key(region, { key: "r", code: "KeyR" });
     expect(api.getAppState().activeTool.type).toBe("selection");
+  });
+
+  test("follows <html class='dark'> toggles and keeps the synced theme across async initialData", async () => {
+    let resolveScene!: (scene: DiagramScene) => void;
+    const pending = new Promise<DiagramScene>((resolve) => {
+      resolveScene = resolve;
+    });
+    document.documentElement.classList.remove("dark");
+    try {
+      const { api, region } = await mount((grab) => (
+        <DiagramEditor api={grab} initialData={pending} />
+      ));
+      expect(api.getAppState().theme).toBe("light");
+      expect(region.dataset.theme).toBe("light");
+
+      document.documentElement.classList.add("dark");
+      await Promise.resolve();
+      flush();
+      expect(api.getAppState().theme).toBe("dark");
+      expect(region.dataset.theme).toBe("dark");
+
+      resolveScene({ appState: { theme: "light" } });
+      await pending;
+      await Promise.resolve();
+      flush();
+      expect(api.getAppState().theme).toBe("dark");
+
+      document.documentElement.classList.remove("dark");
+      await Promise.resolve();
+      flush();
+      expect(api.getAppState().theme).toBe("light");
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
   });
 
   test("unmounting stops the editor", async () => {

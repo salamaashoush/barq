@@ -12,7 +12,7 @@ import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, fg, gap, layout, rounded, space, type } from "../style/index.ts";
+import { bg, edge, fg, gap, layout, place, rounded, space, type } from "../style/index.ts";
 import { EmptyState } from "./empty-state.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
@@ -26,7 +26,7 @@ export const statusPageStyles = variants({
       padding: space.x6,
     }),
     code: arc(type.stat, fg.faint, { fontSize: "calc(var(--text-2xl) * 2)", lineHeight: "1" }),
-    state: arc({ flex: "0 0 auto" }),
+    state: arc(place.unpadded, { flex: "0 0 auto" }),
     title: arc(type.heading),
     problem: arc(type.mono, type.xs, fg.faint),
     details: arc(edge.all, rounded.md, bg.sunken, layout.fill, { textAlign: "start" }),

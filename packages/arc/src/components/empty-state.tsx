@@ -17,7 +17,8 @@ import type { UiProps } from "@barqjs/ui/props";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, fg, gap, glyph, layout, space, tone, type } from "../style/index.ts";
+import { bg, edge, fg, gap, glyph, layout, place, space, tone, type } from "../style/index.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
 
 export type EmptyStateVariant = "plain" | "outline";
@@ -49,7 +50,7 @@ export const emptyStateVariants = variants({
   variants: {
     variant: {
       plain: { root: edge.none },
-      outline: { root: arc(edge.frame) },
+      outline: { root: arc(edge.frame, { borderColor: arcTokens.borderStrong }) },
     },
     kind: {
       empty: {},
@@ -60,12 +61,15 @@ export const emptyStateVariants = variants({
     placement: {
       page: {},
       section: {
-        root: arc({ alignItems: "flex-start", textAlign: "start", padding: "0px", gap: space.x3 }),
-        header: arc({
+        root: arc(layout.startAlign, place.unpadded, gap[3], {
+          alignItems: "flex-start",
+          textWrap: "pretty",
+        }),
+        header: arc(layout.startAlign, {
           display: "grid",
           gridTemplateColumns: "auto minmax(0, 1fr)",
           justifyItems: "start",
-          textAlign: "start",
+          maxWidth: "42rem",
           rowGap: space.x0_5,
           columnGap: "0px",
         }),
@@ -74,7 +78,8 @@ export const emptyStateVariants = variants({
           alignSelf: "start",
           width: "auto",
           height: "auto",
-          marginBlock: "0px",
+          marginBlockStart: space.x0_5,
+          marginBlockEnd: "0px",
           marginInlineEnd: space.x2,
           backgroundColor: "transparent",
         }),
@@ -84,8 +89,21 @@ export const emptyStateVariants = variants({
         actions: arc({ justifyContent: "flex-start" }),
       },
     },
+    hasIcon: {
+      true: {},
+      false: {},
+    },
   },
-  defaults: { variant: "plain", kind: "empty", placement: "page" },
+  compound: [
+    {
+      when: { placement: "section", hasIcon: true },
+      use: {
+        body: arc({ paddingInlineStart: space.x6 }),
+        actions: arc({ paddingInlineStart: space.x6 }),
+      },
+    },
+  ],
+  defaults: { variant: "plain", kind: "empty", placement: "page", hasIcon: false },
 });
 
 type Slots = ReturnType<typeof emptyStateVariants>;
@@ -145,7 +163,12 @@ export function EmptyState(props: EmptyStateProps) {
   }
   function cls(): Slots {
     return parts(
-      emptyStateVariants({ variant: props.variant, kind: kind(), placement: placement() }),
+      emptyStateVariants({
+        variant: props.variant,
+        kind: kind(),
+        placement: placement(),
+        hasIcon: hasIcon(),
+      }),
       props.classes,
     );
   }

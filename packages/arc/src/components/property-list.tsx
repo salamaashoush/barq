@@ -1,5 +1,6 @@
 import {
   type Child,
+  For,
   Match,
   Show,
   Switch,
@@ -24,7 +25,10 @@ import {
   control,
   fg,
   gap,
+  glyph,
+  interaction,
   layout,
+  place,
   rounded,
   space,
   square,
@@ -36,6 +40,7 @@ import { DescriptionList, type DescriptionItem } from "./description-list.tsx";
 import { type EntityOption, EntityPicker } from "./entity-picker.tsx";
 import { InlineEdit, type InlineOption, InlineSelect } from "./inline-edit.tsx";
 import { useArcMessages } from "./messages.ts";
+import { PersonAvatar } from "./person-avatar.tsx";
 import type { RemoteSearchFn } from "./remote-search.ts";
 import { serverMessage } from "./server-message.ts";
 
@@ -113,9 +118,37 @@ export const propertyListStyles = variants({
     value: arc(layout.minZero),
     dot: arc(rounded.full, bg.toneSolid, layout.noShrink, square.x2),
     date: arc(control.quiet, layout.row, gap[2], { justifyContent: "flex-start" }),
+    dateRead: arc(layout.inlineRow, gap[2], glyph.sm, type.sm, fg.default, {
+      minBlockSize: space.x8,
+    }),
+    people: arc(layout.row, layout.wrap, gap[1.5], { minBlockSize: space.x8 }),
+    peoplePicker: arc(bg.transparent, control.quietInset, interaction.inlineField, {
+      borderColor: "transparent",
+      '&:has([data-slot="combobox-chip"])': { paddingInline: space.x1_5 },
+    }),
+    person: arc(
+      layout.inlineRow,
+      gap[1],
+      rounded.md,
+      bg.muted,
+      fg.default,
+      type.xs,
+      type.medium,
+      place.paddedChip,
+      {
+        '& > [data-slot="person-avatar"]': {
+          width: "1.125rem",
+          height: "1.125rem",
+        },
+        '& > [data-slot="person-avatar"] [data-slot="avatar-fallback"]': {
+          fontSize: "0.625rem",
+          lineHeight: "1",
+        },
+      },
+    ),
     placeholder: arc(fg.muted),
     calendar: arc({ padding: space.x2 }),
-    clear: arc({ marginBlockStart: space.x2, width: "100%" }),
+    clear: arc(layout.fill, { marginBlockStart: space.x2 }),
     spinner: arc(layout.noShrink, fg.muted),
     error: arc(type.meta, fg.danger),
   },
@@ -312,25 +345,49 @@ interface EditorProps<V, F> {
 }
 
 function PeopleValue(props: EditorProps<readonly EntityOption[], PeopleProperty>) {
+  const messages = useArcMessages();
   const state = saving((next) => props.save(next));
   return (
-    <>
+    <Show
+      when={!props.isDisabled}
+      fallback={
+        <Show
+          when={props.value.length > 0}
+          fallback={
+            <span class={props.classes.placeholder} data-slot="property-list-people">
+              {messages().notSet}
+            </span>
+          }
+        >
+          <span class={props.classes.people} data-slot="property-list-people">
+            <For each={props.value}>
+              {(person: EntityOption) => (
+                <span class={props.classes.person} data-slot="property-list-person">
+                  <PersonAvatar size="sm" person={{ name: person.label, src: person.src }} />
+                  <span>{person.label}</span>
+                </span>
+              )}
+            </For>
+          </span>
+        </Show>
+      }
+    >
       <EntityPicker
         multiple
         label={props.field.label}
-        classes={{ label: srOnly }}
+        classes={{ label: srOnly, chips: props.classes.peoplePicker }}
         value={props.value}
         max={props.field.max}
         placeholder={props.field.placeholder}
         search={props.field.search}
-        isDisabled={props.isDisabled || state.pending()}
+        isDisabled={state.pending()}
         errorMessage={state.error()}
         onChange={(people: readonly EntityOption[]) => void state.save([...people])}
       />
       <Show when={state.pending()}>
         <PendingNote classes={props.classes} />
       </Show>
-    </>
+    </Show>
   );
 }
 
@@ -368,7 +425,25 @@ function DateValue(props: EditorProps<string | null, DateProperty>) {
     void state.save(next);
   }
   return (
-    <>
+    <Show
+      when={!props.isDisabled}
+      fallback={
+        <span
+          class={props.classes.dateRead}
+          data-slot="property-list-date"
+          data-disabled=""
+          aria-label={`${props.field.label}: ${text() ?? messages().notSet}`}
+        >
+          <Show
+            when={text() !== undefined}
+            fallback={<span class={props.classes.placeholder}>{messages().notSet}</span>}
+          >
+            <CalendarDays aria-hidden="true" />
+            {text()}
+          </Show>
+        </span>
+      }
+    >
       <Popover isOpen={open()} onOpenChange={setOpen}>
         <PopoverTrigger>
           <Button
@@ -376,7 +451,7 @@ function DateValue(props: EditorProps<string | null, DateProperty>) {
             data-slot="property-list-date"
             variant="ghost"
             size="sm"
-            isDisabled={props.isDisabled || state.pending()}
+            isDisabled={state.pending()}
             aria-label={`${props.field.label}: ${text() ?? messages().notSet}`}
             aria-busy={state.pending() ? true : undefined}
             aria-describedby={state.error() !== undefined ? errorId : undefined}
@@ -422,6 +497,6 @@ function DateValue(props: EditorProps<string | null, DateProperty>) {
           {state.error()}
         </p>
       </Show>
-    </>
+    </Show>
   );
 }

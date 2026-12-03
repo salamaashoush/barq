@@ -11,6 +11,7 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
   control,
+  edge,
   fg,
   gap,
   glyph,
@@ -43,7 +44,7 @@ export const linkPreviewStyles = variants({
     media: arc(bg.muted, layout.noShrink, layout.clip, place.media),
     body: arc(layout.column, layout.minZero, layout.grow, gap[1], { padding: space.x3 }),
     site: arc(layout.row, layout.minZero, gap[1.5], type.meta, glyph.sm),
-    favicon: arc(rounded.xs, layout.noShrink, { inlineSize: space.x3_5, blockSize: space.x3_5 }),
+    favicon: arc(rounded.xs, layout.noShrink, square.x3_5),
     host: arc(truncate),
     title: arc(type.label, layout.flush, layout.clamp2),
     link: control.stretched,
@@ -55,15 +56,22 @@ export const linkPreviewStyles = variants({
   },
   variants: {
     layout: {
-      row: { media: arc({ inlineSize: space.x16, minBlockSize: space.x16 }) },
+      row: { media: arc(edge.end, { inlineSize: "8rem", minBlockSize: space.x16 }) },
       stacked: {
         root: arc({ flexDirection: "column" }),
-        media: arc({ aspectRatio: "1.91 / 1", inlineSize: "100%" }),
+        media: arc(edge.bottom, { aspectRatio: "1.91 / 1", inlineSize: "100%" }),
         end: place.topEnd,
       },
     },
+    hasImage: { true: {}, false: {} },
   },
-  defaults: { layout: "row" },
+  compound: [
+    {
+      when: { layout: "stacked", hasImage: true },
+      use: { external: arc(surface.onMedia, rounded.full) },
+    },
+  ],
+  defaults: { layout: "row", hasImage: false },
 });
 
 export type LinkPreviewSlots = ReturnType<typeof linkPreviewStyles>;
@@ -117,7 +125,13 @@ export function hostOf(url: string): string {
 export function LinkPreview(props: LinkPreviewProps) {
   const messages = useArcMessages();
   function cls(): LinkPreviewSlots {
-    return parts(linkPreviewStyles({ layout: props.layout }), props.classes);
+    return parts(
+      linkPreviewStyles({
+        layout: props.layout,
+        hasImage: props.image !== undefined && props.loading !== true,
+      }),
+      props.classes,
+    );
   }
   function newTab(): boolean {
     return props.newTab !== false;
@@ -185,7 +199,7 @@ export function LinkPreview(props: LinkPreviewProps) {
             <X />
           </IconButton>
         </Show>
-        <Show when={props.onDismiss === undefined && newTab()}>
+        <Show when={props.onDismiss === undefined && newTab() && props.loading !== true}>
           <span class={cls().external} aria-hidden="true">
             <ExternalLink />
           </span>

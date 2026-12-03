@@ -44,6 +44,8 @@ export const type = {
   /** Small print beside something: a count, a time, a hint. */
   meta: arc(caption, fg.muted),
   caption: arc(caption),
+  /** A section's name in capitals over what it holds: a side bar's EXPLORER. */
+  overline: arc(caption, { textTransform: "uppercase", letterSpacing: "0.04em" }),
   /** One number that matters. */
   stat: arc(display, numeric),
   /** Figures that line up in a column or hold still while they change. */
@@ -63,4 +65,8 @@ export const type = {
     textDecorationLine: "none",
     "[aria-current]": { color: tokens.foreground },
   }),
+  /** Underlined inline link or formatted figure with comfortable offset. */
+  underline: arc({ textDecorationLine: "underline", textUnderlineOffset: "3px" }),
+  /** Start-aligned, single-line table column header or compact type cell. */
+  tableHead: arc({ textAlign: "start", whiteSpace: "nowrap" }),
 };

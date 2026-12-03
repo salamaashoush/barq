@@ -8,7 +8,7 @@ import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, glyph, layout, truncate, type } from "../style/index.ts";
+import { fg, gap, glyph, layout, space, truncate, type } from "../style/index.ts";
 import { useAction } from "./action-feedback.tsx";
 import { confirm } from "./confirm.tsx";
 import {
@@ -49,13 +49,14 @@ export interface ActiveSession {
 
 export const accessListStyles = variants({
   slots: {
-    root: arc(layout.column, gap[3]),
+    root: arc(layout.column, gap[4]),
     who: arc(layout.row, gap[2], layout.minZero),
     icon: arc(fg.faint, glyph.md, layout.noShrink),
     name: arc(truncate, layout.minZero),
     detail: arc(truncate, fg.muted),
+    subtext: arc(type.meta, fg.muted, { lineHeight: "1.35", overflowWrap: "anywhere" }),
     where: arc(layout.column, layout.minZero),
-    address: arc(type.mono, type.meta),
+    address: arc(type.mono, type.meta, { lineHeight: "1.25" }),
     actions: arc(layout.row, layout.wrap, layout.end, gap[2]),
   },
 });
@@ -317,7 +318,9 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
       >
         <span class={cls().where}>
           <Status tone="warning">{messages().appBlocked}</Status>
-          <span class={cls().detail}>{app.blocked}</span>
+          <span class={cls().subtext} title={app.blocked}>
+            {app.blocked}
+          </span>
         </span>
       </Show>
     );
@@ -356,7 +359,7 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
             <span class={cls().where}>
               <span class={cls().name}>{context.row.original.name}</span>
               <Show when={context.row.original.source !== undefined}>
-                <span class={cls().detail} dir="auto">
+                <span class={cls().subtext} dir="auto" title={context.row.original.source}>
                   {context.row.original.source}
                 </span>
               </Show>
@@ -367,7 +370,7 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
       {
         id: "state",
         header: messages().appState,
-        width: "9rem",
+        width: "minmax(14rem, 1.5fr)",
         cell: (context) => state(context.row.original),
       },
     ];
@@ -376,6 +379,7 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
         id: "by",
         header: messages().connectedBy,
         hideBelow: "sm",
+        width: "minmax(9.5rem, 1fr)",
         cell: (context) => (
           <span class={cls().detail}>{context.row.original.connectedBy ?? ""}</span>
         ),
@@ -388,6 +392,7 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
         hideBelow: "lg",
         cell: (context) => (
           <OverflowList
+            class={arc({ rowGap: space.x0_5, lineHeight: "1.25" })}
             label={messages().scopesOf(context.row.original.name)}
             items={access(context.row.original)}
             render={(scope: string) => <code class={cls().address}>{scope}</code>}
@@ -434,6 +439,7 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
           description={props.policy?.description}
           checked={props.policy?.allowed ?? false}
           onCheckedChange={(allowed: boolean) => props.policy?.onAllowedChange(allowed)}
+          classes={{ root: arc({ paddingBlock: "0px" }) }}
         />
       </Show>
       <Show when={props.endpoint !== undefined}>

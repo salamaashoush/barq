@@ -2,7 +2,9 @@ import { type Child, Show, flush, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { announce } from "@barqjs/aria/live";
+import { User } from "@barqjs/lucide/icons/user";
 import { X } from "@barqjs/lucide/icons/x";
+import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import {
@@ -14,7 +16,7 @@ import {
   fieldStyles,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { edge, fg, gap, layout, rounded, space, type } from "../style/index.ts";
+import { bg, edge, fg, gap, glyph, layout, rounded, space, square, type } from "../style/index.ts";
 import { type EntityOption, EntityPicker } from "./entity-picker.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { List, type ListReorderEvent, reorderItems } from "./item-list.tsx";
@@ -22,20 +24,38 @@ import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import type { RemotePage, RemoteSearchFn } from "./remote-search.ts";
 
+const sortableRow = arc({ paddingInline: space.x2 });
+
 export const orderedMemberListStyles = variants({
   slots: {
     body: arc(layout.column, gap[3]),
-    members: arc(edge.all, rounded.md, layout.minZero, layout.container, { overflow: "hidden" }),
-    member: arc(layout.row, gap[2], { minBlockSize: space.x10 }),
-    position: arc(type.meta, type.numeric, layout.noShrink, {
-      minInlineSize: space.x5,
-      textAlign: "end",
+    members: arc(edge.all, rounded.md, layout.minZero, layout.container, {
+      overflow: "hidden",
+      "[data-empty]": { borderStyle: "dashed" },
     }),
+    member: arc(layout.row, gap[2], {
+      minBlockSize: space.x10,
+      paddingInline: space.x3,
+      '[data-slot="list-sortable"] &': { paddingInline: space.x0 },
+    }),
+    position: arc(type.meta, type.numeric, layout.noShrink, {
+      minInlineSize: space.x4,
+      textAlign: "center",
+    }),
+    ghost: arc(
+      layout.inlineCentre,
+      layout.noShrink,
+      square.x6,
+      rounded.full,
+      bg.muted,
+      fg.muted,
+      glyph.sm,
+    ),
     name: arc(type.sm, layout.grow, layout.minZero, layout.clip, layout.nowrap),
     left: arc(fg.muted, { fontStyle: "italic" }),
     detail: arc(type.meta, layout.noShrink, layout.fromCqSm),
     remove: arc(layout.noShrink),
-    empty: arc(type.meta, { padding: space.x3 }),
+    empty: arc(type.meta, bg.sunken, layout.flush, { padding: space.x3 }),
     add: arc({}),
   },
 });
@@ -152,6 +172,7 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
       >
         <List<EntityOption>
           class={cls().members}
+          classes={{ sortable: sortableRow }}
           aria-labelledby={of.ids.label}
           items={members()}
           getTextValue={nameOf}
@@ -168,7 +189,20 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
               <span class={cls().position} data-slot="ordered-member-list-position">
                 {position().format(members().indexOf(member) + 1)}
               </span>
-              <PersonAvatar size="sm" person={{ name: nameOf(member), src: member.src }} />
+              <Show
+                when={member.label !== ""}
+                fallback={
+                  <span
+                    class={cls().ghost}
+                    data-slot="ordered-member-list-avatar"
+                    aria-hidden="true"
+                  >
+                    <User aria-hidden="true" />
+                  </span>
+                }
+              >
+                <PersonAvatar size="sm" person={{ name: nameOf(member), src: member.src }} />
+              </Show>
               <span
                 class={arc(cls().name, member.label === "" ? cls().left : undefined)}
                 data-slot="ordered-member-list-name"
@@ -197,7 +231,9 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
         <Show when={props.isDisabled !== true}>
           <EntityPicker
             class={cls().add}
+            classes={{ label: srOnly }}
             label={props.addLabel ?? messages().addMember}
+            placeholder={props.addLabel ?? messages().addMember}
             id={of.ids.control}
             search={search}
             value={null}

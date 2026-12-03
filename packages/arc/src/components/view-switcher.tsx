@@ -148,6 +148,8 @@ export interface DataViewsProps extends ViewBinding, Customisable<Slots> {
   /** Beside the switcher: a `DataToolbar` whose search and filters every view reads. */
   toolbar?: Child;
   iconOnly?: boolean;
+  /** @default "sm" */
+  size?: "sm" | "default";
 }
 
 /**
@@ -195,6 +197,7 @@ export function DataViews(props: DataViewsProps) {
           views={props.views}
           classes={props.classes}
           iconOnly={props.iconOnly}
+          size={props.size}
           current={current()}
           onPick={view.write}
         />

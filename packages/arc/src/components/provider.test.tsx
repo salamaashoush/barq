@@ -55,7 +55,7 @@ describe("ArcProvider", () => {
     const css = collectCss();
     expect(css).toContain("--brand: oklch(0.5 0.2 250);");
     expect(css).not.toContain("--brand: oklch(0.6 0.1 40);");
-    expect(css).toMatch(/:root \{[^}]*--spacing: 0\.3rem;/);
+    expect(css).toMatch(/:root \{[^}]*--spacing: 0\.285rem;/);
   });
 
   test("hands aria's links the app's router, so an href does not reload the page", async () => {

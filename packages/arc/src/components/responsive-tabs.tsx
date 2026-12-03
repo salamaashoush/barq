@@ -34,6 +34,7 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { type SearchParamState, useSearchParam } from "../lib/search-state.ts";
 import {
   control,
+  edge,
   fg,
   gap,
   glyph,
@@ -81,7 +82,7 @@ export const responsiveTabsStyles = variants({
       scrollSnapType: "x proximity",
       "::-webkit-scrollbar": { display: "none" },
     }),
-    list: arc({ width: "max-content", minWidth: "100%", justifyContent: "flex-start" }),
+    list: arc(layout.minFullWidth, { justifyContent: "flex-start" }),
     tab: arc(glyph.md, {
       flex: "0 0 auto",
       scrollSnapAlign: "start",
@@ -119,9 +120,10 @@ export const responsiveTabsStyles = variants({
     icon: arc(layout.inlineCentre),
     count: arc({}),
     scroll: arc(layout.noShrink, motion.colours, {
-      "[data-hidden]": { visibility: "hidden" },
+      "[data-hidden]": { display: "none" },
     }),
     more: arc(layout.noShrink, gap[1]),
+    actions: arc(layout.row, layout.noShrink, gap[0.5]),
     menuItem: arc(gap[2]),
     // A kept panel is `hidden`; the flex layout applies only to the shown one,
     // so it never outranks the attribute.
@@ -133,6 +135,10 @@ export const responsiveTabsStyles = variants({
         minHeight: "0px",
       },
     }),
+  },
+  variants: {
+    // A pane's tabs: the row ruled off from what it shows, with no gap between.
+    fill: { true: { root: arc({ gap: "0px" }), bar: arc(edge.bottom) }, false: {} },
   },
 });
 
@@ -173,6 +179,11 @@ export interface ResponsiveTabsProps extends Customisable<Slots> {
   keepMounted?: boolean;
   /** Take the whole height of the parent, the selected panel the rest of it below the tabs: a workbench's bottom panel. */
   fill?: boolean;
+  /**
+   * At the row's end, after any More menu: what acts on the panel as a whole
+   * rather than on one tab, such as clearing it, maximising it or closing it.
+   */
+  actions?: Child;
   id?: string;
   /**
    * Tabs close: a close button on each, a middle click, Delete on a focused
@@ -653,14 +664,21 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
     createEffect(
       () => [selected(), scrolls(), list()] as const,
       ([key, on, row]) => {
-        if (!on || key === undefined) return;
-        const tab = row?.querySelector(`[data-key="${CSS.escape(key)}"]`);
-        tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        if (!on || key === undefined || row === null) return;
+        const tab = row.querySelector(`[data-key="${CSS.escape(key)}"]`);
+        if (tab === null) return;
+        const tabRect = tab.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        if (tabRect.left < rowRect.left) {
+          row.scrollLeft += tabRect.left - rowRect.left;
+        } else if (tabRect.right > rowRect.right) {
+          row.scrollLeft += tabRect.right - rowRect.right;
+        }
       },
     );
   }
   function cls(): Slots {
-    return parts(responsiveTabsStyles(), props.classes);
+    return parts(responsiveTabsStyles({ fill: props.fill === true }), props.classes);
   }
   function scrollButton(forward: boolean) {
     return (
@@ -860,6 +878,11 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
               </For>
             </DropdownMenuContent>
           </DropdownMenu>
+        </Show>
+        <Show when={props.actions !== undefined}>
+          <div class={cls().actions} data-slot="responsive-tabs-actions">
+            {props.actions}
+          </div>
         </Show>
       </div>
       <Show when={props.children !== undefined}>

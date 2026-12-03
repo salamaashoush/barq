@@ -161,12 +161,13 @@ describe("Chip", () => {
         Passed
       </Chip>
     ));
-    const slots = ["chip", "chip-action", "chip-label", "chip-icon", "chip-check", "chip-remove"];
-    const classes = ["r", "a", "l", "i", "c", "x"];
+    const slots = ["chip", "chip-action", "chip-label", "chip-check", "chip-remove"];
+    const classes = ["r", "a", "l", "c", "x"];
     slots.forEach((slot, at) => {
       const element = document.querySelector(`[data-slot="${slot}"]`);
       expect(element?.classList.contains(classes[at] ?? "")).toBe(true);
     });
+    expect(document.querySelector('[data-slot="chip-icon"]')).toBeNull();
     expect(chip().classList.contains("mine")).toBe(true);
     expect(chip().getAttribute("data-tone")).toBe("success");
     expect(chip().getAttribute("data-size")).toBe("sm");

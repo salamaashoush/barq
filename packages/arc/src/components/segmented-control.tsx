@@ -1,5 +1,6 @@
 import { For, Show, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
+import { numberFormatter } from "@barqjs/aria/i18n";
 import { controllable } from "@barqjs/aria/utils";
 import { tokens } from "@barqjs/ui/theme/tokens";
 import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
@@ -8,7 +9,7 @@ import { arcLayer as arc } from "../layer.ts";
 import { type ArcFieldProps, type FieldValueProps, Frame, bindField } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type SearchParamState, useSearchParam } from "../lib/search-state.ts";
-import { fg, gap, glyph, layout, space, tone as tones, type } from "../style/index.ts";
+import { fg, gap, glyph, interaction, layout, space, tone as tones, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import type { NavIcon } from "./app-shell.tsx";
 import { statusVariants } from "./status.tsx";
@@ -28,19 +29,39 @@ export interface Segment {
 
 export const segmentedControlStyles = variants({
   slots: {
-    root: arc(layout.minZero, { overflowX: "auto", overscrollBehaviorX: "contain" }),
-    group: arc({ "&[data-invalid] > *": { borderColor: tokens.destructive } }),
-    item: arc(gap[1.5], glyph.md),
+    root: arc(layout.minZero, layout.scrollInline, {
+      maxWidth: "100%",
+      overscrollBehaviorX: "contain",
+      "::-webkit-scrollbar": { display: "none" },
+    }),
+    group: arc({
+      width: "max-content",
+      "&[data-invalid] > *": { borderColor: tokens.destructive },
+    }),
+    item: arc(gap[1.5], glyph.md, interaction.segment, {
+      ":is(.dark *)&:is(:disabled, [data-disabled])": { opacity: "0.65" },
+    }),
     dot: arc({ width: space.x1_5, height: space.x1_5 }),
-    count: arc(fg.faint, type.numeric),
+    count: arc(fg.faint, type.numeric, interaction.selectedSubtleText, {
+      ":is(:disabled, [data-disabled]) &": { color: "inherit" },
+    }),
   },
   variants: {
     size: {
-      sm: { item: arc({ paddingInline: space.x2_5 }) },
+      sm: {
+        item: arc({ paddingInline: space.x2_5 }),
+      },
       default: { item: arc({ paddingInline: space.x3 }) },
     },
+    fullWidth: {
+      true: {
+        group: arc({ width: "100%" }),
+        item: arc({ flex: "1 1 0%" }),
+      },
+      false: {},
+    },
   },
-  defaults: { size: "default" },
+  defaults: { size: "default", fullWidth: false },
 });
 
 type Slots = ReturnType<typeof segmentedControlStyles>;
@@ -66,6 +87,8 @@ interface SegmentedCommon extends Customisable<Slots> {
   "aria-describedby"?: string;
   /** @default "default" */
   size?: "sm" | "default";
+  /** Stretch the group across its container with equal-width segments. */
+  fullWidth?: boolean;
   isDisabled?: boolean;
   isInvalid?: boolean;
   /** Submitted under this name by a plain `<form>`, one input per value. */
@@ -100,8 +123,15 @@ interface SegmentsProps extends SegmentedCommon {
 }
 
 function Segments(props: SegmentsProps) {
+  const format = numberFormatter();
   function cls(): Slots {
-    return parts(segmentedControlStyles({ size: props.size ?? "default" }), props.classes);
+    return parts(
+      segmentedControlStyles({
+        size: props.size ?? "default",
+        fullWidth: props.fullWidth === true,
+      }),
+      props.classes,
+    );
   }
   function names(): readonly string[] {
     return props.keys.map(valueOf);
@@ -148,7 +178,7 @@ function Segments(props: SegmentsProps) {
                 {segment.label}
                 <Show when={segment.count !== undefined}>
                   <span class={cls().count} data-slot="segmented-control-count">
-                    {String(segment.count)}
+                    {format().format(segment.count ?? 0)}
                   </span>
                 </Show>
               </ToggleGroupItem>
@@ -290,6 +320,7 @@ export function MultiSegmentedControl(props: MultiSegmentedControlProps) {
 export interface SegmentedFieldProps extends ArcFieldProps, FieldValueProps<string> {
   items: readonly Segment[];
   size?: "sm" | "default";
+  fullWidth?: boolean;
 }
 
 /**
@@ -314,6 +345,7 @@ export function SegmentedField(props: SegmentedFieldProps) {
         class={props.classes?.control}
         items={props.items}
         size={props.size}
+        fullWidth={props.fullWidth}
         aria-labelledby={of.ids.label}
         aria-describedby={of.describedBy(props.description !== undefined)}
         isInvalid={of.isInvalid()}

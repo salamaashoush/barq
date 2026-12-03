@@ -36,18 +36,23 @@ import { Sentence } from "./sentence.tsx";
 
 /** Text drawn as dots while it is hidden, which a text area has no type for. */
 const concealed = arc({ "-webkit-text-security": "disc" });
+const preformatted = arc({ whiteSpace: "pre", overflowX: "auto" });
 
 export const secretFieldStyles = variants({
   slots: {
     group: arc({}),
     input: arc(type.mono),
     reveal: arc({}),
-    lines: arc(layout.row, gap[2], type.body, fg.muted),
+    lines: arc(layout.row, gap[2], type.body, fg.muted, {
+      marginBlockStart: space.x1,
+      alignItems: "flex-start",
+    }),
   },
   variants: {
     hidden: { true: { input: concealed }, false: {} },
+    multiline: { true: { input: preformatted }, false: {} },
   },
-  defaults: { hidden: true },
+  defaults: { hidden: true, multiline: false },
 });
 
 type SecretSlots = ReturnType<typeof secretFieldStyles> & FieldSlots;
@@ -90,7 +95,10 @@ export function SecretField(props: SecretFieldProps) {
     untrack(() => props.multiline === true || (of.value() ?? "").includes("\n")),
   );
   function cls(): SecretSlots {
-    return parts({ ...fieldStyles(), ...secretFieldStyles({ hidden: !shown() }) }, props.classes);
+    return parts(
+      { ...fieldStyles(), ...secretFieldStyles({ hidden: !shown(), multiline: lines() }) },
+      props.classes,
+    );
   }
   function lines(): boolean {
     return props.multiline === true || (props.multiline === "choose" && several());
@@ -180,7 +188,9 @@ export function SecretField(props: SecretFieldProps) {
               of.change((event.currentTarget as HTMLTextAreaElement).value)
             }
           />
-          <InputGroupAddon align="block-end">{reveal()}</InputGroupAddon>
+          <InputGroupAddon align="block-end" class={layout.end}>
+            {reveal()}
+          </InputGroupAddon>
         </Show>
       </InputGroup>
       <Show when={props.multiline === "choose"}>

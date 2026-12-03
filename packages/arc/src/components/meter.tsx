@@ -17,8 +17,7 @@ import {
   type,
 } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
-import { chartNumbers } from "./chart-frame.tsx";
-import { type GaugeThreshold, gaugeTone } from "./gauge.tsx";
+import { type GaugeThreshold, chartNumbers, gaugeTone } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
 
 export const meterStyles = variants({
@@ -27,7 +26,9 @@ export const meterStyles = variants({
     header: arc(layout.row, layout.between, layout.wrap, gap.line),
     label: arc(type.label, layout.minZero),
     reading: arc(type.sm, type.numeric, fg.muted),
-    track: arc(bg.muted, rounded.full, layout.clip, layout.row, { blockSize: space.x1_5 }),
+    track: arc(rounded.full, layout.clip, layout.row, bg.meterTrack, {
+      blockSize: space.x1_5,
+    }),
     fill: arc(bg.toneSolid, rounded.full, { blockSize: "100%" }),
   },
   variants: {

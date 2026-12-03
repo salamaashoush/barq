@@ -24,6 +24,7 @@ import {
 } from "@barqjs/ui/dropdown-menu";
 import { Slider } from "@barqjs/ui/slider";
 import { srOnly } from "@barqjs/ui/sr-only";
+import { tokens } from "@barqjs/ui/theme/tokens";
 import { on } from "@barqjs/ui/conditions";
 import { isServer } from "@barqjs/web";
 
@@ -102,25 +103,37 @@ export const mediaPlayerStyles = variants({
     }),
     stage: arc(layout.relative, { backgroundColor: "black" }),
     media: arc(place.block, { maxHeight: "80dvh" }),
-    controls: arc(layout.row, layout.wrap, gap[1], bg.muted, {
+    controls: arc(layout.row, layout.wrap, gap[2], bg.muted, {
       paddingInline: space.x2,
       paddingBlock: space.x1,
+      "& [data-slot=slider-track]": { backgroundColor: tokens.border },
     }),
-    button: arc({}),
-    seek: arc(layout.grow, {
-      minWidth: space.x16,
+    button: arc(interaction.onMuted),
+    seek: arc({
+      flexGrow: "999",
+      minWidth: "6rem",
+      paddingInline: space.x1_5,
       flexBasis: { default: "0", [on.cqBelowSm]: "100%" },
       order: { default: "0", [on.cqBelowSm]: "-1" },
     }),
     time: arc(type.caption, type.numeric, fg.muted, layout.nowrap),
     volume: arc({
       width: space.x16,
+      minWidth: space.x12,
+      flexShrink: "1",
+      paddingInline: space.x1_5,
       display: { default: "flex", [on.coarse]: "none" },
     }),
     chapter: arc(type.caption, fg.muted, layout.minZero, layout.clip, layout.nowrap, {
-      maxWidth: "12rem",
+      maxWidth: "10rem",
+      flexShrink: "1",
+      marginInlineStart: space.x1,
     }),
-    end: arc(layout.pushEnd, layout.row, layout.wrap, layout.end, gap[1]),
+    end: arc(layout.row, layout.wrap, layout.minZero, gap[1], {
+      flexGrow: "1",
+      maxWidth: "100%",
+    }),
+    utilities: arc(layout.row, gap[1], layout.pushEnd),
     said: arc(layout.row, gap[2], type.body, bg.muted, place.padded, { alignItems: "start" }),
     transcript: arc(plainList, layout.column, gap[0.5], focus.outline, {
       maxHeight: "16rem",
@@ -703,141 +716,149 @@ export function MediaPlayer(props: MediaPlayerProps) {
             <span class={cls().chapter} data-slot="media-player-chapter">
               {currentChapter()?.title}
             </span>
+          </Show>
+          <div class={cls().utilities} data-slot="media-player-utilities">
+            <Show when={(props.chapters?.length ?? 0) > 0}>
+              <DropdownMenu>
+                <DropdownMenuTrigger>
+                  <IconButton
+                    class={cls().button}
+                    label={messages().chapters}
+                    variant="ghost"
+                    size="sm"
+                    tooltip={false}
+                  >
+                    <ListOrdered aria-hidden="true" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent aria-label={messages().chapters}>
+                  <DropdownMenuRadioGroup
+                    value={String(currentChapter()?.start ?? "")}
+                    onValueChange={(value: string) => seekTo(Number(value))}
+                  >
+                    <For each={props.chapters ?? []}>
+                      {(chapter: MediaChapter) => (
+                        <DropdownMenuRadioItem value={String(chapter.start)}>
+                          <span dir="ltr" class={cls().cueTime}>
+                            {clock(chapter.start)}
+                          </span>
+                          {chapter.title}
+                        </DropdownMenuRadioItem>
+                      )}
+                    </For>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Show>
             <DropdownMenu>
               <DropdownMenuTrigger>
                 <IconButton
                   class={cls().button}
-                  label={messages().chapters}
+                  label={messages().playbackSpeed}
                   variant="ghost"
                   size="sm"
                   tooltip={false}
                 >
-                  <ListOrdered aria-hidden="true" />
+                  <SpeedIcon aria-hidden="true" />
                 </IconButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent aria-label={messages().chapters}>
+              <DropdownMenuContent aria-label={messages().playbackSpeed}>
                 <DropdownMenuRadioGroup
-                  value={String(currentChapter()?.start ?? "")}
-                  onValueChange={(value: string) => seekTo(Number(value))}
+                  value={String(rate())}
+                  onValueChange={(value: string) => chooseRate(Number(value))}
                 >
-                  <For each={props.chapters ?? []}>
-                    {(chapter: MediaChapter) => (
-                      <DropdownMenuRadioItem value={String(chapter.start)}>
-                        <span dir="ltr" class={cls().cueTime}>
-                          {clock(chapter.start)}
-                        </span>
-                        {chapter.title}
+                  <For each={props.rates ?? RATES}>
+                    {(each: number) => (
+                      <DropdownMenuRadioItem value={String(each)}>
+                        {each === 1 ? messages().normalSpeed : `${digits().format(each)}×`}
                       </DropdownMenuRadioItem>
                     )}
                   </For>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </Show>
-          <DropdownMenu>
-            <DropdownMenuTrigger>
+            <Show when={captionTracks().length > 0}>
+              <DropdownMenu>
+                <DropdownMenuTrigger>
+                  <IconButton
+                    class={cls().button}
+                    label={messages().captions}
+                    variant="ghost"
+                    size="sm"
+                    tooltip={false}
+                    isPressed={caption() !== ""}
+                  >
+                    <Captions aria-hidden="true" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent aria-label={messages().captions}>
+                  <DropdownMenuRadioGroup value={caption()} onValueChange={setCaption}>
+                    <DropdownMenuRadioItem value="">{messages().captionsOff}</DropdownMenuRadioItem>
+                    <For each={captionTracks()}>
+                      {(track: MediaTrack) => (
+                        <DropdownMenuRadioItem value={track.srclang}>
+                          {track.label}
+                        </DropdownMenuRadioItem>
+                      )}
+                    </For>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Show>
+            <Show when={described()}>
               <IconButton
                 class={cls().button}
-                label={messages().playbackSpeed}
+                label={messages().audioDescription}
                 variant="ghost"
                 size="sm"
-                tooltip={false}
+                isPressed={describing()}
+                onPress={() => setDescribing(!describing())}
               >
-                <SpeedIcon aria-hidden="true" />
+                <AudioLines aria-hidden="true" />
               </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent aria-label={messages().playbackSpeed}>
-              <DropdownMenuRadioGroup
-                value={String(rate())}
-                onValueChange={(value: string) => chooseRate(Number(value))}
+            </Show>
+            <Show when={(props.transcript?.length ?? 0) > 0}>
+              <IconButton
+                class={cls().button}
+                label={messages().transcript}
+                variant="ghost"
+                size="sm"
+                isPressed={showTranscript()}
+                aria-controls={showTranscript() ? transcriptId : undefined}
+                onPress={() => setShowTranscript(!showTranscript())}
               >
-                <For each={props.rates ?? RATES}>
-                  {(each: number) => (
-                    <DropdownMenuRadioItem value={String(each)}>
-                      {each === 1 ? messages().normalSpeed : `${digits().format(each)}×`}
-                    </DropdownMenuRadioItem>
-                  )}
-                </For>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Show when={captionTracks().length > 0}>
-            <DropdownMenu>
-              <DropdownMenuTrigger>
-                <IconButton
-                  class={cls().button}
-                  label={messages().captions}
-                  variant="ghost"
-                  size="sm"
-                  tooltip={false}
-                  isPressed={caption() !== ""}
-                >
-                  <Captions aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent aria-label={messages().captions}>
-                <DropdownMenuRadioGroup value={caption()} onValueChange={setCaption}>
-                  <DropdownMenuRadioItem value="">{messages().captionsOff}</DropdownMenuRadioItem>
-                  <For each={captionTracks()}>
-                    {(track: MediaTrack) => (
-                      <DropdownMenuRadioItem value={track.srclang}>
-                        {track.label}
-                      </DropdownMenuRadioItem>
-                    )}
-                  </For>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Show>
-          <Show when={described()}>
-            <IconButton
-              class={cls().button}
-              label={messages().audioDescription}
-              variant="ghost"
-              size="sm"
-              isPressed={describing()}
-              onPress={() => setDescribing(!describing())}
-            >
-              <AudioLines aria-hidden="true" />
-            </IconButton>
-          </Show>
-          <Show when={(props.transcript?.length ?? 0) > 0}>
-            <IconButton
-              class={cls().button}
-              label={messages().transcript}
-              variant="ghost"
-              size="sm"
-              isPressed={showTranscript()}
-              aria-controls={showTranscript() ? transcriptId : undefined}
-              onPress={() => setShowTranscript(!showTranscript())}
-            >
-              <ScrollText aria-hidden="true" />
-            </IconButton>
-          </Show>
-          <Show when={pipSupported()}>
-            <IconButton
-              class={cls().button}
-              label={pip() ? messages().exitPictureInPicture : messages().pictureInPicture}
-              variant="ghost"
-              size="sm"
-              isPressed={pip()}
-              onPress={togglePip}
-            >
-              <PictureInPicture2 aria-hidden="true" />
-            </IconButton>
-          </Show>
-          <Show when={mounted() && kind() === "video" && screen.supported}>
-            <IconButton
-              class={cls().button}
-              label={screen.active() ? messages().exitFullscreen : messages().fullscreen}
-              variant="ghost"
-              size="sm"
-              shortcut="F"
-              onPress={() => void screen.toggle()}
-            >
-              {screen.active() ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-            </IconButton>
-          </Show>
+                <ScrollText aria-hidden="true" />
+              </IconButton>
+            </Show>
+            <Show when={pipSupported()}>
+              <IconButton
+                class={cls().button}
+                label={pip() ? messages().exitPictureInPicture : messages().pictureInPicture}
+                variant="ghost"
+                size="sm"
+                isPressed={pip()}
+                onPress={togglePip}
+              >
+                <PictureInPicture2 aria-hidden="true" />
+              </IconButton>
+            </Show>
+            <Show when={mounted() && kind() === "video" && screen.supported}>
+              <IconButton
+                class={cls().button}
+                label={screen.active() ? messages().exitFullscreen : messages().fullscreen}
+                variant="ghost"
+                size="sm"
+                shortcut="F"
+                onPress={() => void screen.toggle()}
+              >
+                {screen.active() ? (
+                  <Minimize aria-hidden="true" />
+                ) : (
+                  <Maximize aria-hidden="true" />
+                )}
+              </IconButton>
+            </Show>
+          </div>
         </div>
       </div>
       <Show when={describing() && said() !== null}>

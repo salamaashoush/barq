@@ -27,7 +27,8 @@ export const preferenceMatrixStyles = variants({
     head: arc({ display: { default: "none", [on.cqMd]: "table-header-group" } }),
     columnHeader: arc(type.label, fg.muted, place.padded, {
       textAlign: "center",
-      "&:first-child": { textAlign: "start", paddingInlineStart: "0" },
+      paddingBlockStart: "0px",
+      "&:first-child": { textAlign: "start", paddingInlineStart: space.x3 },
     }),
     group: arc({ display: { default: "block", [on.cqMd]: "table-row-group" } }),
     row: arc(edge.top, layout.column, gap[1.5], {
@@ -35,21 +36,23 @@ export const preferenceMatrixStyles = variants({
       [on.cqMd]: { display: "table-row", paddingBlock: "0" },
     }),
     groupRow: arc(bg.muted),
-    rowHeader: arc(layout.column, gap[0.5], tableCell, {
-      paddingInlineEnd: space.x3,
-      textAlign: "start",
+    rowHeader: arc(layout.column, gap[0.5], tableCell, layout.startAlign, {
+      paddingInline: space.x3,
       fontWeight: "inherit",
     }),
     rowLabel: arc(type.label),
-    groupLabel: arc(type.subheading),
+    groupLabel: arc(type.label, type.strong),
     rowDescription: arc(type.meta, { display: "block" }),
     cell: arc(layout.row, gap[2], tableCell, {
-      [on.cqMd]: { paddingInline: space.x3 },
+      [on.cqMd]: {
+        paddingInline: space.x3,
+        "& > *": { marginInline: "auto" },
+      },
       textAlign: "center",
       "&:empty": { display: { default: "none", [on.cqMd]: "table-cell" } },
     }),
-    cellLabel: arc(type.sm, layout.grow, { textAlign: "start", [on.cqMd]: { display: "none" } }),
-    select: arc({ minWidth: "8rem" }),
+    cellLabel: arc(type.sm, layout.grow, layout.startAlign, { [on.cqMd]: { display: "none" } }),
+    select: arc({ minWidth: "10.5rem", [on.cqMd]: { width: "10.5rem", marginInline: "auto" } }),
     notes: arc(plainList, layout.column, gap[1], type.meta),
     locked: arc({}),
   },
@@ -97,6 +100,8 @@ export type Preferences = Readonly<Record<string, Readonly<Record<string, Prefer
 export interface PreferenceMatrixProps extends Customisable<Slots>, FieldValueProps<Preferences> {
   /** Names the table. */
   label: string;
+  /** Heading for the first column. @default arc's "Notification" */
+  kindLabel?: string;
   channels: readonly PreferenceChannel[];
   groups: readonly PreferenceGroup[];
   /** A row per group of several kinds that sets every kind in it at once. @default true */
@@ -264,7 +269,7 @@ export function PreferenceMatrix(props: PreferenceMatrixProps) {
         <thead class={cls().head}>
           <tr>
             <th scope="col" class={cls().columnHeader}>
-              {messages().notificationKind}
+              {props.kindLabel ?? messages().notificationKind}
             </th>
             <For each={props.channels}>
               {(entry: PreferenceChannel) => (
@@ -278,10 +283,7 @@ export function PreferenceMatrix(props: PreferenceMatrixProps) {
         <For each={props.groups}>
           {(group: PreferenceGroup) => (
             <tbody class={cls().group} data-slot="preference-matrix-group">
-              <tr
-                class={arc(cls().row, showGroupRow(group) ? cls().groupRow : undefined)}
-                data-group=""
-              >
+              <tr class={arc(cls().row, cls().groupRow)} data-group="">
                 <th scope={showGroupRow(group) ? "row" : "rowgroup"} class={cls().rowHeader}>
                   <span class={cls().groupLabel}>{group.label}</span>
                   <Show when={group.description !== undefined}>

@@ -45,6 +45,7 @@ import {
   gap,
   layout,
   motion,
+  place,
   rounded,
   space,
   truncate,
@@ -53,7 +54,7 @@ import {
 } from "../style/index.ts";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
 import { useArcMessages } from "./messages.ts";
-import { type LinkTarget, routerLink } from "./link.ts";
+import { type LinkTarget, isNavActive, routerLink } from "./link.ts";
 
 /** The cookie ui's `SidebarProvider` writes the open state to. */
 const SIDEBAR_COOKIE = "sidebar_state";
@@ -66,6 +67,8 @@ export interface NavItem extends Partial<LinkTarget> {
   icon?: NavIcon;
   /** Beside the label, and read after it: a count, a "new". Hidden while collapsed to icons. */
   badge?: Child;
+  /** Marks this item active explicitly when the default section has a different URL from its link target. */
+  isActive?: boolean | (() => boolean);
   /**
    * One level of links below this one. With no `to` of its own the item is a
    * button that shows and hides them.
@@ -75,6 +78,8 @@ export interface NavItem extends Partial<LinkTarget> {
 
 export interface NavSubItem extends LinkTarget {
   label: string;
+  /** Marks this item active explicitly when the default section has a different URL from its link target. */
+  isActive?: boolean | (() => boolean);
 }
 
 export interface NavGroup {
@@ -121,13 +126,11 @@ export interface AppShellProps extends Omit<UiProps, "class" | "className">, Cus
 export const appShellStyles = variants({
   slots: {
     root: arc({}),
-    skip: arc(rounded.md, bg.page, fg.default, type.sm, focus.visible, {
+    skip: arc(rounded.md, bg.page, fg.default, type.sm, focus.visible, place.padded, {
       position: "fixed",
       insetInlineStart: space.x2,
       top: space.x2,
       zIndex: zIndex.toast,
-      paddingInline: space.x3,
-      paddingBlock: space.x2,
       translate: "0 calc(-100% - var(--spacing) * 4)",
       ":focus": { translate: "0 0" },
       ":focus-visible": { translate: "0 0" },
@@ -146,7 +149,7 @@ export const appShellStyles = variants({
       height: space.x14,
       paddingInline: space.x4,
     }),
-    divider: arc({ height: space.x4 }),
+    divider: arc({ height: space.x4, alignSelf: "center" }),
     trail: arc(layout.row, layout.minZero, layout.grow),
     actions: arc(layout.row, layout.noShrink, gap[2]),
     main: arc(layout.column, layout.minZero, layout.grow, focus.none),
@@ -340,8 +343,8 @@ function NavEntry(props: NavEntryProps) {
         <SidebarMenuButton
           tooltip={item.label}
           href={link.href()}
-          isActive={link.isActive()}
-          aria-current={link.isActive() ? "page" : undefined}
+          isActive={isNavActive(item.isActive, link)}
+          aria-current={isNavActive(item.isActive, link) ? "page" : undefined}
           aria-describedby={describedBy}
           onClick={(event: MouseEvent) => {
             link.onClick(event);
@@ -386,8 +389,8 @@ function NavSubEntry(props: NavSubEntryProps) {
     <SidebarMenuSubItem>
       <SidebarMenuSubButton
         href={link.href()}
-        isActive={link.isActive()}
-        aria-current={link.isActive() ? "page" : undefined}
+        isActive={isNavActive(item.isActive, link)}
+        aria-current={isNavActive(item.isActive, link) ? "page" : undefined}
         onClick={(event: MouseEvent) => {
           link.onClick(event);
           closeSheet(sidebar);

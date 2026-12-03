@@ -29,12 +29,14 @@ import {
   interaction,
   layout,
   plainList,
+  radius,
   rounded,
   space,
   surface,
   target,
   type,
 } from "../style/index.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 import type { Person } from "./avatar-stack.tsx";
 import { Chip } from "./chip.tsx";
 import { confirm } from "./confirm.tsx";
@@ -119,7 +121,7 @@ export interface CommentHandlers {
   renderBody?: (comment: CommentData) => Child;
   /**
    * What a comment is written in: `CommentComposer`'s text box by default, or
-   * `RichCommentComposer` from `@barqjs/arc/editor` for formatting and rich
+   * `RichCommentComposer` from `@barqjs/arc-chat` for formatting and rich
    * mentions, which the main entry leaves out so a page without it loads no
    * editor.
    */
@@ -138,10 +140,15 @@ export const commentsStyles = variants({
     thread: arc(surface.card, layout.column, gap[3], { padding: space.x3 }),
     threadHeader: arc(layout.row, gap[2], layout.minZero),
     anchor: arc(layout.minZero, layout.grow, type.meta, layout.clamp2, edge.start, {
+      borderInlineStartWidth: "2px",
+      borderInlineStartColor: arcTokens.borderStrong,
       paddingInlineStart: space.x2,
       textAlign: "start",
     }),
-    anchorButton: arc(control.bare, focus.visible, rounded.xs, target.size),
+    anchorButton: arc(control.bare, focus.visible, target.size, rounded.flushStart, {
+      borderStartEndRadius: radius.xs,
+      borderEndEndRadius: radius.xs,
+    }),
     detached: arc(layout.row, gap[1.5], type.meta, glyph.sm, { fontStyle: "italic" }),
     comments: arc(plainList, layout.column, gap[3]),
     comment: arc({}),
@@ -158,9 +165,9 @@ export const commentsStyles = variants({
     reactions: arc(layout.row, layout.wrap, gap[1]),
     actions: arc(layout.pushEnd, layout.row, gap[1]),
     reply: arc(layout.column, gap[2]),
-    replyButton: arc({ alignSelf: "flex-start" }),
+    replyButton: arc({ alignSelf: "flex-start", marginInlineStart: "calc(var(--spacing) * -2.5)" }),
     composer: arc(layout.column, gap[2]),
-    composerInput: arc({ minBlockSize: space.x16 }),
+    composerInput: arc({ minBlockSize: space.x16, resize: "none" }),
     composerFooter: arc(layout.row, layout.end, gap[2]),
     suggestions: arc(plainList, surface.elevated, layout.column, { padding: space.x1 }),
     suggestion: arc(

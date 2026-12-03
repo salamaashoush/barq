@@ -1,7 +1,5 @@
 import { NoHydration, createRenderEffect, createUniqueId, onCleanup, untrack } from "@barqjs/core";
-import { useColorScheme } from "@barqjs/primitives/color-scheme";
 import { type JSX, isServer } from "@barqjs/web";
-import { THEME } from "@excalidraw/common";
 import { getCommonBounds, getNonDeletedElements, getTextFromElements } from "@excalidraw/element";
 import type {
   ExcalidrawElement,
@@ -22,7 +20,14 @@ import {
 } from "./navigation.ts";
 import { SceneCanvas } from "./scene-canvas.ts";
 import type { AppState, BinaryFiles } from "./types.ts";
+import { diagramLayer } from "./ui/layer.ts";
+import { useHostTheme } from "./theme-observer.ts";
 import type { ViewportFit } from "./viewport.ts";
+
+const viewerFrame = diagramLayer({
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius-md, 0.5rem)",
+});
 
 /** What a page can do with a viewer once it is mounted; Excalidraw's API names. */
 export interface DiagramViewerApi {
@@ -58,6 +63,8 @@ export interface DiagramViewerProps {
   padding?: number;
   /** The viewer's height. Omitted, it takes the content's aspect ratio at its width. */
   height?: number | string;
+  /** Removes the default frame border and corner radius when placed inside an already-framed surface. */
+  flush?: boolean;
   class?: string;
   /** Called once the viewer is mounted, with its API. */
   api?: (api: DiagramViewerApi) => void;
@@ -65,15 +72,6 @@ export interface DiagramViewerProps {
 
 const SR_ONLY =
   "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0";
-
-function schemeTheme(): () => Theme | undefined {
-  try {
-    const scheme = useColorScheme();
-    return () => scheme.resolved();
-  } catch {
-    return () => undefined;
-  }
-}
 
 function sceneElements(scene: DiagramScene | null | undefined): readonly ExcalidrawElement[] {
   return getNonDeletedElements(scene?.elements ?? []);
@@ -98,9 +96,9 @@ function aspectRatio(elements: readonly ExcalidrawElement[], padding: number): s
  * content's proportions, and hydrates into the canvas.
  */
 export function DiagramViewer(props: DiagramViewerProps): JSX.Element {
-  const fromScheme = schemeTheme();
+  const hostTheme = useHostTheme();
   function theme(): Theme {
-    return props.theme ?? fromScheme() ?? THEME.LIGHT;
+    return props.theme ?? hostTheme();
   }
   function padding(): number {
     return props.padding ?? 16;
@@ -133,6 +131,7 @@ export function DiagramViewer(props: DiagramViewerProps): JSX.Element {
     });
     view = created;
     created.load(untrack(() => props.scene));
+    created.setTheme(untrack(theme));
     const api = untrack(() => props.api);
     api?.(created.api);
     return () => {
@@ -159,7 +158,7 @@ export function DiagramViewer(props: DiagramViewerProps): JSX.Element {
   return (
     <div
       ref={attach}
-      class={props.class}
+      class={props.flush === true ? props.class : diagramLayer(viewerFrame, props.class)}
       role="region"
       aria-roledescription="diagram"
       aria-label={label()}
@@ -221,7 +220,7 @@ class View {
     this.canvas.style.inset = "0";
     this.canvas.style.display = "block";
     host.prepend(this.canvas);
-    this.sceneCanvas = new SceneCanvas(this.canvas);
+    this.sceneCanvas = new SceneCanvas(this.canvas, [], undefined, this.window.document);
     this.state = {
       ...getDefaultAppState(),
       viewModeEnabled: true,

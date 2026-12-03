@@ -138,7 +138,7 @@ describe("SegmentedControl", () => {
     ));
     user.tab();
     await user.keyboard("{ArrowLeft}");
-    expect(document.activeElement?.textContent).toBe("Resolved12");
+    expect(document.activeElement?.textContent).toBe("Resolved١٢");
   });
 
   test("disabled, it takes no choice", async () => {

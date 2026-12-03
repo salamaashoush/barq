@@ -19,6 +19,7 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
+  edge,
   fg,
   gap,
   glyph,
@@ -34,6 +35,12 @@ import { InlineAlert } from "./alert.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { type ServerErrors, setServerErrors, useArcForm } from "./form.tsx";
 import { useArcMessages } from "./messages.ts";
+import { Link } from "./text-link.tsx";
+
+const badgeCircle = arc(layout.centre, glyph.md, rounded.full, {
+  width: space.x12,
+  height: space.x12,
+});
 
 export const authStyles = variants({
   slots: {
@@ -58,23 +65,39 @@ export const authStyles = variants({
     description: arc(type.body, fg.muted),
     providers: arc(layout.column, gap[2]),
     divider: arc(layout.row, gap[3], type.meta),
-    links: arc(layout.row, layout.between, layout.wrap, gap[2], type.sm),
-    rules: arc(plainList, layout.column, gap[1], type.caption, glyph.sm),
-    rule: arc(layout.row, gap[1.5], fg.muted),
+    links: arc(layout.row, layout.between, layout.wrap, gap[2], type.sm, {
+      '& > [data-slot="arc-field"]': { width: "auto" },
+    }),
+    rules: arc(plainList, layout.column, gap[1], type.caption),
+    rule: arc(layout.row, gap[1.5], fg.muted, glyph.sm),
     strength: arc(layout.column, gap[1]),
     sent: arc(layout.column, layout.centre, gap[3], { textAlign: "center" }),
-    sentIcon: arc(layout.centre, tone.success, bg.tone, fg.tone, glyph.md, rounded.full, {
-      width: space.x12,
-      height: space.x12,
-    }),
-    codes: arc(plainList, type.mono, type.numeric, surface.sunken, rounded.md, gap[2], {
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))",
-      padding: space.x4,
-    }),
+    sentIcon: arc(badgeCircle, tone.success, bg.tone, fg.tone),
+    promptIcon: arc(badgeCircle, bg.muted, fg.default, edge.all),
+    codes: arc(
+      plainList,
+      type.mono,
+      type.sm,
+      type.numeric,
+      surface.sunken,
+      edge.all,
+      rounded.md,
+      gap.row2,
+      {
+        display: "grid",
+        gridTemplateColumns: {
+          default: "repeat(2, minmax(0, 1fr))",
+          [on.cqLg]: "repeat(4, minmax(0, 1fr))",
+        },
+        columnGap: space.x6,
+        whiteSpace: "nowrap",
+        padding: space.x4,
+      },
+    ),
     actions: arc(layout.row, layout.wrap, gap[2]),
-    otp: arc(layout.column, gap[2], layout.centre),
+    otp: arc(layout.column, gap[2], { alignItems: "flex-start" }),
     confirm: arc(layout.row, gap[2], type.sm),
+    fallback: arc({ alignSelf: "center" }),
   },
   variants: {
     met: { true: { rule: arc(tone.success, fg.tone) }, false: {} },
@@ -278,19 +301,22 @@ export function PasswordStrength(props: PasswordStrengthProps) {
       />
       <ul class={cls().rules} data-slot="password-rules" aria-label={messages().passwordRules}>
         <For each={rules()}>
-          {(rule: PasswordRule) => (
-            <li
-              class={arc(authStyles({ met: rule.test(props.password) }).rule, props.classes?.rule)}
-              data-slot="password-rule"
-              data-met={rule.test(props.password) ? "" : undefined}
-            >
-              {rule.test(props.password) ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
-              <span>{rule.label}</span>
-              <span class={srOnly}>
-                {rule.test(props.password) ? messages().met : messages().notMet}
-              </span>
-            </li>
-          )}
+          {(rule: PasswordRule) => {
+            function met(): boolean {
+              return props.password.length > 0 && rule.test(props.password);
+            }
+            return (
+              <li
+                class={arc(authStyles({ met: met() }).rule, props.classes?.rule)}
+                data-slot="password-rule"
+                data-met={met() ? "" : undefined}
+              >
+                {met() ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
+                <span>{rule.label}</span>
+                <span class={srOnly}>{met() ? messages().met : messages().notMet}</span>
+              </li>
+            );
+          }}
         </For>
       </ul>
     </div>
@@ -423,6 +449,7 @@ export function SignInForm(props: SignInFormProps) {
                 <field.TextField
                   label={messages().email}
                   type="email"
+                  placeholder="name@example.com"
                   autoComplete="username webauthn"
                   isRequired
                 />
@@ -439,6 +466,7 @@ export function SignInForm(props: SignInFormProps) {
                 {(field) => (
                   <field.PasswordField
                     label={messages().password}
+                    placeholder="••••••••"
                     autoComplete="current-password"
                   />
                 )}
@@ -451,9 +479,7 @@ export function SignInForm(props: SignInFormProps) {
                     </form.AppField>
                   </Show>
                   <Show when={props.forgotHref !== undefined}>
-                    <a href={props.forgotHref} class={fg.link} data-slot="auth-forgot">
-                      {messages().forgotPassword}
-                    </a>
+                    <Link href={props.forgotHref}>{messages().forgotPassword}</Link>
                   </Show>
                 </div>
               </Show>
@@ -588,7 +614,13 @@ export function SignUpForm(props: SignUpFormProps) {
                     value.trim() === "" ? messages().nameRequired : undefined,
                 }}
               >
-                {(field) => <field.TextField label={messages().fullName} autoComplete="name" />}
+                {(field) => (
+                  <field.TextField
+                    label={messages().fullName}
+                    placeholder={messages().fullName}
+                    autoComplete="name"
+                  />
+                )}
               </form.AppField>
             </Show>
             <form.AppField
@@ -599,7 +631,12 @@ export function SignUpForm(props: SignUpFormProps) {
               }}
             >
               {(field) => (
-                <field.TextField label={messages().email} type="email" autoComplete="email" />
+                <field.TextField
+                  label={messages().email}
+                  type="email"
+                  placeholder="name@example.com"
+                  autoComplete="email"
+                />
               )}
             </form.AppField>
             <form.AppField
@@ -610,14 +647,18 @@ export function SignUpForm(props: SignUpFormProps) {
               }}
             >
               {(field) => (
-                <>
-                  <field.PasswordField label={messages().password} autoComplete="new-password" />
+                <div class={arc(layout.column, gap[2])}>
+                  <field.PasswordField
+                    label={messages().password}
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                  />
                   <PasswordStrength
                     password={field().state.value}
                     rules={rules()}
                     classes={props.classes}
                   />
-                </>
+                </div>
               )}
             </form.AppField>
             <form.AppField
@@ -633,6 +674,7 @@ export function SignUpForm(props: SignUpFormProps) {
               {(field) => (
                 <field.PasswordField
                   label={messages().confirmPassword}
+                  placeholder="••••••••"
                   autoComplete="new-password"
                 />
               )}
@@ -645,7 +687,7 @@ export function SignUpForm(props: SignUpFormProps) {
                     value ? undefined : messages().termsRequired,
                 }}
               >
-                {(field) => <field.CheckboxField label={props.terms} />}
+                {(field) => <field.CheckboxField label={<span>{props.terms}</span>} />}
               </form.AppField>
             </Show>
             <form.SubmitButton>{messages().signUp}</form.SubmitButton>
@@ -720,7 +762,12 @@ export function ForgotPasswordForm(props: ForgotPasswordFormProps) {
               }}
             >
               {(field) => (
-                <field.TextField label={messages().email} type="email" autoComplete="email" />
+                <field.TextField
+                  label={messages().email}
+                  type="email"
+                  placeholder="name@example.com"
+                  autoComplete="email"
+                />
               )}
             </form.AppField>
             <form.SubmitButton>{messages().sendResetLink}</form.SubmitButton>
@@ -766,9 +813,7 @@ export function ResetPasswordForm(props: ResetPasswordFormProps) {
           <div class={cls().sent} role="status" data-slot="auth-done">
             <h1 class={cls().heading}>{messages().passwordChanged}</h1>
             <Show when={props.signInHref !== undefined}>
-              <a href={props.signInHref} class={fg.link}>
-                {messages().signIn}
-              </a>
+              <Link href={props.signInHref}>{messages().signIn}</Link>
             </Show>
           </div>
         }
@@ -793,14 +838,18 @@ export function ResetPasswordForm(props: ResetPasswordFormProps) {
               }}
             >
               {(field) => (
-                <>
-                  <field.PasswordField label={messages().newPassword} autoComplete="new-password" />
+                <div class={arc(layout.column, gap[2])}>
+                  <field.PasswordField
+                    label={messages().newPassword}
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                  />
                   <PasswordStrength
                     password={field().state.value}
                     rules={rules()}
                     classes={props.classes}
                   />
-                </>
+                </div>
               )}
             </form.AppField>
             <form.AppField
@@ -815,6 +864,7 @@ export function ResetPasswordForm(props: ResetPasswordFormProps) {
               {(field) => (
                 <field.PasswordField
                   label={messages().confirmPassword}
+                  placeholder="••••••••"
                   autoComplete="new-password"
                 />
               )}
@@ -846,6 +896,8 @@ export interface TwoFactorFormProps extends Customisable<Slots> {
   onPasskey?: () => void | Promise<unknown>;
   /** Adds "Use a recovery code". @default true */
   recovery?: boolean;
+  /** Focus the verification code input on mount. @default false */
+  autoFocus?: boolean;
 }
 
 /**
@@ -906,7 +958,13 @@ export function TwoFactorForm(props: TwoFactorFormProps) {
             when={!recovery()}
             fallback={
               <form.AppField name="code">
-                {(field) => <field.TextField label={messages().recoveryCode} autoComplete="off" />}
+                {(field) => (
+                  <field.TextField
+                    label={messages().recoveryCode}
+                    placeholder="xxxx-xxxx"
+                    autoComplete="off"
+                  />
+                )}
               </form.AppField>
             }
           >
@@ -918,7 +976,7 @@ export function TwoFactorForm(props: TwoFactorFormProps) {
                     id="arc-two-factor-code"
                     maxLength={length()}
                     autoComplete="one-time-code"
-                    autoFocus
+                    autoFocus={props.autoFocus === true}
                     value={field().state.value}
                     isInvalid={field().state.meta.errors.length > 0}
                     onChange={(value: string) => field().handleChange(value)}
@@ -942,32 +1000,40 @@ export function TwoFactorForm(props: TwoFactorFormProps) {
           {note()}
         </p>
       </Show>
-      <div class={cls().actions} data-slot="auth-alternatives">
-        <Show when={props.recovery !== false}>
-          <Button
-            variant="link"
-            onPress={() => {
-              form.setFieldValue("code", "");
-              setRecovery(!recovery());
-            }}
-          >
-            {recovery() ? messages().useCode : messages().useRecoveryCode}
-          </Button>
-        </Show>
-        <Show when={props.onResend !== undefined && !recovery()}>
-          <Button
-            variant="link"
-            isPending={busy()}
-            onPress={() => void run(props.onResend, messages().codeResent)}
-          >
-            {messages().resendCode}
-          </Button>
-        </Show>
+      <div class={arc(layout.column, gap[2])} data-slot="auth-alternatives">
         <Show when={props.onPasskey !== undefined}>
-          <Button variant="outline" onPress={() => void run(props.onPasskey, "")}>
+          <Button
+            variant="outline"
+            class={layout.fill}
+            onPress={() => void run(props.onPasskey, "")}
+          >
             <KeyRound aria-hidden="true" />
             {messages().usePasskeyInstead}
           </Button>
+        </Show>
+        <Show when={props.recovery !== false || (props.onResend !== undefined && !recovery())}>
+          <div class={cls().links}>
+            <Show when={props.recovery !== false}>
+              <Button
+                variant="link"
+                onPress={() => {
+                  form.setFieldValue("code", "");
+                  setRecovery(!recovery());
+                }}
+              >
+                {recovery() ? messages().useCode : messages().useRecoveryCode}
+              </Button>
+            </Show>
+            <Show when={props.onResend !== undefined && !recovery()}>
+              <Button
+                variant="link"
+                isPending={busy()}
+                onPress={() => void run(props.onResend, messages().codeResent)}
+              >
+                {messages().resendCode}
+              </Button>
+            </Show>
+          </div>
         </Show>
       </div>
     </section>
@@ -1004,7 +1070,10 @@ export function RecoveryCodes(props: RecoveryCodesProps) {
     URL.revokeObjectURL(url);
   }
   return (
-    <section class={arc(cls().form, props.class, props.className)} data-slot="recovery-codes">
+    <section
+      class={arc(cls().form, layout.container, props.class, props.className)}
+      data-slot="recovery-codes"
+    >
       <Header
         heading={props.heading ?? messages().recoveryCodes}
         description={messages().recoveryCodesDescription}
@@ -1014,10 +1083,10 @@ export function RecoveryCodes(props: RecoveryCodesProps) {
         <For each={props.codes}>{(code: string) => <li dir="ltr">{code}</li>}</For>
       </ol>
       <div class={cls().actions}>
-        <CopyButton value={text()} variant="outline" label={messages().copyCodes}>
+        <CopyButton value={text()} variant="outline" size="sm" label={messages().copyCodes}>
           {messages().copyCodes}
         </CopyButton>
-        <Button variant="outline" onPress={download}>
+        <Button variant="outline" size="sm" onPress={download}>
           <Download aria-hidden="true" />
           {messages().download}
         </Button>
@@ -1068,7 +1137,7 @@ export function PasskeyPrompt(props: PasskeyPromptProps) {
   return (
     <section class={arc(cls().form, props.class, props.className)} data-slot="passkey-prompt">
       <div class={cls().sent}>
-        <span class={cls().sentIcon} aria-hidden="true">
+        <span class={cls().promptIcon} aria-hidden="true">
           <KeyRound />
         </span>
         <Header
@@ -1085,7 +1154,7 @@ export function PasskeyPrompt(props: PasskeyPromptProps) {
         {failed() ? messages().retry : messages().usePasskey}
       </Button>
       <Show when={props.onFallback !== undefined}>
-        <Button variant="ghost" onPress={() => props.onFallback?.()}>
+        <Button variant="link" class={cls().fallback} onPress={() => props.onFallback?.()}>
           {messages().useAnotherWay}
         </Button>
       </Show>

@@ -29,7 +29,7 @@ import { degreesToRadians, pointFrom, pointRotateRads, radiansToDegrees } from "
 import { actionToggleStats } from "../editor/actions/toggles.ts";
 import { getNormalizedGridStep } from "../scene/normalize.ts";
 import { useDiagramUI } from "./context.tsx";
-import { gap, glyph, interaction, layout, space, type } from "@barqjs/arc/style";
+import { gap, glyph, interaction, layout, place, space, type } from "@barqjs/arc/style";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { diagramLayer as d } from "./layer.ts";
@@ -81,7 +81,7 @@ const heading = d(captionHeading, { gridColumn: "1 / -1" });
 const statsRow = d(grid, { columnGap: space.x2, alignItems: "center" });
 const statsRows = d(layout.column, { rowGap: space.x1_5 });
 
-const scrub = d({ cursor: "ew-resize", touchAction: "none", userSelect: "none" });
+const scrub = d(place.stage, { cursor: "ew-resize" });
 
 const MIN_SIZE = 1;
 /** Pixels of pointer travel per step when a label is dragged to scrub its value. */

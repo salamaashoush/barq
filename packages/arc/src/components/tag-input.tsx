@@ -14,7 +14,6 @@ import {
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
-  bg,
   control,
   edge,
   focus,
@@ -39,14 +38,19 @@ export const tagInputStyles = variants({
       gap[1],
       edge.input,
       rounded.md,
-      bg.transparent,
+      when.darkInput,
       focus.within,
       interaction.invalid,
       when.disabledCursor,
       target.size,
-      { minHeight: space.x9, padding: space.x1 },
+      { minHeight: space.x8, paddingBlock: space.x0_5, paddingInline: space.x1 },
     ),
-    input: arc(control.bareInput, type.sm, { minWidth: "8ch", minHeight: space.x6 }),
+    input: arc(control.bareInput, type.sm, {
+      minWidth: "8ch",
+      minHeight: space.x6,
+      fontSize: "var(--text-sm)",
+      lineHeight: "var(--text-sm--line-height)",
+    }),
   },
 });
 

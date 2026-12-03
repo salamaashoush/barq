@@ -209,12 +209,29 @@ describe("DescriptionList", () => {
     ));
     const sheet = collectCss();
     expect(sheet).toMatch(
-      /@container \(width >= 24rem\)\{[^}]*\{grid-template-columns:minmax\(8rem, 1fr\)/,
+      /@container \(width >= 24rem\)\{[^}]*\{grid-template-columns:minmax\(8rem, 14rem\)/,
     );
     expect(wears(slot("description-list"), descriptionListStyles({ columns: 2 }).root)).toBe(true);
     expect(
       wears(slot("description-list-details"), descriptionListStyles({ align: "end" }).details),
     ).toBe(true);
+  });
+
+  test("compact sets each pair closer, and the default keeps a card's room", () => {
+    render(() => (
+      <>
+        <DescriptionList
+          aria-label="Compact"
+          density="compact"
+          items={[{ term: "A", details: "1" }]}
+        />
+        <DescriptionList aria-label="Default" items={[{ term: "B", details: "2" }]} />
+      </>
+    ));
+    const [compact, roomy] = all("description-list-row");
+    const tight = descriptionListStyles({ density: "compact" }).row;
+    expect(wears(compact, tight)).toBe(true);
+    expect(wears(roomy, tight)).toBe(false);
   });
 
   test("takes renders, a class per part, and right to left", () => {

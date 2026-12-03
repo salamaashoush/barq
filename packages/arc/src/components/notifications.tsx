@@ -3,12 +3,14 @@ import { variants } from "@barqjs/css";
 import { dateFormatter, useLocale } from "@barqjs/aria/i18n";
 import { Bell } from "@barqjs/lucide/icons/bell";
 import { Check } from "@barqjs/lucide/icons/check";
-import { Circle } from "@barqjs/lucide/icons/circle";
+import { Mail } from "@barqjs/lucide/icons/mail";
+import { MailOpen } from "@barqjs/lucide/icons/mail-open";
 import { eventSource } from "@barqjs/primitives/event-source";
 import { websocket } from "@barqjs/primitives/websocket";
 import { Button } from "@barqjs/ui/button";
 import { Skeleton } from "@barqjs/ui/skeleton";
 import { srOnly } from "@barqjs/ui/sr-only";
+import { tokens } from "@barqjs/ui/theme/tokens";
 import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -75,15 +77,24 @@ export interface NotificationItem {
 export const notificationsStyles = variants({
   slots: {
     root: arc(layout.column, gap[3], layout.minZero),
-    header: arc(layout.row, layout.wrap, gap[2], layout.between),
+    header: arc(layout.row, layout.wrap, gap[2], layout.between, { paddingInline: space.x3 }),
     groups: arc(plainList, layout.column, gap[4]),
-    group: arc(layout.column, gap[1]),
-    heading: arc(type.meta, type.medium, layout.flush, { paddingInline: space.x2 }),
-    list: arc(plainList, layout.column),
-    item: arc(layout.relative, layout.row, gap[3], rounded.md, interaction.hover, {
-      alignItems: "flex-start",
-      padding: space.x2,
-    }),
+    group: arc(layout.column, gap[2]),
+    heading: arc(type.meta, type.medium, layout.flush, { paddingInline: space.x3 }),
+    list: arc(plainList, layout.column, gap[1.5]),
+    item: arc(
+      layout.relative,
+      layout.rowStart,
+      gap[3],
+      rounded.md,
+      place.paddedItem,
+      interaction.hoverMuted,
+      {
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "transparent",
+      },
+    ),
     media: arc(
       layout.noShrink,
       layout.inlineCentre,
@@ -100,9 +111,15 @@ export const notificationsStyles = variants({
     }),
     body: arc(type.meta, layout.clamp2),
     meta: arc(layout.row, layout.wrap, gap[1.5], type.caption, fg.muted, type.numeric),
-    actions: arc(layout.row, layout.wrap, gap[1.5], layout.relative, { zIndex: "1" }),
-    toggle: arc(layout.relative, layout.noShrink, { zIndex: "1" }),
-    unread: arc(layout.noShrink, { marginBlockStart: space.x1_5 }),
+    actions: arc(layout.row, layout.wrap, gap[1.5], layout.relative, layout.raised, {
+      paddingBlockStart: space.x1_5,
+    }),
+    trailing: arc(layout.row, layout.noShrink, gap[2]),
+    toggle: arc(layout.relative, layout.noShrink, layout.raised, fg.muted, {
+      ":is(:hover, :focus-visible)": { color: tokens.foreground },
+    }),
+    unreadSlot: arc(layout.inlineCentre, layout.noShrink, { width: space.x3, height: space.x8 }),
+    unread: arc(layout.noShrink),
     footer: arc(layout.row, layout.wrap, gap[2], layout.between, edge.top, {
       paddingBlockStart: space.x2,
     }),
@@ -111,7 +128,13 @@ export const notificationsStyles = variants({
     bell: arc(target.size),
   },
   variants: {
-    read: { true: {}, false: { title: type.strong } },
+    read: {
+      true: { title: arc(type.normal, fg.muted) },
+      false: {
+        title: type.strong,
+        item: interaction.unreadItem,
+      },
+    },
   },
   defaults: { read: true },
 });
@@ -386,7 +409,7 @@ function Notification(props: NotificationProps) {
           </span>
         </Show>
         <span class={cls().meta} data-slot="notification-meta">
-          <RelativeTime value={item().createdAt} now={props.now} />
+          <RelativeTime value={item().createdAt} now={props.now} wording="always" />
           <Show when={item().source !== undefined}>
             <span aria-hidden="true">·</span>
             <span>{item().source}</span>
@@ -408,22 +431,26 @@ function Notification(props: NotificationProps) {
           </div>
         </Show>
       </div>
-      <Show when={props.canMark}>
-        <IconButton
-          class={cls().toggle}
-          label={read() ? messages().markUnread : messages().markRead}
-          variant="ghost"
-          size="sm"
-          tooltip={false}
-          onPress={() => props.onMark(!read())}
-        >
-          {read() ? <Circle aria-hidden="true" /> : <Check aria-hidden="true" />}
-        </IconButton>
-      </Show>
-      <Show when={!read()}>
-        <Indicator dot tone="info" size="sm" class={cls().unread} />
-        <span class={srOnly}>{messages().unread}</span>
-      </Show>
+      <div class={cls().trailing} data-slot="notification-trailing">
+        <Show when={props.canMark}>
+          <IconButton
+            class={cls().toggle}
+            label={read() ? messages().markUnread : messages().markRead}
+            variant="ghost"
+            size="sm"
+            tooltip={false}
+            onPress={() => props.onMark(!read())}
+          >
+            {read() ? <Mail aria-hidden="true" /> : <MailOpen aria-hidden="true" />}
+          </IconButton>
+        </Show>
+        <span class={cls().unreadSlot} data-slot="notification-unread-slot">
+          <Show when={!read()}>
+            <Indicator dot tone="info" size="sm" class={cls().unread} />
+            <span class={srOnly}>{messages().unread}</span>
+          </Show>
+        </span>
+      </div>
     </li>
   );
 }
@@ -471,16 +498,16 @@ export function NotificationCenter(props: NotificationCenterProps) {
       defaultOpen={props.defaultOpen}
       onOpenChange={props.onOpenChange}
       trigger={
-        <IconButton
-          class={parts(notificationsStyles(), props.classes).bell}
-          label={unread() > 0 ? messages().notificationsUnread(unread()) : heading()}
-          variant="ghost"
-          tooltip={false}
-        >
-          <Indicator count={unread()} tone="danger" size="sm" label="">
+        <Indicator count={unread()} tone="danger" size="sm" label="">
+          <IconButton
+            class={parts(notificationsStyles(), props.classes).bell}
+            label={unread() > 0 ? messages().notificationsUnread(unread()) : heading()}
+            variant="ghost"
+            tooltip={false}
+          >
             <Bell aria-hidden="true" />
-          </Indicator>
-        </IconButton>
+          </IconButton>
+        </Indicator>
       }
       footer={
         props.allHref === undefined && props.preferencesHref === undefined ? undefined : (
@@ -499,7 +526,23 @@ export function NotificationCenter(props: NotificationCenterProps) {
         )
       }
     >
-      <NotificationFeed {...props} aria-label={heading()} />
+      <NotificationFeed
+        items={props.items}
+        aria-label={heading()}
+        groupBy={props.groupBy}
+        now={props.now}
+        timeZone={props.timeZone}
+        filter={props.filter}
+        defaultFilter={props.defaultFilter}
+        onFilterChange={props.onFilterChange}
+        onMarkRead={props.onMarkRead}
+        onMarkAllRead={props.onMarkAllRead}
+        onOpen={props.onOpen}
+        isLoading={props.isLoading}
+        onLoadMore={props.onLoadMore}
+        isLoadingMore={props.isLoadingMore}
+        empty={props.empty}
+      />
     </ResponsiveOverlay>
   );
 }

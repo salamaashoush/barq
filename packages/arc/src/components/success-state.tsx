@@ -3,7 +3,7 @@ import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { gap, layout, plainList, space, type } from "../style/index.ts";
+import { fg, gap, layout, plainList, space, type } from "../style/index.ts";
 import { EmptyState, type EmptyStatePlacement } from "./empty-state.tsx";
 import { useArcMessages } from "./messages.ts";
 
@@ -14,7 +14,7 @@ export const successStateStyles = variants({
     tips: arc(plainList, layout.column, gap[2], type.sm, { textAlign: "start" }),
     tip: arc(layout.row, gap[2], { alignItems: "baseline" }),
     marker: arc(layout.noShrink, type.label, { minInlineSize: space.x4 }),
-    help: arc(type.sm),
+    help: arc(type.sm, fg.muted, layout.flush, { flexBasis: "100%" }),
   },
 });
 
@@ -72,7 +72,18 @@ export function SuccessState(props: SuccessStateProps) {
       headingLevel={props.headingLevel ?? 2}
       class={arc(cls().root, props.class, props.className)}
       classes={{ title: cls().title }}
-      actions={props.actions}
+      actions={
+        props.actions !== undefined || props.help !== undefined ? (
+          <>
+            {props.actions}
+            <Show when={props.help !== undefined}>
+              <p class={cls().help} data-slot="success-state-help">
+                {props.help}
+              </p>
+            </Show>
+          </>
+        ) : undefined
+      }
     >
       <Show when={(props.tips?.length ?? 0) > 0}>
         <ol class={cls().tips} data-slot="success-state-tips" aria-label={messages().nextSteps}>
@@ -87,11 +98,6 @@ export function SuccessState(props: SuccessStateProps) {
             )}
           </For>
         </ol>
-      </Show>
-      <Show when={props.help !== undefined}>
-        <p class={cls().help} data-slot="success-state-help">
-          {props.help}
-        </p>
       </Show>
     </EmptyState>
   );

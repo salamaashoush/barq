@@ -15,12 +15,14 @@ import { useArcMessages } from "./messages.ts";
 
 export const tagGroupStyles = variants({
   slots: {
-    root: arc(layout.column, gap[1.5]),
+    root: arc(layout.column, gap[1.5], { "& > span:empty": { display: "none" } }),
     list: arc(layout.row, layout.wrap, gap[1.5], { "[data-empty]": { display: "none" } }),
     tag: arc(focus.slot, focus.none),
-    cell: arc(layout.inlineRow, layout.minZero, gap[1], { paddingInlineStart: space.x2_5 }),
+    cell: arc(layout.inlineRow, layout.minZero, gap[1], { paddingInline: space.x2_5 }),
     remove: arc({}),
-    footer: arc(layout.row, layout.wrap, gap[1]),
+    footer: arc(layout.row, layout.wrap, gap[1], {
+      marginInlineStart: "calc(var(--spacing) * -2)",
+    }),
     empty: arc(type.meta),
   },
 });

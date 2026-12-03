@@ -10,7 +10,7 @@ import { isServer } from "@barqjs/web";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bound } from "../lib/search-state.ts";
-import { fg, focus, gap, layout, panel, type } from "../style/index.ts";
+import { edge, fg, focus, gap, layout, panel, space, surface, type } from "../style/index.ts";
 import { DescriptionList, type DescriptionItem } from "./description-list.tsx";
 import { arcFormContext } from "./form.tsx";
 import { maybeRouter } from "./link.ts";
@@ -45,11 +45,15 @@ export const wizardStyles = variants({
     panel: arc(layout.column, gap[4], focus.outline, { outline: "none" }),
     heading: arc(type.heading),
     description: arc(type.body, fg.muted),
-    summary: arc(layout.column, gap[6]),
-    summaryGroup: arc(layout.column, gap[2]),
-    summaryHeader: arc(layout.row, layout.between, gap[2]),
-    summaryHeading: arc(type.subheading),
+    summary: arc(layout.column, gap[4]),
+    summaryGroup: arc(surface.card, layout.column, gap[3], { padding: space.x4 }),
+    summaryHeader: arc(layout.row, layout.between, edge.bottom, gap[2], {
+      alignItems: "center",
+      paddingBlockEnd: space.x2_5,
+    }),
+    summaryHeading: arc(type.label, layout.flush),
     footer: arc(panel.footer, gap[2]),
+    back: arc({ marginInlineEnd: "auto" }),
   },
 });
 
@@ -166,6 +170,7 @@ export function Wizard(props: WizardProps) {
     (value) => value,
     (value) => props.onStepChange?.(value),
   );
+  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   const [completed, setCompleted] = createSignal<string | null>(saved?.completed ?? null, {
     ownedWrite: true,
   });
@@ -309,6 +314,7 @@ export function Wizard(props: WizardProps) {
         {said()}
       </span>
       <form
+        class={arc(layout.column, gap[6])}
         noValidate
         data-slot="wizard-form"
         onSubmit={(event: Event) => {
@@ -326,18 +332,20 @@ export function Wizard(props: WizardProps) {
               data-slot="wizard-panel"
               aria-labelledby="arc-wizard-heading"
             >
-              <h2
-                id="arc-wizard-heading"
-                ref={heading.set}
-                tabIndex={-1}
-                class={cls().heading}
-                data-slot="wizard-heading"
-              >
-                {current()?.label}
-              </h2>
-              <Show when={current()?.description !== undefined}>
-                <p class={cls().description}>{current()?.description}</p>
-              </Show>
+              <header class={arc(layout.column, gap[1])}>
+                <h2
+                  id="arc-wizard-heading"
+                  ref={heading.set}
+                  tabIndex={-1}
+                  class={cls().heading}
+                  data-slot="wizard-heading"
+                >
+                  {current()?.label}
+                </h2>
+                <Show when={current()?.description !== undefined}>
+                  <p class={cls().description}>{current()?.description}</p>
+                </Show>
+              </header>
               <Show
                 when={current()?.summary === true}
                 fallback={current() === undefined ? null : props.children(current() as WizardStep)}
@@ -353,8 +361,8 @@ export function Wizard(props: WizardProps) {
                         <div class={cls().summaryHeader}>
                           <h3 class={cls().summaryHeading}>{done.label}</h3>
                           <Button
-                            variant="link"
-                            size="sm"
+                            variant="outline"
+                            size="xs"
                             aria-label={messages().editStep(done.label)}
                             onPress={() => go(done.id)}
                           >
@@ -372,16 +380,27 @@ export function Wizard(props: WizardProps) {
         )}
         <div class={cls().footer} data-slot="wizard-footer">
           <Show when={index() > 0}>
-            <Button variant="outline" onPress={back} data-slot="wizard-back">
+            <Button
+              variant="outline"
+              isDisabled={isSubmitting()}
+              onPress={back}
+              class={cls().back}
+              data-slot="wizard-back"
+            >
               {messages().back}
             </Button>
           </Show>
           <Show when={current()?.optional === true && !isLast()}>
-            <Button variant="ghost" onPress={() => void next(true)} data-slot="wizard-skip">
+            <Button
+              variant="ghost"
+              isDisabled={isSubmitting()}
+              onPress={() => void next(true)}
+              data-slot="wizard-skip"
+            >
               {messages().skip}
             </Button>
           </Show>
-          <Button type="submit" data-slot="wizard-next">
+          <Button type="submit" isPending={isLast() && isSubmitting()} data-slot="wizard-next">
             {isLast() ? (props.submitLabel ?? messages().finish) : messages().next}
           </Button>
         </div>

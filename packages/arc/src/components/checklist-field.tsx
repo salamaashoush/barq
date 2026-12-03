@@ -61,7 +61,7 @@ export const checklistFieldStyles = variants({
     panel: arc(edge.all, rounded.md, layout.column, layout.minZero, { overflow: "hidden" }),
     search: arc(flush, edge.bottom),
     list: arc(plainList, layout.column, layout.scrollBlock, {
-      maxHeight: "var(--checklist-height, 12rem)",
+      maxHeight: "var(--checklist-height, 14rem)",
       "& > li:first-child": { borderBlockStartWidth: "0px" },
     }),
     item: arc(edge.top),
@@ -101,7 +101,7 @@ export interface ChecklistFieldProps
   searchable?: boolean | number;
   /** @default the provider's `search`, "Search" */
   searchPlaceholder?: string;
-  /** The tallest the list gets before it scrolls. @default "12rem" */
+  /** The tallest the list gets before it scrolls. @default "14rem" */
   maxHeight?: string;
   /**
    * A field under the list for an entry the options do not have, which is

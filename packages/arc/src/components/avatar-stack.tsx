@@ -1,15 +1,15 @@
 import { For, Show } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { listFormatter, numberFormatter } from "@barqjs/aria/i18n";
-import { AvatarBadge, AvatarGroup, AvatarGroupCount, type AvatarSize } from "@barqjs/ui/avatar";
+import { AvatarGroup, AvatarGroupCount, type AvatarSize } from "@barqjs/ui/avatar";
 import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, plainList, tone as tones, type } from "../style/index.ts";
+import { plainList, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
-import { PRESENCE_TONE, type Presence, presenceLabel } from "./presence.tsx";
+import { type Presence, PresenceDot, presenceLabel } from "./presence.tsx";
 
 export { initials } from "./person-avatar.tsx";
 
@@ -25,10 +25,13 @@ export interface Person {
 
 export const avatarStackStyles = variants({
   slots: {
-    root: arc(plainList),
-    avatar: arc({}),
-    presence: arc(bg.toneSolid),
-    count: arc(type.numeric),
+    root: arc(plainList, { alignItems: "center" }),
+    avatar: arc({ isolation: "isolate" }),
+    presence: arc({
+      '[data-size="default"] &': { width: "8px", height: "8px" },
+      '[data-size="lg"] &': { width: "9px", height: "9px" },
+    }),
+    count: arc(type.numeric, { zIndex: "0" }),
     hint: arc(srOnly),
   },
 });
@@ -91,10 +94,11 @@ export function AvatarStack(props: AvatarStackProps) {
       aria-label={label()}
     >
       <For each={() => shown()}>
-        {(person: Person) => (
+        {(person: Person, index: () => number) => (
           <PersonAvatar
             person={person}
             class={cls().avatar}
+            style={{ zIndex: String(shown().length - index()) }}
             slot="avatar-stack-avatar"
             role="listitem"
             size={props.size}
@@ -104,11 +108,13 @@ export function AvatarStack(props: AvatarStackProps) {
                 ? person.name
                 : `${person.name}, ${presenceLabel(messages(), person.presence)}`}
             </span>
-            <Show when={person.presence !== undefined}>
-              <AvatarBadge
-                class={arc(tones[PRESENCE_TONE[person.presence ?? "offline"]], cls().presence)}
-                data-slot="avatar-stack-presence"
-                data-presence={person.presence}
+            <Show when={props.size !== "sm" && person.presence !== undefined}>
+              <PresenceDot
+                presence={person.presence ?? "offline"}
+                anchored
+                label={false}
+                slot="avatar-stack-presence"
+                class={cls().presence}
               />
             </Show>
           </PersonAvatar>

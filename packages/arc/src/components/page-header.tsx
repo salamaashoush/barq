@@ -22,10 +22,7 @@ export const pageHeaderStyles = variants({
     mark: arc(layout.inlineCentre, layout.noShrink),
     title: arc(type.title, layout.minZero, { overflowWrap: "anywhere" }),
     badges: arc(layout.row, layout.wrap, gap[1.5]),
-    facts: arc(layout.row, layout.wrap, layout.flush, type.sm, fg.muted, {
-      columnGap: space.x3,
-      rowGap: space.x1,
-    }),
+    facts: arc(layout.row, layout.wrap, layout.flush, type.sm, fg.muted, gap.compactLine),
     fact: arc(layout.inlineRow, layout.minZero),
     factValue: arc(layout.inlineRow, layout.minZero, layout.flush, glyph.sm, gap[1.5]),
     description: arc(type.body, fg.muted),

@@ -14,15 +14,23 @@ import { variants } from "@barqjs/css";
 import { dateFormatter } from "@barqjs/aria/i18n";
 import { websocket } from "@barqjs/primitives/websocket";
 import { AvatarBadge } from "@barqjs/ui/avatar";
-import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, layout, place, tone as tones, type } from "../style/index.ts";
+import {
+  bg,
+  fg,
+  gap,
+  layout,
+  place,
+  rounded,
+  square,
+  tone as tones,
+  type,
+} from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import type { Moment } from "./format.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
-import { statusVariants } from "./status.tsx";
 
 /** Whether someone is there: online, away, not to be disturbed, or gone. */
 export type Presence = "online" | "away" | "dnd" | "offline";
@@ -67,15 +75,16 @@ export function statusHolds(status: CustomStatus | undefined, now: Moment = Date
  * offline is a ring.
  */
 const mark = arc(place.afterLayer, {
-  "::after": { backgroundColor: tokens.background, borderRadius: "inherit" },
+  "::after": { backgroundColor: "var(--arc-surface, var(--card))", borderRadius: "inherit" },
 });
 
 export const presenceStyles = variants({
   slots: {
     root: arc(layout.inlineRow, gap[1.5], type.label, layout.minZero),
-    dot: arc(statusVariants().dot),
+    dot: arc(layout.noShrink, rounded.full, bg.toneSolid),
     label: arc(layout.nowrap),
-    status: arc(layout.inlineRow, gap[1], fg.muted, type.meta, layout.minZero),
+    separator: arc(fg.muted, type.normal, layout.noShrink),
+    status: arc(layout.inlineRow, gap[1], fg.muted, type.sm, type.normal, layout.minZero),
     emoji: arc(layout.noShrink),
     text: arc(layout.clip, layout.nowrap, layout.minZero),
     until: arc(type.numeric, layout.nowrap),
@@ -84,11 +93,15 @@ export const presenceStyles = variants({
     presence: {
       online: { dot: tones.success },
       away: { dot: arc(tones.warning, mark, { "::after": { inset: "30%" } }) },
-      dnd: { dot: arc(tones.danger, mark, { "::after": { inset: "42% 20%" } }) },
+      dnd: { dot: arc(tones.danger, mark, { "::after": { inset: "40% 18%" } }) },
       offline: { dot: arc(tones.neutral, mark, { "::after": { inset: "2px" } }) },
     },
+    anchored: {
+      true: { dot: arc({ position: "absolute", display: "inline-flex" }) },
+      false: { dot: arc(layout.relative, square.x2, { display: "inline-block" }) },
+    },
   },
-  defaults: { presence: "offline" },
+  defaults: { presence: "offline", anchored: false },
 });
 
 type Slots = ReturnType<typeof presenceStyles>;
@@ -102,6 +115,8 @@ export interface PresenceDotProps extends Customisable<Slots> {
    * it. @default the presence in arc's words
    */
   label?: string | false;
+  /** The root's slot, where the dot is a part of something else. @default "presence-dot" */
+  slot?: string;
 }
 
 /**
@@ -115,7 +130,10 @@ export interface PresenceDotProps extends Customisable<Slots> {
 export function PresenceDot(props: PresenceDotProps) {
   const messages = useArcMessages();
   function cls(): Slots {
-    return parts(presenceStyles({ presence: props.presence }), props.classes);
+    return parts(
+      presenceStyles({ presence: props.presence, anchored: props.anchored === true }),
+      props.classes,
+    );
   }
   function label(): string | undefined {
     return props.label === false
@@ -125,7 +143,7 @@ export function PresenceDot(props: PresenceDotProps) {
   function attributes() {
     return {
       class: arc(cls().dot, props.class, props.className),
-      "data-slot": "presence-dot",
+      "data-slot": props.slot ?? "presence-dot",
       "data-presence": props.presence,
       role: label() === undefined ? undefined : "img",
       "aria-label": label(),
@@ -207,6 +225,11 @@ export function PresenceStatus(props: PresenceStatusProps) {
         </span>
       </Show>
       <Show when={holds()}>
+        <Show when={props.compact !== true}>
+          <span class={cls().separator} aria-hidden="true">
+            ·
+          </span>
+        </Show>
         <span class={cls().status} data-slot="presence-status-custom">
           <Show when={props.status?.emoji !== undefined}>
             <span class={cls().emoji} data-slot="presence-status-emoji">

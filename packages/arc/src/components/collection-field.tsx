@@ -144,7 +144,8 @@ export function CollectionField<T extends object>(props: CollectionFieldProps<T>
     const named = props.recordLabel(record);
     return [
       {
-        label: messages().editRecordOf(named),
+        label: messages().edit,
+        ariaLabel: messages().editRecordOf(named),
         inline: true,
         isDisabled: props.isDisabled,
         onAction: () => edit(index),

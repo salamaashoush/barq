@@ -9,16 +9,18 @@ import { tokens } from "@barqjs/ui/theme/tokens";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
+  bg,
+  edge,
   fg,
   layout,
   radius,
   rounded,
   space,
-  surface,
   tone as tones,
   truncate,
   type,
 } from "../style/index.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type HeadingSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl";
@@ -98,7 +100,7 @@ export const headingStyles = variants({
   },
   variants: {
     size: {
-      xs: { root: arc(type.caption, { textTransform: "uppercase", letterSpacing: "0.04em" }) },
+      xs: { root: type.overline },
       sm: { root: type.sm },
       md: { root: arc(type.subheading, type.strong) },
       lg: {},
@@ -271,11 +273,14 @@ export function Text(props: TextProps) {
 
 export const codeStyles = variants({
   slots: {
-    root: arc(type.mono, surface.sunken, rounded.sm, fg.default, {
+    root: arc(type.mono, bg.muted, edge.all, rounded.sm, fg.default, {
       fontSize: "0.875em",
       paddingInline: space.x1,
       paddingBlock: "0.1em",
       overflowWrap: "anywhere",
+      direction: "ltr",
+      unicodeBidi: "isolate",
+      textAlign: "start",
     }),
   },
 });
@@ -291,7 +296,7 @@ export interface CodeProps extends Omit<UiProps, "class" | "className">, Customi
  * <Text>Set <Code>API_TOKEN</Code> before you deploy.</Text>
  * ```
  *
- * A block of code to read and copy is `CodeBlock`, from `@barqjs/arc/code`.
+ * A block of code to read and copy is `CodeBlock`, from `@barqjs/arc-code`.
  */
 export function Code(props: CodeProps) {
   function cls(): CodeSlots {
@@ -301,103 +306,121 @@ export function Code(props: CodeProps) {
 }
 
 /** What `Prose` draws every block of long-form text in: its own corners and rules. */
-const well = "var(--sunken, var(--muted))";
-
 export const proseStyles = variants({
   slots: {
-    root: arc(fg.default, {
-      maxWidth: "70ch",
-      overflowWrap: "break-word",
-      "& > :first-child": { marginBlockStart: "0" },
-      "& > :last-child": { marginBlockEnd: "0" },
-      "& :where(p, ul, ol, blockquote, pre, table, figure, hr, dl)": {
-        marginBlock: "0 1.25em",
+    root: arc(
+      fg.default,
+      {
+        maxWidth: "70ch",
+        overflowWrap: "break-word",
+        "& > :first-child": { marginBlockStart: "0" },
+        "& > :last-child": { marginBlockEnd: "0" },
+        "& :where(p, ul, ol, blockquote, pre, table, figure, hr, dl)": {
+          marginBlock: "0 1.25em",
+        },
+        "& :where(h1, h2, h3, h4, h5, h6)": {
+          fontFamily: "var(--font-heading, var(--font-sans))",
+          fontWeight: "var(--font-weight-semibold)",
+          textWrap: "balance",
+          marginBlock: "1.6em 0.6em",
+          lineHeight: "1.3",
+          scrollMarginBlockStart: space.x16,
+        },
+        "& h1": { fontSize: "2em", marginBlockStart: "0", letterSpacing: "var(--tracking-tight)" },
+        "& h2": { fontSize: "1.5em" },
+        "& h3": { fontSize: "1.25em" },
+        "& :is(h4, h5, h6)": { fontSize: "1em" },
+        "& a": {
+          color: arcTokens.link,
+          textDecorationLine: "underline",
+          textUnderlineOffset: "0.2em",
+        },
+        "& :is(strong, b)": { fontWeight: "var(--font-weight-semibold)" },
+        // A list a component draws carries its slot and lays itself out: a
+        // timeline, a set of cards. Only the document's own lists are styled here.
+        "& :is(ul, ol):not([data-slot])": { paddingInlineStart: "1.5em" },
+        "& ul:not([data-slot])": { listStyleType: "disc" },
+        "& ol:not([data-slot])": { listStyleType: "decimal" },
+        "& :is(ul, ol):not([data-slot]) > li": { marginBlock: "0.3em" },
+        "& li > :is(ul, ol)": { marginBlock: "0.3em 0" },
+        "& li::marker": { color: tokens.mutedForeground },
+        "& blockquote": {
+          borderColor: tokens.border,
+          borderStyle: "solid",
+          borderWidth: "0",
+          borderInlineStartWidth: "3px",
+          paddingInlineStart: "1em",
+          fontStyle: "italic",
+          color: tokens.mutedForeground,
+        },
+        "& hr": {
+          borderColor: tokens.border,
+          borderStyle: "solid",
+          borderWidth: "0",
+          borderBlockStartWidth: "1px",
+          marginBlock: "2em",
+        },
+        "& :is(code, kbd, samp)": { fontFamily: "var(--font-mono)", fontSize: "0.875em" },
       },
-      "& :where(h1, h2, h3, h4, h5, h6)": {
-        fontFamily: "var(--font-heading, var(--font-sans))",
-        fontWeight: "var(--font-weight-semibold)",
-        textWrap: "balance",
-        marginBlock: "1.6em 0.6em",
-        lineHeight: "1.3",
-        scrollMarginBlockStart: space.x16,
+      {
+        "& :not(pre) > code": {
+          backgroundColor: tokens.muted,
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: tokens.border,
+          borderRadius: radius.sm,
+          paddingInline: "0.3em",
+          paddingBlock: "0.1em",
+          direction: "ltr",
+          unicodeBidi: "isolate",
+          textAlign: "start",
+        },
+        "& pre": {
+          backgroundColor: arcTokens.sunken,
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: tokens.border,
+          borderRadius: radius.md,
+          padding: "1em",
+          overflowX: "auto",
+          direction: "ltr",
+          textAlign: "start",
+          lineHeight: "1.6",
+        },
+        "& pre code": { fontSize: "inherit" },
+        "& table": {
+          display: "block",
+          maxWidth: "100%",
+          overflowX: "auto",
+          borderCollapse: "collapse",
+          fontVariantNumeric: "tabular-nums",
+        },
+        "& :is(th, td)": {
+          borderColor: tokens.border,
+          borderStyle: "solid",
+          borderWidth: "0",
+          borderBlockEndWidth: "1px",
+          paddingBlock: "0.5em",
+          paddingInline: "0.75em",
+          textAlign: "start",
+        },
+        "& :is(th, td) > :first-child": { marginBlockStart: "0" },
+        "& :is(th, td) > :last-child": { marginBlockEnd: "0" },
+        "& th": { fontWeight: "var(--font-weight-semibold)" },
+        "& :where(img, video):not([data-slot])": {
+          maxWidth: "100%",
+          height: "auto",
+          borderRadius: radius.md,
+        },
+        "& figcaption": {
+          marginBlockStart: "0.5em",
+          fontSize: "0.875em",
+          color: tokens.mutedForeground,
+        },
+        "& dt:not([data-slot])": { fontWeight: "var(--font-weight-semibold)" },
+        "& dd:not([data-slot])": { marginInlineStart: "1.5em", marginBlockEnd: "0.5em" },
       },
-      "& h1": { fontSize: "2em", marginBlockStart: "0", letterSpacing: "var(--tracking-tight)" },
-      "& h2": { fontSize: "1.5em" },
-      "& h3": { fontSize: "1.25em" },
-      "& :is(h4, h5, h6)": { fontSize: "1em" },
-      "& a": {
-        color: "var(--link)",
-        textDecorationLine: "underline",
-        textUnderlineOffset: "0.2em",
-      },
-      "& :is(strong, b)": { fontWeight: "var(--font-weight-semibold)" },
-      // A list a component draws carries its slot and lays itself out: a
-      // timeline, a set of cards. Only the document's own lists are styled here.
-      "& :is(ul, ol):not([data-slot])": { paddingInlineStart: "1.5em" },
-      "& ul:not([data-slot])": { listStyleType: "disc" },
-      "& ol:not([data-slot])": { listStyleType: "decimal" },
-      "& :is(ul, ol):not([data-slot]) > li": { marginBlock: "0.3em" },
-      "& li > :is(ul, ol)": { marginBlock: "0.3em 0" },
-      "& li::marker": { color: tokens.mutedForeground },
-      "& blockquote": {
-        borderColor: tokens.border,
-        borderStyle: "solid",
-        borderWidth: "0",
-        borderInlineStartWidth: "3px",
-        paddingInlineStart: "1em",
-        fontStyle: "italic",
-        color: tokens.mutedForeground,
-      },
-      "& hr": {
-        borderColor: tokens.border,
-        borderStyle: "solid",
-        borderWidth: "0",
-        borderBlockStartWidth: "1px",
-        marginBlock: "2em",
-      },
-      "& :is(code, kbd, samp)": { fontFamily: "var(--font-mono)", fontSize: "0.875em" },
-      "& :not(pre) > code": {
-        backgroundColor: well,
-        borderRadius: radius.sm,
-        paddingInline: "0.3em",
-        paddingBlock: "0.1em",
-      },
-      "& pre": {
-        backgroundColor: well,
-        borderRadius: radius.md,
-        padding: "1em",
-        overflowX: "auto",
-        direction: "ltr",
-        textAlign: "start",
-        lineHeight: "1.6",
-      },
-      "& pre code": { fontSize: "inherit" },
-      "& table": {
-        display: "block",
-        maxWidth: "100%",
-        overflowX: "auto",
-        borderCollapse: "collapse",
-        fontVariantNumeric: "tabular-nums",
-      },
-      "& :is(th, td)": {
-        borderColor: tokens.border,
-        borderStyle: "solid",
-        borderWidth: "0",
-        borderBlockEndWidth: "1px",
-        paddingBlock: "0.5em",
-        paddingInline: "0.75em",
-        textAlign: "start",
-      },
-      "& th": { fontWeight: "var(--font-weight-semibold)" },
-      "& :is(img, video)": { maxWidth: "100%", height: "auto", borderRadius: radius.md },
-      "& figcaption": {
-        marginBlockStart: "0.5em",
-        fontSize: "0.875em",
-        color: tokens.mutedForeground,
-      },
-      "& dt": { fontWeight: "var(--font-weight-semibold)" },
-      "& dd": { marginInlineStart: "1.5em", marginBlockEnd: "0.5em" },
-    }),
+    ),
   },
   variants: {
     size: {

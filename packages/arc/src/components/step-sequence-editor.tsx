@@ -62,13 +62,13 @@ export const stepSequenceEditorStyles = variants({
       layout.noShrink,
     ),
     label: arc(type.label, layout.clip, layout.nowrap),
-    title: arc(layout.grow, layout.minZero),
+    title: arc(layout.minZero, { flex: "0 1 18rem" }),
     summary: arc(type.meta, layout.clip, layout.nowrap, layout.minZero, layout.fromCqSm, {
-      maxWidth: "40%",
+      flex: "1 1 0",
     }),
     actions: arc(layout.row, layout.noShrink, gap[0.5], layout.pushEnd),
     body: arc(edge.top, layout.column, gap[4], { padding: space.x4 }),
-    add: arc({ alignSelf: "flex-start", width: "auto" }),
+    add: layout.selfStart,
     empty: arc(type.body, fg.muted),
   },
 });
@@ -314,10 +314,12 @@ export function StepSequenceEditor<T>(props: StepSequenceEditorProps<T>) {
                         </span>
                       </Show>
                     </CollapsibleTrigger>
-                    <div class={cls().title} data-slot="step-sequence-title">
-                      {props.title?.(row(index, value))}
-                    </div>
-                    <Show when={props.summary !== undefined}>
+                    <Show when={props.title !== undefined}>
+                      <div class={cls().title} data-slot="step-sequence-title">
+                        {props.title?.(row(index, value))}
+                      </div>
+                    </Show>
+                    <Show when={props.summary !== undefined && !isOpen(index)}>
                       <span class={cls().summary} data-slot="step-sequence-summary">
                         {props.summary?.(value(), index)}
                       </span>

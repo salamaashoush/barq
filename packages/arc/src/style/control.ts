@@ -25,6 +25,12 @@ const inheritText = arc(fg.inherit, { font: "inherit" });
 
 const bare = arc(bg.transparent, edge.none, inheritText, interaction.pressable, place.unpadded);
 
+/** Horizontal bleed matching `place.paddedChip` so a quiet hover pill lines up with surrounding text. */
+const quietInset = arc({
+  paddingInline: space.x1_5,
+  marginInline: `calc(${space.x1_5} * -1)`,
+});
+
 /**
  * Controls drawn without chrome of their own: a button that is only its
  * content, and the parts of a field whose box draws the edge and the ring.
@@ -43,6 +49,7 @@ export const control = {
     edge.input,
     rounded.md,
     bg.transparent,
+    when.darkInput,
     type.sm,
     type.numeric,
     focus.within,
@@ -76,18 +83,33 @@ export const control = {
   }),
   boxedButton,
   /** A panel toolbar's search box: ui's input at a short row's height, taking the room the row has left. */
-  filter: arc(inputVariants(), { flex: "1 1 12rem", minWidth: "0px", height: space.x8 }),
+  filter: arc(inputVariants(), {
+    flex: "1 1 12rem",
+    minWidth: "0px",
+    height: "calc(var(--spacing) * 7)",
+    borderRadius: "min(var(--radius-md), 10px)",
+    paddingInline: space.x2,
+  }),
+  quietInset,
   /**
    * A value that edits where it is read: drawn as its text, filled under the
    * pointer, lined up with the text around it however much room it takes.
    */
-  quiet: arc(bare, rounded.sm, interaction.hover, focus.visible, motion.colours, layout.fill, {
-    textAlign: "start",
-    paddingInline: space.x1_5,
-    marginInline: `calc(${space.x1_5} * -1)`,
-    paddingBlock: space.x0_5,
-    minBlockSize: space.x8,
-  }),
+  quiet: arc(
+    bare,
+    rounded.sm,
+    interaction.hover,
+    focus.visible,
+    motion.colours,
+    layout.fillStart,
+    quietInset,
+    {
+      paddingBlock: space.x0_5,
+      minBlockSize: space.x8,
+    },
+  ),
+  /** Full-width transparent navigation row inside an indented tree or course outline. */
+  navRow: arc(bg.transparent, layout.fillStart, { paddingInlineEnd: space.x4 }),
   /** ui's select trigger as a boxed button: its own height and shadow given up to the box's. */
   boxedTrigger: arc(boxedButton, { height: "auto", boxShadow: "none" }),
   /**
@@ -95,9 +117,8 @@ export const control = {
    * ancestor: a card whose title opens it, so a screen reader hears one name
    * while the card's other controls stay controls of their own.
    */
-  stretched: arc(bare, focus.none, place.afterLayer, {
+  stretched: arc(bare, focus.none, place.afterLayer, layout.startAlign, {
     textDecorationLine: "none",
-    textAlign: "start",
     "::after": { inset: "0", borderRadius: "inherit" },
     "[data-focus-visible]::after": {
       outlineWidth: "2px",

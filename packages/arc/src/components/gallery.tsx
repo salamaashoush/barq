@@ -55,17 +55,19 @@ export const lightboxStyles = variants({
       [on.sm]: { maxWidth: "100vw" },
     }),
     body: arc(layout.column, layout.grow, layout.minZeroBlock),
-    bar: arc(layout.row, gap[2], type.sm, {
-      paddingInline: space.x4,
-      paddingBlock: space.x3,
+    bar: arc(layout.row, gap[2], type.sm, place.paddedSection, {
       paddingInlineEnd: space.x14,
     }),
     title: arc(srOnly),
     counter: arc(type.numeric, { marginInlineEnd: "auto" }),
-    stage: arc(layout.relative, layout.grow, layout.minZeroBlock, layout.clip, layout.centre, {
-      touchAction: "none",
-      userSelect: "none",
-    }),
+    stage: arc(
+      layout.relative,
+      layout.grow,
+      layout.minZeroBlock,
+      layout.clip,
+      layout.centre,
+      place.stage,
+    ),
     image: arc(motion.transform, {
       maxWidth: "100%",
       maxHeight: "100%",
@@ -76,7 +78,7 @@ export const lightboxStyles = variants({
     }),
     previous: arc(place.middle, { insetInlineStart: space.x2 }),
     next: arc(place.middle, { insetInlineEnd: space.x2 }),
-    caption: arc(type.sm, { textAlign: "center", paddingInline: space.x4, paddingBlock: space.x3 }),
+    caption: arc(type.sm, place.paddedSection, layout.centreAlign),
     control: arc({ color: "inherit" }),
   },
 });
@@ -292,7 +294,7 @@ export const galleryStyles = variants({
     root: arc(plainList, {
       display: "grid",
       gap: space.x2,
-      gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, var(--arc-gallery-min)), 1fr))",
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, var(--arc-gallery-min)), 1fr))",
     }),
     item: arc({}),
     thumb: arc(control.bare, focus.visible, rounded.md, layout.clip, motion.colours, place.block, {

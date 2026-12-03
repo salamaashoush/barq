@@ -34,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@barqjs/ui/table";
+import { tokens } from "@barqjs/ui/theme/tokens";
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -49,9 +50,11 @@ import {
   layout,
   rounded,
   space,
+  surface,
   tone,
   type,
 } from "../style/index.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
 
 const features = tableFeatures({
@@ -115,18 +118,28 @@ export const dataGridStyles = variants({
   slots: {
     root: arc(layout.column, gap[2], layout.minZero),
     scroller: arc(layout.relative, edge.all, rounded.md, { overflow: "auto" }),
-    table: arc(type.sm, { borderCollapse: "separate", borderSpacing: "0", width: "max-content" }),
-    head: arc(layout.sticky, bg.page, edge.bottom, { top: "0" }),
-    group: arc({ textAlign: "center" }),
+    table: arc(type.sm, layout.minFullWidth, {
+      borderCollapse: "separate",
+      borderSpacing: "0",
+    }),
+    head: arc(layout.sticky, surface.sunken, edge.bottom, edge.stickyRule, {
+      top: "0",
+      ":where(& th)": { paddingInline: space.x3 },
+    }),
+    group: arc(edge.bottom, { textAlign: "center" }),
     cell: arc(focus.inset, edge.bottom, interaction.selected, {
       outline: "none",
+      paddingInline: space.x3,
       "[aria-invalid=true]": { boxShadow: "inset 0 0 0 2px var(--danger)" },
     }),
-    numeric: arc(type.numeric, { textAlign: "end" }),
-    frozen: arc(layout.sticky, bg.page, { insetInlineStart: "var(--arc-frozen-start, 0px)" }),
-    dirty: arc(tone.warning, {
-      backgroundImage: `linear-gradient(135deg, var(--arc-tone) 0 ${space.x1_5}, transparent 0)`,
+    numeric: arc(type.numeric, { textAlign: "end", paddingInlineEnd: space.x5 }),
+    frozen: arc(layout.sticky, {
+      backgroundColor: "var(--arc-surface, var(--card))",
+      insetInlineStart: "var(--arc-frozen-start, 0px)",
+      '[data-slot="data-grid-head"] &': { backgroundColor: arcTokens.sunken },
+      '[data-slot="data-grid-group"] &': { backgroundColor: tokens.muted },
     }),
+    dirty: arc(tone.warning, interaction.dirtyCorner),
     groupRow: arc(bg.muted, type.medium),
     groupToggle: arc(control.bare, layout.inlineRow, gap[1]),
     total: arc(type.medium, type.numeric, bg.muted),
@@ -677,10 +690,15 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
     );
   }
 
+  function formatTotal(column: DataGridColumn<T>, value: number): string {
+    if (column.total === "count") return digits().format(value);
+    return column.format !== undefined ? column.format(value) : digits().format(value);
+  }
   function groupTotal(row: Row<Features, T>, column: DataGridColumn<T>): string {
     if (column.total === undefined) return "";
     const leafRows = (row as unknown as RowWithLeaves<T>).getLeafRows();
-    return digits().format(
+    return formatTotal(
+      column,
       totalOf(
         column.total,
         leafRows.map((one) => valueOf(one.original, column)),
@@ -690,7 +708,8 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
   function grandTotal(column: DataGridColumn<T>): string {
     return column.total === undefined
       ? ""
-      : digits().format(
+      : formatTotal(
+          column,
           totalOf(
             column.total,
             props.data.map((one) => valueOf(one, column)),

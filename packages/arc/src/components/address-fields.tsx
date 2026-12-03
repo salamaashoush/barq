@@ -23,7 +23,7 @@ import {
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { textDirection } from "../lib/text-direction.ts";
-import { gap, layout } from "../style/index.ts";
+import { gap, layout, space, type } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { CALLING_CODES } from "./phone-field.tsx";
 
@@ -166,6 +166,7 @@ const EMPTY: Address = { country: "", line1: "", line2: "", city: "", region: ""
 
 export const addressFieldsStyles = variants({
   slots: {
+    label: arc(type.subheading, { marginBlockEnd: space.x1 }),
     body: arc(layout.column, gap[3]),
     row: arc(gap[3], {
       display: "grid",
@@ -251,7 +252,7 @@ export function AddressFields(props: AddressFieldsProps) {
       of={of}
       label={props.label}
       description={props.description}
-      field={props}
+      field={{ ...props, classes: { ...props.classes, label: cls().label } }}
       labelledById
       slot="address-fields"
     >

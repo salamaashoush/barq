@@ -8,7 +8,7 @@ export const fg = arc.create({
   muted: { color: tokens.mutedForeground },
   faint: { color: "var(--faint-foreground)" },
   link: { color: "var(--link)" },
-  danger: { color: tokens.destructive },
+  danger: { color: "var(--danger-foreground)" },
   inherit: { color: "inherit" },
   /** The foreground of the tone an ancestor chose with `tone.*`. */
   tone: { color: "var(--arc-tone-foreground)" },
@@ -37,6 +37,39 @@ export const bg = arc.create({
   /** The subtle fill of the tone an ancestor chose. */
   tone: { backgroundColor: "var(--arc-tone-subtle)" },
   toneSolid: { backgroundColor: "var(--arc-tone)" },
+  /** Solid tone fill with high-contrast white ink and calibrated dark-mode dimming. */
+  toneFilled: {
+    backgroundColor: "var(--arc-tone)",
+    color: "#ffffff",
+    ":is(.dark *)": {
+      backgroundColor: "color-mix(in oklab, var(--arc-tone) 76%, black)",
+      color: "#ffffff",
+    },
+  },
+  /** Dark-mode lift for neutral pill/badge backgrounds. */
+  neutralLift: {
+    ":is(.dark *)": {
+      backgroundColor: "color-mix(in oklab, var(--foreground) 14%, transparent)",
+    },
+  },
+  /** Strong divider/bar fill for signal meters, timelines, and empty uptime bars. */
+  track: { backgroundColor: "var(--border-strong, var(--border))" },
+  /** Meter track fill that stays visible in dark mode. */
+  meterTrack: {
+    backgroundColor: tokens.border,
+    ":is(.dark *)": {
+      backgroundColor: "color-mix(in oklab, var(--foreground) 18%, transparent)",
+    },
+  },
+  /** Translucent hairline divider fill between bar segments. */
+  segmentTrack: { backgroundColor: "color-mix(in oklab, var(--foreground) 12%, transparent)" },
+  /** Frosted sticky bar backing over scrolling content. */
+  frostedCard: {
+    backgroundColor: "color-mix(in oklab, var(--card) 94%, transparent)",
+    backdropFilter: "blur(8px)",
+  },
+  /** Translucent card backing for badges over media thumbnails. */
+  cardOverlay: { backgroundColor: "color-mix(in oklab, var(--card) 84%, transparent)" },
 });
 
 /**

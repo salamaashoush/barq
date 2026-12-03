@@ -12,9 +12,8 @@ import {
   provide,
   untrack,
 } from "@barqjs/core";
-import { useColorScheme } from "@barqjs/primitives/color-scheme";
 import { type JSX, isServer } from "@barqjs/web";
-import { DEFAULT_IMAGE_OPTIONS, THEME } from "@excalidraw/common";
+import { DEFAULT_IMAGE_OPTIONS } from "@excalidraw/common";
 
 import type { Theme } from "@excalidraw/element/types";
 
@@ -36,6 +35,8 @@ import { ExcalidrawAPIContext } from "./ui/hooks.ts";
 import { EditorUI } from "./ui/editor-ui.tsx";
 import { EmbedLayer, type RenderEmbeddable } from "./ui/embeds.tsx";
 import { EditorStore } from "./ui/store.ts";
+import { diagramLayer } from "./ui/layer.ts";
+import { useHostTheme } from "./theme-observer.ts";
 
 import type { OnDuplicateData, DurableIncrement, EphemeralIncrement } from "@excalidraw/element";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
@@ -66,6 +67,11 @@ import type {
 } from "./types.ts";
 
 type MaybePromise<T> = T | Promise<T>;
+
+const editorFrame = diagramLayer({
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius-md, 0.5rem)",
+});
 
 export interface MountPayload {
   excalidrawAPI: DiagramEditorApi;
@@ -99,6 +105,8 @@ export interface DiagramEditorProps {
   gridModeEnabled?: boolean;
   /** The editor's height. @default 480 */
   height?: number | string;
+  /** Removes the default frame border and corner radius when placed inside an already-framed surface. */
+  flush?: boolean;
   class?: string;
   /** Called once the editor is mounted, with its API. */
   api?: (api: DiagramEditorApi) => void;
@@ -316,15 +324,6 @@ const KEYBOARD_HELP = [
   "editorA11y.keyboardHelp.help",
 ] as const;
 
-function schemeTheme(): () => Theme | undefined {
-  try {
-    const scheme = useColorScheme();
-    return () => scheme.resolved();
-  } catch {
-    return () => undefined;
-  }
-}
-
 /**
  * Excalidraw's editor in barq: a focusable application region holding the
  * scene, the element being drawn and the selection layers, driven by
@@ -335,9 +334,9 @@ function schemeTheme(): () => Theme | undefined {
  * On the server it renders the empty region, which hydrates into the editor.
  */
 export function DiagramEditor(props: DiagramEditorProps): JSX.Element {
-  const fromScheme = schemeTheme();
+  const hostTheme = useHostTheme(untrack(() => props.ownerDocument));
   function theme(): Theme {
-    return props.theme ?? fromScheme() ?? THEME.LIGHT;
+    return props.theme ?? hostTheme();
   }
   const helpId = createUniqueId();
   const [announcement, setAnnouncement] = createSignal("");
@@ -489,6 +488,10 @@ export function DiagramEditor(props: DiagramEditorProps): JSX.Element {
       host: untrack(editorHost),
     });
     editor = created;
+    const mountedTheme = untrack(theme);
+    if (created.state.theme !== mountedTheme) {
+      created.batch(() => created.setState({ theme: mountedTheme }));
+    }
     applyImageOptions(
       created,
       untrack(() => props.imageOptions),
@@ -637,7 +640,7 @@ export function DiagramEditor(props: DiagramEditorProps): JSX.Element {
   return (
     <div
       ref={attach}
-      class={props.class}
+      class={props.flush === true ? props.class : diagramLayer(editorFrame, props.class)}
       role="application"
       aria-roledescription={ui.t("editorA11y.roleDescription")}
       aria-label={props.label ?? ui.t("editorA11y.label")}

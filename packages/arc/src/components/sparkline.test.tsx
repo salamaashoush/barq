@@ -18,6 +18,8 @@ describe("Sparkline", () => {
     );
     expect(image.querySelector('[data-slot="sparkline-area"]')).toBeNull();
     expect(image.getAttribute("data-variant")).toBe("line");
+    expect(image.getAttribute("data-tone")).toBe("primary");
+    expect(wears(image, sparklineStyles({ tone: "primary" }).root)).toBe(true);
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 

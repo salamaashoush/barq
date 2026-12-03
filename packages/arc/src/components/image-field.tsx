@@ -122,7 +122,9 @@ export function cropImage(
 
 export const imageFieldStyles = variants({
   slots: {
-    root: arc({}),
+    root: arc({
+      '&[data-invalid] [data-slot="file-drop-zone-area"]': { borderColor: tokens.destructive },
+    }),
     label: arc({}),
     description: arc({}),
     error: arc({}),
@@ -570,6 +572,7 @@ export function ImageField(props: ImageFieldProps) {
                 maxSize={limits().maxSize}
                 multiple={false}
                 isDisabled={props.isDisabled}
+                title="Drop an image here"
                 browseLabel={messages().chooseImage}
                 aria-label={props.label}
                 onFiles={take}
@@ -588,6 +591,17 @@ export function ImageField(props: ImageFieldProps) {
           </span>
           <div class={cls().actions} data-slot="image-field-actions">
             {pickButton(messages().changeImage)}
+            <Show when={props.onChooseFromLibrary !== undefined}>
+              <Button
+                variant="outline"
+                size="sm"
+                isDisabled={props.isDisabled === true || busy()}
+                data-slot="image-field-library"
+                onPress={() => void library()}
+              >
+                {messages().chooseFromLibrary}
+              </Button>
+            </Show>
             <Button
               variant="ghost"
               size="sm"
@@ -599,7 +613,7 @@ export function ImageField(props: ImageFieldProps) {
             </Button>
           </div>
         </Show>
-        <Show when={props.onChooseFromLibrary !== undefined}>
+        <Show when={value() === null && props.onChooseFromLibrary !== undefined}>
           <Button
             variant="outline"
             size="sm"

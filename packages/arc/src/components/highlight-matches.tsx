@@ -9,7 +9,11 @@ import { fg, type } from "../style/index.ts";
 export const highlightMatchesStyles = variants({
   slots: {
     root: arc({}),
-    mark: arc(fg.inherit, type.strong, { backgroundColor: "var(--selection)" }),
+    mark: arc(fg.default, type.strong, {
+      backgroundColor: "var(--selection)",
+      borderRadius: "2px",
+      paddingInline: "1px",
+    }),
   },
 });
 

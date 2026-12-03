@@ -2,6 +2,7 @@ import {
   type Child,
   Show,
   createEffect,
+  createMemo,
   createSignal,
   createUniqueId,
   untrack,
@@ -78,12 +79,15 @@ function isLoader(row: Row): row is Loader {
   return "loader" in row;
 }
 
+const guideEnd = `calc(${space.x3} + 1px)`;
+const guideStops = `transparent 0 ${space.x3}, ${tokens.border} ${space.x3} ${guideEnd}, transparent ${guideEnd} ${space.x5}`;
+
 export const treeViewStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, focus.outline, type.sm, { outlineStyle: "none" }),
     row: arc(
       focus.inset,
-      rounded.md,
+      rounded.sm,
       motion.colours,
       interaction.hover,
       interaction.selected,
@@ -92,11 +96,24 @@ export const treeViewStyles = variants({
       {
         outlineStyle: "none",
         "[data-drop-target]": { boxShadow: `inset 0 0 0 2px ${tokens.ring}` },
+        '&[data-disabled] :is([data-slot="checkbox"], [data-slot="tree-view-checkbox"])': {
+          opacity: "100%",
+        },
       },
     ),
     content: arc(layout.row, layout.minZero, gap[1.5], target.size, {
       paddingInlineStart: "calc(var(--spacing) * 5 * (var(--tree-item-level, 1) - 1))",
       paddingInlineEnd: space.x2,
+      // A guide per level above the row, under the middle of each parent's
+      // chevron, drawn across the indentation alone.
+      backgroundImage: `repeating-linear-gradient(to right, ${guideStops})`,
+      backgroundRepeat: "no-repeat",
+      backgroundPosition: "left",
+      backgroundSize: "calc(var(--spacing) * 5 * (var(--tree-item-level, 1) - 1)) 100%",
+      ":dir(rtl)": {
+        backgroundImage: `repeating-linear-gradient(to left, ${guideStops})`,
+        backgroundPosition: "right",
+      },
     }),
     expand: arc(
       control.bare,
@@ -110,16 +127,41 @@ export const treeViewStyles = variants({
       { "[data-expanded] > svg": { rotate: "90deg" } },
     ),
     spacer: arc(layout.noShrink, { width: space.x6 }),
-    drag: arc(control.bare, layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm, {
-      cursor: "grab",
-    }),
+    // The row itself drags under a pointer; the grip is the keyboard's way in,
+    // so it sits at the row's end, out of the indentation, and shows on the
+    // row under the pointer or holding focus.
+    drag: arc(
+      control.bare,
+      layout.inlineCentre,
+      layout.noShrink,
+      layout.pushEnd,
+      fg.muted,
+      glyph.sm,
+      interaction.reveal,
+      {
+        cursor: "grab",
+        order: "1",
+      },
+    ),
     checkbox: arc(layout.noShrink),
     icon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.md),
     label: arc(truncate, layout.minZero),
     description: arc(type.meta, truncate, layout.minZero),
-    end: arc(layout.inlineCentre, layout.noShrink, layout.pushEnd),
-    rename: arc(layout.column, layout.grow, layout.minZero, gap[1], { paddingBlock: space.x1 }),
-    renameInput: arc(inputVariants()),
+    end: arc(layout.inlineCentre, layout.noShrink, layout.pushEnd, {
+      order: "2",
+      "[data-slot=tree-view-content]:has(> [data-slot=tree-view-drag]) > &": {
+        marginInlineStart: "0px",
+      },
+    }),
+    rename: arc(layout.column, layout.grow, layout.minZero, gap[1]),
+    // The row's own height and type, edged in the focus colour, as a label edited in place.
+    renameInput: arc(inputVariants(), rounded.xs, {
+      height: "1.5rem",
+      paddingBlock: "0px",
+      paddingInline: space.x1,
+      borderColor: tokens.ring,
+      boxShadow: "none",
+    }),
     renameError: arc(type.meta, fg.danger),
     loader: arc(layout.row, gap[2], type.meta, fg.muted, {
       paddingBlock: space.x1_5,
@@ -282,6 +324,11 @@ export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
     return undefined;
   }
 
+  const disabledKeysList = createMemo((): Key[] => [
+    ...(props.disabledKeys ?? []),
+    ...collectDisabled(props.items),
+  ]);
+
   return (
     <Tree<Row>
       ref={root.set}
@@ -316,7 +363,7 @@ export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
           }
         }
       }}
-      disabledKeys={[...(props.disabledKeys ?? []), ...collectDisabled(props.items)]}
+      disabledKeys={disabledKeysList()}
       onAction={props.onAction === undefined ? undefined : (key: Key) => props.onAction?.(key)}
       dragAndDropHooks={props.dragAndDropHooks}
       renderEmptyState={() => props.empty}

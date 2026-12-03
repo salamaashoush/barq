@@ -42,11 +42,11 @@ export const passThrough = d({ "& > *": { pointerEvents: "auto" } });
 /** A popup placed over the canvas at a point: a menu, a link's popup. */
 export const floating = d(absolute, { zIndex: "4" });
 
-/** At its positioned parent's top left corner. */
-export const atTopLeft = d({ top: "0", left: "0" });
+/** At its positioned parent's start top corner. */
+export const atTopLeft = d({ insetBlockStart: "0", insetInlineStart: "0" });
 
 /** The whole of its positioned parent. */
-export const cover = d(atTopLeft, { right: "0", bottom: "0" });
+export const cover = d(atTopLeft, { insetInlineEnd: "0", insetBlockEnd: "0" });
 
 export const grid = d({ display: "grid" });
 
@@ -132,6 +132,7 @@ const chosen = d({
   "&[aria-pressed=true], &[aria-checked=true], &[data-selected], &[data-active]": {
     backgroundColor: "var(--brand, var(--primary))",
     color: "var(--brand-ink, var(--primary-foreground))",
+    "--diagram-key-hint-opacity": "0.75",
   },
 });
 
@@ -178,11 +179,11 @@ export const iconButton = d(
 
 /** The key that picks a tool, in the button's corner. */
 export const keyHint = d(pinned, {
-  insetInlineEnd: "2px",
-  bottom: "1px",
+  insetInlineEnd: "3px",
+  bottom: "2px",
   fontSize: "9px",
   lineHeight: "1",
-  opacity: "0.6",
+  opacity: "var(--diagram-key-hint-opacity, 0.6)",
 });
 
 /** A panel's section: a name over its controls. */
@@ -190,7 +191,7 @@ export const fieldset = d(layout.column, gap[1.5], layout.flush, layout.minZero,
   padding: "0",
 });
 
-export const legend = d(type.meta, { padding: "0", marginBottom: space.x1 });
+export const legend = d(type.meta, { padding: "0", marginBlockEnd: space.x1 });
 
 export const buttonRow = d(layout.row, layout.wrap, gap[1]);
 

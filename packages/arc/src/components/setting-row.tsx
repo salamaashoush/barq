@@ -28,11 +28,17 @@ export const settingRowStyles = variants({
     label: arc(type.label),
     badge: arc(glyph.sm),
     description: arc(type.body, fg.muted),
-    lock: arc(layout.row, gap[1.5], type.meta, glyph.sm, { alignItems: "flex-start" }),
+    lock: arc(layout.row, gap[1.5], type.meta, glyph.sm, {
+      alignItems: "flex-start",
+      "& > svg": { marginBlockStart: "1px" },
+    }),
     action: arc(type.meta),
     note: arc(type.meta),
     control: arc(layout.row, layout.noShrink, gap[2], { minHeight: space.x6 }),
-    list: arc(layout.column),
+    list: arc(layout.column, {
+      "& > :first-child": { paddingBlockStart: "0px" },
+      "& > :last-child": { paddingBlockEnd: "0px" },
+    }),
   },
 });
 
@@ -172,7 +178,7 @@ export function SettingRow(props: SettingRowProps) {
             </Badge>
           </Show>
         </div>
-        <div id={ids.description} class={layout.column}>
+        <div id={ids.description} class={arc(layout.column, gap[1])}>
           <Show when={props.description !== undefined}>
             <p class={cls().description} data-slot="setting-row-description">
               {props.description}

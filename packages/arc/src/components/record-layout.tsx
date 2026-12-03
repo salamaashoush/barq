@@ -123,7 +123,13 @@ export const recordSectionStyles = variants({
   },
   variants: {
     variant: {
-      card: { root: arc(surface.card, { padding: space.x5, paddingBlockStart: space.x4 }) },
+      card: {
+        root: arc(surface.card, {
+          paddingInline: space.x5,
+          paddingBlockStart: space.x4,
+          paddingBlockEnd: space.x5,
+        }),
+      },
       ruled: { root: arc(edge.top, { paddingBlockStart: space.x6 }) },
       plain: {},
     },

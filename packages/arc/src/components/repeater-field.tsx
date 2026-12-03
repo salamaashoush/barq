@@ -44,7 +44,7 @@ export const repeaterFieldStyles = variants({
       gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
     }),
     actions: arc(layout.row, layout.noShrink, gap[1]),
-    add: arc({ alignSelf: "flex-start" }),
+    add: arc(layout.selfStart),
     empty: arc(type.body, fg.muted),
   },
 });

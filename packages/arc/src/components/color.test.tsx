@@ -180,6 +180,39 @@ describe("ColorEditor", () => {
     expect(hex.value.toLowerCase()).toBe("#2563eb");
     expect(screen.getAllByRole("slider").map((one) => accessibleName(one))).toContain("Alpha");
   });
+
+  test("edits saturation and brightness in HSB rather than an RGB plane, staying in sync with hex and sliders", async () => {
+    const [value, setValue] = createSignal("#2563EB");
+    render(() => <ColorEditor value={value()} onChange={setValue} alpha />);
+    await settle();
+    const area = document.querySelector('[data-slot="color-area"]') as HTMLElement;
+    expect(area.style.backgroundBlendMode).not.toBe("screen");
+    const sliders = screen.getAllByRole("slider");
+    const names = sliders.map((one) => accessibleName(one));
+    expect(names).toContain("Saturation");
+    expect(names).toContain("Brightness");
+    expect(names).toContain("Hue");
+    expect(names).toContain("Alpha");
+    expect(names).not.toContain("Green");
+    expect(names).not.toContain("Blue");
+
+    const sat = screen.getByRole<HTMLInputElement>("slider", { name: "Saturation" });
+    const hue = screen.getByRole<HTMLInputElement>("slider", { name: "Hue" });
+    const initialHue = Number(hue.value);
+    sat.focus();
+    await user.keyboard("{ArrowLeft}");
+    await settle();
+    expect(value().toLowerCase()).not.toBe("#2563eb");
+    expect(Math.abs(Number(hue.value) - initialHue)).toBeLessThanOrEqual(2);
+
+    const beforeHueChange = value();
+    hue.focus();
+    await user.keyboard("{ArrowRight}");
+    await settle();
+    expect(value()).not.toBe(beforeHueChange);
+    const hex = screen.getByRole<HTMLInputElement>("textbox", { name: "Hex" });
+    expect(hex.value.toLowerCase()).toBe(value().toLowerCase());
+  });
 });
 
 describe("ColorPicker", () => {

@@ -28,6 +28,8 @@ export const calendarFeedStyles = variants({
   },
 });
 
+const resetGhost = arc({ marginInlineStart: "calc(var(--spacing) * -2.5)" });
+
 type Slots = ReturnType<typeof calendarFeedStyles>;
 
 /** A feed that exists but whose secret is not shown again. */
@@ -48,6 +50,8 @@ export interface CalendarFeedProps extends Customisable<Slots> {
   onReset?: () => Promise<string>;
   /** The address is shown this once: say so, and that anyone with it sees the calendar. */
   shownOnce?: boolean;
+  /** Reference moment for relative timestamps, e.g. pinned for SSR hydration. */
+  now?: Moment;
 }
 
 /** The feed's address as a `webcal:` link, which a calendar app opens as a subscription. */
@@ -137,7 +141,7 @@ export function CalendarFeed(props: CalendarFeedProps) {
                       props.existing.lastReadAt === null ? (
                         messages().calendarFeedNeverRead
                       ) : (
-                        <RelativeTime value={props.existing.lastReadAt} />
+                        <RelativeTime value={props.existing.lastReadAt} now={props.now} />
                       ),
                   },
                 ]}
@@ -159,7 +163,7 @@ export function CalendarFeed(props: CalendarFeedProps) {
             onFocus={(event: FocusEvent) => (event.currentTarget as HTMLInputElement).select()}
           />
           <InputGroupAddon align="inline-end">
-            <CopyButton value={feedUrl()} label={messages().calendarFeedCopy} />
+            <CopyButton value={feedUrl()} size="icon-xs" label={messages().calendarFeedCopy} />
           </InputGroupAddon>
         </InputGroup>
         <div class={cls().apps} role="group" aria-label={messages().calendarFeedOpenIn}>
@@ -181,9 +185,13 @@ export function CalendarFeed(props: CalendarFeedProps) {
       </Show>
       <Show when={props.onReset !== undefined}>
         <Button
-          variant={url() === undefined && props.existing === undefined ? "default" : "outline"}
+          variant={url() === undefined && props.existing === undefined ? "default" : "ghost"}
           size="sm"
-          class={cls().reset}
+          class={
+            url() === undefined && props.existing === undefined
+              ? cls().reset
+              : arc(cls().reset, resetGhost)
+          }
           isPending={pending()}
           onPress={() => void make()}
           data-slot="calendar-feed-reset"

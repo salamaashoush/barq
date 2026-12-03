@@ -13,6 +13,7 @@ import { type AnyFieldApi, type AnyFormApi, createFormHookContexts } from "@barq
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@barqjs/ui/field";
 
 import { arcLayer as arc } from "../layer.ts";
+import { gap, layout, truncate, type } from "../style/index.ts";
 import { type Customisable, parts } from "./parts.ts";
 
 export const {
@@ -45,7 +46,7 @@ export const fieldStyles = variants({
   slots: {
     root: arc({}),
     label: arc({}),
-    content: arc({}),
+    content: arc(gap[1.5]),
     description: arc({}),
     error: arc({}),
     control: arc({}),
@@ -54,9 +55,26 @@ export const fieldStyles = variants({
 
 export type FieldSlots = ReturnType<typeof fieldStyles>;
 
+/**
+ * A field with its label in a column at the start and its control, line and
+ * error in a column after it: a dense form read as a property sheet. Fields
+ * beside each other line up when they share `--arc-field-label-width`.
+ */
+export const labelBesideStyle = arc(layout.baselineGrid, gap[1], {
+  gridTemplateColumns: "var(--arc-field-label-width, 8rem) minmax(0, 1fr)",
+  "& > *": { gridColumn: "2", width: "auto", minWidth: "0px" },
+  // A control's empty anchors and live regions take no row, so the label
+  // lines up with the control itself.
+  "& > span:empty, & > div:empty": { display: "contents" },
+});
+
+const labelBesideLabel = arc(type.meta, truncate, { gridColumn: "1", gridRow: "1" });
+
 /** The labels and messages every field takes. */
 export interface ArcFieldProps extends Customisable<FieldSlots> {
   label: Child;
+  /** `start` puts the label in a column beside the control, for a dense form. @default "above" */
+  labelPlacement?: "above" | "start";
   description?: Child;
   isDisabled?: boolean;
   isRequired?: boolean;
@@ -148,17 +166,19 @@ export function withOwnErrors(of: Wiring, own: () => string[]): Wiring {
   };
 }
 
-/** A server's word on a value goes once the value changes. */
-function retireServerError(api: AnyFieldApi): void {
-  if (api.state.meta.errorMap.onServer !== undefined) {
+/** A server or previous submit error on a value clears once the reader edits it. */
+function retireStaleErrors(api: AnyFieldApi): void {
+  const errorMap = api.state.meta.errorMap;
+  if (errorMap.onServer !== undefined || errorMap.onSubmit !== undefined) {
     api.setMeta((meta) => ({
       ...meta,
-      errorMap: { ...meta.errorMap, onServer: undefined },
+      errorMap: { ...meta.errorMap, onServer: undefined, onSubmit: undefined },
     }));
   }
   const form = api.form as AnyFormApi;
-  if (form.state.errorMap.onServer !== undefined)
-    form.setErrorMap({ onServer: undefined } as never);
+  if (form.state.errorMap.onServer !== undefined || form.state.errorMap.onSubmit !== undefined) {
+    form.setErrorMap({ onServer: undefined, onSubmit: undefined } as never);
+  }
 }
 
 export interface FieldBinding<T> {
@@ -187,7 +207,7 @@ export function formControl<T>(): Binding<T> & FieldBinding<T> {
     change: (value: T): void => {
       const api = untrack(field);
       api.handleChange(value);
-      retireServerError(api);
+      retireStaleErrors(api);
     },
     blur: () => untrack(field).handleBlur(),
     name: () => field().name,
@@ -274,8 +294,16 @@ export function Frame(props: FrameProps) {
   }
   return (
     <Field
-      class={arc(cls().root, props.field.class, props.field.className)}
+      class={arc(
+        cls().root,
+        props.inline !== true && props.field.labelPlacement === "start"
+          ? labelBesideStyle
+          : undefined,
+        props.field.class,
+        props.field.className,
+      )}
       orientation={props.inline === true ? "horizontal" : "vertical"}
+      data-label-placement={props.field.labelPlacement ?? "above"}
       isInvalid={of.isInvalid()}
       data-slot={props.slot ?? "arc-field"}
     >
@@ -284,7 +312,10 @@ export function Frame(props: FrameProps) {
         fallback={
           <>
             <FieldLabel
-              class={cls().label}
+              class={arc(
+                cls().label,
+                props.field.labelPlacement === "start" ? labelBesideLabel : undefined,
+              )}
               id={of.ids.label}
               for={props.labelledById === true ? undefined : of.ids.control}
             >

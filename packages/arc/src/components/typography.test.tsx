@@ -4,7 +4,8 @@ import { collectCss } from "@barqjs/css";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
-import { target } from "../style/index.ts";
+import { arcLayer } from "../layer.ts";
+import { layout, target } from "../style/index.ts";
 import { hydrates, settle, wears } from "../test-arc.ts";
 import { provideArcMessages } from "./messages.ts";
 import { Shortcut, keyLabel } from "./shortcut.tsx";
@@ -94,6 +95,15 @@ describe("Text", () => {
     ).toBe(true);
   });
 
+  test("one line stays one line: its pretty wrapping gives way to no wrapping at all", () => {
+    render(() => (
+      <Text lines={1}>368820f80c324bbc7c2b0610688a7da43e39f91d118732671cd9c7500ff43cca</Text>
+    ));
+    const one = slot("text");
+    expect(wears(one, layout.nowrap)).toBe(true);
+    expect(wears(one, arcLayer({ textWrap: "pretty" }))).toBe(false);
+  });
+
   test("cuts at a number of lines", () => {
     render(() => <Text lines={2}>A long comment</Text>);
     expect(wears(slot("text"), textStyles({ lines: 2 }).root)).toBe(true);
@@ -124,6 +134,9 @@ describe("Code and Prose", () => {
     expect(code.tagName).toBe("CODE");
     expect(code.classList.contains("c")).toBe(true);
     expect(wears(code, codeStyles().root)).toBe(true);
+    const sheet = collectCss();
+    expect(sheet).toContain("direction:ltr");
+    expect(sheet).toContain("unicode-bidi:isolate");
   });
 
   test("Prose styles the elements inside it, logically, from markup or children", async () => {

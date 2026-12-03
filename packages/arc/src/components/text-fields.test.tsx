@@ -305,9 +305,11 @@ describe("TagInput line", () => {
 });
 
 describe("text taking its own direction", () => {
-  test("a text field and a textarea follow what is typed; an empty one keeps the page's", async () => {
+  test("a text field and a textarea follow what is typed; email, url and tel stay left to right", async () => {
     render(() => {
-      const form = useArcForm(() => ({ defaultValues: { name: "", bio: "مرحبا", email: "" } }));
+      const form = useArcForm(() => ({
+        defaultValues: { name: "", bio: "مرحبا", email: "", website: "", phone: "" },
+      }));
       return (
         <Rtl>
           <form.AppForm>
@@ -317,6 +319,12 @@ describe("text taking its own direction", () => {
             </form.AppField>
             <form.AppField name="email">
               {(field) => <field.TextField label="Email" type="email" />}
+            </form.AppField>
+            <form.AppField name="website">
+              {(field) => <field.TextField label="Website" type="url" />}
+            </form.AppField>
+            <form.AppField name="phone">
+              {(field) => <field.TextField label="Phone" type="tel" />}
             </form.AppField>
           </form.AppForm>
         </Rtl>
@@ -331,7 +339,9 @@ describe("text taking its own direction", () => {
     expect(name.getAttribute("dir")).toBe("ltr");
     await user.type(screen.getByRole("textbox", { name: "Email" }), "a@example.com");
     await settle();
-    expect(screen.getByRole("textbox", { name: "Email" }).hasAttribute("dir")).toBe(false);
+    expect(screen.getByRole("textbox", { name: "Email" }).getAttribute("dir")).toBe("ltr");
+    expect(screen.getByRole("textbox", { name: "Website" }).getAttribute("dir")).toBe("ltr");
+    expect(screen.getByRole("textbox", { name: "Phone" }).getAttribute("dir")).toBe("ltr");
   });
 });
 

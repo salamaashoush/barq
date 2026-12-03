@@ -51,7 +51,7 @@ describe("arc's theme", () => {
 
 describe("density", () => {
   test("is the spacing token, per scope and per region", () => {
-    expect(arcThemeValues({ base: "neutral", density: "compact" }).light.spacing).toBe("0.2rem");
+    expect(arcThemeValues({ base: "neutral", density: "compact" }).light.spacing).toBe("0.225rem");
     const css = arcThemeCss({ base: "neutral" });
     for (const name of DENSITIES) {
       expect(css).toContain(`[data-density="${name}"] {\n  --spacing: ${DENSITY[name].spacing};`);
@@ -77,8 +77,8 @@ describe("density", () => {
       const [compact, spacious] = [...page.children].map((element) =>
         getComputedStyle(element).getPropertyValue("--spacing").trim(),
       );
-      expect(compact).toBe("0.2rem");
-      expect(spacious).toBe("0.3rem");
+      expect(compact).toBe("0.225rem");
+      expect(spacious).toBe("0.285rem");
     } finally {
       page.remove();
       style.remove();
@@ -87,8 +87,15 @@ describe("density", () => {
 });
 
 describe("contrast", () => {
-  test("high replaces every edge and quiet text colour, light and dark", () => {
-    const { light, dark } = arcThemeValues({ base: "neutral", contrast: "high" });
+  test("high replaces every edge and quiet text colour, light and dark, even over brand tokens", () => {
+    const { light, dark } = arcThemeValues({
+      base: "neutral",
+      contrast: "high",
+      tokens: {
+        light: { ring: "oklch(0.56 0.17 38)" },
+        dark: { ring: "oklch(0.72 0.14 45)" },
+      },
+    });
     for (const [name, value] of Object.entries(ARC_CONTRAST_LIGHT)) expect(light[name]).toBe(value);
     for (const [name, value] of Object.entries(ARC_CONTRAST_DARK)) expect(dark[name]).toBe(value);
   });

@@ -306,7 +306,9 @@ describe("CollectionField", () => {
       { name: "Tuition", amount: 1200 },
       { name: "Books", amount: 0 },
     ]);
-    await user.click(screen.getByRole("button", { name: "Edit Tuition" }));
+    const editButton = screen.getByRole("button", { name: "Edit Tuition" });
+    expect(editButton.textContent).toBe("Edit");
+    await user.click(editButton);
     await settle();
     await settle();
     const editing = screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });

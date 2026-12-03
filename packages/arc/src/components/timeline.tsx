@@ -25,7 +25,7 @@ import {
   tone as tones,
   type,
 } from "../style/index.ts";
-import type { Tone } from "../theme/tokens.ts";
+import { type Tone, arc as arcTokens } from "../theme/tokens.ts";
 import { FormattedDate, type Moment, RelativeTime } from "./format.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { type ListSection, useDateSections } from "./item-list.tsx";
@@ -100,17 +100,23 @@ export const timelineStyles = variants({
       marginBlockStart: space.x1,
       marginBlockEnd: "calc(var(--spacing) * -4)",
       backgroundColor: tokens.border,
+      ":is(.dark *)": { backgroundColor: arcTokens.borderStrong },
       "li:last-child > * > &": { display: "none" },
     }),
-    body: arc(layout.column, layout.minZero, layout.grow, gap[1], {
-      paddingBlockStart: space.x0_5,
+    body: arc(layout.column, layout.minZero, layout.grow, gap[1]),
+    heading: arc(layout.row, layout.wrap, gap[2], {
+      minBlockSize: space.x6,
+      rowGap: space.x1,
+      "&:not(:last-child)": { marginBlockEnd: space.x1 },
     }),
-    heading: arc(layout.row, layout.wrap, gap[2], { columnGap: space.x2, rowGap: space.x0_5 }),
     actor: arc(layout.inlineRow, gap[1.5], type.label),
     title: arc(type.sm, layout.minZero),
-    key: arc(layout.inlineCentre, fg.muted, { "& svg[data-key]": { fill: "currentColor" } }),
+    key: arc(layout.inlineCentre, fg.muted, {
+      "& svg[data-key]": { fill: "currentColor" },
+      '&[aria-pressed="true"]:not(:hover)': { backgroundColor: "transparent" },
+    }),
     action: arc(layout.inlineRow, gap[1], type.sm),
-    time: arc(type.meta, { marginInlineStart: "auto" }),
+    time: arc(type.meta, layout.nowrap, { marginInlineStart: "auto" }),
     description: arc(type.sm, fg.muted, { whiteSpace: "pre-wrap" }),
     comment: arc(surface.bordered, rounded.md, type.sm, fg.default, place.padded, {
       whiteSpace: "pre-wrap",
@@ -144,6 +150,8 @@ export interface TimelineProps extends Customisable<Slots> {
   timeFormat?: "relative" | "absolute";
   /** The moment relative times are measured from while the page is drawn and hydrated. */
   now?: Moment;
+  /** Keep relative times ticking with the browser clock after hydration. Set `false` to stay pinned to `now`. @default true */
+  live?: boolean;
   /** @default "comfortable" */
   density?: "comfortable" | "compact";
   /** Each kind's label, icon, tone and verb, for events that name a `kind`. */
@@ -186,7 +194,8 @@ function kindOf(shared: Shared, event: TimelineEvent): TimelineKind | undefined 
 }
 
 function humanised(kind: string): string {
-  return kind.replaceAll("_", " ");
+  const text = kind.replaceAll("_", " ");
+  return text === "" ? "" : `${text[0]?.toUpperCase() ?? ""}${text.slice(1)}`;
 }
 
 /**
@@ -485,7 +494,12 @@ function TimelineRow(props: TimelineRowProps) {
                 timeZone={owner.timeZone}
               />
             ) : (
-              <RelativeTime class={cls().time} value={props.event.time ?? 0} now={owner.now} />
+              <RelativeTime
+                class={cls().time}
+                value={props.event.time ?? 0}
+                now={owner.now}
+                live={owner.live}
+              />
             )}
           </Show>
         </div>

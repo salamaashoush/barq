@@ -227,6 +227,13 @@ export interface RecentOptions {
 export interface CommandMenuProps extends Customisable<Slots> {
   /** The palette's own groups. Registered ones join them, under their headings. */
   groups?: readonly CommandMenuGroup[];
+  /**
+   * Whether commands registered with `useCommands` and `registerCommands`
+   * join `groups`. `false` makes a picker of its own choices: a chain, an
+   * account, an example, opened from a control rather than Mod+K.
+   * @default true
+   */
+  registered?: boolean;
   /** The combo that opens and closes it, `false` for none. @default "mod+k" */
   shortcut?: string | false;
   /**
@@ -343,7 +350,7 @@ export function CommandMenu(props: CommandMenuProps) {
   if (combo !== false) shortcut(combo ?? "mod+k", () => setOpen(!isOpen()));
 
   function groups(): CommandMenuGroup[] {
-    const all = merged(props.groups ?? [], registered());
+    const all = merged(props.groups ?? [], props.registered === false ? [] : registered());
     if (router !== undefined) return all;
     return all
       .map((group) => ({

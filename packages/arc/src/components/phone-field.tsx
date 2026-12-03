@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@barqjs/ui/select";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import {
@@ -14,7 +15,7 @@ import {
   withOwnErrors,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { control, gap, space, type } from "../style/index.ts";
+import { control, edge, gap, place, rounded, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 /**
@@ -84,9 +85,32 @@ export function formatPhone(country: string, typed: string): string | null {
 export const phoneFieldStyles = variants({
   slots: {
     control: arc(control.segmented, { paddingInlineStart: space.x0_5, gap: space.x1 }),
-    country: arc(control.boxedTrigger, gap[1], type.numeric, { paddingInline: space.x2 }),
+    country: arc(
+      control.boxedTrigger,
+      gap[1],
+      type.numeric,
+      rounded.md,
+      edge.end,
+      place.unpaddedBlock,
+      {
+        color: tokens.foreground,
+        borderStartEndRadius: "0px",
+        borderEndEndRadius: "0px",
+        paddingInline: space.x2,
+        '[data-slot="phone-field-control"][data-disabled] &': { opacity: "100%" },
+      },
+    ),
     input: arc(control.bareInput, type.numeric),
-    option: arc({}),
+    list: arc({ maxHeight: "min(18rem, var(--barq-available-height, 18rem))" }),
+    option: arc({
+      '& [data-slot="select-item-detail"]': {
+        marginInlineStart: "auto",
+        flexShrink: "0",
+        fontVariantNumeric: "tabular-nums",
+        direction: "ltr",
+        unicodeBidi: "isolate",
+      },
+    }),
   },
 });
 
@@ -216,11 +240,22 @@ export function PhoneField(props: PhoneFieldProps) {
           >
             <span aria-hidden="true">{`${country()} +${CALLING_CODES.get(country()) ?? ""}`}</span>
           </SelectTrigger>
-          <SelectContent position="popper" placement="bottom start">
+          <SelectContent
+            class={cls().list}
+            data-slot="phone-field-list"
+            position="popper"
+            placement="bottom start"
+            offset={6}
+          >
             <For each={names()}>
               {(entry: RegionEntry) => (
-                <SelectItem class={cls().option} value={entry.region} textValue={entry.name}>
-                  {`${entry.name} +${CALLING_CODES.get(entry.region) ?? ""}`}
+                <SelectItem
+                  class={cls().option}
+                  value={entry.region}
+                  textValue={entry.name}
+                  detail={` +${CALLING_CODES.get(entry.region) ?? ""}`}
+                >
+                  {entry.name}
                 </SelectItem>
               )}
             </For>

@@ -11,7 +11,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { gap, layout, type } from "../style/index.ts";
+import { fg, gap, glyph, layout, place, rounded, space, square, type } from "../style/index.ts";
 import { Chip } from "./chip.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
@@ -33,8 +33,34 @@ export const reactionBarStyles = variants({
   slots: {
     root: arc(layout.row, layout.wrap, gap[1]),
     chip: arc(type.numeric),
-    add: arc({}),
+    add: arc(fg.muted, square.x6, glyph.sm, place.unpadded),
+    menu: arc(layout.row, gap[0.5], rounded.full, {
+      minWidth: "auto",
+      width: "max-content",
+      padding: space.x1,
+    }),
+    option: arc(layout.inlineCentre, rounded.full, square.x7, place.unpaddedBlock, {
+      paddingInline: "0px",
+      cursor: "pointer",
+      fontSize: "1rem",
+      lineHeight: "1",
+      transitionProperty: "transform, background-color",
+      transitionDuration: "var(--duration-fast)",
+      ":is(:hover, [data-focused])": { transform: "scale(1.14)" },
+    }),
   },
+  variants: {
+    empty: {
+      true: {
+        add: arc({
+          opacity: "0.6",
+          ':hover, :focus-visible, &[aria-expanded="true"]': { opacity: "1" },
+        }),
+      },
+      false: {},
+    },
+  },
+  defaults: { empty: false },
 });
 
 type Slots = ReturnType<typeof reactionBarStyles>;
@@ -68,7 +94,7 @@ export interface ReactionBarProps extends Customisable<Slots> {
 export function ReactionBar(props: ReactionBarProps) {
   const messages = useArcMessages();
   function cls(): Slots {
-    return parts(reactionBarStyles(), props.classes);
+    return parts(reactionBarStyles({ empty: props.reactions.length === 0 }), props.classes);
   }
   function pick(emoji: string): void {
     const held = props.reactions.find((one) => one.emoji === emoji);
@@ -83,20 +109,40 @@ export function ReactionBar(props: ReactionBarProps) {
     >
       <For each={props.reactions}>
         {(reaction: Reaction) => (
-          <Chip
-            class={cls().chip}
-            size="sm"
-            selected={reaction.reacted === true}
-            isDisabled={props.onReact === undefined}
-            onSelectedChange={(add) => props.onReact?.(reaction.emoji, add)}
+          <Show
+            when={props.onReact !== undefined}
+            fallback={
+              <Chip
+                class={cls().chip}
+                size="sm"
+                variant={reaction.reacted === true ? "subtle" : "outline"}
+                tone={reaction.reacted === true ? "info" : "neutral"}
+              >
+                <span aria-hidden="true" title={reaction.label}>
+                  {`${reaction.emoji} ${String(reaction.count)}`}
+                </span>
+                <span class={srOnly}>
+                  {messages().reactedWith(reaction.emoji, reaction.count, reaction.label)}
+                </span>
+              </Chip>
+            }
           >
-            <span aria-hidden="true" title={reaction.label}>
-              {`${reaction.emoji} ${String(reaction.count)}`}
-            </span>
-            <span class={srOnly}>
-              {messages().reactedWith(reaction.emoji, reaction.count, reaction.label)}
-            </span>
-          </Chip>
+            <Chip
+              class={cls().chip}
+              size="sm"
+              selected={reaction.reacted === true}
+              hideCheck
+              tone={reaction.reacted === true ? "info" : "neutral"}
+              onSelectedChange={(add) => props.onReact?.(reaction.emoji, add)}
+            >
+              <span aria-hidden="true" title={reaction.label}>
+                {`${reaction.emoji} ${String(reaction.count)}`}
+              </span>
+              <span class={srOnly}>
+                {messages().reactedWith(reaction.emoji, reaction.count, reaction.label)}
+              </span>
+            </Chip>
+          </Show>
         )}
       </For>
       <Show when={props.onReact !== undefined}>
@@ -120,10 +166,15 @@ export function ReactionBar(props: ReactionBarProps) {
                 <SmilePlus aria-hidden="true" />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent aria-label={messages().addReaction}>
+            <DropdownMenuContent class={cls().menu} aria-label={messages().addReaction}>
               <For each={props.quick ?? QUICK_REACTIONS}>
                 {(emoji: string) => (
-                  <DropdownMenuItem id={emoji} textValue={emoji} onAction={() => pick(emoji)}>
+                  <DropdownMenuItem
+                    id={emoji}
+                    class={cls().option}
+                    textValue={emoji}
+                    onAction={() => pick(emoji)}
+                  >
                     {emoji}
                   </DropdownMenuItem>
                 )}

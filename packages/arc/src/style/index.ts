@@ -11,12 +11,15 @@
  * written again.
  */
 
+export { arcLayer } from "../layer.ts";
+export { expandChevron } from "../components/expand-chevron.ts";
+export { type CodeSizes, codeFlush, codeFrame, codeSurface, codeVars, staticCode } from "./code.ts";
 export { bg, fg, tone } from "./colour.ts";
 export { control } from "./control.ts";
 export { focus } from "./focus.ts";
 export { gap } from "./gap.ts";
 export { interaction } from "./interaction.ts";
-export { glyph, layout, plainList, square, truncate } from "./layout.ts";
+export { compactPill, glyph, layout, plainList, square, truncate } from "./layout.ts";
 export { motion } from "./motion.ts";
 export { panel } from "./panel.ts";
 export { place } from "./place.ts";

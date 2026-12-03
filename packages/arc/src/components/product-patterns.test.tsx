@@ -1,0 +1,464 @@
+import { describe, expect, test } from "bun:test";
+import { createSignal, type ParentProps } from "@barqjs/core";
+import { provideLocale } from "@barqjs/aria/i18n";
+import { fireEvent, render } from "@barqjs/testing";
+
+import { Button } from "@barqjs/ui/button";
+
+import { ApprovalReview } from "./approval-review.tsx";
+import { AttentionList } from "./attention-list.tsx";
+import { CourseContents } from "./course-contents.tsx";
+import { DnsRecords } from "./dns-records.tsx";
+import { CopyPageActions, DocsLayout, PrevNextNav } from "./docs-layout.tsx";
+import { EditingHold } from "./editing-hold.tsx";
+import { FocusPicker, focusPosition } from "./focus-picker.tsx";
+import { HashDisplay, shortenHash } from "./hash-display.tsx";
+import { KeyValueEditor, formatEnvText, parseEnvText } from "./key-value-editor.tsx";
+import { MediaGrid } from "./media-grid.tsx";
+import { PlanComparison, PricingPlans } from "./pricing-plans.tsx";
+import { QrCode, QrVerificationCard, encodeQrMatrix } from "./qr-code.tsx";
+import { Rubric } from "./rubric.tsx";
+import { ScaledPreview, previewFit } from "./scaled-preview.tsx";
+import { MonthCalendarGrid, WeekScheduleGrid, buildMonthCells } from "./schedule-grid.tsx";
+import { PasskeyManager, TwoFactorSetup } from "./security-settings.tsx";
+import { SetupGuide } from "./setup-guide.tsx";
+import { hydrates, settle } from "../test-arc.ts";
+import { VersionCompare } from "./version-compare.tsx";
+
+describe("extracted product patterns", () => {
+  test("SetupGuide tracks progress, skippable steps, expandable content, and dismiss", async () => {
+    const skipped: Array<[string, boolean]> = [];
+    let dismissed = false;
+    const screen = render(() => (
+      <SetupGuide
+        title="Workspace setup"
+        steps={[
+          { id: "a", title: "Create project", done: true },
+          {
+            id: "b",
+            title: "Add monitor",
+            done: false,
+            content: <p>Run ferricheck init</p>,
+          },
+          { id: "c", title: "Custom domain", done: false, optional: true, skippable: true },
+        ]}
+        onSkip={(id, skip) => skipped.push([id, skip])}
+        onDismiss={() => {
+          dismissed = true;
+        }}
+      />
+    ));
+    expect(screen.container.textContent).toContain("1 of 3 completed");
+    expect(screen.container.querySelector('[data-state="next"]')?.textContent).toContain(
+      "Add monitor",
+    );
+
+    const detailsBtn = screen.getByRole("button", { name: "Details" });
+    fireEvent.click(detailsBtn);
+    await settle();
+    expect(screen.container.textContent).toContain("Run ferricheck init");
+
+    const skipBtn = screen.getByRole("button", { name: "Not needed" });
+    fireEvent.click(skipBtn);
+    expect(skipped).toEqual([["c", true]]);
+    expect(dismissed).toBe(false);
+    screen.unmount();
+
+    function Arabic(props: ParentProps) {
+      provideLocale("ar-EG");
+      return <div dir="rtl">{props.children}</div>;
+    }
+    const rtl = render(() => (
+      <Arabic>
+        <SetupGuide
+          title="إعداد مساحة العمل"
+          steps={[
+            { id: "a", title: "إنشاء مشروع", done: true },
+            { id: "b", title: "إضافة مراقب", done: false },
+            { id: "c", title: "نطاق مخصص", done: false },
+          ]}
+        />
+      </Arabic>
+    ));
+    expect(rtl.container.textContent).toContain("١ of ٣ completed");
+    expect(rtl.container.querySelector('[data-state="upcoming"]')?.textContent).toContain("٣");
+    rtl.unmount();
+  });
+
+  test("AttentionList sorts items by severity and renders an empty state when empty without emptyTitle", () => {
+    const empty = render(() => <AttentionList title="Needs attention" items={[]} />);
+    expect(empty.container.querySelector('[data-slot="attention-list"]')?.textContent).toContain(
+      "All clear",
+    );
+    empty.unmount();
+
+    const screen = render(() => (
+      <AttentionList
+        title="Needs attention"
+        items={[
+          { id: "1", tone: "info", title: "Info item" },
+          { id: "2", tone: "danger", title: "Urgent failure" },
+          { id: "3", tone: "warning", title: "Expiring cert" },
+        ]}
+      />
+    ));
+    const items = [...screen.container.querySelectorAll('[data-slot="attention-list-item"]')];
+    expect(items.map((el) => el.getAttribute("data-tone"))).toEqual(["danger", "warning", "info"]);
+    screen.unmount();
+  });
+
+  test("FocusPicker updates coordinates via arrow keys and formats object-position", () => {
+    expect(focusPosition({ x: 32.4, y: 71.8 })).toBe("32% 72%");
+    expect(focusPosition(undefined)).toBe("50% 50%");
+
+    let latest = { x: 50, y: 50 };
+    const screen = render(() => (
+      <FocusPicker
+        src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
+        value={latest}
+        onChange={(next) => {
+          latest = next;
+        }}
+        hint="Use arrow keys to nudge"
+      />
+    ));
+    const dot = screen.container.querySelector('[data-slot="focus-picker-dot"]') as HTMLElement;
+    fireEvent.keyDown(dot, { key: "ArrowRight" });
+    expect(latest).toEqual({ x: 55, y: 50 });
+    fireEvent.keyDown(dot, { key: "ArrowUp", shiftKey: true });
+    expect(latest).toEqual({ x: 55, y: 49 });
+    screen.unmount();
+  });
+
+  test("MediaGrid supports range selection with Shift-click and Cmd+A", async () => {
+    const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set());
+    const items = [
+      { id: "1", title: "Hero.jpg", url: null },
+      { id: "2", title: "Banner.png", url: null },
+      { id: "3", title: "Logo.svg", url: null },
+    ];
+    const screen = render(() => (
+      <MediaGrid
+        label="Media library"
+        items={items}
+        tile={{ src: (i) => i.url, title: (i) => i.title }}
+        selection={{ selected: selected(), onChange: setSelected }}
+      />
+    ));
+    const buttons = [...screen.container.querySelectorAll('[data-slot="media-grid-item"] button')];
+    fireEvent.click(buttons[0]!);
+    await settle();
+    expect([...selected()]).toEqual(["1"]);
+
+    fireEvent.click(buttons[2]!, { shiftKey: true });
+    await settle();
+    expect([...selected()].toSorted()).toEqual(["1", "2", "3"]);
+    screen.unmount();
+  });
+
+  test("EditingHold, VersionCompare, DnsRecords, ApprovalReview, and ScaledPreview render cleanly", () => {
+    const fit = previewFit({
+      box: { width: 320, height: 180 },
+      content: { width: 1280, height: 2400 },
+      minShrink: 0.6,
+    });
+    expect(fit.scale).toBeCloseTo(0.25 * 0.6, 4);
+
+    let approved = false;
+    const screen = render(() => (
+      <div>
+        <EditingHold
+          state="taken"
+          holder="Amira"
+          since="2 minutes ago"
+          unsaved={{ onCopy: () => {}, onCompare: () => {} }}
+        />
+        <VersionCompare
+          open={false}
+          onOpenChange={() => {}}
+          reason="stale"
+          mine={<p>Mine</p>}
+          saved={<p>Saved</p>}
+          onKeepMine={() => {}}
+          onKeepSaved={() => {}}
+        />
+        <DnsRecords
+          records={[
+            {
+              type: "TXT",
+              name: "_verify.example.com",
+              value: "arc-token=abc123",
+              ttl: "300",
+              status: { label: "Verified", tone: "success" },
+            },
+          ]}
+        />
+        <ApprovalReview
+          requester={{
+            name: "Kadena Wallet",
+            origin: "https://wallet.example.com",
+            badge: "Verified",
+          }}
+          facts={[{ id: "net", term: "Network", details: "mainnet01" }]}
+          groups={[
+            {
+              id: "caps",
+              title: "Capabilities",
+              items: [{ id: "tx", label: "(coin.TRANSFER alice bob 10.0)", mono: true }],
+            },
+          ]}
+          onApprove={() => {
+            approved = true;
+          }}
+          onDeny={() => {}}
+        />
+        <ScaledPreview width={800} height={200}>
+          <div>Preview content</div>
+        </ScaledPreview>
+      </div>
+    ));
+
+    expect(screen.container.textContent).toContain("Amira took over editing");
+    expect(screen.container.textContent).toContain("arc-token=abc123");
+    expect(screen.container.textContent).toContain("Kadena Wallet");
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(approved).toBe(true);
+    screen.unmount();
+  });
+
+  test("QrCode encodes valid ISO QR matrices (including long V14 URLs) and QrVerificationCard renders states", () => {
+    const mat = encodeQrMatrix("otpauth://totp/Arc:user@example.com?secret=JBSWY3DPEHPK3PXP");
+    expect(mat.size).toBeGreaterThanOrEqual(29);
+    expect(mat.modules.length).toBe(mat.size * mat.size);
+    // Top-left 7x7 finder corner is always dark at (0,0) and light at (1,1).
+    expect(mat.modules[0]).toBe(1);
+    expect(mat.modules[mat.size + 1]).toBe(0);
+
+    const longUrl = `openid4vp://authorize?client_id=owlid&nonce=${"a".repeat(260)}`;
+    const largeMat = encodeQrMatrix(longUrl);
+    expect(largeMat.size).toBeGreaterThanOrEqual(65);
+    expect(largeMat.modules[0]).toBe(1);
+
+    const screen = render(() => (
+      <div>
+        <QrCode value="https://barq.dev" size={160} />
+        <QrVerificationCard
+          value="openid4vp://verify?nonce=42"
+          status="verified"
+          hint="Credential verified"
+        />
+      </div>
+    ));
+    expect(screen.container.querySelectorAll('[data-slot="qr-code"] svg path').length).toBe(2);
+    expect(screen.container.textContent).toContain("Verified");
+    screen.unmount();
+  });
+
+  test("PasskeyManager, TwoFactorSetup, DocsLayout, PricingPlans, Rubric, CourseContents, and ScheduleGrid work interactively", async () => {
+    const [picked, setPicked] = createSignal<Record<string, string | undefined>>({
+      clarity: "good",
+    });
+    const cells = buildMonthCells(2026, 11, 1);
+    expect(cells.length % 7).toBe(0);
+    expect(cells.some((c) => c.iso === "2026-12-01" && c.inMonth)).toBe(true);
+
+    const screen = render(() => (
+      <div>
+        <PasskeyManager
+          passkeys={[
+            {
+              id: "pk1",
+              name: "MacBook Touch ID",
+              createdAt: "2026-11-01T10:00:00Z",
+              synced: true,
+            },
+          ]}
+          onAdd={() => {}}
+          onRename={() => {}}
+          onRemove={() => {}}
+        />
+        <TwoFactorSetup
+          enabled={false}
+          enrollment={{ uri: "otpauth://totp/Arc:demo?secret=ABCDEF", secret: "ABCDEF" }}
+          onConfirm={() => {}}
+        />
+        <DocsLayout
+          header={<h1>Getting Started</h1>}
+          actions={<CopyPageActions markdown="# Getting Started" markdownHref="/docs.md" />}
+          previous={{ title: "Overview", href: "/overview" }}
+          next={{ title: "Theming", href: "/theming" }}
+        >
+          <p>Body prose</p>
+        </DocsLayout>
+        <PrevNextNav next={{ title: "Next", href: "/next" }} />
+        <PricingPlans
+          annualBadge="Save 20%"
+          plans={[
+            {
+              id: "pro",
+              name: "Pro",
+              monthlyPrice: "$29",
+              annualPrice: "$24",
+              unit: "/ mo",
+              highlighted: true,
+              features: ["Unlimited checks"],
+              cta: <Button>Start trial</Button>,
+            },
+          ]}
+        />
+        <PlanComparison
+          plans={[{ id: "pro", label: "Pro" }]}
+          groups={[
+            {
+              id: "core",
+              title: "Core",
+              features: [{ id: "sso", label: "SSO", values: { pro: true } }],
+            },
+          ]}
+        />
+        <Rubric
+          criteria={[
+            {
+              id: "clarity",
+              title: "Clarity",
+              levels: [
+                { id: "good", title: "Proficient", points: 8 },
+                { id: "great", title: "Exemplary", points: 10 },
+              ],
+            },
+          ]}
+          selected={picked()}
+          onSelect={(cId, lId) => setPicked((prev) => ({ ...prev, [cId]: lId }))}
+        />
+        <CourseContents
+          label="Course outline"
+          groups={[
+            {
+              id: "u1",
+              title: "Unit 1",
+              items: [
+                {
+                  id: "l1",
+                  title: "Intro",
+                  state: "done",
+                  current: true,
+                  length: "6 min",
+                  parts: [{ id: "p1", title: "Welcome", time: "00:00", active: true }],
+                },
+              ],
+            },
+          ]}
+        />
+        <MonthCalendarGrid
+          year={2026}
+          month={11}
+          today="2026-12-01"
+          events={[
+            { id: "e1", date: "2026-12-01", title: "Release", time: "10:00", tone: "success" },
+          ]}
+        />
+        <WeekScheduleGrid
+          label="On-call schedule"
+          columns={[{ id: "mon", label: "Mon" }]}
+          slots={[{ id: "am", label: "Morning", timeRange: "09:00–13:00" }]}
+          entries={[{ id: "s1", columnId: "mon", slotId: "am", title: "Nadia", tone: "info" }]}
+        />
+      </div>
+    ));
+
+    expect(screen.container.textContent).toContain("8 / 10 pts");
+    fireEvent.click(screen.getByRole("button", { name: /Exemplary/ }));
+    await settle();
+    expect(screen.container.textContent).toContain("10 / 10 pts");
+    expect(screen.container.textContent).toContain("MacBook Touch ID");
+    expect(screen.container.textContent).toContain("Getting Started");
+    expect(screen.container.textContent).toContain("Release");
+    screen.unmount();
+  });
+
+  test("HashDisplay and KeyValueEditor format, parse .env, and warn on duplicates", () => {
+    expect(shortenHash("0x7a9f1234567890abcdef3e2b", 6, "middle")).toBe("0x7a9f…ef3e2b");
+    expect(shortenHash("a1b2c3d4e5f6", 7, "prefix")).toBe("a1b2c3d");
+
+    const parsed = parseEnvText(
+      '# comment\nexport DATABASE_URL="postgres://localhost/app"\nAPI_KEY=xyz',
+    );
+    expect(parsed.map((e) => [e.key, e.value])).toEqual([
+      ["DATABASE_URL", "postgres://localhost/app"],
+      ["API_KEY", "xyz"],
+    ]);
+    expect(formatEnvText(parsed)).toBe("DATABASE_URL=postgres://localhost/app\nAPI_KEY=xyz");
+
+    const screen = render(() => (
+      <div>
+        <HashDisplay value="0x7a9f1234567890abcdef3e2b" href="/tx/0x7a9f" />
+        <KeyValueEditor
+          title="Environment"
+          entries={[
+            { id: "1", key: "API_KEY", value: "s3cr3t", secret: true },
+            { id: "2", key: "API_KEY", value: "dup" },
+          ]}
+          onChange={() => {}}
+        />
+      </div>
+    ));
+    expect(screen.container.textContent).toContain("0x7a9f…ef3e2b");
+    expect(screen.container.textContent).toContain("Duplicate keys: API_KEY");
+    screen.unmount();
+  });
+
+  test("all new patterns hydrate cleanly with zero SSR mismatches", async () => {
+    const result = await hydrates(`
+      import {
+        ApprovalReview,
+        AttentionList,
+        CourseContents,
+        DnsRecords,
+        DocsLayout,
+        EditingHold,
+        FocusPicker,
+        HashDisplay,
+        KeyValueEditor,
+        MediaGrid,
+        MonthCalendarGrid,
+        PasskeyManager,
+        PricingPlans,
+        QrCode,
+        Rubric,
+        ScaledPreview,
+        SetupGuide,
+        TwoFactorSetup,
+        WeekScheduleGrid,
+      } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <SetupGuide title="Setup" steps={[{ id: "1", title: "First", done: false }]} />
+            <AttentionList title="Alerts" items={[{ id: "1", tone: "warning", title: "Check SSL" }]} />
+            <FocusPicker src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" value={{ x: 50, y: 50 }} onChange={() => {}} />
+            <HashDisplay value="0x7a9f1234567890abcdef3e2b" />
+            <KeyValueEditor entries={[{ id: "1", key: "NODE_ENV", value: "production" }]} onChange={() => {}} />
+            <EditingHold state="held" holder="Nadia" since="5m ago" />
+            <DnsRecords records={[{ type: "TXT", name: "@", value: "v=spf1" }]} />
+            <MediaGrid label="Media" items={[{ id: "1", name: "Photo" }]} tile={{ src: () => null, title: (i) => i.name }} />
+            <ApprovalReview requester={{ name: "App" }} onApprove={() => {}} onDeny={() => {}} />
+            <ScaledPreview width={800} height={160}><div>Preview</div></ScaledPreview>
+            <QrCode value="https://barq.dev" size={120} />
+            <PasskeyManager passkeys={[]} />
+            <TwoFactorSetup enabled={false} />
+            <DocsLayout header={<h1>Docs</h1>}><p>Hi</p></DocsLayout>
+            <PricingPlans plans={[{ id: "free", name: "Free", monthlyPrice: "$0", features: ["Core"] }]} />
+            <Rubric criteria={[{ id: "c1", title: "Quality", levels: [{ id: "l1", title: "High", points: 10 }] }]} />
+            <CourseContents label="Course" groups={[{ id: "g1", title: "Unit 1", items: [{ id: "i1", title: "Lesson 1", state: "open" }] }]} />
+            <MonthCalendarGrid year={2026} month={11} events={[]} />
+            <WeekScheduleGrid label="Week" columns={[{ id: "m", label: "Mon" }]} slots={[{ id: "s1", label: "AM" }]} entries={[]} />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="setup-guide"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="qr-code"] svg')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="month-calendar-grid"]')).not.toBeNull();
+    result.unmount();
+  });
+});

@@ -180,6 +180,7 @@ describe("useUploadQueue and UploadQueue", () => {
     await user.keyboard("{Enter}");
     await settle();
     expect(queue.items()).toHaveLength(0);
+    expect(document.querySelector('[data-slot="upload-queue"]')).toBeNull();
   });
 
   test("sizes are written in the locale's digits", async () => {

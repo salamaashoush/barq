@@ -82,14 +82,25 @@ export const kanbanBoardStyles = variants({
       overflowY: "auto",
       "[data-drop-target]": { outline: `2px dashed ${tokens.ring}` },
     }),
-    card: arc(surface.card, layout.row, gap[1], focus.inset, interaction.dragging, {
+    card: arc(surface.card, layout.row, focus.inset, interaction.dragging, {
       alignItems: "flex-start",
-      padding: space.x1,
+      paddingBlock: space.x1,
+      paddingInline: space.x0_5,
       outlineStyle: "none",
     }),
-    content: arc(layout.grow, layout.minZero),
+    cardRow: arc(layout.row, layout.fill, layout.minZero, { alignItems: "flex-start", gap: "0px" }),
+    content: arc(layout.grow, layout.minZero, {
+      '& > [data-slot="list-item"]': {
+        paddingInlineStart: space.x1,
+        paddingInlineEnd: space.x2,
+        paddingBlock: space.x1_5,
+      },
+    }),
     drag: arc(control.bare, layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm, target.size, {
       cursor: "grab",
+      paddingInline: space.x0_5,
+      paddingBlock: space.x1_5,
+      "@media (pointer: fine)": { minInlineSize: space.x5 },
     }),
     indicator: arc(rounded.full, interaction.dropLine),
     empty: arc(type.meta, layout.centre, { minHeight: space.x12 }),
@@ -100,8 +111,8 @@ export const kanbanBoardStyles = variants({
     collapsed: {
       true: {
         column: arc({ width: "auto" }),
-        title: arc({ writingMode: "vertical-rl" }),
-        header: arc(layout.column),
+        title: arc({ writingMode: "vertical-rl", flex: "0 0 auto", overflow: "visible" }),
+        header: arc(layout.column, { alignItems: "center" }),
       },
       false: {},
     },
@@ -355,11 +366,13 @@ function Column<T>(props: ColumnProps<T>) {
       >
         {(item: T) => (
           <GridListItem class={cls().card} data-slot="kanban-card">
-            <DragButton class={cls().drag} data-slot="kanban-drag">
-              <GripVertical aria-hidden="true" />
-            </DragButton>
-            <div class={cls().content} data-slot="kanban-card-content">
-              {props.board.children(item)}
+            <div class={cls().cardRow} data-slot="kanban-card-row">
+              <DragButton class={cls().drag} data-slot="kanban-drag">
+                <GripVertical aria-hidden="true" />
+              </DragButton>
+              <div class={cls().content} data-slot="kanban-card-content">
+                {props.board.children(item)}
+              </div>
             </div>
           </GridListItem>
         )}

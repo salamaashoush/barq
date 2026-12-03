@@ -4,6 +4,8 @@ import { Radio, RadioGroup } from "@barqjs/aria/radio";
 import { useLocale } from "@barqjs/aria/i18n";
 import { Star } from "@barqjs/lucide/icons/star";
 import { contrast } from "@barqjs/ui/shared-contrast";
+import { when } from "@barqjs/ui/shared-when";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import {
@@ -15,7 +17,18 @@ import {
   fieldStyles,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, focus, layout, motion, rounded, space, square, target, tone } from "../style/index.ts";
+import {
+  fg,
+  focus,
+  interaction,
+  layout,
+  motion,
+  rounded,
+  space,
+  square,
+  target,
+  tone,
+} from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 /** A star in the tone, filled. */
@@ -23,7 +36,10 @@ const solid = arc(fg.toneBase, { "& svg": { fill: "currentColor" } });
 
 export const ratingStyles = variants({
   slots: {
-    group: arc(layout.inlineRow, tone.warning, { gap: space.x0_5 }),
+    group: arc(layout.inlineRow, tone.warning, when.disabledCursor, {
+      gap: space.x0_5,
+      "[data-invalid]": { "--arc-tone": tokens.destructive },
+    }),
     star: arc(
       layout.inlineCentre,
       rounded.sm,
@@ -32,7 +48,11 @@ export const ratingStyles = variants({
       target.size,
       motion.colours,
       contrast.selected,
-      { cursor: "pointer", "[data-readonly], [data-disabled]": { cursor: "default" } },
+      interaction.pointerDisabled,
+      {
+        "[data-readonly]": { cursor: "default" },
+        '[data-slot="rating"][data-invalid] &': { color: tokens.destructive },
+      },
     ),
     filled: solid,
     icon: arc({}),

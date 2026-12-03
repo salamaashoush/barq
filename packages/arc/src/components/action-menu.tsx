@@ -68,12 +68,12 @@ export interface ActionMenuProps extends Customisable<Slots> {
   /** @default "ghost" */
   variant?: ButtonVariant;
   /** @default "sm" */
-  size?: "sm" | "default" | "lg";
+  size?: "xs" | "sm" | "default" | "lg";
   /** In place of the `•••` button. */
   trigger?: Child;
 }
 
-const ICON_SIZES = { sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
+const ICON_SIZES = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
 
 /**
  * The `•••` menu of a row or a record: its regular actions, then the

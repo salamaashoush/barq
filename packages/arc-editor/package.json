@@ -1,0 +1,121 @@
+{
+  "name": "@barqjs/arc-editor",
+  "version": "0.2.0-next.3",
+  "description": "Lexical rich text editor, block editor, document renderer, DOCX import, and Yjs collaboration for @barqjs/arc",
+  "keywords": [
+    "arc",
+    "barq",
+    "block-editor",
+    "collaboration",
+    "editor",
+    "lexical",
+    "rich-text"
+  ],
+  "homepage": "https://github.com/salamaashoush/barq#readme",
+  "bugs": {
+    "url": "https://github.com/salamaashoush/barq/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/salamaashoush/barq.git",
+    "directory": "packages/arc-editor"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/**/test-*.ts",
+    "!src/**/*-harness.ts",
+    "!src/**/*-probe.ts",
+    "!src/**/fixtures",
+    "!src/**/fixtures.ts",
+    "!src/compile-setup.ts",
+    "!src/register-dom.ts"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "barq": "./src/index.ts",
+      "bun": "./src/index.ts"
+    },
+    "./collaboration": {
+      "types": "./src/collaboration.tsx",
+      "barq": "./src/collaboration.tsx",
+      "bun": "./src/collaboration.tsx"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --timeout 10000 && bun test --timeout 10000 --conditions=development"
+  },
+  "dependencies": {
+    "@lexical/clipboard": "0.53.0",
+    "@lexical/code-core": "0.53.0",
+    "@lexical/extension": "0.53.0",
+    "@lexical/history": "0.53.0",
+    "@lexical/html": "0.53.0",
+    "@lexical/link": "0.53.0",
+    "@lexical/list": "0.53.0",
+    "@lexical/markdown": "0.53.0",
+    "@lexical/rich-text": "0.53.0",
+    "@lexical/selection": "0.53.0",
+    "@lexical/table": "0.53.0",
+    "@lexical/utils": "0.53.0",
+    "@lexical/yjs": "0.53.0",
+    "@lezer/highlight": "^1.2.5",
+    "fflate": "^0.8.3",
+    "lexical": "0.53.0",
+    "mammoth": "^1.13.0"
+  },
+  "devDependencies": {
+    "@barqjs/arc": "workspace:*",
+    "@barqjs/arc-code": "workspace:*",
+    "@barqjs/aria": "workspace:*",
+    "@barqjs/compiler": "workspace:*",
+    "@barqjs/core": "workspace:*",
+    "@barqjs/css": "workspace:*",
+    "@barqjs/lexical": "workspace:*",
+    "@barqjs/lucide": "workspace:*",
+    "@barqjs/primitives": "workspace:*",
+    "@barqjs/router": "workspace:*",
+    "@barqjs/server": "workspace:*",
+    "@barqjs/testing": "workspace:*",
+    "@barqjs/ui": "workspace:*",
+    "@barqjs/vite": "workspace:*",
+    "@barqjs/web": "workspace:*",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2",
+    "yjs": "^13.6.33"
+  },
+  "peerDependencies": {
+    "@barqjs/arc": ">=0.2.0-next.3",
+    "@barqjs/arc-code": ">=0.2.0-next.3",
+    "@barqjs/aria": ">=0.2.0-next.3",
+    "@barqjs/core": ">=0.2.0-next.3",
+    "@barqjs/css": ">=0.2.0-next.3",
+    "@barqjs/lexical": ">=0.2.0-next.3",
+    "@barqjs/lucide": ">=0.2.0-next.3",
+    "@barqjs/primitives": ">=0.2.0-next.3",
+    "@barqjs/server": ">=0.2.0-next.3",
+    "@barqjs/ui": ">=0.2.0-next.3",
+    "@barqjs/web": ">=0.2.0-next.3",
+    "yjs": ">=13.5.37"
+  },
+  "peerDependenciesMeta": {
+    "yjs": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "bun": ">=1.1.0"
+  }
+}

@@ -259,6 +259,20 @@ describe("DiagramViewer", () => {
     expect(forced.api.getAppState().theme).toBe("dark");
     const plain = await mount((grab) => <DiagramViewer scene={scene} api={grab} />);
     expect(plain.api.getAppState().theme).toBe("light");
+
+    document.documentElement.classList.add("dark");
+    try {
+      await Promise.resolve();
+      flush();
+      expect(plain.api.getAppState().theme).toBe("dark");
+      expect(plain.region.dataset.theme).toBe("dark");
+      document.documentElement.classList.remove("dark");
+      await Promise.resolve();
+      flush();
+      expect(plain.api.getAppState().theme).toBe("light");
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
   });
 
   test("exposes the scene, and loads a new one when the prop changes", async () => {

@@ -54,7 +54,12 @@ export const responsiveOverlayStyles = variants({
           gridTemplateRows: "auto minmax(0, 1fr) auto",
         }),
       },
-      popover: { root: arc(layout.column, gap[3], { width: "min(22rem, calc(100vw - 2rem))" }) },
+      popover: {
+        root: arc(layout.column, gap[3], {
+          width: "min(22rem, calc(100vw - 2rem))",
+          maxBlockSize: "min(32rem, calc(100dvh - 4rem))",
+        }),
+      },
       sheet: { body: arc({ paddingInline: space.x4 }) },
     },
   },

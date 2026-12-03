@@ -45,7 +45,10 @@ export interface SplitButtonProps extends Customisable<Slots> {
   children: Child;
   /** Before them. */
   icon?: Child;
-  onPress: () => void;
+  /** Runs the default action; a `submit` button may leave it to its form's submit. */
+  onPress?: () => void;
+  /** `submit` makes the default action its form's submit button, so Enter in a field runs it. @default "button" */
+  type?: "button" | "submit";
   /** The alternatives, in the menu behind the arrow. */
   actions: readonly SplitAction[];
   /** @default "default" */
@@ -89,7 +92,8 @@ export function SplitButton(props: SplitButtonProps) {
         size={props.size ?? "default"}
         isDisabled={props.isDisabled}
         isPending={props.isPending}
-        onPress={() => props.onPress()}
+        type={props.type ?? "button"}
+        onPress={() => props.onPress?.()}
       >
         <Show when={props.icon !== undefined}>
           <span class={cls().icon} data-slot="split-button-icon" aria-hidden="true">

@@ -1,6 +1,6 @@
 import { createContext, getOwner, install, useContext } from "@barqjs/core";
 
-import type { PanelLayout } from "../editor/panels-view.tsx";
+export type PanelLayout = "tabs" | "steps" | "timeline" | "cards" | "choices";
 
 /**
  * Every word arc's own components put on the page.
@@ -13,6 +13,23 @@ export interface ArcMessages {
   copy: string;
   copied: string;
   copyFailed: string;
+  /** A value inspector's closed list. */
+  inspectorItems: (count: number) => string;
+  /** A value inspector's closed object. */
+  inspectorFields: (count: number) => string;
+  inspectorShowAll: (length: number) => string;
+  inspectorShowLess: string;
+  inspectorCopyValue: string;
+  inspectorCopyPath: string;
+  schemaAddField: (field: string) => string;
+  schemaRemoveField: (field: string) => string;
+  schemaNoItems: string;
+  /** A list item's name, counted from 1. */
+  schemaItem: (position: number) => string;
+  schemaMoveUp: (item: string) => string;
+  schemaMoveDown: (item: string) => string;
+  schemaRemove: (item: string) => string;
+  schemaAddItem: string;
   copyCode: string;
   terminal: string;
   /**
@@ -1312,6 +1329,20 @@ export const ENGLISH: ArcMessages = {
   copy: "Copy",
   copied: "Copied",
   copyFailed: "Could not copy",
+  inspectorItems: (count) => (count === 1 ? "1 item" : `${String(count)} items`),
+  inspectorFields: (count) => (count === 1 ? "1 field" : `${String(count)} fields`),
+  inspectorShowAll: (length) => `Show all ${String(length)} characters`,
+  inspectorShowLess: "Show less",
+  inspectorCopyValue: "Copy value",
+  inspectorCopyPath: "Copy path",
+  schemaAddField: (field) => `Add ${field}`,
+  schemaRemoveField: (field) => `Remove ${field}`,
+  schemaNoItems: "No items",
+  schemaItem: (position) => `Item ${String(position)}`,
+  schemaMoveUp: (item) => `Move ${item} up`,
+  schemaMoveDown: (item) => `Move ${item} down`,
+  schemaRemove: (item) => `Remove ${item}`,
+  schemaAddItem: "Add item",
   copyCode: "Copy code",
   terminal: "Terminal",
   codePhrases: {},

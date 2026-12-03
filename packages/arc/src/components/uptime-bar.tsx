@@ -22,7 +22,7 @@ import {
   tone as tones,
   type,
 } from "../style/index.ts";
-import { chartNumbers } from "./chart-frame.tsx";
+import { chartNumbers } from "../lib/metrics.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 
 /** How a day or a run went: up, partly down, down, or not measured. */
@@ -73,7 +73,7 @@ const STATE_FILL: Record<UptimeState, string> = {
   up: arc(tones.success, bg.toneSolid),
   degraded: arc(tones.warning, bg.toneSolid),
   down: arc(tones.danger, bg.toneSolid),
-  none: bg.muted,
+  none: bg.track,
 };
 
 export const uptimeBarStyles = variants({
@@ -89,10 +89,8 @@ export const uptimeBarStyles = variants({
       outlineOffset: "1px",
       "[data-active]": { opacity: "0.75" },
     }),
-    tooltip: arc(surface.elevated, type.xs, place.passive, elevation.raised, {
+    tooltip: arc(surface.elevated, type.xs, place.passive, place.paddedPill, elevation.raised, {
       insetBlockEnd: `calc(100% + ${space.x2})`,
-      paddingInline: space.x2_5,
-      paddingBlock: space.x1_5,
       inlineSize: "max-content",
       maxInlineSize: "16rem",
       zIndex: "1",

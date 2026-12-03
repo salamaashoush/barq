@@ -38,7 +38,7 @@ const root = import.meta.dir;
 const ui = join(dirname(Bun.resolveSync("@barqjs/ui/package.json", root)), "src/lib");
 
 /** Where a treatment or a token is declared, and so may be written out. */
-const TREATMENT_MODULES = ["style/", "theme/", "code/style.ts", "code/editor-theme.ts"];
+const TREATMENT_MODULES = ["style/", "theme/"];
 
 /**
  * Pairs whose repetition belongs to each component, with the reason. Empty is
@@ -119,7 +119,7 @@ describe("duplication", () => {
         writeFileSync(
           join(dir, name),
           `import { arcLayer as arc } from "${layer}";\n\n` +
-            `export const card = arc({ display: "flex", alignItems: "center", padding: "1px" });\n`,
+            `export const card = arc({ display: "flex", flexDirection: "row", alignItems: "center", padding: "1px" });\n`,
         );
       }
       writeFileSync(
@@ -143,7 +143,7 @@ describe("duplication", () => {
       expect(found).toContain(
         "one.ts:3 (card) and style/layout.ts:" +
           String(treatments.find((one) => one.name === "layout.row")?.line) +
-          " (layout.row) both write & { display:flex }; & { align-items:center }: compose layout.row from @barqjs/arc/style",
+          " (layout.row) both write & { display:flex }; & { flex-direction:row }; & { align-items:center }: compose layout.row from @barqjs/arc/style",
       );
       expect(
         found.some(

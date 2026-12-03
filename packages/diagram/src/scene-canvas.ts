@@ -94,10 +94,15 @@ export class SceneCanvas {
     public readonly canvas: HTMLCanvasElement,
     elements: readonly ExcalidrawElement[] = [],
     onInvalidate?: () => void,
+    ownerDocument?: Document,
   ) {
     this.scene = new SelectionScene(elements);
     this.renderer = new Renderer(this.scene);
-    this.fonts = new Fonts(this.scene, canvas.ownerDocument);
+    const doc =
+      ownerDocument ??
+      canvas.ownerDocument.defaultView?.document ??
+      (typeof document !== "undefined" ? document : canvas.ownerDocument);
+    this.fonts = new Fonts(this.scene, doc);
     this.rc = rough.canvas(canvas);
     this.unsubscribe = this.scene.onUpdate(onInvalidate ?? (() => this.redraw()));
   }

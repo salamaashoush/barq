@@ -10,6 +10,7 @@ import { fg, gap, layout, space, type } from "../style/index.ts";
 export const panelToolbarStyles = variants({
   slots: {
     root: arc(layout.row, layout.wrap, layout.between, gap[2], {
+      alignItems: "flex-start",
       columnGap: space.x4,
       minHeight: space.x8,
     }),

@@ -23,6 +23,7 @@ export interface PersonAvatarProps extends Customisable<Slots> {
   /** Inside the avatar after the picture: the words a screen reader hears, a presence badge. */
   children?: Child;
   role?: string;
+  style?: Record<string, string | number | undefined>;
   /** The root's slot, where the avatar is a part of something else. @default "person-avatar" */
   slot?: string;
 }
@@ -42,6 +43,7 @@ export function PersonAvatar(props: PersonAvatarProps) {
       data-slot={props.slot ?? "person-avatar"}
       role={props.role}
       size={props.size}
+      style={props.style}
     >
       <Show when={props.person.src !== undefined}>
         <AvatarImage class={cls().image} src={props.person.src} alt="" />

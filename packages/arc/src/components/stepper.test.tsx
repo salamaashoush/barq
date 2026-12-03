@@ -129,7 +129,7 @@ describe("Stepper", () => {
       </Arabic>
     ));
     expect(slot("stepper-marker").textContent).toBe("١");
-    expect(collectCss()).toContain("margin-inline-start:calc(var(--spacing) * 4 - 1px)");
+    expect(collectCss()).toContain("inset-inline-start:calc(var(--spacing) * 4 - 1px)");
   });
 
   test("takes a class per part", () => {

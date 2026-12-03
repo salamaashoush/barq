@@ -103,10 +103,10 @@ describe("DetailSheet", () => {
       .filter((rule) => rule.includes("padding"))
       .map((rule) => rule.slice(rule.indexOf("{") + 1, rule.indexOf(":")));
     expect(sides.toSorted()).toEqual([
-      "padding-bottom",
+      "padding-block-end",
+      "padding-block-start",
       "padding-inline-end",
       "padding-inline-start",
-      "padding-top",
     ]);
   });
 

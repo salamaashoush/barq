@@ -35,6 +35,7 @@ import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { ChevronsUpDown } from "@barqjs/lucide/icons/chevrons-up-down";
 import { CircleAlert } from "@barqjs/lucide/icons/circle-alert";
 import { mediaQuery } from "@barqjs/primitives/media";
+import { ref as makeRef } from "@barqjs/primitives/refs";
 import {
   type ColumnDef,
   type Header,
@@ -58,6 +59,7 @@ import { icon } from "@barqjs/ui/shared-icon";
 import { Skeleton } from "@barqjs/ui/skeleton";
 import { Spinner } from "@barqjs/ui/spinner";
 import { srOnly } from "@barqjs/ui/sr-only";
+import { tokens } from "@barqjs/ui/theme/tokens";
 import { isServer } from "@barqjs/web";
 
 import { type Breakpoint, breakpointQuery, on } from "@barqjs/ui/conditions";
@@ -77,6 +79,7 @@ import {
   motion,
   place,
   plainList,
+  radius,
   rounded,
   space,
   square,
@@ -323,7 +326,7 @@ const onColumns = arc({
 });
 
 /** The row or card whose detail is open beside the table. */
-const currentRow = arc({ '[aria-current="true"]': { backgroundColor: "var(--accent)" } });
+const currentRow = arc({ '[aria-current="true"]': { backgroundColor: tokens.accent } });
 
 /** A list's last row leaves the frame's own edge to close it. */
 const lastOpen = arc({ ":last-child": { borderBlockEndWidth: "0px" } });
@@ -333,17 +336,19 @@ export const dataTableStyles = variants({
     root: arc({}),
     frame: arc(layout.relative, layout.minZero, edge.all, rounded.lg, bg.card, {
       overflowX: "auto",
-      [on.md]: { "&:not([data-scrolls])": { overflowX: "clip" } },
+      [on.md]: { "&:not([data-scrolls])": { overflow: "clip" } },
       "[data-scrolls]": { overflow: "auto", overscrollBehavior: "contain" },
     }),
     grid: arc(layout.column, type.sm, focus.none, focus.inset, { minWidth: "min-content" }),
-    header: arc(surface.sunken, layout.sticky, onColumns, {
+    header: arc(surface.sunken, layout.sticky, onColumns, edge.stickyRule, {
       top: "var(--arc-data-table-sticky-top, 0px)",
-      boxShadow: "inset 0 -1px 0 var(--border)",
+      borderStartStartRadius: radius.lgInner,
+      borderStartEndRadius: radius.lgInner,
       '& > [role="row"]': { minHeight: space.x9 },
     }),
     body: arc(layout.relative),
     row: arc(
+      layout.gridRow,
       edge.bottom,
       focus.none,
       focus.inset,
@@ -354,9 +359,7 @@ export const dataTableStyles = variants({
       currentRow,
       lastOpen,
       {
-        display: "grid",
         gridTemplateColumns: "var(--arc-data-table-columns)",
-        alignItems: "center",
         minHeight: space.x11,
         "[data-href]": { cursor: "pointer" },
       },
@@ -378,9 +381,9 @@ export const dataTableStyles = variants({
         paddingInline: space.x3,
         "[data-allows-sorting]": {
           cursor: "pointer",
-          [on.hover]: { ":hover": { color: "var(--foreground)" } },
+          [on.hover]: { ":hover": { color: tokens.foreground } },
         },
-        "[data-sort-direction]": { color: "var(--foreground)" },
+        "[data-sort-direction]": { color: tokens.foreground },
       },
     ),
     cell: arc(
@@ -396,7 +399,7 @@ export const dataTableStyles = variants({
         '[data-align="end"]': { fontVariantNumeric: "tabular-nums" },
         '[role="rowheader"]': {
           fontWeight: "var(--font-weight-medium)",
-          color: "var(--foreground)",
+          color: tokens.foreground,
         },
       },
     ),
@@ -410,10 +413,10 @@ export const dataTableStyles = variants({
         insetBlock: "25%",
         insetInlineEnd: "0px",
         width: "1px",
-        backgroundColor: "var(--border)",
+        backgroundColor: tokens.border,
       },
       "[data-hovered], [data-resizing], [data-focus-visible]": {
-        "::after": { insetBlock: "0px", width: "2px", backgroundColor: "var(--ring)" },
+        "::after": { insetBlock: "0px", width: "2px", backgroundColor: tokens.ring },
       },
     }),
     skeleton: arc({ height: space.x3_5, width: "min(100%, 6rem)" }),
@@ -437,9 +440,12 @@ export const dataTableStyles = variants({
     expandSpacer: arc(layout.noShrink, square.x5),
     empty: arc({ padding: space.x6 }),
     error: arc({ padding: space.x6 }),
-    requestId: arc(type.mono, type.xs),
+    requestId: arc(type.mono, type.xs, fg.muted, {
+      display: "block",
+      marginBlockStart: space.x1,
+    }),
     actionsHead: arc(srOnly),
-    totals: arc(surface.sunken, type.medium, edge.top, onColumns, {
+    totals: arc(surface.sunken, type.sm, type.medium, edge.top, onColumns, {
       '& > [role="row"]': { minHeight: space.x11 },
     }),
     total: arc(layout.row, layout.minZero, cellPad, aligned, type.numeric),
@@ -596,6 +602,24 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
     return props.selectionMode === "multiple";
   }
 
+  const frame = makeRef<HTMLDivElement>();
+
+  function hasInlineAction(): boolean {
+    if (props.rowActions === undefined) return false;
+    const rows = props.data ?? [];
+    const limit = Math.min(rows.length, 25);
+    for (let index = 0; index < limit; index += 1) {
+      const row = rows[index];
+      if (row === undefined) continue;
+      if (
+        props.rowActions(row).some((action) => action.inline === true && action.tone !== "danger")
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   const columns = createMemo((): ColumnItem[] => {
     const headers = table.getLeafHeaders() as unknown as Header<DataTableFeatures, RowData>[];
     const shown = headers.filter((header) => {
@@ -620,13 +644,19 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
       };
     });
     if (props.rowActions !== undefined) {
+      const inline = hasInlineAction();
       items.push({
         id: ACTIONS,
         header: null,
-        options: { width: "max-content", align: "end" },
+        options: {
+          width: inline
+            ? "var(--arc-data-table-actions-width, calc(var(--spacing) * 36))"
+            : "var(--arc-data-table-actions-width, calc(var(--spacing) * 14))",
+          align: "end",
+        },
         allowsSorting: false,
         isRowHeader: false,
-        defaultWidth: 48,
+        defaultWidth: inline ? 144 : 56,
         minWidth: 48,
       });
     }
@@ -635,7 +665,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
       {
         id: SELECT,
         header: null,
-        options: { width: "calc(var(--spacing) * 10)" },
+        options: { width: space.x10 },
         allowsSorting: false,
         isRowHeader: false,
         defaultWidth: 40,
@@ -734,6 +764,37 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
       () => (isLoading() ? 0 : selected().size - shownSelection().size),
       (hidden) => {
         if (hidden > 0) setSelected(new Set(untrack(shownSelection)));
+      },
+    );
+    createEffect(
+      () => [frame(), props.rowActions !== undefined, props.resizable === true, items()] as const,
+      ([element, hasActions, resizable]) => {
+        if (element === null) return;
+        if (!hasActions || resizable) {
+          element.style.removeProperty("--arc-data-table-actions-width");
+          return;
+        }
+        function measure(): void {
+          if (element === null) return;
+          const nodes = element.querySelectorAll<HTMLElement>('[data-slot="row-actions"]');
+          let widest = 0;
+          for (const node of nodes) {
+            const rectWidth = node.getBoundingClientRect().width;
+            if (rectWidth <= 0) continue;
+            const cell = node.closest<HTMLElement>('[data-slot="data-table-cell"]');
+            const padding =
+              cell === null
+                ? 24
+                : (Number.parseFloat(getComputedStyle(cell).paddingLeft) || 0) +
+                  (Number.parseFloat(getComputedStyle(cell).paddingRight) || 0);
+            const width = Math.ceil(rectWidth + padding);
+            if (width > widest) widest = width;
+          }
+          if (widest > 0) {
+            element.style.setProperty("--arc-data-table-actions-width", `${String(widest)}px`);
+          }
+        }
+        queueMicrotask(measure);
       },
     );
   }
@@ -1096,6 +1157,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
         }
       >
         <div
+          ref={frame.set}
           class={cls().frame}
           data-slot="data-table-frame"
           data-scrolls={props.height === undefined ? undefined : ""}

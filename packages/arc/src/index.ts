@@ -51,7 +51,7 @@ export {
   inlineEditStyles,
   inlineSelectStyles,
 } from "./components/inline-edit.tsx";
-export { type TextDirection, textDirection } from "./lib/text-direction.ts";
+export { type TextDirection, hasStrongLetter, textDirection } from "./lib/text-direction.ts";
 export {
   TimeField,
   type TimeFieldProps,
@@ -943,6 +943,12 @@ export {
   statusVariants,
 } from "./components/status.tsx";
 export {
+  STATUS_ICON_TONES,
+  StatusIcon,
+  type StatusIconKind,
+  type StatusIconProps,
+} from "./components/status-icon.tsx";
+export {
   type ThemeAccountSync,
   type ThemeAccountSyncOptions,
   ThemeToggle,
@@ -957,47 +963,13 @@ export {
   type UnsavedChangesGuardProps,
 } from "./components/unsaved-changes-guard.tsx";
 export {
-  ChartDataTable,
-  type ChartBaseProps,
-  type ChartDataTableProps,
-  type ChartTableData,
-  type ChartTableMode,
-  type ChartTableSlots,
-  type TonedSeries,
-  chartDataTableStyles,
-} from "./components/chart-frame.tsx";
-export {
-  DonutChart,
-  type DonutChartProps,
-  type DonutChartSlots,
-  type DonutSlice,
-  donutChartStyles,
-} from "./components/donut-chart.tsx";
-export {
   Sparkline,
   type SparklineProps,
   type SparklineSlots,
+  type SparklineTone,
   type SparklineVariant,
   sparklineStyles,
 } from "./components/sparkline.tsx";
-export {
-  type ChartAnnotation,
-  type ChartBand,
-  type ChartReference,
-  ComboChart,
-  type ComboChartProps,
-  type ComboChartSlots,
-  type LineSeries,
-  type PointStatus,
-  comboChartStyles,
-} from "./components/combo-chart.tsx";
-export {
-  type AxisFormat,
-  type AxisTicks,
-  type NiceTicksOptions,
-  niceTicks,
-  useAxisFormat,
-} from "./components/chart-axis.ts";
 export {
   LegendFilter,
   type LegendFilterItem,
@@ -1005,27 +977,6 @@ export {
   type LegendFilterSlots,
   legendFilterStyles,
 } from "./components/legend-filter.tsx";
-export {
-  ScatterChart,
-  type ScatterChartProps,
-  type ScatterChartSlots,
-  scatterChartStyles,
-} from "./components/scatter-chart.tsx";
-export {
-  FunnelChart,
-  type FunnelChartProps,
-  type FunnelChartSlots,
-  type FunnelStage,
-  funnelChartStyles,
-} from "./components/funnel-chart.tsx";
-export {
-  Gauge,
-  type GaugeProps,
-  type GaugeSlots,
-  type GaugeThreshold,
-  gaugeStyles,
-  gaugeTone,
-} from "./components/gauge.tsx";
 export {
   Meter,
   type MeterProps,
@@ -1119,14 +1070,6 @@ export {
   stagePathStyles,
 } from "./components/stage-path.tsx";
 export {
-  Heatmap,
-  type HeatmapProps,
-  type HeatmapSlots,
-  heatShade,
-  heatStep,
-  heatmapStyles,
-} from "./components/heatmap.tsx";
-export {
   ARC_CONTRAST_DARK,
   ARC_CONTRAST_LIGHT,
   ARC_DARK,
@@ -1148,10 +1091,28 @@ export {
 export {
   type ArcMessages,
   ENGLISH,
+  type PanelLayout,
   provideArcMessages,
   useArcMessages,
 } from "./components/messages.ts";
-export { type Classes, type Customisable } from "./lib/parts.ts";
+export { type Classes, type Customisable, parts, rendered } from "./lib/parts.ts";
+export { type GaugeThreshold, chartNumbers, gaugeTone, toneColour } from "./lib/metrics.ts";
+export {
+  type CodeLine,
+  type CodeLineMark,
+  type CodeLineRenderer,
+  type CodeMarkTone,
+  type CodeRange,
+  type HighlightText,
+  clampRange,
+  escapeHtml,
+  lineCount,
+  linesHtml,
+  markLines,
+  rangeAround,
+  sliceLines,
+} from "./lib/code-lines.ts";
+export { isLightLanguage, lightHighlightLines, lightLanguageNames } from "./lib/light-highlight.ts";
 export {
   Code,
   type CodeProps,
@@ -1192,6 +1153,7 @@ export {
   RelativeTime,
   type RelativeTimeProps,
   type DurationTextOptions,
+  dayKey,
   durationParts,
   durationText,
   formattedStyles,
@@ -1367,36 +1329,29 @@ export {
 } from "./components/master-detail-list.tsx";
 export { Image, type ImageProps, type ImageStatus, imageStyles } from "./components/image.tsx";
 export {
-  type OutlineNode,
-  OutlineView,
-  type OutlineViewProps,
-  outlineViewStyles,
-} from "./components/outline-view.tsx";
-export {
   type TreeNode,
   TreeView,
   type TreeViewProps,
   treeViewStyles,
 } from "./components/tree-view.tsx";
 export {
-  type VirtualFs,
-  type VirtualFsChange,
-  type VirtualFsEntry,
-  type VirtualFsEntryKind,
-  VirtualFsError,
-  type VirtualFsErrorCode,
-  type VirtualFsTree,
-  isValidName,
-  joinPath,
-  nameOf,
-  parentOf,
-  virtualFs,
-} from "./components/virtual-fs.ts";
+  type InspectedEntry,
+  type InspectedStep,
+  type InspectedValue,
+  ValueInspector,
+  type ValueInspectorProps,
+  inspectedJson,
+  inspectedPath,
+  valueInspectorStyles,
+} from "./components/value-inspector.tsx";
 export {
-  FileExplorer,
-  type FileExplorerProps,
-  fileExplorerStyles,
-} from "./components/file-explorer.tsx";
+  type SchemaFields,
+  type SchemaValue,
+  SchemaValueField,
+  type SchemaValueFieldProps,
+  schemaValueDefault,
+  schemaValueFieldStyles,
+} from "./components/schema-value-field.tsx";
 export {
   Gallery,
   type GalleryImage,
@@ -1407,34 +1362,6 @@ export {
   lightboxStyles,
 } from "./components/gallery.tsx";
 export {
-  type AnsiSegment,
-  AnsiText,
-  type AnsiTextProps,
-  ConsoleLogView,
-  type ConsoleLogViewProps,
-  LOG_LEVELS,
-  type LogEntry,
-  type LogLevel,
-  ansiColours,
-  ansiSegments,
-  consoleLogStyles,
-  stripAnsi,
-} from "./components/console-log.tsx";
-export {
-  Repl,
-  type ReplCaret,
-  type ReplEntry,
-  type ReplEntryStatus,
-  type ReplHandle,
-  type ReplInputField,
-  type ReplOutput,
-  type ReplOutputKind,
-  type ReplProps,
-  type ReplReply,
-  bracketsBalanced,
-  replStyles,
-} from "./components/repl.tsx";
-export {
   type SourceLocation,
   type SourcePosition,
   documentFolder,
@@ -1442,61 +1369,10 @@ export {
   positionText,
 } from "./lib/source-location.ts";
 export {
-  PROBLEM_SEVERITIES,
-  type Problem,
-  type ProblemCounts,
-  type ProblemRelated,
-  type ProblemSeverity,
-  ProblemsPanel,
-  type ProblemsPanelProps,
-  SeverityIcon,
-  problemCounts,
-  problemsPanelStyles,
-  severityName,
-} from "./components/problems-panel.tsx";
-export {
-  TEST_STATUSES,
-  type TestCounts,
-  type TestFailure,
-  type TestNode,
-  TestResults,
-  type TestResultsProps,
-  type TestStatus,
-  testCounts,
-  testDurationText,
-  testResultsStyles,
-  testStatus,
-} from "./components/test-results.tsx";
-export {
-  StatusBar,
-  StatusBarItem,
-  type StatusBarItemProps,
-  type StatusBarProps,
-  type StatusCursor,
-  type StatusTask,
-  statusBarStyles,
-} from "./components/status-bar.tsx";
-export {
   ShareDialog,
   type ShareDialogProps,
   shareDialogStyles,
 } from "./components/share-dialog.tsx";
-export {
-  CHECK_VERDICTS,
-  type CheckResult,
-  CheckResults,
-  type CheckResultsProps,
-  type CheckVerdict,
-  type CheckVerdictLook,
-  checkResultsStyles,
-  counterexampleText,
-} from "./components/check-results.tsx";
-export {
-  Workbench,
-  type WorkbenchFill,
-  type WorkbenchProps,
-  workbenchStyles,
-} from "./components/workbench.tsx";
 export {
   type JsonSchema,
   type JsonSchemaDefs,
@@ -1525,3 +1401,178 @@ export {
   templateReferences,
   templateTokenFieldStyles,
 } from "./components/template-token-field.tsx";
+export {
+  SetupGuide,
+  type SetupGuideProps,
+  type SetupGuideSlots,
+  type SetupGuideStep,
+  setupGuideStyles,
+} from "./components/setup-guide.tsx";
+export {
+  type AttentionItem,
+  AttentionList,
+  type AttentionListProps,
+  type AttentionListSlots,
+  type AttentionTone,
+  attentionListStyles,
+} from "./components/attention-list.tsx";
+export {
+  FocusPicker,
+  type FocusPickerProps,
+  type FocusPickerSlots,
+  type FocusPoint,
+  focusPickerStyles,
+  focusPosition,
+} from "./components/focus-picker.tsx";
+export {
+  EditingHold,
+  type EditingHoldProps,
+  type EditingHoldSlots,
+  type EditingHoldState,
+  type EditingHoldUnsaved,
+  editingHoldStyles,
+} from "./components/editing-hold.tsx";
+export {
+  VersionCompare,
+  type VersionCompareProps,
+  type VersionCompareReason,
+  type VersionCompareSlots,
+  versionCompareStyles,
+} from "./components/version-compare.tsx";
+export {
+  type DnsRecord,
+  type DnsRecordLabels,
+  type DnsRecordStatus,
+  DnsRecords,
+  type DnsRecordsProps,
+  type DnsRecordsSlots,
+  dnsRecordsStyles,
+} from "./components/dns-records.tsx";
+export {
+  MediaGrid,
+  type MediaGridProps,
+  type MediaGridSelection,
+  type MediaGridShape,
+  type MediaGridSlots,
+  type MediaGridTile,
+  type MediaGridUploads,
+  mediaGridStyles,
+} from "./components/media-grid.tsx";
+export {
+  type ApprovalCandidate,
+  type ApprovalGroup,
+  type ApprovalItem,
+  type ApprovalNotice,
+  type ApprovalRequester,
+  ApprovalReview,
+  type ApprovalReviewProps,
+  type ApprovalReviewSlots,
+  approvalReviewStyles,
+} from "./components/approval-review.tsx";
+export {
+  type PreviewDimensions,
+  type PreviewFit,
+  type PreviewFitInput,
+  ScaledPreview,
+  type ScaledPreviewProps,
+  type ScaledPreviewSlots,
+  previewFit,
+  scaledPreviewStyles,
+} from "./components/scaled-preview.tsx";
+export {
+  QR_MAX_BYTES,
+  QrCode,
+  type QrCodeProps,
+  type QrCodeSlots,
+  type QrMatrix,
+  QrVerificationCard,
+  type QrVerificationCardProps,
+  type QrVerificationSlots,
+  type QrVerificationStatus,
+  encodeQrMatrix,
+  qrCodeStyles,
+  qrVerificationStyles,
+} from "./components/qr-code.tsx";
+export {
+  type PasskeyItem,
+  PasskeyManager,
+  type PasskeyManagerProps,
+  type SecuritySettingsSlots,
+  type TotpEnrollment,
+  TwoFactorSetup,
+  type TwoFactorSetupProps,
+  securitySettingsStyles,
+} from "./components/security-settings.tsx";
+export {
+  CopyPageActions,
+  type CopyPageActionsProps,
+  DocsLayout,
+  type DocsLayoutProps,
+  type DocsLayoutSlots,
+  type PageNeighbour,
+  PrevNextNav,
+  type PrevNextNavProps,
+  docsLayoutStyles,
+} from "./components/docs-layout.tsx";
+export {
+  type BillingInterval,
+  type ComparisonFeature,
+  type ComparisonGroup,
+  PlanComparison,
+  type PlanComparisonColumn,
+  type PlanComparisonProps,
+  type PricingPlan,
+  PricingPlans,
+  type PricingPlansProps,
+  type PricingPlansSlots,
+  pricingPlansStyles,
+} from "./components/pricing-plans.tsx";
+export {
+  Rubric,
+  type RubricCriterion,
+  type RubricLevel,
+  type RubricProps,
+  type RubricSlots,
+  rubricStyles,
+} from "./components/rubric.tsx";
+export {
+  type ContentsGroup,
+  type ContentsItem,
+  type ContentsItemState,
+  type ContentsPart,
+  CourseContents,
+  type CourseContentsProps,
+  type CourseContentsSlots,
+  courseContentsStyles,
+} from "./components/course-contents.tsx";
+export {
+  type CalendarGridDayMeta,
+  type CalendarGridEvent,
+  MonthCalendarGrid,
+  type MonthCalendarGridProps,
+  type ScheduleColumn,
+  type ScheduleEntry,
+  type ScheduleGridSlots,
+  type ScheduleSlot,
+  WeekScheduleGrid,
+  type WeekScheduleGridProps,
+  buildMonthCells,
+  scheduleGridStyles,
+} from "./components/schedule-grid.tsx";
+export {
+  HashDisplay,
+  type HashDisplayProps,
+  type HashDisplaySlots,
+  type HashTruncateMode,
+  hashDisplayStyles,
+  shortenHash,
+} from "./components/hash-display.tsx";
+export {
+  KeyValueEditor,
+  type KeyValueEditorProps,
+  type KeyValueEditorSlots,
+  type KeyValueEntry,
+  formatEnvText,
+  keyValueEditorStyles,
+  parseEnvText,
+} from "./components/key-value-editor.tsx";

@@ -23,7 +23,7 @@ import { useArcMessages } from "./messages.ts";
 
 export const truncateStyles = variants({
   slots: {
-    root: arc(layout.minZero, { display: "block" }),
+    root: arc(type.body, layout.minZero, { display: "block" }),
     text: arc({ display: "block", overflowWrap: "anywhere" }),
     toggle: arc(
       type.label,

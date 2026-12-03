@@ -51,10 +51,11 @@ export const alertStyles = variants({
     kind: {
       inline: { root: arc(edge.all, rounded.lg, edge.tone) },
       banner: {
-        root: arc(edge.bottom, layout.fill, {
+        root: arc(edge.bottom, edge.toneBottom, layout.fill, {
           paddingInline: space.x4,
           [on.md]: { paddingInline: space.x6, alignItems: "center" },
         }),
+        icon: arc({ [on.md]: { paddingBlockStart: "0px" } }),
         content: arc({
           [on.md]: { flexDirection: "row", alignItems: "center", columnGap: space.x3 },
         }),

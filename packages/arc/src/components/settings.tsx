@@ -33,11 +33,9 @@ import { UnsavedChangesGuard } from "./unsaved-changes-guard.tsx";
 
 export const settingsStyles = variants({
   slots: {
-    root: arc(layout.container, layout.minZero, {
-      display: "grid",
+    root: arc(layout.container, layout.minZero, layout.gridStart, {
       gap: { default: space.x6, [on.cqLg]: space.x10 },
       gridTemplateColumns: { default: "100%", [on.cqLg]: "14rem minmax(0, 1fr)" },
-      alignItems: "start",
     }),
     nav: arc(layout.minZero, {
       position: { default: "static", [on.cqLg]: "sticky" },
@@ -56,11 +54,15 @@ export const settingsStyles = variants({
       display: { default: "inline-flex", [on.cqLg]: "none" },
     }),
     section: arc(surface.card, layout.column, { scrollMarginTop: space.x4 }),
-    header: arc(layout.column, gap[1], { padding: space.x6, paddingBlockEnd: "0" }),
+    header: arc(layout.column, gap[1], {
+      paddingInline: space.x6,
+      paddingBlockStart: space.x6,
+      paddingBlockEnd: "0",
+    }),
     heading: arc(type.heading),
     description: arc(type.body, fg.muted),
     body: arc(layout.column, gap[4], { padding: space.x6 }),
-    list: arc({ paddingInline: space.x6 }),
+    list: arc({ paddingInline: space.x6, paddingBlock: space.x2 }),
     fields: arc(layout.column, gap[4], layout.flush, layout.minZero, edge.none, place.unpadded),
     readOnly: arc(layout.row, gap[1.5], type.meta, glyph.sm, layout.grow),
     footer: arc(layout.row, layout.wrap, gap[3], edge.top, {

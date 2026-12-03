@@ -85,9 +85,11 @@ import { ArcProvider } from "@barqjs/arc";
 </ArcProvider>;
 ```
 
-It installs the theme, sets up `colorScheme` (light, dark and system, right on
-the first paint), provides the locale the components lay out by, and renders
-the toast stack and the host `confirm()` draws in. Every base component of
+It installs the theme and `@barqjs/ui`'s reset, which every component is drawn
+against (in `@layer barq.reset`, so an app's own unlayered reset still wins),
+sets up `colorScheme` (light, dark and system, right on the first paint),
+provides the locale the components lay out by, and renders the toast stack and
+the host `confirm()` draws in. Every base component of
 `@barqjs/ui` is exported from here too, so an app imports from one place.
 
 `density` and `contrast` go into the theme it installs (density alone is
@@ -987,7 +989,8 @@ with `value`, `defaultValue` and `onChange` outside one.
   `@barqjs/aria`'s grid list: one Tab stop, the arrows between rows and into
   a row's controls, type-ahead, `selectionMode`, and Enter for `onAction`.
   A `ListItem` is ui's `Item` with `media`, a `title`, a `description`, quiet
-  `meta` at the end and `actions`. `virtual` draws only the rows on screen;
+  `meta` at the end, `actions`, and a `footer` across the row under them
+  that takes no room while empty. `virtual` draws only the rows on screen;
   `onLoadMore` asks for more as the end comes into view, with a loading row
   while `isLoadingMore`, and `empty` is what an empty list shows.
   `selectionBehavior="replace"` makes selection follow focus, and
@@ -1216,7 +1219,7 @@ import { CommentThreadList } from "@barqjs/arc";
   a reply that fails stays with Retry and Discard, and an edit, a delete, a
   reaction or a resolve that fails is taken back and said so. `composer`
   swaps the text box for another: `RichCommentComposer` from
-  `@barqjs/arc/editor` writes comments with formatting and mention nodes,
+  `@barqjs/arc-editor` writes comments with formatting and mention nodes,
   hands back the same draft, and keeps the editor out of a page that does
   not ask for it.
 - `VersionHistory`: the saved states of something, newest first, on arc's
@@ -1224,7 +1227,7 @@ import { CommentThreadList } from "@barqjs/arc";
   `summary`, a `RelativeTime` and Current on the one in use. The chosen one
   is previewed with `renderPreview`, or compared against the current version
   or the one before it, two previews side by side unless `renderCompare`
-  draws the compare (`CodeDiff` from `@barqjs/arc/code` for text). Restore
+  draws the compare (`CodeDiff` from `@barqjs/arc-code` for text). Restore
   asks through `confirm()`, stays pending while the caller's promise runs and
   says so if it fails. Loading rows, an empty state and `onLoadMore` come
   from the list, and the detail sits beside it across a wide container and
@@ -1473,6 +1476,9 @@ import { CheckboxGroupField, RepeaterField, SlugField, fieldRules } from "@barqj
 
 Each is `field.*` inside `form.AppField` and holds its own value with
 `value`, `defaultValue` and `onChange` outside one.
+`labelPlacement="start"` puts a field's label in a column beside its
+control, `--arc-field-label-width` wide, for a dense form read as a
+property sheet.
 
 - `TextField` and `TextareaField` take the direction of what is typed, so
   Arabic reads right to left in an English form; an empty one keeps the
@@ -1551,7 +1557,8 @@ import { ActionBar, IconButton, SplitButton, Toolbar } from "@barqjs/arc";
   loses nothing.
 - `SplitButton`: a default action and its alternatives in one control, two
   buttons welded by ui's `ButtonGroup`, each its own stop; the arrow opens a
-  menu of `actions`, a destructive one drawn as such.
+  menu of `actions`, a destructive one drawn as such. `type="submit"` makes
+  the default action its form's submit, so Enter in a field runs it.
 - `ActionBar`: a page's or a record's actions in a row that keeps the most
   important in view as it narrows, moving the rest into a More menu by
   `priority`, on `@barqjs/aria`'s action group: one Tab stop, the arrows in
@@ -1695,7 +1702,7 @@ export const Route = createFileRoute("/checks/$id")({
 ## Charts
 
 ```tsx
-import { ComboChart, DonutChart, Gauge } from "@barqjs/arc";
+import { ComboChart, DonutChart, Gauge } from "@barqjs/arc-charts";
 
 <DonutChart
   label="Checks by state"
@@ -1835,7 +1842,7 @@ so neither a bar's length nor its tone is the only way to tell it.
 ## Code
 
 ```tsx
-import { CodeBlock, CodeDiff, CodeEditor, TerminalBlock } from "@barqjs/arc/code";
+import { CodeBlock, CodeDiff, CodeEditor, TerminalBlock } from "@barqjs/arc-code";
 
 <CodeEditor label="Query" language="sql" value={query()} onChange={setQuery} />;
 
@@ -1857,8 +1864,9 @@ page pays only for the languages it shows.
   `maxHeight` and `extensions` (an extension, or an accessor it follows)
   reconfigure the live editor. `label`, `labelledBy`, `description` and
   `describedBy` name and describe it, `invalid` marks it, and Mod-Enter calls
-  `onSubmit`. `onView` hands over the `EditorView` for anything the props do
-  not reach. On a server, and until
+  `onSubmit`. `flush` drops its own edge, corner and focus ring for a pane that
+  draws them, a workbench split or an editor tab's panel. `onView` hands over
+  the `EditorView` for anything the props do not reach. On a server, and until
   its language loads, it is the code highlighted in a `<pre>` of the editor's
   own metrics, which a hydrated page adopts and the editor then replaces
   without moving a line.
@@ -1892,6 +1900,7 @@ page pays only for the languages it shows.
   });
   registerLanguage("toy", async () => toy);
   ```
+
 - Marked lines and excerpts: `marks` on `CodeBlock`, `Highlight` and
   `CodeEditor` gives lines a tone's fill, a rule and a label a screen reader
   hears; `range` (`rangeAround(code, line)` makes one) shows only those lines,
@@ -1919,15 +1928,27 @@ page pays only for the languages it shows.
   ```tsx
   <EditorTabs
     aria-label="Open files"
-    items={open().map((path) => ({ id: path, label: nameOf(path), title: path, dirty: unsaved(path) }))}
+    items={open().map((path) => ({
+      id: path,
+      label: nameOf(path),
+      title: path,
+      dirty: unsaved(path),
+    }))}
     selectedKey={active()}
     onSelectionChange={setActive}
     onClose={(paths) => closeFiles(paths)}
     onReorder={setOpen}
   >
-    {(tab) => <CodeEditor label={tab.label} value={textOf(tab.id)} onChange={(text) => edit(tab.id, text)} />}
+    {(tab) => (
+      <CodeEditor
+        label={tab.label}
+        value={textOf(tab.id)}
+        onChange={(text) => edit(tab.id, text)}
+      />
+    )}
   </EditorTabs>
   ```
+
 - `languageForContentType` picks the language of a body from its type or how
   it starts, and `prettyJson` indents what parses and returns what does not.
 - `tokenCompletions` offers names after a trigger (`{{`, `process.env.`),
@@ -1943,7 +1964,8 @@ page pays only for the languages it shows.
   inlay hints, code lenses, code actions on Mod-. (`showCodeActions`),
   folding for the `folding` gutter, formatting on Shift-Alt-F and as trigger
   characters are typed (`formatCode`), definition on F12 and Mod-click
-  (`goToDefinition`), references on Shift-F12 and rename across files on F2.
+  (`goToDefinition`), references on Shift-F12 (`findReferences`) and rename
+  across files on F2.
   `open(uri, text)` keeps a file no editor shows open, so answers reach
   across a project whose files sit in tabs; definition in another file calls
   `onNavigate(uri, range)` for the app to switch tabs, and the client selects
@@ -1958,7 +1980,8 @@ page pays only for the languages it shows.
 
   ```tsx
   const client = languageClient({
-    transport: () => portTransport(new Worker(new URL("./server.ts", import.meta.url), { type: "module" })),
+    transport: () =>
+      portTransport(new Worker(new URL("./server.ts", import.meta.url), { type: "module" })),
     rootUri: "file:///project/",
     languageId: "toy",
     onNavigate: (uri) => setActive(uri),
@@ -1966,11 +1989,20 @@ page pays only for the languages it shows.
   });
   client.open("file:///project/lib.toy", files.read("file:///project/lib.toy"));
 
-  <CodeEditor language="toy" value={main()} onChange={setMain} folding extensions={client.document("file:///project/main.toy")} />;
-  <OutlineView aria-label="Outline" nodes={symbolNodes(client.symbols("file:///project/main.toy") ?? [])} />;
+  <CodeEditor
+    language="toy"
+    value={main()}
+    onChange={setMain}
+    folding
+    extensions={client.document("file:///project/main.toy")}
+  />;
+  <OutlineView
+    aria-label="Outline"
+    nodes={symbolNodes(client.symbols("file:///project/main.toy") ?? [])}
+  />;
   ```
 
-  `@barqjs/arc/code/worker` is the server's half, with no CodeMirror:
+  `@barqjs/arc-code/worker` is the server's half, with no CodeMirror:
   `serveLanguageServer(self, definition)` speaks JSON-RPC over a port,
   keeps the open documents in step (incremental changes applied), aborts a
   handler's `signal` on `$/cancelRequest`, and lets handlers `notify` and
@@ -1980,13 +2012,18 @@ page pays only for the languages it shows.
 
   ```ts
   // server.ts, run as a module worker
-  import { type lsp, serveLanguageServer } from "@barqjs/arc/code/worker";
+  import { type lsp, serveLanguageServer } from "@barqjs/arc-code/worker";
 
   serveLanguageServer(self, {
     capabilities: { hoverProvider: true },
-    requests: { "textDocument/hover": (params: lsp.HoverParams) => ({ contents: describe(params) }) },
+    requests: {
+      "textDocument/hover": (params: lsp.HoverParams) => ({ contents: describe(params) }),
+    },
     changed: (document, { notify }) =>
-      notify("textDocument/publishDiagnostics", { uri: document.uri, diagnostics: check(document.text) }),
+      notify("textDocument/publishDiagnostics", {
+        uri: document.uri,
+        diagnostics: check(document.text),
+      }),
   });
   ```
 
@@ -2009,9 +2046,9 @@ From `@barqjs/arc` itself, with no CodeMirror:
   `storageKey`. Stop or Ctrl+C aborts the run's `AbortSignal`, Ctrl+L
   clears, and the transcript, a log a screen reader hears politely, copies
   as text. `language` highlights each input, `banner` and `actions` add to
-  it, `fill` fills a split pane, `input` swaps the textarea for an editor
-  through `ReplInputField.keyDown`, and `handle` gives the app `run`,
-  `print`, `clear`, `stop` and `focus`.
+  it, `fill` fills a split pane (`flush` without an edge of its own),
+  `input` swaps the textarea for an editor through `ReplInputField.keyDown`,
+  and `handle` gives the app `run`, `print`, `clear`, `stop` and `focus`.
 
   ```tsx
   <Repl
@@ -2021,6 +2058,21 @@ From `@barqjs/arc` itself, with no CodeMirror:
     }}
   />
   ```
+
+- `ValueInspector`: a structured value (`InspectedValue`: objects with an
+  optional tag such as a keyset, lists, strings, `bigint` integers, decimals
+  as their digits, times, booleans, null) as a tree that folds, one Tab stop,
+  each leaf in the code palette's colour for its type. A long string is cut
+  at `truncateAt` until Enter or its button shows the rest; Mod+C copies the
+  focused value (`formatValue`, JSON with exact numbers by default) and
+  Mod+Shift+C its path (`value.accounts[0]["my-key"]`), as the row's buttons
+  do under a pointer.
+- `SchemaValueField`: a value built from a JSON Schema, field by field: an
+  object's properties in order, an optional one added and removed, a list's
+  items added, moved and removed with focus following the item, an `enum`
+  of a few as segments, a `boolean` as a switch, and a leaf of no type as
+  text. Numbers are held as the text typed. `partErrors` marks a part by its
+  path (`keys.0`), and `field.SchemaValueField` puts it in an arc form.
 - `JsonSchemaFields`: a JSON Schema's fields to read, required first, each
   with its type in words, values and default; nesting and `oneOf` variants
   open in place and a cycle ends. `jsonSchemaExample` writes a value shaped
@@ -2039,15 +2091,15 @@ an app's brand restyle a live editor with no reconfigure.
 ## Workbench panels
 
 ```tsx
+import { ShareDialog } from "@barqjs/arc";
 import {
   CheckResults,
   ProblemsPanel,
-  ShareDialog,
   StatusBar,
   TestResults,
   Workbench,
   problemCounts,
-} from "@barqjs/arc";
+} from "@barqjs/arc-workbench";
 
 <ProblemsPanel problems={problems()} onSelect={(location) => openAt(location)} />;
 
@@ -2080,6 +2132,10 @@ in a document is a `SourceLocation`: a `uri`, and a `line` and `column`
 counted from 1 as a gutter counts them (a language server's are one less),
 with an optional end. Every panel answers with one, so the app decides what
 going there means: switching tabs, scrolling an editor.
+
+A panel is drawn as a card on its own. In a pane a split or a tab panel already
+draws, `flush` on `ProblemsPanel`, `TestResults`, `Repl` and `CodeEditor`
+takes its edge and corners away, so the workbench reads as one surface.
 
 - `Workbench`: the frame of an app that is one screen, an editor's or a
   dashboard's: a `bar` along the top in a `<header>`, the `status` (a
@@ -2130,14 +2186,14 @@ going there means: switching tabs, scrolling an editor.
 ## Rich text
 
 ```tsx
+import { ChatComposer } from "@barqjs/arc-chat";
 import {
   BlockEditor,
-  ChatComposer,
   MentionTypeahead,
   RichTextEditor,
   RichTextRenderer,
   SlashCommandMenu,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
 
 <RichTextEditor
   label="Description"
@@ -2231,7 +2287,7 @@ the editor, the renderer and on a server.
   saves, Escape cancels and focus goes back to the message), and `sendActions`
   such as Schedule send beside Send. On a phone it keeps to a third of what
   the keyboard leaves.
-- `EditorCollaboration`, from `@barqjs/arc/editor/collaboration`: a
+- `EditorCollaboration`, from `@barqjs/arc-editor/collaboration`: a
   `collaborative` editor on a shared Yjs document, the others' cursors in
   arc's tones picked from their names. Yjs loads only with it.
 - `markdownToDocument`, `documentToMarkdown`, `documentToText`,
@@ -2355,7 +2411,7 @@ import {
   defineBlock,
   defineEditorExtension,
   documentPreset,
-} from "@barqjs/arc/editor";
+} from "@barqjs/arc-editor";
 import { Status } from "@barqjs/arc";
 import { Input } from "@barqjs/ui/input";
 
@@ -2469,7 +2525,7 @@ server read the same documents.
 ## Chat
 
 ```tsx
-import { ConversationList, EmojiPicker, MessageList, ThreadPanel } from "@barqjs/arc/chat";
+import { ConversationList, EmojiPicker, MessageList, ThreadPanel } from "@barqjs/arc-chat";
 
 <MessageList
   aria-label="#design"
@@ -2488,7 +2544,7 @@ import { ConversationList, EmojiPicker, MessageList, ThreadPanel } from "@barqjs
 The communication suite, in an entry of its own: an app that never shows a
 conversation carries none of it, and its emoji data loads only when a picker
 first opens. Rich message content is drawn by `RichTextRenderer` from
-`@barqjs/arc/editor`, where `ChatComposer` lives.
+`@barqjs/arc-editor`, where `ChatComposer` lives.
 
 - `MessageList`: a conversation that opens at its newest message and stays
   there while new ones arrive, and draws only the rows on screen through
@@ -2543,7 +2599,7 @@ first opens. Rich message content is drawn by `RichTextRenderer` from
   language's file or the app's own:
 
   ```tsx
-  import { arabicEmoji } from "@barqjs/arc/chat";
+  import { arabicEmoji } from "@barqjs/arc-chat";
 
   <EmojiPicker
     source={(locale) => import(`emojibase-data/${locale}/compact.json`).then((m) => m.default)}

@@ -23,7 +23,11 @@ export const themePickerStyles = variants({
   slots: {
     root: arc({}),
     preview: arc(layout.row, place.fill, { alignItems: "stretch" }),
-    half: arc(layout.row, layout.grow, bg.page, gap[1.5], { padding: space.x2, minWidth: "0px" }),
+    half: arc(layout.row, layout.grow, bg.page, gap[1.5], {
+      alignItems: "stretch",
+      padding: space.x2,
+      minWidth: "0px",
+    }),
     rail: arc(bg.muted, rounded.sm, { display: "block", width: "22%" }),
     card: arc(surface.card, layout.column, layout.grow, gap[1.5], { padding: space.x2 }),
     line: arc(bar, bg.muted),
@@ -149,7 +153,7 @@ export function ThemePicker(props: ThemePickerProps) {
           label={props.label ?? text("theme")}
           description={props.description}
           options={cards()}
-          minCardWidth="9rem"
+          minCardWidth="12rem"
           mediaRatio="8 / 5"
           isDisabled={props.isDisabled}
           value={scheme.choice()}

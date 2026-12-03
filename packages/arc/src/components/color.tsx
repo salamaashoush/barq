@@ -1,6 +1,6 @@
 import { type Child, For, Show, createMemo, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
-import { type Color, type ColorChannel, parseColor } from "@barqjs/aria/color";
+import { type Color, type ColorChannel, type ColorSpace, parseColor } from "@barqjs/aria/color";
 import {
   ColorArea as AriaColorArea,
   ColorField as AriaColorField,
@@ -15,8 +15,10 @@ import { Button } from "@barqjs/ui/button";
 import { inputVariants } from "@barqjs/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@barqjs/ui/popover";
 import { contrast } from "@barqjs/ui/shared-contrast";
+import { when } from "@barqjs/ui/shared-when";
 import { srOnly } from "@barqjs/ui/sr-only";
 import { on } from "@barqjs/ui/conditions";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import {
@@ -32,6 +34,7 @@ import {
   fg,
   focus,
   gap,
+  interaction,
   layout,
   place,
   plainList,
@@ -48,6 +51,38 @@ import { useArcMessages } from "./messages.ts";
 /** A colour as a caller holds it: `#7f00ff`, or `#7f00ff80` with alpha. */
 export function colorValue(color: Color): string {
   return color.getChannelValue("alpha") < 1 ? color.toString("hexa") : color.toString("hex");
+}
+
+/** Preserve HSB/HSL string format when the caller passed one, otherwise emit hex. */
+function formatColor(color: Color, incoming: string | undefined): string {
+  const alpha = color.getChannelValue("alpha") < 1;
+  const trimmed = incoming?.trim().toLowerCase() ?? "";
+  if (trimmed.startsWith("hsb")) return color.toString(alpha ? "hsba" : "hsb");
+  if (trimmed.startsWith("hsl")) return color.toString(alpha ? "hsla" : "hsl");
+  return colorValue(color);
+}
+
+/** Default editing space for a standalone ColorArea when the caller omits colorSpace. */
+function defaultAreaSpace(
+  explicit: ColorSpace | undefined,
+  x: ColorChannel | undefined,
+  y: ColorChannel | undefined,
+): ColorSpace | undefined {
+  if (explicit !== undefined) return explicit;
+  if (x === "red" || x === "green" || x === "blue" || y === "red" || y === "green" || y === "blue")
+    return "rgb";
+  if (x === "lightness" || y === "lightness") return "hsl";
+  return "hsb";
+}
+
+/** Default editing space for a standalone ColorSlider when the caller omits colorSpace. */
+function defaultSliderSpace(
+  explicit: ColorSpace | undefined,
+  channel: ColorChannel,
+): ColorSpace | undefined {
+  if (explicit !== undefined) return explicit;
+  if (channel === "hue" || channel === "saturation" || channel === "brightness") return "hsb";
+  return undefined;
 }
 
 /** A string as a colour, or nothing when it names none. */
@@ -137,23 +172,45 @@ const thumb = arc(rounded.full, contrast.focus, square.x5, {
   borderWidth: "2px",
   borderStyle: "solid",
   borderColor: "white",
-  boxShadow: "0 0 0 1px rgb(0 0 0 / 0.35)",
+  boxShadow: "0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(0 0 0 / 0.25)",
   boxSizing: "border-box",
+  cursor: "grab",
+  "[data-dragging]": { cursor: "grabbing", scale: "1.1" },
   "[data-focus-visible]": { width: space.x6, height: space.x6 },
   [on.coarse]: { width: space.x8, height: space.x8 },
 });
 
 export const colorStyles = variants({
   slots: {
-    area: arc(layout.relative, layout.fill, rounded.md, ink, {
-      aspectRatio: "1",
-      minHeight: "8rem",
-      "[data-disabled]": { opacity: "50%" },
-    }),
-    slider: arc(layout.relative, layout.fill, rounded.full, ink, {
-      height: space.x6,
-      "[data-disabled]": { opacity: "50%" },
-    }),
+    area: arc(
+      layout.relative,
+      layout.fill,
+      rounded.md,
+      ink,
+      when.disabledCursor,
+      interaction.grabbing,
+      {
+        aspectRatio: "1",
+        minHeight: "8rem",
+        cursor: "crosshair",
+      },
+    ),
+    slider: arc(
+      layout.relative,
+      layout.fill,
+      rounded.full,
+      ink,
+      interaction.pointerDisabled,
+      interaction.grabbing,
+      when.disabledCursor,
+      {
+        height: space.x3_5,
+        '&[data-channel="alpha"]': {
+          "--barq-checker-a": tokens.muted,
+          "--barq-checker-b": tokens.background,
+        },
+      },
+    ),
     thumb: arc(thumb, { top: "50%" }),
     areaThumb: thumb,
     output: srOnly,
@@ -166,6 +223,7 @@ type ColorSlots = ReturnType<typeof colorStyles>;
 export interface ColorAreaProps extends Customisable<Pick<ColorSlots, "area" | "areaThumb">> {
   value?: string;
   defaultValue?: string;
+  colorSpace?: ColorSpace;
   xChannel?: ColorChannel;
   yChannel?: ColorChannel;
   isDisabled?: boolean;
@@ -184,6 +242,15 @@ export function ColorArea(props: ColorAreaProps) {
   function cls() {
     return parts(colorStyles(), props.classes);
   }
+  function colorSpace(): ColorSpace | undefined {
+    return defaultAreaSpace(props.colorSpace, props.xChannel, props.yChannel);
+  }
+  function xChannel(): ColorChannel | undefined {
+    return props.xChannel ?? (colorSpace() === "hsb" ? "saturation" : undefined);
+  }
+  function yChannel(): ColorChannel | undefined {
+    return props.yChannel ?? (colorSpace() === "hsb" ? "brightness" : undefined);
+  }
   return (
     <AriaColorArea
       class={arc(cls().area, props.class, props.className)}
@@ -191,12 +258,17 @@ export function ColorArea(props: ColorAreaProps) {
       data-slot="color-area"
       value={props.value}
       defaultValue={props.defaultValue}
-      xChannel={props.xChannel}
-      yChannel={props.yChannel}
+      colorSpace={colorSpace()}
+      xChannel={xChannel()}
+      yChannel={yChannel()}
       isDisabled={props.isDisabled}
       aria-label={props["aria-label"] ?? messages().colourArea}
-      onChange={(color: Color) => props.onChange?.(colorValue(color))}
-      onChangeEnd={(color: Color) => props.onChangeEnd?.(colorValue(color))}
+      onChange={(color: Color) =>
+        props.onChange?.(formatColor(color, props.value ?? props.defaultValue))
+      }
+      onChangeEnd={(color: Color) =>
+        props.onChangeEnd?.(formatColor(color, props.value ?? props.defaultValue))
+      }
     />
   );
 }
@@ -206,6 +278,7 @@ export interface ColorSliderProps extends Customisable<
 > {
   /** @default "hue" */
   channel?: ColorChannel;
+  colorSpace?: ColorSpace;
   value?: string;
   defaultValue?: string;
   isDisabled?: boolean;
@@ -220,19 +293,28 @@ export function ColorSlider(props: ColorSliderProps) {
   function cls() {
     return parts(colorStyles(), props.classes);
   }
+  function channel(): ColorChannel {
+    return props.channel ?? "hue";
+  }
   return (
     <AriaColorSlider
       class={arc(cls().slider, props.class, props.className)}
       thumbClass={cls().thumb}
       outputClass={cls().output}
       data-slot="color-slider"
-      channel={props.channel ?? "hue"}
+      data-channel={channel()}
+      channel={channel()}
+      colorSpace={defaultSliderSpace(props.colorSpace, channel())}
       value={props.value}
       defaultValue={props.defaultValue}
       isDisabled={props.isDisabled}
       aria-label={props["aria-label"]}
-      onChange={(color: Color) => props.onChange?.(colorValue(color))}
-      onChangeEnd={(color: Color) => props.onChangeEnd?.(colorValue(color))}
+      onChange={(color: Color) =>
+        props.onChange?.(formatColor(color, props.value ?? props.defaultValue))
+      }
+      onChangeEnd={(color: Color) =>
+        props.onChangeEnd?.(formatColor(color, props.value ?? props.defaultValue))
+      }
     />
   );
 }
@@ -248,15 +330,15 @@ export const colorSwatchesStyles = variants({
       target.size,
       contrast.selected,
       layout.inlineCentre,
+      interaction.pointerDisabled,
       {
-        cursor: "pointer",
         "[data-selected]": {
           outlineStyle: "solid",
           outlineWidth: "2px",
           outlineOffset: "2px",
           outlineColor: "currentColor",
         },
-        "[data-disabled]": { opacity: "40%", cursor: "not-allowed" },
+        "[data-disabled]": { opacity: "40%" },
       },
     ),
     swatch: arc({}),
@@ -445,7 +527,7 @@ function eyeDropper(): (new () => EyeDropperApi) | undefined {
 export const colorEditorStyles = variants({
   slots: {
     editor: arc(layout.column, gap[3], { width: "min(16rem, 100%)" }),
-    area: arc({}),
+    area: arc({ aspectRatio: "4 / 3" }),
     slider: arc({}),
     row: arc(layout.row, gap[1.5]),
     hex: arc(inputVariants(), type.mono, { textTransform: "uppercase" }),
@@ -481,12 +563,29 @@ export interface ColorEditorProps extends Customisable<EditorSlots> {
  */
 export function ColorEditor(props: ColorEditorProps) {
   const messages = useArcMessages();
-  const [own, setOwn] = createSignal(props.defaultValue ?? BLACK);
-  function current(): string {
-    return props.value ?? own();
+  function parseHsb(raw: string | undefined): Color {
+    return (readColor(raw) ?? parseColor(BLACK)).toFormat("hsb");
   }
-  function change(next: string): void {
-    if (props.value === undefined) setOwn(next);
+  // Keep full HSB precision while dragging so 8-bit hex roundtrips never jitter
+  // saturation/brightness when dragging hue or snap hue to red at black/white.
+  const [hsb, setHsb] = createSignal<Color>(parseHsb(props.value ?? props.defaultValue));
+  function currentHsb(): Color {
+    const held = hsb();
+    if (props.value === undefined) return held;
+    if (sameColor(props.value, colorValue(held))) return held;
+    return parseHsb(props.value);
+  }
+  function currentString(): string {
+    return props.value ?? colorValue(hsb());
+  }
+  function changeColor(next: Color): void {
+    const inHsb = next.toFormat("hsb");
+    setHsb(inHsb);
+    props.onChange?.(colorValue(inHsb));
+  }
+  function changeString(next: string): void {
+    const inHsb = parseHsb(next);
+    setHsb(inHsb);
     props.onChange?.(next);
   }
   function cls() {
@@ -496,7 +595,7 @@ export function ColorEditor(props: ColorEditorProps) {
   function pick(): void {
     if (dropper === undefined) return;
     new dropper().open().then(
-      (result) => change(result.sRGBHex),
+      (result) => changeString(result.sRGBHex),
       () => {},
     );
   }
@@ -504,12 +603,17 @@ export function ColorEditor(props: ColorEditorProps) {
     <AriaColorPicker
       class={arc(cls().editor, props.class, props.className)}
       data-slot="color-editor"
-      value={current()}
+      value={currentHsb()}
       isDisabled={props.isDisabled}
-      onChange={(color: Color) => change(colorValue(color))}
+      onChange={changeColor}
     >
-      <ColorArea classes={{ area: cls().area }} />
-      <ColorSlider channel="hue" classes={{ slider: cls().slider }} />
+      <ColorArea
+        colorSpace="hsb"
+        xChannel="saturation"
+        yChannel="brightness"
+        classes={{ area: cls().area }}
+      />
+      <ColorSlider channel="hue" colorSpace="hsb" classes={{ slider: cls().slider }} />
       <Show when={props.alpha === true}>
         <ColorSlider channel="alpha" classes={{ slider: cls().slider }} />
       </Show>
@@ -538,11 +642,11 @@ export function ColorEditor(props: ColorEditorProps) {
       <Show when={(props.swatches?.length ?? 0) > 0}>
         <SwatchList
           colors={props.swatches ?? []}
-          value={current()}
+          value={currentString()}
           size="sm"
           classes={{ list: cls().swatches }}
           aria-label={messages().colourSwatches}
-          onChange={change}
+          onChange={changeString}
         />
       </Show>
     </AriaColorPicker>
@@ -578,7 +682,8 @@ export const colorFieldStyles = variants({
     input: arc(inputVariants(), type.mono, { paddingInlineStart: space.x9 }),
     chip: arc(layout.noShrink),
     trigger: arc(layout.row, gap[2], { justifyContent: "flex-start", minWidth: "10rem" }),
-    value: arc(truncate, type.mono),
+    value: arc(truncate),
+    placeholder: arc(fg.muted),
     content: arc({ width: "auto", padding: space.x3 }),
     contrast: arc(type.meta, tone.warning, fg.tone),
   },
@@ -705,7 +810,10 @@ export function ColorPicker(props: ColorPickerProps) {
             aria-invalid={of.isInvalid() ? true : undefined}
           >
             <Chip class={arc(colorStyles().swatch, cls().chip)} color={of.value()} />
-            <span class={cls().value} data-slot="color-picker-value">
+            <span
+              class={arc(cls().value, shown() === null ? cls().placeholder : type.mono)}
+              data-slot="color-picker-value"
+            >
               {shown() ?? props.placeholder ?? messages().pickColour}
             </span>
           </Button>

@@ -71,6 +71,16 @@ describe("PercentField and UnitField", () => {
     expect(share()).toBe(0.26);
   });
 
+  test("preserves fractional percent defaults when fractionDigits is set", async () => {
+    render(() => <PercentField label="Tax" defaultValue={0.0725} fractionDigits={2} />);
+    await settle();
+    expect(input().value).toBe("7.25%");
+    input().focus();
+    await user.keyboard("{ArrowUp}");
+    await settle();
+    expect(input().value).toBe("8.00%");
+  });
+
   test("a measure is written with the locale's name for its unit", async () => {
     render(() => <UnitField label="Weight" unit="kilogram" defaultValue={12} hideSteppers />);
     await settle();

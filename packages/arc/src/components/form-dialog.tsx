@@ -20,7 +20,7 @@ export const formDialogStyles = variants({
     form: arc(layout.column, gap[5]),
     cancel: arc({}),
     submit: arc({}),
-    status: arc(type.meta, layout.pushEnd, { alignSelf: "center" }),
+    status: arc(type.meta, layout.selfCentreEnd),
   },
 });
 

@@ -205,7 +205,9 @@ export const slugFieldStyles = variants({
     summary: arc(type.body, fg.muted, layout.row, layout.wrap, gap[1]),
     address: arc(type.mono, fg.default),
     change: arc({}),
-    status: arc(type.meta),
+    status: arc(type.meta, layout.flush, {
+      minBlockSize: "calc(var(--text-xs) * var(--text-xs--line-height))",
+    }),
   },
 });
 

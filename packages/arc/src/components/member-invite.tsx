@@ -73,9 +73,25 @@ export const memberInviteStyles = variants({
     role: arc({ minWidth: "10rem" }),
     actions: arc(layout.row, layout.wrap, layout.end, gap[2]),
     meta: arc(type.meta, type.numeric),
-    url: arc(type.mono, type.xs, layout.minZero, layout.clip, layout.nowrap, fg.muted),
+    url: arc(
+      type.mono,
+      type.sm,
+      type.medium,
+      fg.default,
+      layout.minZero,
+      layout.clip,
+      layout.nowrap,
+    ),
+    item: arc({ paddingInline: "0px" }),
     error: arc(type.caption, fg.danger, layout.flush),
   },
+  variants: {
+    align: {
+      start: { row: arc({ alignItems: "flex-start" }) },
+      end: {},
+    },
+  },
+  defaults: { align: "end" },
 });
 
 type Slots = ReturnType<typeof memberInviteStyles>;
@@ -107,7 +123,7 @@ export interface MemberInviteProps extends Customisable<Slots> {
 export function MemberInvite(props: MemberInviteProps) {
   const messages = useArcMessages();
   function cls(): Slots {
-    return parts(memberInviteStyles(), props.classes);
+    return parts(memberInviteStyles({ align: "start" }), props.classes);
   }
   const form = useArcForm(() => ({
     defaultValues: {
@@ -270,6 +286,7 @@ export function PendingInvites(props: PendingInvitesProps) {
       >
         {(invite: PendingInvite) => (
           <ListItem
+            class={cls().item}
             title={invite.email}
             description={
               <>
@@ -282,7 +299,11 @@ export function PendingInvites(props: PendingInvitesProps) {
             meta={
               <Show
                 when={invite.expired !== true}
-                fallback={<Status tone="warning">{messages().inviteExpired}</Status>}
+                fallback={
+                  <Status tone="warning" variant="subtle">
+                    {messages().inviteExpired}
+                  </Status>
+                }
               >
                 <span class={cls().meta}>
                   {messages().sent} <RelativeTime value={invite.invitedAt} now={props.now} />
@@ -399,7 +420,14 @@ export function InviteLinks(props: InviteLinksProps) {
               </div>
               <div class={cls().role}>
                 <form.AppField name="maxUses">
-                  {(field) => <field.NumberField label={messages().maxUses} min={1} step={1} />}
+                  {(field) => (
+                    <field.NumberField
+                      label={messages().maxUses}
+                      placeholder={messages().noLimit}
+                      min={1}
+                      step={1}
+                    />
+                  )}
                 </form.AppField>
               </div>
               <div class={cls().role}>
@@ -433,6 +461,7 @@ export function InviteLinks(props: InviteLinksProps) {
       >
         {(link: InviteLink) => (
           <ListItem
+            class={cls().item}
             title={<span class={cls().url}>{link.url}</span>}
             description={`${roleLabel(props.roles, link.role)} · ${
               link.maxUses === undefined
@@ -451,7 +480,7 @@ export function InviteLinks(props: InviteLinksProps) {
               <>
                 <CopyButton
                   value={link.url}
-                  size="sm"
+                  size="icon-sm"
                   variant="outline"
                   label={messages().copyLink}
                 />

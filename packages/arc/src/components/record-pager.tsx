@@ -51,6 +51,8 @@ export interface RecordPagerProps extends RecordSteps, Customisable<Slots> {
    * @default false
    */
   shortcuts?: boolean;
+  /** Button size. @default "sm" */
+  size?: "sm" | "md";
   id?: string;
 }
 
@@ -118,7 +120,7 @@ export function RecordPager(props: RecordPagerProps) {
         label={props.previousLabel ?? messages().previousRecord}
         shortcut={props.shortcuts === true ? "K" : undefined}
         variant="outline"
-        size="sm"
+        size={props.size ?? "sm"}
         class={cls().button}
         slot="record-pager-previous"
         href={props.onPrevious === undefined ? props.previousHref : undefined}
@@ -131,7 +133,7 @@ export function RecordPager(props: RecordPagerProps) {
         label={props.nextLabel ?? messages().nextRecord}
         shortcut={props.shortcuts === true ? "J" : undefined}
         variant="outline"
-        size="sm"
+        size={props.size ?? "sm"}
         class={cls().button}
         slot="record-pager-next"
         href={props.onNext === undefined ? props.nextHref : undefined}

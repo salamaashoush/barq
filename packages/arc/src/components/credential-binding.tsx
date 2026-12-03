@@ -106,6 +106,8 @@ interface RowProps {
   credential: RequiredCredential;
 }
 
+const aligned = arc({ paddingInlineStart: `calc(${space.x4} + ${space.x3})` });
+
 export const credentialBindingListStyles = variants({
   slots: {
     list: arc(plainList, edge.all, rounded.md, layout.column, {
@@ -116,12 +118,10 @@ export const credentialBindingListStyles = variants({
     icon: arc(fg.faint, glyph.md, layout.noShrink),
     name: arc(type.mono, type.sm),
     origin: arc(type.meta, layout.minZero),
-    controls: arc(layout.row, layout.wrap, gap[2], {
-      paddingInlineStart: `calc(${space.x4} + ${space.x3})`,
-    }),
+    controls: arc(layout.row, layout.wrap, gap[2], aligned),
     select: arc({ width: "15rem", maxWidth: "100%" }),
     problem: arc(type.meta, fg.danger, { flexBasis: "100%" }),
-    read: arc(type.body, fg.muted),
+    read: arc(type.body, fg.muted, aligned),
   },
 });
 
@@ -316,6 +316,7 @@ export function CredentialBindingList(props: CredentialBindingListProps) {
                 size="sm"
                 class={cls().select}
                 data-slot="credential-binding-value"
+                placeholder="Enter value"
                 aria-label={messages().credentialValueOf(credential.name)}
                 aria-describedby={invalid() ? problemId : undefined}
                 aria-invalid={invalid() ? true : undefined}

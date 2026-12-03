@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createSignal, type ParentProps } from "@barqjs/core";
+import { collectCss } from "@barqjs/css";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { accessibleName, ariaViolations, render, screen, user } from "@barqjs/testing";
 
@@ -67,11 +68,16 @@ describe("RangeSlider", () => {
     expect(values()).toContain("٢١");
   });
 
-  test("each thumb has room for a finger", async () => {
+  test("each thumb keeps Slider's compact knob with an expanded ::after hit target", async () => {
     render(() => <RangeSlider label="Price" />);
     await settle();
+    const sheet = collectCss();
     for (const thumb of document.querySelectorAll('[data-slot="slider-thumb"]')) {
-      expect(wears(thumb, target.size)).toBe(true);
+      expect(wears(thumb, target.size)).toBe(false);
+      const hasExpandedHitArea = thumb.className
+        .split(" ")
+        .some((cls) => cls !== "" && sheet.includes(`.${cls}::after{`));
+      expect(hasExpandedHitArea).toBe(true);
     }
   });
 

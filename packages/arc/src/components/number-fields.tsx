@@ -31,7 +31,10 @@ export const numberFieldStyles = variants({
       interaction.hover,
       interaction.pressable,
       when.disabled,
-      { aspectRatio: "1" },
+      {
+        aspectRatio: "1",
+        "[data-disabled] &[data-disabled]": { opacity: "100%" },
+      },
     ),
   },
   variants: {
@@ -163,7 +166,7 @@ export function PercentField(props: PercentFieldProps) {
   return (
     <FormattedField
       {...props}
-      step={props.step ?? 0.01}
+      step={props.step}
       slot="percent-field"
       formatOptions={{
         style: "percent",

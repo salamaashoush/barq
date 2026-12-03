@@ -50,8 +50,28 @@ describe("List", () => {
     const rows = within(grid).getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(rows[0]?.textContent).toContain("report.pdf");
+    expect(grid.querySelector('[data-slot="list-item-footer"]')).toBeNull();
     expect(rows[0]?.querySelector('[data-slot="list-item-meta"]')?.textContent).toBe("2 MB");
     expect(wears(rows[0], listStyles({ divided: true }).row)).toBe(true);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("a footer runs under a row's parts, inside its row", async () => {
+    render(() => (
+      <List<File> aria-label="Files" items={FILES}>
+        {(file) => (
+          <ListItem
+            title={file.name}
+            meta={file.size}
+            footer={<span>{`Opened by Salama, ${file.size}`}</span>}
+          />
+        )}
+      </List>
+    ));
+    const rows = within(screen.getByRole("grid", { name: "Files" })).getAllByRole("row");
+    const footer = rows[0]?.querySelector('[data-slot="list-item-footer"]');
+    expect(footer?.textContent).toBe("Opened by Salama, 2 MB");
+    expect(footer?.previousElementSibling?.getAttribute("data-slot")).toBe("list-item-meta");
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 

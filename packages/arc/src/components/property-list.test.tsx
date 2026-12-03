@@ -194,7 +194,8 @@ describe("PropertyList", () => {
   test("disabled, every editor is read-only", async () => {
     render(() => <Task disabled />);
     await settle();
-    expect(slot("property-list-date").hasAttribute("disabled")).toBe(true);
+    expect(slot("property-list-date").tagName).toBe("SPAN");
+    expect(slot("property-list-date").hasAttribute("data-disabled")).toBe(true);
     expect(slot("inline-edit-display").hasAttribute("disabled")).toBe(true);
   });
 

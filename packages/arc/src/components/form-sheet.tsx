@@ -56,7 +56,7 @@ export const formSheetStyles = variants({
     form: arc(layout.column, gap[5]),
     cancel: arc({}),
     submit: arc({}),
-    status: arc(type.meta, layout.pushEnd, { alignSelf: "center" }),
+    status: arc(type.meta, layout.selfCentreEnd),
   },
 });
 
@@ -123,6 +123,11 @@ export function FormSheet(props: FormSheetProps) {
         data-slot="form-sheet"
         footer={
           <>
+            <Show when={props.status !== undefined}>
+              <span class={cls().status} aria-live="polite" data-slot="form-sheet-status">
+                {props.status}
+              </span>
+            </Show>
             <Button
               variant="outline"
               isDisabled={state().isSubmitting}
@@ -143,11 +148,6 @@ export function FormSheet(props: FormSheetProps) {
             >
               {props.submitLabel ?? messages().save}
             </Button>
-            <Show when={props.status !== undefined}>
-              <span class={cls().status} aria-live="polite" data-slot="form-sheet-status">
-                {props.status}
-              </span>
-            </Show>
           </>
         }
       >

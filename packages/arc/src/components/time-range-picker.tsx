@@ -11,7 +11,7 @@ import { Toggle } from "@barqjs/ui/toggle";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type SearchParamState, useSearchParam } from "../lib/search-state.ts";
-import { control, fg, gap, layout, tone, type } from "../style/index.ts";
+import { control, fg, gap, interaction, layout, tone, type } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
 import { type Segment, SegmentedControl } from "./segmented-control.tsx";
@@ -97,7 +97,7 @@ export const timeRangePickerStyles = variants({
     root: arc(layout.row, layout.wrap, gap[2], layout.minZero),
     presets: arc({}),
     customButton: arc({}),
-    live: arc(gap[1.5]),
+    live: arc(gap[1.5], interaction.segment),
     liveDot: arc(tone.success),
     custom: arc(layout.column, gap[3]),
     field: arc(layout.column, gap[1.5]),

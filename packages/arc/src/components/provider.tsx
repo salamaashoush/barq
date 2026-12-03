@@ -3,6 +3,7 @@ import { provideLocale } from "@barqjs/aria/i18n";
 import { RouterContext } from "@barqjs/aria/interactions";
 import { type ColorSchemeOptions, colorScheme } from "@barqjs/primitives/color-scheme";
 import { Toaster, type ToasterProps } from "@barqjs/ui/sonner";
+import "@barqjs/ui/theme/reset";
 
 import {
   type ArcThemeSelection,

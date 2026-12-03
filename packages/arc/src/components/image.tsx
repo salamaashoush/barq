@@ -22,7 +22,8 @@ export const imageStyles = variants({
     }),
     image: arc(motion.enter, layout.relative, place.block, place.fill, {
       transitionProperty: "opacity",
-      "[data-status=loading]": { opacity: "0" },
+      "&[data-placeholder][data-status=loading]": { opacity: "0" },
+      "[hidden]": { display: "none" },
     }),
     fallback: arc(
       layout.column,
@@ -48,8 +49,12 @@ export const imageStyles = variants({
       lg: { root: rounded.lg },
       full: { root: rounded.full },
     },
+    sized: {
+      true: { image: place.cover },
+      false: {},
+    },
   },
-  defaults: { fit: "cover", rounded: "none" },
+  defaults: { fit: "cover", rounded: "none", sized: false },
 });
 
 type Slots = ReturnType<typeof imageStyles>;
@@ -107,16 +112,23 @@ export function Image(props: ImageProps) {
   if (!isServer) {
     createEffect(
       () => [node(), props.src] as const,
-      ([element]) => {
+      ([element, src]) => {
         if (element === null) return;
         if (element.complete && element.naturalWidth > 0) settle("loaded");
-        else if (element.complete && element.currentSrc !== "") settle("error");
+        else if (element.complete && src.trim() !== "") settle("error");
         else settle("loading");
       },
     );
   }
   function cls(): Slots {
-    return parts(imageStyles({ fit: props.fit, rounded: props.rounded }), props.classes);
+    return parts(
+      imageStyles({
+        fit: props.fit,
+        rounded: props.rounded,
+        sized: props.aspectRatio !== undefined,
+      }),
+      props.classes,
+    );
   }
   function ratio(): string | undefined {
     return props.aspectRatio === undefined ? undefined : String(props.aspectRatio);
@@ -148,6 +160,7 @@ export function Image(props: ImageProps) {
         class={cls().image}
         data-slot="image-img"
         data-status={status()}
+        data-placeholder={props.placeholder !== undefined ? "" : undefined}
         hidden={status() === "error"}
         src={props.src}
         srcset={props.srcSet}

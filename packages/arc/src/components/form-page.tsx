@@ -41,7 +41,7 @@ export const formPageStyles = variants({
     root: arc(layout.column, gap[8], layout.minZero),
     form: arc(layout.column, gap[8], layout.minZero),
     fields: arc(layout.column, gap[6], layout.minZero),
-    bar: arc(layout.row, layout.wrap, gap[2], layout.end, edge.top, bg.page, layout.sticky, {
+    bar: arc(layout.row, layout.wrap, gap[2], layout.end, edge.top, layout.sticky, bg.frostedCard, {
       insetBlockEnd: "0",
       minHeight: space.x16,
       paddingBlock: space.x3,
@@ -50,7 +50,7 @@ export const formPageStyles = variants({
     note: arc(layout.row, gap[2], type.meta, layout.minZero, { marginInlineEnd: "auto" }),
     summary: arc(
       layout.column,
-      gap[2],
+      gap[3],
       rounded.lg,
       tone.danger,
       bg.tone,
@@ -59,13 +59,13 @@ export const formPageStyles = variants({
       focus.visible,
       { padding: space.x4 },
     ),
-    summaryHeading: arc(layout.row, gap[2], type.subheading, glyph.md),
-    summaryIcon: arc(fg.danger),
-    summaryList: arc(layout.column, gap[1.5], type.body, layout.flush, { paddingInlineStart: "0" }),
-    summaryLink: arc(type.medium, fg.danger, {
-      textDecorationLine: "underline",
-      textUnderlineOffset: "2px",
+    summaryHeading: arc(layout.row, gap[2], type.subheading, glyph.md, layout.flush),
+    summaryIcon: arc(fg.danger, layout.noShrink),
+    summaryList: arc(layout.column, gap[1.5], type.sm, layout.flush, {
+      listStyleType: "disc",
+      paddingInlineStart: space.x6,
     }),
+    summaryLink: arc(type.medium, fg.danger, type.underline),
   },
 });
 

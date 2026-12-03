@@ -7,13 +7,13 @@ import { controllable } from "@barqjs/aria/utils";
 import { Checkbox } from "@barqjs/ui/checkbox";
 import { contrast } from "@barqjs/ui/shared-contrast";
 import type { RenderPart } from "@barqjs/ui/slot";
-import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import {
   bg,
   control,
+  edge,
   fg,
   gap,
   interaction,
@@ -39,25 +39,22 @@ export const tileStyles = variants({
     ),
     media: arc(layout.noShrink, layout.clip, bg.muted, place.media),
     body: arc(layout.column, layout.minZero, layout.grow, gap[1.5], { padding: space.x4 }),
-    header: arc(layout.row, gap[2], { alignItems: "flex-start" }),
+    header: arc(layout.rowStart, gap[2]),
     heading: arc(layout.column, layout.minZero, layout.grow, gap[1]),
     eyebrow: arc(type.meta),
     title: arc(type.label, layout.flush, fg.default),
     target: control.stretched,
     description: arc(type.sm, fg.muted, layout.flush),
-    footer: arc(layout.row, layout.wrap, gap[2], {
-      marginBlockStart: "auto",
-      paddingBlockStart: space.x2,
-    }),
+    footer: arc(layout.row, layout.wrap, gap[2], layout.pushFooter),
     actions: arc(layout.row, layout.relative, gap[1], { zIndex: "1" }),
     check: arc(layout.relative, { zIndex: "1", alignSelf: "flex-start" }),
   },
   variants: {
     mediaPosition: {
-      top: { media: arc({ aspectRatio: "16 / 9" }) },
+      top: { media: arc(edge.bottom, { aspectRatio: "16 / 9" }) },
       start: {
         root: arc({ flexDirection: "row" }),
-        media: arc({ width: "33%", minWidth: space.x16 }),
+        media: arc(edge.end, { width: "33%", minWidth: space.x16 }),
       },
     },
     interactive: {
@@ -68,7 +65,7 @@ export const tileStyles = variants({
     },
     selected: {
       true: {
-        root: arc({ borderColor: tokens.primary, boxShadow: `0 0 0 1px ${tokens.primary}` }),
+        root: surface.selectedCard,
       },
       false: {},
     },

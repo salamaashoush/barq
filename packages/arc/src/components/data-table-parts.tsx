@@ -19,6 +19,8 @@ import { useArcMessages } from "./messages.ts";
 /** Something done to one row, from its menu or, for at most one, beside it. */
 export interface DataTableRowAction {
   label: string;
+  /** Accessible name when the visible label is terse (e.g. `"Edit"` -> `"Edit Tuition"`). */
+  ariaLabel?: string;
   /** Drawn before the label, `aria-hidden`. */
   icon?: Child;
   /** `danger` draws it as destructive. */
@@ -36,7 +38,7 @@ export interface DataTableRowAction {
 
 export const rowActionsStyles = variants({
   slots: {
-    root: arc(layout.row, layout.end, gap[1]),
+    root: arc(layout.row, layout.end, layout.noShrink, gap[1], { width: "max-content" }),
     inline: arc({}),
     menu: arc({}),
   },
@@ -89,6 +91,7 @@ export function RowActions(props: RowActionsProps) {
             size="sm"
             class={cls().inline}
             data-slot="row-actions-inline"
+            aria-label={action().ariaLabel}
             href={action().href}
             isPending={pending() === action()}
             isDisabled={action().isDisabled}

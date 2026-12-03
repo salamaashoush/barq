@@ -55,7 +55,7 @@ export const fileFieldStyles = variants({
   slots: {
     body: arc(layout.column, gap[3]),
     files: arc(plainList, layout.column, gap[2]),
-    file: arc({}),
+    file: arc(layout.fill),
     zone: arc({}),
   },
 });

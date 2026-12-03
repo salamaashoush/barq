@@ -16,6 +16,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@barqjs/ui/field";
 import { Spinner } from "@barqjs/ui/spinner";
 import { srOnly } from "@barqjs/ui/sr-only";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
@@ -42,12 +43,33 @@ const rowInset = arc({ paddingInline: space.x2 });
 
 export const entityPickerStyles = variants({
   slots: {
-    root: arc({}),
+    root: arc({
+      '&[data-disabled] > [data-slot="input-group"]': {
+        cursor: "not-allowed",
+      },
+      '&[data-disabled] [data-slot="combobox-trigger"]': { opacity: "100%" },
+    }),
     label: arc({}),
     description: arc({}),
     error: arc({}),
-    chips: arc({}),
-    chip: arc(layout.inlineRow, gap[1]),
+    chips: arc({
+      '[data-slot="entity-picker"][data-disabled] &': {
+        opacity: "50%",
+        cursor: "not-allowed",
+        backgroundColor: tokens.muted,
+      },
+    }),
+    chip: arc(layout.inlineRow, gap[1], {
+      '& [data-slot="person-avatar"]': {
+        width: "1.125rem",
+        height: "1.125rem",
+      },
+      '& [data-slot="avatar-fallback"]': {
+        fontSize: "0.625rem",
+        lineHeight: "1",
+      },
+      '[data-slot="entity-picker"][data-disabled] &': { opacity: "100%" },
+    }),
     input: arc({}),
     content: arc({}),
     list: arc({}),
@@ -374,6 +396,7 @@ export function EntityPicker(props: EntityPickerProps) {
                 class={cls().input}
                 data-slot="entity-picker-input"
                 placeholder={props.placeholder}
+                disabled={props.isDisabled}
                 required={props.isRequired}
                 aria-describedby={describedBy}
                 aria-invalid={props.errorMessage !== undefined}
@@ -409,6 +432,7 @@ export function EntityPicker(props: EntityPickerProps) {
                     class={cls().input}
                     data-slot="entity-picker-input"
                     placeholder={chosen().length === 0 ? props.placeholder : undefined}
+                    disabled={props.isDisabled}
                     aria-describedby={describedBy}
                     aria-invalid={props.errorMessage !== undefined}
                   />

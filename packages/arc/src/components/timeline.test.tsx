@@ -65,7 +65,7 @@ describe("Timeline kinds", () => {
       "commented",
       "renamed it to Checkout outage",
       "opened the incident",
-      "page failed",
+      "Page failed",
     ]);
     const events = all("timeline-event");
     expect(events.map((one) => one.getAttribute("data-tone"))).toEqual([
@@ -165,7 +165,7 @@ describe("Timeline filter", () => {
       "Renames",
       "Comments",
       "Resolutions",
-      "page failed",
+      "Page failed",
     ]);
     user.click(within(filter).getByRole("button", { name: "Comments" }));
     await settle();

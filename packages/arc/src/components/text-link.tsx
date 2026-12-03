@@ -4,20 +4,25 @@ import type { PressEvent } from "@barqjs/aria/interactions";
 import { Link as AriaLink } from "@barqjs/aria/link";
 import { ExternalLink } from "@barqjs/lucide/icons/external-link";
 import { srOnly } from "@barqjs/ui/sr-only";
-import { when } from "@barqjs/ui/shared-when";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, focus, motion, rounded } from "../style/index.ts";
+import { fg, focus, interaction, motion, rounded } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 export const linkStyles = variants({
   slots: {
-    root: arc(focus.visible, rounded.xs, motion.colours, when.disabledCursor, {
+    root: arc(focus.visible, rounded.xs, motion.colours, interaction.pressable, {
       textUnderlineOffset: "0.2em",
+      textUnderlinePosition: "under",
       textDecorationThickness: "from-font",
-      cursor: "pointer",
-      "[data-disabled]": { opacity: "0.5", textDecorationLine: "none" },
+      "[data-disabled]": {
+        color: tokens.mutedForeground,
+        opacity: "1",
+        textDecorationLine: "none",
+        cursor: "not-allowed",
+      },
     }),
     external: arc({
       display: "inline-block",

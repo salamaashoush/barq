@@ -45,7 +45,8 @@ export function pageWindow(pageIndex: number, pageCount: number, siblings = 1): 
 export const pagerStyles = variants({
   slots: {
     root: arc(layout.container, layout.row, layout.wrap, gap[3], type.sm, fg.muted, {
-      justifyContent: "flex-end",
+      '&[data-disabled] :is([data-slot="pager-range"], [data-slot="pager-size"] > label, [data-slot="pager-current"], [data-slot="pagination-ellipsis"])':
+        { opacity: "50%" },
     }),
     range: arc(type.numeric, { marginInlineEnd: "auto" }),
     size: arc(layout.row, gap[2]),
@@ -166,6 +167,9 @@ export function Pager(props: PagerProps) {
     const bounded = Math.min(Math.max(0, next), pageCount() - 1);
     if (bounded !== pageIndex()) setPageIndex(bounded);
   }
+  function formatDigits(text: string): string {
+    return text.replace(/\d+/g, (digits) => format().format(Number(digits)));
+  }
   function range(): string | undefined {
     if (props.total === undefined || props.pageSize === undefined) return undefined;
     if (props.total === 0)
@@ -224,6 +228,7 @@ export function Pager(props: PagerProps) {
       id={props.id}
       data-slot="pager"
       data-variant={variant()}
+      data-disabled={props.isDisabled === true ? "" : undefined}
       aria-label={labels().pagination}
     >
       <Show when={range() !== undefined}>
@@ -290,7 +295,7 @@ export function Pager(props: PagerProps) {
                       variant={entry.slot === pageIndex() ? "outline" : "ghost"}
                       size="icon-sm"
                       data-slot="pager-page"
-                      aria-label={labels().goToPage(entry.slot + 1)}
+                      aria-label={formatDigits(labels().goToPage(entry.slot + 1))}
                       aria-current={entry.slot === pageIndex() ? "page" : undefined}
                       href={props.getHref?.(entry.slot)}
                       isDisabled={props.isDisabled}
@@ -306,7 +311,7 @@ export function Pager(props: PagerProps) {
         </Show>
         <Show when={variant() !== "simple"}>
           <span class={cls().current} data-slot="pager-current">
-            {labels().page(pageIndex() + 1, pageCount())}
+            {formatDigits(labels().page(pageIndex() + 1, pageCount()))}
           </span>
         </Show>
         {arrow(

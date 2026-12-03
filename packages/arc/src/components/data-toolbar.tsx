@@ -16,8 +16,10 @@ import {
   DropdownMenuTrigger,
 } from "@barqjs/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@barqjs/ui/input-group";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
+import { arc as arcTokens } from "../theme/tokens.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type Bound, bound, useSearchParam, withoutParams } from "../lib/search-state.ts";
 import {
@@ -26,6 +28,7 @@ import {
   gap,
   glyph,
   layout,
+  place,
   rounded,
   space,
   square,
@@ -134,26 +137,39 @@ export interface DataToolbarProps extends Customisable<Slots> {
 
 export const dataToolbarStyles = variants({
   slots: {
-    root: arc(layout.row, layout.wrap, gap[2], { paddingBlockEnd: space.x3 }),
-    start: arc(layout.row, layout.wrap, layout.minZero, gap[2], { flex: "1 1 auto" }),
+    root: arc(layout.row, layout.wrap, gap[2]),
+    start: arc(layout.row, layout.wrap, layout.minZero, gap[2], {
+      flex: "1 1 auto",
+      [on.belowMd]: { display: "contents" },
+    }),
     filters: arc(layout.row, layout.wrap, layout.minZero, gap[2], {
       [on.belowMd]: { display: "none" },
     }),
     sheet: arc({ [on.md]: { display: "none" } }),
-    group: arc(layout.column, gap[1], { border: "0px", padding: "0px", margin: "0px" }),
+    group: arc(layout.column, gap[1], layout.flush, place.unpadded, { border: "0px" }),
     choice: arc(layout.row, gap[3], type.sm, { minHeight: space.x10 }),
     choiceLabel: arc(layout.row, layout.grow, layout.minZero, gap[2]),
     toggleRow: arc(layout.row, layout.between, gap[3], type.sm, { minHeight: space.x10 }),
     period: arc(layout.row, layout.wrap, layout.minZero, gap[2]),
-    chips: arc(layout.row, layout.wrap, layout.minZero, gap[1.5]),
+    chips: arc(layout.row, layout.wrap, layout.minZero, gap[1.5], {
+      [on.belowMd]: { order: "2", flex: "1 1 100%" },
+    }),
+    chipItem: arc({ minHeight: space.x7 }),
     chip: arc(layout.inlineCentre, layout.noShrink, edge.all, rounded.sm, square.x4),
     optionIcon: arc(layout.inlineCentre, fg.muted, glyph.sm),
-    menu: arc(layout.row, { padding: "0px", width: "auto" }),
+    menu: arc(layout.row, place.unpadded, { width: "auto" }),
     presets: arc(layout.column, gap[0.5], { padding: space.x2, width: "9rem" }),
     calendar: arc(edge.start),
     end: arc(layout.row, layout.noShrink, layout.pushEnd, gap[2]),
-    search: arc({ width: "min(100%, 16rem)" }),
-    filter: arc({ borderStyle: "dashed", '[data-active="true"]': { borderStyle: "solid" } }),
+    search: arc({
+      width: "min(100%, 16rem)",
+      [on.belowMd]: { width: "100%", flex: "1 1 100%" },
+    }),
+    filter: arc({
+      borderStyle: "dashed",
+      borderColor: arcTokens.borderStrong,
+      '[data-active="true"]': { borderStyle: "solid", borderColor: tokens.border },
+    }),
     chosen: arc(truncate, edge.start, type.normal, {
       maxWidth: "12rem",
       paddingInlineStart: space.x2,
@@ -411,7 +427,7 @@ export function DataToolbar(props: DataToolbarProps) {
           }
         >
           <Show when={props.search !== undefined}>
-            <InputGroup class={cls().search} data-slot="data-toolbar-search">
+            <InputGroup size="sm" class={cls().search} data-slot="data-toolbar-search">
               <InputGroupAddon>
                 <Search aria-hidden="true" />
               </InputGroupAddon>
@@ -444,7 +460,7 @@ export function DataToolbar(props: DataToolbarProps) {
             <div class={cls().chips} data-slot="data-toolbar-chips">
               <For each={() => props.chips ?? []}>
                 {(chip: DataToolbarChip) => (
-                  <Chip size="sm" onRemove={chip.onRemove}>
+                  <Chip size="sm" class={cls().chipItem} onRemove={chip.onRemove}>
                     {`${chip.label}: ${chip.value}`}
                   </Chip>
                 )}

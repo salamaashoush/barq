@@ -97,6 +97,56 @@ describe("TextField", () => {
   });
 });
 
+describe("spell checking", () => {
+  test("is left to the browser unless a field turns it off", async () => {
+    render(() => {
+      const live = useArcForm(() => ({ defaultValues: { note: "", code: "", json: "" } }));
+      return (
+        <Shell form={live}>
+          <live.AppField name="note">{(field) => <field.TextField label="Note" />}</live.AppField>
+          <live.AppField name="code">
+            {(field) => <field.TextField label="Code" spellCheck={false} />}
+          </live.AppField>
+          <live.AppField name="json">
+            {(field) => <field.TextareaField label="JSON" spellCheck={false} />}
+          </live.AppField>
+        </Shell>
+      );
+    });
+    await settle();
+    expect(screen.getByRole("textbox", { name: "Note" }).hasAttribute("spellcheck")).toBe(false);
+    expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("spellcheck")).toBe("false");
+    expect(screen.getByRole("textbox", { name: "JSON" }).getAttribute("spellcheck")).toBe("false");
+  });
+});
+
+describe("label placement", () => {
+  test("a label at the start stays the control's name and its line its description", async () => {
+    render(() => {
+      const live = useArcForm(() => ({ defaultValues: { amount: "", note: "" } }));
+      return (
+        <Shell form={live}>
+          <live.AppField name="amount">
+            {(field) => (
+              <field.TextField label="Amount" labelPlacement="start" description="In KDA." />
+            )}
+          </live.AppField>
+          <live.AppField name="note">{(field) => <field.TextField label="Note" />}</live.AppField>
+        </Shell>
+      );
+    });
+    await settle();
+    const amount = screen.getByRole("textbox", { name: "Amount" });
+    expect(screen.getByText("In KDA.").id).toBe(amount.getAttribute("aria-describedby") ?? "");
+    const beside = amount.closest('[data-slot="arc-field"]');
+    expect(beside?.getAttribute("data-label-placement")).toBe("start");
+    const above = screen.getByRole("textbox", { name: "Note" }).closest('[data-slot="arc-field"]');
+    expect(above?.getAttribute("data-label-placement")).toBe("above");
+    expect(beside?.className).not.toBe(above?.className);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+});
+
 describe("PasswordField", () => {
   test("hides what was typed until its button shows it", async () => {
     render(() => {

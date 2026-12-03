@@ -7,10 +7,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, place, space, tone as tones } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
-import { chartNumbers } from "./chart-frame.tsx";
+import { chartNumbers } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
 
 export type SparklineVariant = "line" | "area" | "bar";
+export type SparklineTone = Tone | "primary";
 
 /** The width and height a sparkline is drawn in before it is stretched to its box. */
 const VIEW_WIDTH = 100;
@@ -29,6 +30,7 @@ export const sparklineStyles = variants({
   },
   variants: {
     tone: {
+      primary: { root: fg.primary },
       success: { root: tones.success },
       warning: { root: tones.warning },
       danger: { root: tones.danger },
@@ -36,7 +38,7 @@ export const sparklineStyles = variants({
       neutral: { root: tones.neutral },
     },
   },
-  defaults: { tone: "info" },
+  defaults: { tone: "primary" },
 });
 
 export type SparklineSlots = ReturnType<typeof sparklineStyles>;
@@ -47,8 +49,8 @@ export interface SparklineProps
   data: readonly number[];
   /** A line, a line over a filled area, or a bar per value. @default "line" */
   variant?: SparklineVariant;
-  /** @default "info" */
-  tone?: Tone;
+  /** @default "primary" */
+  tone?: SparklineTone;
   /**
    * The range the height spans, so sparklines in a column share one scale.
    * @default the values' own lowest and highest, from zero for bars
@@ -160,7 +162,7 @@ export function Sparkline(props: SparklineProps) {
     <svg
       {...uiProps("sparkline", () => arc(cls().root, props.class, props.className), cells(props))}
       data-variant={variant()}
-      data-tone={props.tone ?? "info"}
+      data-tone={props.tone ?? "primary"}
       viewBox={`0 0 ${String(VIEW_WIDTH)} ${String(VIEW_HEIGHT)}`}
       preserveAspectRatio="none"
       role="img"

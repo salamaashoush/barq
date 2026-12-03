@@ -6,7 +6,7 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, fg, gap, layout, plainList, rounded, space, square, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
-import { chartNumbers, toneColour } from "./chart-frame.tsx";
+import { chartNumbers, toneColour } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
 
 /** One share of the bar: an outcome, a phase, a kind of use. */
@@ -26,7 +26,10 @@ export const segmentedBarStyles = variants({
     header: arc(layout.row, layout.between, layout.wrap, gap.line),
     label: arc(type.label),
     caption: arc(type.meta, type.numeric),
-    track: arc(bg.muted, rounded.sm, layout.clip, layout.row, { blockSize: space.x2, gap: "1px" }),
+    track: arc(bg.segmentTrack, rounded.sm, layout.clip, layout.row, {
+      blockSize: space.x2,
+      gap: "1px",
+    }),
     segment: arc({ blockSize: "100%", flexShrink: "0" }),
     legend: arc(plainList, layout.row, layout.wrap, type.meta, gap.line),
     item: arc(layout.inlineRow, gap[1.5]),

@@ -30,7 +30,7 @@ import {
 import { Button } from "@barqjs/ui/button";
 import { Progress } from "@barqjs/ui/progress";
 import { on } from "@barqjs/ui/conditions";
-import { when } from "@barqjs/ui/shared-when";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
@@ -41,6 +41,7 @@ import {
   focus,
   gap,
   glyph,
+  interaction,
   layout,
   motion,
   place,
@@ -250,21 +251,30 @@ function accepts(file: File, accept: readonly string[]): boolean {
   });
 }
 
+const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
+const BYTE_FORMAT_CACHE = new Map<string, Intl.NumberFormat>();
+
 /** A size as a person reads it, in the locale: `2.4 MB`. */
 export function formatBytes(bytes: number, locale: string): string {
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
   let value = bytes;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
+  while (value >= 1000 && unit < BYTE_UNITS.length - 1) {
     value /= 1000;
     unit++;
   }
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: units[unit],
-    unitDisplay: "short",
-    maximumFractionDigits: unit === 0 ? 0 : 1,
-  }).format(value);
+  const unitName = BYTE_UNITS[unit] ?? "byte";
+  const key = `${locale}|${unitName}`;
+  let fmt = BYTE_FORMAT_CACHE.get(key);
+  if (fmt === undefined) {
+    fmt = new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit: unitName,
+      unitDisplay: unit === 0 ? "long" : "short",
+      maximumFractionDigits: unit === 0 ? 0 : 1,
+    });
+    if (BYTE_FORMAT_CACHE.size < 128) BYTE_FORMAT_CACHE.set(key, fmt);
+  }
+  return fmt.format(value);
 }
 
 export interface CheckedFiles {
@@ -307,22 +317,31 @@ export const fileDropZoneStyles = variants({
       gap[2],
       rounded.lg,
       bg.transparent,
+      fg.default,
       focus.slot,
       motion.colours,
       type.sm,
-      when.disabledCursor,
+      place.paddedWell,
+      interaction.disabledWell,
       {
         borderWidth: "2px",
         borderStyle: "dashed",
-        borderColor: "var(--input)",
-        padding: space.x6,
-        textAlign: "center",
+        borderColor: tokens.input,
+        "[data-invalid] &": { borderColor: tokens.destructive },
       },
     ),
     over: arc(tone.info, bg.tone, edge.tone),
-    icon: arc(fg.muted, glyph.md, { "& > svg": { width: space.x8, height: space.x8 } }),
-    title: arc(type.label, { [on.coarse]: { display: "none" } }),
-    hint: arc(type.meta),
+    icon: arc(fg.muted, glyph.md, {
+      "& > svg": { width: space.x8, height: space.x8 },
+      '[data-slot="file-drop-zone-area"][data-disabled] &': { opacity: "55%" },
+    }),
+    title: arc(type.label, {
+      [on.coarse]: { display: "none" },
+      '[data-slot="file-drop-zone-area"][data-disabled] &': { opacity: "55%" },
+    }),
+    hint: arc(type.meta, {
+      '[data-slot="file-drop-zone-area"][data-disabled] &': { opacity: "55%" },
+    }),
     browse: arc({}),
     errors: arc(plainList, layout.column, gap[1], type.meta, fg.danger),
   },
@@ -402,7 +421,8 @@ export function FileDropZone(props: FileDropZoneProps) {
       pieces.push(messages().acceptedTypes(props.accept.join(", ")));
     }
     if (props.maxSize !== undefined) {
-      pieces.push(messages().maxFileSize(formatBytes(props.maxSize, locale().locale)));
+      const size = formatBytes(props.maxSize, locale().locale);
+      pieces.push(props.multiple === false ? `Up to ${size}` : messages().maxFileSize(size));
     }
     return pieces.join(" · ");
   }
@@ -425,7 +445,7 @@ export function FileDropZone(props: FileDropZoneProps) {
           <CloudUpload />
         </span>
         <DropZoneLabel class={cls().title} data-slot="file-drop-zone-title">
-          {props.title ?? messages().dropFiles}
+          {props.title ?? (props.multiple === false ? "Drop a file here" : messages().dropFiles)}
         </DropZoneLabel>
         <FileTrigger
           acceptedFileTypes={props.accept}
@@ -511,83 +531,88 @@ export function UploadQueue(props: UploadQueueProps) {
     }
   }
   return (
-    <ul
-      class={arc(cls().root, props.class, props.className)}
-      data-slot="upload-queue"
-      aria-label={messages().uploads}
-    >
-      <For each={props.queue.items()}>
-        {(item: UploadItem) => (
-          <li data-slot="upload-queue-item-row">
-            <Attachment
-              class={cls().item}
-              data-slot="upload-queue-item"
-              data-status={item.status}
-              state={STATE[item.status]}
-            >
-              <AttachmentMedia variant={item.preview === undefined ? "icon" : "image"}>
-                <Show when={item.preview !== undefined} fallback={<FileIcon aria-hidden="true" />}>
-                  <img
-                    class={cls().preview}
-                    data-slot="upload-queue-preview"
-                    src={item.preview}
-                    alt=""
-                  />
-                </Show>
-              </AttachmentMedia>
-              <AttachmentContent>
-                <AttachmentTitle class={cls().name} data-slot="upload-queue-name">
-                  {item.file.name}
-                </AttachmentTitle>
-                <AttachmentDescription class={cls().meta} data-slot="upload-queue-meta">
-                  {`${formatBytes(item.file.size, locale().locale)} · ${status(item)}`}
-                </AttachmentDescription>
-                <Show when={item.status === "uploading"}>
-                  <Progress
-                    class={cls().progress}
-                    data-slot="upload-queue-progress"
-                    value={Math.round(item.progress * 100)}
-                    label={messages().uploadingFile(item.file.name)}
-                  />
-                </Show>
-              </AttachmentContent>
-              <AttachmentActions>
-                <Show when={item.status === "error" || item.status === "cancelled"}>
+    <Show when={props.queue.items().length > 0}>
+      <ul
+        class={arc(cls().root, props.class, props.className)}
+        data-slot="upload-queue"
+        aria-label={messages().uploads}
+      >
+        <For each={props.queue.items()}>
+          {(item: UploadItem) => (
+            <li data-slot="upload-queue-item-row">
+              <Attachment
+                class={cls().item}
+                data-slot="upload-queue-item"
+                data-status={item.status}
+                state={STATE[item.status]}
+              >
+                <AttachmentMedia variant={item.preview === undefined ? "icon" : "image"}>
+                  <Show
+                    when={item.preview !== undefined}
+                    fallback={<FileIcon aria-hidden="true" />}
+                  >
+                    <img
+                      class={cls().preview}
+                      data-slot="upload-queue-preview"
+                      src={item.preview}
+                      alt=""
+                    />
+                  </Show>
+                </AttachmentMedia>
+                <AttachmentContent>
+                  <AttachmentTitle class={cls().name} data-slot="upload-queue-name">
+                    {item.file.name}
+                  </AttachmentTitle>
+                  <AttachmentDescription class={cls().meta} data-slot="upload-queue-meta">
+                    {`${formatBytes(item.file.size, locale().locale)} · ${status(item)}`}
+                  </AttachmentDescription>
+                  <Show when={item.status === "uploading"}>
+                    <Progress
+                      class={cls().progress}
+                      data-slot="upload-queue-progress"
+                      value={Math.round(item.progress * 100)}
+                      label={messages().uploadingFile(item.file.name)}
+                    />
+                  </Show>
+                </AttachmentContent>
+                <AttachmentActions>
+                  <Show when={item.status === "error" || item.status === "cancelled"}>
+                    <AttachmentAction
+                      class={cls().action}
+                      data-slot="upload-queue-retry"
+                      aria-label={messages().retryUpload(item.file.name)}
+                      onPress={() => props.queue.retry(item.id)}
+                    >
+                      <RotateCw aria-hidden="true" />
+                    </AttachmentAction>
+                  </Show>
                   <AttachmentAction
                     class={cls().action}
-                    data-slot="upload-queue-retry"
-                    aria-label={messages().retryUpload(item.file.name)}
-                    onPress={() => props.queue.retry(item.id)}
+                    data-slot={
+                      item.status === "queued" || item.status === "uploading"
+                        ? "upload-queue-cancel"
+                        : "upload-queue-remove"
+                    }
+                    aria-label={
+                      item.status === "queued" || item.status === "uploading"
+                        ? messages().cancelUpload(item.file.name)
+                        : messages().removeFile(item.file.name)
+                    }
+                    onPress={() =>
+                      item.status === "queued" || item.status === "uploading"
+                        ? props.queue.cancel(item.id)
+                        : props.queue.remove(item.id)
+                    }
                   >
-                    <RotateCw aria-hidden="true" />
+                    <X aria-hidden="true" />
                   </AttachmentAction>
-                </Show>
-                <AttachmentAction
-                  class={cls().action}
-                  data-slot={
-                    item.status === "queued" || item.status === "uploading"
-                      ? "upload-queue-cancel"
-                      : "upload-queue-remove"
-                  }
-                  aria-label={
-                    item.status === "queued" || item.status === "uploading"
-                      ? messages().cancelUpload(item.file.name)
-                      : messages().removeFile(item.file.name)
-                  }
-                  onPress={() =>
-                    item.status === "queued" || item.status === "uploading"
-                      ? props.queue.cancel(item.id)
-                      : props.queue.remove(item.id)
-                  }
-                >
-                  <X aria-hidden="true" />
-                </AttachmentAction>
-              </AttachmentActions>
-            </Attachment>
-          </li>
-        )}
-      </For>
-    </ul>
+                </AttachmentActions>
+              </Attachment>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
   );
 }
 

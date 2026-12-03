@@ -38,7 +38,9 @@ export const signalMeterStyles = variants({
       gap: "1px",
       blockSize: space.x3,
     }),
-    bar: arc(rounded.xs, bg.muted, { inlineSize: space.x1 }),
+    bar: arc(rounded.xs, bg.track, {
+      inlineSize: space.x1,
+    }),
     label: arc({}),
   },
   variants: {

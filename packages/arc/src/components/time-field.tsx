@@ -16,7 +16,7 @@ import {
   fieldStyles,
 } from "../lib/field.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { control, layout, space } from "../style/index.ts";
+import { control, layout, rounded, space } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 /** Focus left the element for somewhere outside it: the field was blurred, not a segment. */
@@ -82,8 +82,11 @@ export const timePickerStyles = variants({
   slots: {
     control: arc(control.segmented, { paddingInlineEnd: space.x0_5 }),
     segments: arc(layout.row, layout.grow, { gap: "1px" }),
-    trigger: arc(control.boxedTrigger, { paddingInline: space.x1_5 }),
-    list: arc({ maxHeight: "min(18rem, var(--available-height, 18rem))" }),
+    trigger: arc(control.boxedTrigger, rounded.md, { paddingInline: space.x1_5 }),
+    list: arc({
+      minWidth: "11rem",
+      maxHeight: "min(18rem, var(--barq-available-height, var(--available-height, 18rem)))",
+    }),
     option: arc({}),
   },
 });
@@ -213,6 +216,7 @@ export function TimePicker(props: TimePickerProps) {
             data-slot="time-picker-list"
             position="popper"
             placement="bottom end"
+            offset={6}
           >
             <For each={times()}>
               {(time: Time) => (

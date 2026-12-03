@@ -6,12 +6,12 @@ import { Kbd, KbdGroup } from "@barqjs/ui/kbd";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, fg, gap, layout, type } from "../style/index.ts";
+import { bg, compactPill, edge, fg, gap, layout, space, type } from "../style/index.ts";
 
 export const shortcutStyles = variants({
   slots: {
     root: arc(layout.inlineRow, gap[0.5], { verticalAlign: "middle" }),
-    key: arc(type.numeric),
+    key: arc(type.numeric, { lineHeight: "1" }),
     separator: arc(type.caption, fg.muted),
   },
   variants: {
@@ -22,8 +22,16 @@ export const shortcutStyles = variants({
       },
     },
     size: {
-      sm: { key: arc(type.xs) },
-      md: {},
+      sm: {
+        key: arc(compactPill, { paddingInline: space.x1 }),
+      },
+      md: {
+        key: arc(type.xs, {
+          height: space.x6,
+          minWidth: space.x6,
+          paddingInline: space.x1_5,
+        }),
+      },
     },
   },
   defaults: { variant: "subtle", size: "md" },

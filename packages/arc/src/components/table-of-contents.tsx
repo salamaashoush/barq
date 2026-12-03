@@ -39,6 +39,7 @@ export const tableOfContentsStyles = variants({
     link: arc(
       layout.inlineRow,
       rounded.xs,
+      rounded.flushStart,
       fg.muted,
       focus.visible,
       motion.colours,

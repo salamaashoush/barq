@@ -222,6 +222,22 @@ describe("CommandMenu", () => {
     view.unmount();
   });
 
+  test("registered false keeps a picker to its own choices", async () => {
+    const view = await renderRoute({
+      routeTree: tree({
+        open: true,
+        shortcut: false,
+        registered: false,
+        groups: [{ heading: "Chains", actions: [{ label: "Chain 0" }, { label: "Chain 1" }] }],
+      }),
+    });
+    const undo = registerCommands([{ heading: "Help", actions: [{ label: "Shortcuts" }] }]);
+    await settle();
+    expect(options()).toEqual(["Chain 0", "Chain 1"]);
+    undo();
+    view.unmount();
+  });
+
   test("its open state can be the caller's, and the shortcut can be turned off", async () => {
     const asked: boolean[] = [];
     const view = await renderRoute({

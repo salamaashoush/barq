@@ -15,7 +15,17 @@ import {
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
-import { edge, gap, layout, panel, place, space, surface, truncate } from "../style/index.ts";
+import {
+  edge,
+  gap,
+  layout,
+  panel,
+  place,
+  radius,
+  space,
+  surface,
+  truncate,
+} from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 
 export const tearsheetStyles = variants({
@@ -25,19 +35,26 @@ export const tearsheetStyles = variants({
       insetBlockStart: "auto",
       insetBlockEnd: "0",
       translate: "-50% 0",
+      '& [data-slot="dialog-close"]': {
+        top: space.x6,
+        insetInlineEnd: space.x6,
+      },
       [on.md]: {
         width: "calc(100vw - 4rem)",
         maxWidth: "calc(100vw - 4rem)",
         height: "calc(100dvh - 3rem)",
         maxHeight: "calc(100dvh - 3rem)",
+        borderStartStartRadius: radius.lg,
+        borderStartEndRadius: radius.lg,
         borderEndStartRadius: "0px",
         borderEndEndRadius: "0px",
       },
     }),
     header: arc(edge.bottom, {
-      padding: space.x6,
+      paddingInlineStart: space.x6,
       paddingInlineEnd: space.x12,
       paddingBlockStart: "max(calc(var(--spacing) * 6), env(safe-area-inset-top))",
+      paddingBlockEnd: space.x6,
     }),
     title: arc({}),
     description: arc({}),
@@ -50,17 +67,18 @@ export const tearsheetStyles = variants({
     barTitle: arc(truncate),
     actions: arc(layout.row, layout.noShrink, gap[2], { alignItems: "center" }),
     main: arc(layout.row, layout.grow, layout.minZeroBlock, { alignItems: "stretch" }),
-    influencer: arc(panel.body, edge.start, surface.sunken, {
+    influencer: arc(panel.body, edge.end, surface.sunken, {
       order: "-1",
       flex: "0 0 18rem",
       padding: space.x4,
       [on.belowMd]: { display: "none" },
     }),
     body: arc(panel.body, layout.minZero, { padding: space.x6 }),
-    footer: arc(panel.footer, {
-      margin: "0px",
-      paddingInline: space.x4,
+    footer: arc(panel.footer, layout.flush, {
+      paddingInline: space.x6,
       paddingBlockStart: space.x4,
+      borderEndStartRadius: "0px",
+      borderEndEndRadius: "0px",
     }),
   },
   variants: {

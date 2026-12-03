@@ -3,7 +3,7 @@ import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, layout, type } from "../style/index.ts";
+import { edge, fg, gap, layout, place, space, surface, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { Link } from "./text-link.tsx";
 
@@ -27,8 +27,8 @@ export const inheritedScopeListStyles = variants({
     scope: arc(layout.column, gap[2], layout.minZero),
     heading: arc(type.subheading),
     description: arc(type.meta, fg.muted),
-    empty: arc(type.sm, fg.muted),
-    note: arc(type.meta, fg.muted),
+    empty: arc(surface.card, place.padded, type.sm, fg.muted),
+    note: arc(edge.top, type.meta, fg.muted, { paddingBlockStart: space.x3 }),
   },
 });
 

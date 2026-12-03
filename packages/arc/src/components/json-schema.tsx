@@ -18,6 +18,7 @@ import {
   plainList,
   rounded,
   space,
+  tone,
   type,
 } from "../style/index.ts";
 import { expandChevron } from "./expand-chevron.ts";
@@ -279,7 +280,15 @@ export const jsonSchemaFieldsStyles = variants({
     name: arc(type.mono, type.sm, type.medium, fg.default, { overflowWrap: "anywhere" }),
     type: arc(type.mono, type.meta, fg.faint),
     required: arc(type.meta),
-    deprecated: arc(type.meta, { textDecorationLine: "line-through" }),
+    deprecated: arc(
+      tone.warning,
+      bg.tone,
+      fg.tone,
+      rounded.sm,
+      type.xs,
+      type.medium,
+      place.paddedChip,
+    ),
     description: arc(type.body, fg.muted, layout.flush, { maxWidth: "72ch" }),
     values: arc(type.meta, layout.flush, { maxWidth: "72ch" }),
     value: arc(type.mono),

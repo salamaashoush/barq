@@ -28,6 +28,7 @@
     "!src/**/test-*.tsx",
     "!src/**/*-harness.ts",
     "!src/**/fixtures",
+    "!src/**/__snapshots__",
     "!src/ssr-server.ts"
   ],
   "type": "module",

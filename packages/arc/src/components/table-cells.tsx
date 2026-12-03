@@ -2,10 +2,11 @@ import { type Child, For, Show } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { listFormatter, numberFormatter } from "@barqjs/aria/i18n";
 import { Button } from "@barqjs/ui/button";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, layout, plainList, truncate, type } from "../style/index.ts";
+import { fg, gap, layout, place, plainList, space, truncate, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
 
@@ -61,9 +62,29 @@ export function CellWithNote(props: CellWithNoteProps) {
 
 export const overflowListStyles = variants({
   slots: {
-    root: arc(layout.inlineRow, layout.minZero, layout.wrap, gap[1.5]),
-    item: arc(layout.minZero),
-    more: arc(type.numeric, { height: "auto", paddingInline: "0px", minWidth: "0px" }),
+    root: arc(layout.inlineRow, layout.minZero, layout.wrap, {
+      alignItems: "baseline",
+      columnGap: space.x1,
+      rowGap: space.x1,
+    }),
+    item: arc(layout.minZero, {
+      '&:has(+ [data-slot="overflow-list-item"])::after': {
+        content: '","',
+        color: tokens.mutedForeground,
+      },
+    }),
+    more: arc(type.numeric, place.unpadded, {
+      display: "inline",
+      verticalAlign: "baseline",
+      fontSize: "inherit",
+      lineHeight: "inherit",
+      fontWeight: "inherit",
+      textUnderlineOffset: "0.2em",
+      textDecorationColor: "currentColor",
+      height: "auto",
+      minWidth: "0px",
+      minHeight: "0px",
+    }),
     list: arc(plainList, layout.column, gap[1.5]),
     entry: arc({ overflowWrap: "anywhere" }),
   },

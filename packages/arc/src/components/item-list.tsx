@@ -18,6 +18,7 @@ import { GripVertical } from "@barqjs/lucide/icons/grip-vertical";
 import {
   Item,
   ItemActions,
+  ItemFooter,
   ItemContent,
   ItemDescription,
   ItemMedia,
@@ -27,6 +28,7 @@ import {
   type ItemVariant,
 } from "@barqjs/ui/item";
 import { Button } from "@barqjs/ui/button";
+import { dayKey } from "./format.tsx";
 import { Spinner } from "@barqjs/ui/spinner";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -51,8 +53,24 @@ import {
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
 
+const alignWithTitle = arc({
+  '[data-slot="list-item"]:has([data-slot="list-item-description"]) &': {
+    alignSelf: "flex-start",
+    marginBlockStart: space.x0_5,
+  },
+});
+
+const alignMetaWithTitle = arc({
+  '[data-slot="list-item"]:has([data-slot="list-item-description"]):not(:has([data-slot="list-item-actions"])) &':
+    {
+      alignSelf: "flex-start",
+      marginBlockStart: space.x0_5,
+    },
+});
+
 export const listStyles = variants({
   slots: {
+    container: arc(layout.column, layout.minZero),
     root: arc(layout.column, layout.minZero, focus.outline),
     row: arc(
       focus.inset,
@@ -62,16 +80,28 @@ export const listStyles = variants({
       interaction.disabled,
       {
         outlineStyle: "none",
-        "[data-selection-mode]:not([data-selection-mode=none])": { cursor: "pointer" },
+        "&[data-selection-mode]:not([data-selection-mode=none]), &[data-actionable]": {
+          cursor: "pointer",
+        },
       },
     ),
     item: arc({}),
-    media: arc({}),
+    media: arc(alignWithTitle),
     content: arc(layout.minZero),
     title: arc(layout.minZero),
     description: arc({}),
-    meta: arc(type.meta, type.numeric, layout.noShrink, layout.nowrap),
+    meta: arc(
+      layout.inlineRow,
+      gap[1.5],
+      type.meta,
+      type.numeric,
+      layout.noShrink,
+      layout.nowrap,
+      alignMetaWithTitle,
+    ),
     actions: arc({}),
+    // A footer whose content is shown only sometimes takes no room while empty.
+    footer: arc({ "&:empty": { display: "none" } }),
     loader: arc(layout.row, layout.centre, gap[2], type.meta, fg.muted),
     section: arc(layout.column),
     heading: arc(
@@ -79,6 +109,7 @@ export const listStyles = variants({
       surface.sunken,
       type.label,
       fg.muted,
+      edge.top,
       edge.bottom,
       place.paddedStrip,
       {
@@ -400,11 +431,6 @@ export function List<T>(props: ListProps<T>) {
         onSelectionChange={(keys: "all" | Set<Key>) => props.onSelectionChange?.(keys)}
         disabledKeys={props.disabledKeys}
         onAction={props.onAction === undefined ? undefined : (key: Key) => props.onAction?.(key)}
-        style={
-          props.virtual === undefined
-            ? undefined
-            : { height: props.virtual.height, overflow: "auto" }
-        }
         renderEmptyState={() => props.empty}
         dragAndDropHooks={sortable() ? reorder.dragAndDropHooks : undefined}
         keyboardNavigationBehavior={props.keyboardNavigationBehavior}
@@ -434,6 +460,7 @@ export function List<T>(props: ListProps<T>) {
               class={cls().row}
               data-slot="list-row"
               data-selection-mode={props.selectionMode ?? "none"}
+              data-actionable={props.onAction !== undefined ? "" : undefined}
               data-key={String(keyOf(item))}
             >
               {row(item)}
@@ -462,14 +489,16 @@ export function List<T>(props: ListProps<T>) {
   }
 
   return (
-    <>
+    <div class={cls().container} data-slot="list-container">
       <Show when={props.virtual !== undefined} fallback={list()}>
-        <Virtualizer layout={listLayout({ rowHeight: props.virtual?.rowHeight ?? 48 })}>
-          {list()}
-        </Virtualizer>
+        <div style={{ height: props.virtual?.height, overflow: "auto" }} data-slot="list-viewport">
+          <Virtualizer layout={listLayout({ rowHeight: props.virtual?.rowHeight ?? 48 })}>
+            {list()}
+          </Virtualizer>
+        </div>
       </Show>
       {more()}
-    </>
+    </div>
   );
 }
 
@@ -484,6 +513,8 @@ export interface ListItemProps extends Customisable<Slots> {
   meta?: Child;
   /** At the end: buttons that stay their own controls. */
   actions?: Child;
+  /** Under the rest, across the whole row: a row's details shown open. */
+  footer?: Child;
   /** @default "default" */
   variant?: ItemVariant;
   /** @default "sm" */
@@ -531,6 +562,11 @@ export function ListItem(props: ListItemProps) {
           {props.actions}
         </ItemActions>
       </Show>
+      <Show when={props.footer !== undefined}>
+        <ItemFooter class={cls().footer} data-slot="list-item-footer">
+          {props.footer}
+        </ItemFooter>
+      </Show>
     </Item>
   );
 }
@@ -543,8 +579,6 @@ export interface DateSectionOptions {
   /** What today is, so the server and the page agree. @default now */
   now?: Date | string | number;
 }
-
-const KEY_DAY: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
 
 /**
  * A `section` for a `List` that groups its rows by day or by month, in a
@@ -561,7 +595,6 @@ export function useDateSections(
   const messages = useArcMessages();
   const by = options.by ?? "day";
   const zone = options.timeZone;
-  const keyFormat = new Intl.DateTimeFormat("en-CA", { ...KEY_DAY, timeZone: zone });
   const month = dateFormatter({ month: "long", year: "numeric", timeZone: zone });
   const day = dateFormatter({ weekday: "long", day: "numeric", month: "long", timeZone: zone });
   const dayWithYear = dateFormatter({
@@ -572,7 +605,7 @@ export function useDateSections(
     timeZone: zone,
   });
   function keyOf(date: Date): string {
-    const key = keyFormat.format(date);
+    const key = dayKey(date, zone);
     return by === "month" ? key.slice(0, 7) : key;
   }
   return (value) => {
@@ -580,8 +613,8 @@ export function useDateSections(
     const key = keyOf(date);
     if (by === "month") return { id: key, label: month().format(date) };
     const now = new Date(options.now ?? Date.now());
-    const today = keyFormat.format(now);
-    const yesterday = keyFormat.format(new Date(now.getTime() - 86_400_000));
+    const today = dayKey(now, zone);
+    const yesterday = dayKey(new Date(now.getTime() - 86_400_000), zone);
     if (key === today) return { id: key, label: messages().today };
     if (key === yesterday) return { id: key, label: messages().yesterday };
     const sameYear = key.slice(0, 4) === today.slice(0, 4);

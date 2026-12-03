@@ -110,6 +110,29 @@ describe("ResponsiveTabs", () => {
     expect(sheet).toMatch(/\[data-fill\] > [^{]*:not\(\[hidden\]\)\{flex:1 1 0\}/);
     expect(sheet).not.toMatch(/\[data-fill\] > [^{]*\.[\w-]+\{display:flex\}/);
   });
+  test("actions sit at the row's end, outside the tab list", async () => {
+    render(() => (
+      <ResponsiveTabs
+        aria-label="Panels"
+        items={ITEMS.slice(0, 2)}
+        actions={<button type="button">Close panel</button>}
+        fill
+      >
+        {(item) => <p>{item.label} panel</p>}
+      </ResponsiveTabs>
+    ));
+    await settle();
+    const actions = slot("responsive-tabs-actions");
+    expect(slot("responsive-tabs-bar").lastElementChild).toBe(actions);
+    expect(within(actions).getByRole("button", { name: "Close panel" })).toBeTruthy();
+    expect(screen.getByRole("tablist").contains(actions)).toBe(false);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+  test("without actions there is no actions slot", async () => {
+    render(() => <ResponsiveTabs aria-label="Panels" items={ITEMS.slice(0, 2)} />);
+    await settle();
+    expect(slot("responsive-tabs-actions")).toBeNull();
+  });
   test("a tab list with the selected tab's panel, and counts", async () => {
     render(() => (
       <ResponsiveTabs aria-label="Project" items={ITEMS}>

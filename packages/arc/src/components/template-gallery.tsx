@@ -1,13 +1,27 @@
 import { type Child, For, Show, createUniqueId, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { controllable } from "@barqjs/aria/utils";
+import { FilePlus2 } from "@barqjs/lucide/icons/file-plus-2";
+import { LayoutTemplate } from "@barqjs/lucide/icons/layout-template";
 import { Button } from "@barqjs/ui/button";
 import { on } from "@barqjs/ui/conditions";
 import { Skeleton } from "@barqjs/ui/skeleton";
+import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, fg, gap, layout, place, rounded, space, surface, type } from "../style/index.ts";
+import {
+  edge,
+  fg,
+  gap,
+  glyph,
+  layout,
+  place,
+  rounded,
+  space,
+  surface,
+  type,
+} from "../style/index.ts";
 import { type ChoiceOption, RadioCards } from "./choice-cards.tsx";
 import { Chip } from "./chip.tsx";
 import { EmptyState } from "./empty-state.tsx";
@@ -50,17 +64,23 @@ export const templateGalleryStyles = variants({
       alignItems: "flex-start",
     }),
     cards: arc(layout.minZero),
+    blankThumb: arc(layout.centre, place.fill, surface.sunken, fg.muted, glyph.lg),
     pane: arc(surface.card, layout.column, gap[3], {
       padding: space.x4,
       [on.cqLg]: { position: "sticky", insetBlockStart: space.x4 },
     }),
-    preview: arc(bg.muted, rounded.md, layout.clip, edge.all, place.media, {
+    preview: arc(surface.sunken, rounded.md, layout.clip, edge.all, place.media, {
       aspectRatio: "4 / 3",
     }),
-    paneName: arc(type.subheading),
-    paneDescription: arc(type.body, fg.muted),
-    hint: arc(type.sm, fg.muted, layout.flush),
-    start: arc({ alignSelf: "flex-start" }),
+    emptyPreview: arc(surface.sunken, rounded.md, layout.centre, fg.muted, edge.frame, glyph.lg, {
+      aspectRatio: "4 / 3",
+      borderStyle: "dashed",
+      "& > svg": { opacity: "0.6" },
+    }),
+    paneName: arc(type.subheading, layout.flush),
+    paneDescription: arc(type.sm, fg.muted, layout.flush, { lineHeight: "1.55" }),
+    hint: arc(type.sm, fg.muted, layout.flush, { textAlign: "center" }),
+    start: arc({ inlineSize: "100%" }),
     skeleton: arc(rounded.lg, { blockSize: space.x16 }),
     skeletons: arc(layout.minZero, gap[3], {
       display: "grid",
@@ -159,6 +179,15 @@ export function TemplateGallery(props: TemplateGalleryProps) {
               value: BLANK_TEMPLATE,
               label: empty.name ?? messages().blankTemplate,
               description: empty.description ?? messages().blankTemplateDescription,
+              media: (
+                <span
+                  class={cls().blankThumb}
+                  data-slot="template-gallery-blank-thumb"
+                  aria-hidden="true"
+                >
+                  <FilePlus2 />
+                </span>
+              ),
             },
           ]),
       ...shown().map((template) => ({
@@ -235,6 +264,7 @@ export function TemplateGallery(props: TemplateGalleryProps) {
                 onChange={(value: string | null) => setSelected(value)}
                 minCardWidth={props.minCardWidth ?? "12rem"}
                 mediaRatio={props.thumbnailRatio}
+                classes={{ label: srOnly }}
               />
             </Show>
           </Show>
@@ -250,15 +280,35 @@ export function TemplateGallery(props: TemplateGalleryProps) {
           <Show
             when={hasChoice()}
             fallback={
-              <p class={cls().hint} data-slot="template-gallery-hint">
-                {messages().chooseTemplate}
-              </p>
+              <>
+                <div class={cls().emptyPreview} aria-hidden="true">
+                  <LayoutTemplate />
+                </div>
+                <p class={cls().hint} data-slot="template-gallery-hint">
+                  {messages().chooseTemplate}
+                </p>
+              </>
             }
           >
-            <Show when={chosen()?.preview !== undefined || chosen()?.image !== undefined}>
+            <Show
+              when={
+                chosen()?.preview !== undefined ||
+                chosen()?.image !== undefined ||
+                selected() === BLANK_TEMPLATE
+              }
+            >
               <div class={cls().preview} data-slot="template-gallery-preview" aria-hidden="true">
-                <Show when={chosen()?.preview === undefined} fallback={chosen()?.preview}>
-                  <img src={chosen()?.image} alt="" />
+                <Show
+                  when={selected() !== BLANK_TEMPLATE}
+                  fallback={
+                    <span class={cls().blankThumb}>
+                      <FilePlus2 />
+                    </span>
+                  }
+                >
+                  <Show when={chosen()?.preview === undefined} fallback={chosen()?.preview}>
+                    <img src={chosen()?.image} alt="" />
+                  </Show>
                 </Show>
               </div>
             </Show>

@@ -45,6 +45,7 @@ import { MultiSegmentedField, SegmentedField } from "./segmented-control.tsx";
 import { CurrencyField, PercentField, UnitField } from "./number-fields.tsx";
 import { OptionalLimitField, PairedNumberField } from "./limit-fields.tsx";
 import { AddressFields } from "./address-fields.tsx";
+import { SchemaValueField } from "./schema-value-field.tsx";
 import { FileField } from "./file-field.tsx";
 import { OrderedMemberList } from "./ordered-member-list.tsx";
 import { RepeaterField } from "./repeater-field.tsx";
@@ -88,6 +89,8 @@ export interface TextFieldProps extends ArcFieldProps {
   placeholder?: string;
   autoComplete?: string;
   inputMode?: string;
+  /** `false` for what is not prose (code, identifiers, keys), which the browser would underline. */
+  spellCheck?: boolean;
 }
 
 /**
@@ -99,7 +102,7 @@ export function TextField(props: TextFieldProps) {
   const of = control<string>();
   function dir(): TextDirection | undefined {
     const kind = props.type ?? "text";
-    if (kind !== "text" && kind !== "search") return undefined;
+    if (kind === "email" || kind === "url" || kind === "tel") return "ltr";
     return textDirection(of.field().state.value ?? "") ?? undefined;
   }
   return (
@@ -114,6 +117,7 @@ export function TextField(props: TextFieldProps) {
         placeholder={props.placeholder}
         autoComplete={props.autoComplete}
         inputMode={props.inputMode}
+        spellCheck={props.spellCheck}
         disabled={props.isDisabled}
         required={props.isRequired}
         aria-invalid={of.isInvalid() ? true : undefined}
@@ -126,6 +130,7 @@ export function TextField(props: TextFieldProps) {
 }
 
 export interface PasswordFieldProps extends ArcFieldProps {
+  placeholder?: string;
   /** @default "current-password" */
   autoComplete?: "current-password" | "new-password";
   /** @default "Show password" */
@@ -147,6 +152,7 @@ export function PasswordField(props: PasswordFieldProps) {
           name={of.field().name}
           type={shown() ? "text" : "password"}
           value={of.field().state.value ?? ""}
+          placeholder={props.placeholder}
           autoComplete={props.autoComplete ?? "current-password"}
           disabled={props.isDisabled}
           required={props.isRequired}
@@ -246,6 +252,8 @@ export interface TextareaFieldProps extends ArcFieldProps {
   rows?: number;
   placeholder?: string;
   maxLength?: number;
+  /** `false` for what is not prose (code, JSON), which the browser would underline. */
+  spellCheck?: boolean;
 }
 
 /** Text over several lines, in the direction of what is typed. */
@@ -262,6 +270,7 @@ export function TextareaField(props: TextareaFieldProps) {
         rows={props.rows}
         placeholder={props.placeholder}
         maxLength={props.maxLength}
+        spellCheck={props.spellCheck}
         disabled={props.isDisabled}
         required={props.isRequired}
         aria-invalid={of.isInvalid() ? true : undefined}
@@ -525,10 +534,24 @@ interface IntlWithValues {
   supportedValuesOf?: (key: string) => string[];
 }
 
-/** Every zone this runtime knows, by its IANA name. */
-function timeZones(): string[] {
-  const supported = (Intl as IntlWithValues).supportedValuesOf;
-  return supported === undefined ? ["UTC"] : supported("timeZone");
+interface TimeZoneCatalog {
+  options: FieldOption[];
+  known: ReadonlySet<string>;
+}
+
+let cachedZones: TimeZoneCatalog | undefined;
+
+/** Every zone this runtime knows, by its IANA name, cached once so value edits never rebuild the list. */
+function timeZoneOptions(): TimeZoneCatalog {
+  if (cachedZones === undefined) {
+    const supported = (Intl as IntlWithValues).supportedValuesOf;
+    const zones = supported === undefined ? ["UTC"] : supported("timeZone");
+    cachedZones = {
+      known: new Set(zones),
+      options: zones.map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") })),
+    };
+  }
+  return cachedZones;
 }
 
 export interface TimeZoneFieldProps extends ArcFieldProps {
@@ -543,12 +566,11 @@ export interface TimeZoneFieldProps extends ArcFieldProps {
 export function TimeZoneField(props: TimeZoneFieldProps) {
   const messages = useArcMessages();
   const of = control<string | null>();
+  const base = timeZoneOptions();
   const options = createMemo((): FieldOption[] => {
-    const zones = timeZones();
     const held = of.field().state.value;
-    const all =
-      held !== null && held !== undefined && !zones.includes(held) ? [held, ...zones] : zones;
-    return all.map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+    if (held === null || held === undefined || base.known.has(held)) return base.options;
+    return [{ value: held, label: held.replaceAll("_", " ") }, ...base.options];
   });
   function chosen(): FieldOption | null {
     return options().find((option) => option.value === of.field().state.value) ?? null;
@@ -791,6 +813,7 @@ const arcFieldComponents = {
   StepSequenceEditor,
   OrderedMemberList,
   AddressFields,
+  SchemaValueField,
   FileField,
   SecretField,
   StoredSecretField,

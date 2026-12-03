@@ -15,7 +15,7 @@ export type Tone = (typeof TONES)[number];
 export const ARC_LIGHT: ThemeTokens = {
   sunken: "oklch(0.985 0 0)",
   link: "oklch(0.5 0.2 258)",
-  "faint-foreground": "oklch(0.52 0 0)",
+  "faint-foreground": "oklch(0.62 0 0)",
   "border-strong": "oklch(0.85 0 0)",
   selection: "oklch(0.5 0.2 258 / 0.18)",
   success: "oklch(0.6 0.15 150)",
@@ -56,10 +56,10 @@ export const ARC_LIGHT: ThemeTokens = {
 };
 
 export const ARC_DARK: ThemeTokens = {
-  sunken: "oklch(0.1 0 0)",
+  sunken: "oklch(0.175 0 0)",
   link: "oklch(0.72 0.14 250)",
   "faint-foreground": "oklch(0.64 0 0)",
-  "border-strong": "oklch(0.36 0 0)",
+  "border-strong": "oklch(0.48 0 0)",
   selection: "oklch(0.72 0.14 250 / 0.3)",
   success: "oklch(0.68 0.15 150)",
   "success-foreground": "oklch(0.76 0.15 150)",
@@ -73,9 +73,9 @@ export const ARC_DARK: ThemeTokens = {
   info: "oklch(0.66 0.16 252)",
   "info-foreground": "oklch(0.74 0.13 250)",
   "info-subtle": "oklch(0.21 0.045 258)",
-  neutral: "oklch(0.55 0 0)",
+  neutral: "oklch(0.68 0 0)",
   "neutral-foreground": "oklch(0.72 0 0)",
-  "neutral-subtle": "oklch(0.215 0 0)",
+  "neutral-subtle": "oklch(0.27 0 0)",
   "code-keyword": "oklch(0.77 0.13 300)",
   "code-string": "oklch(0.8 0.1 186)",
   "code-number": "oklch(0.79 0.11 250)",
@@ -136,9 +136,9 @@ export type Density = (typeof DENSITIES)[number];
  * exception by design: it is 44px under a coarse pointer at every density.
  */
 export const DENSITY: Readonly<Record<Density, ThemeTokens>> = {
-  compact: { spacing: "0.2rem" },
-  comfortable: { spacing: "0.25rem" },
-  spacious: { spacing: "0.3rem" },
+  compact: { spacing: "0.225rem", "card-spacing": "calc(var(--spacing) * 4)" },
+  comfortable: { spacing: "0.25rem", "card-spacing": "calc(var(--spacing) * 4)" },
+  spacious: { spacing: "0.285rem", "card-spacing": "calc(var(--spacing) * 4)" },
 };
 
 /**
@@ -150,16 +150,20 @@ export const ARC_CONTRAST_LIGHT: ThemeTokens = {
   border: "oklch(0.45 0 0)",
   input: "oklch(0.45 0 0)",
   "border-strong": "oklch(0.3 0 0)",
+  "sidebar-border": "oklch(0.45 0 0)",
   "muted-foreground": "oklch(0.35 0 0)",
   "faint-foreground": "oklch(0.4 0 0)",
   ring: "oklch(0.2 0 0)",
+  "sidebar-ring": "oklch(0.2 0 0)",
 };
 
 export const ARC_CONTRAST_DARK: ThemeTokens = {
   border: "oklch(0.75 0 0)",
   input: "oklch(0.75 0 0)",
   "border-strong": "oklch(0.88 0 0)",
+  "sidebar-border": "oklch(0.75 0 0)",
   "muted-foreground": "oklch(0.86 0 0)",
   "faint-foreground": "oklch(0.8 0 0)",
   ring: "oklch(0.96 0 0)",
+  "sidebar-ring": "oklch(0.96 0 0)",
 };

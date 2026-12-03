@@ -75,7 +75,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
         value={of.value()}
         presets={presets()}
         presetsLabel={messages().presets}
-        presetsPlaceholder={messages().selectPlaceholder}
+        presetsPlaceholder={messages().presets}
         placeholder={props.placeholder ?? messages().pickDates}
         aria-label={messages().chooseDates}
         aria-labelledby={of.ids.label}

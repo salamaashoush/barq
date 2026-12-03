@@ -81,8 +81,8 @@ describe("CommentThreadList", () => {
     expect(slot("comment-mention")[0]?.textContent).toBe("@Salama Ashoush");
     expect(slot("comment-edited")).toHaveLength(1);
     expect(slot("comment")[1]?.hasAttribute("data-unread")).toBe(true);
-    const reaction = screen.getByRole("button", { name: /👍, 2 reactions from Sam and Alex/ });
-    expect(reaction.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(/👍, 2 reactions from Sam and Alex/)).toBeDefined();
+    expect(slot("comment-reactions")[0]?.querySelector("button")).toBeNull();
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 

@@ -21,11 +21,9 @@ import { type ArcMessages, useArcMessages } from "./messages.ts";
 export const formattedStyles = variants({
   slots: {
     root: arc({ whiteSpace: "nowrap" }),
-    trigger: arc(control.bare, focus.visible, rounded.sm, {
+    trigger: arc(control.bare, focus.visible, rounded.sm, type.underline, {
       cursor: "help",
-      textDecorationLine: "underline",
       textDecorationStyle: "dotted",
-      textUnderlineOffset: "3px",
     }),
     exact: arc(layout.column, gap[1], type.sm),
     zone: arc(type.xs, fg.muted),
@@ -49,14 +47,25 @@ export function toDate(moment: Moment): Date {
   return moment instanceof Date ? moment : new Date(moment);
 }
 
+const DAY_KEY_CACHE = new Map<string, Intl.DateTimeFormat>();
+const CURRENCY_CACHE = new Map<string, Intl.NumberFormat>();
+const DURATION_CACHE = new Map<string, Intl.DurationFormat>();
+const INTL_CACHE_MAX = 128;
+
 /** The calendar day a moment falls on in a zone, as `YYYY-MM-DD`, for grouping by day. */
 export function dayKey(moment: Moment, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(toDate(moment));
+  const key = timeZone ?? "";
+  let fmt = DAY_KEY_CACHE.get(key);
+  if (fmt === undefined) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    if (DAY_KEY_CACHE.size < INTL_CACHE_MAX) DAY_KEY_CACHE.set(key, fmt);
+  }
+  return fmt.format(toDate(moment));
 }
 
 /**
@@ -214,6 +223,9 @@ export function RelativeTime(props: RelativeTimeProps) {
     return toDate(props.value);
   }
   function reference(): number | undefined {
+    if (props.live === false && props.now !== undefined) {
+      return toDate(props.now).getTime();
+    }
     if (local()) {
       clock();
       return Date.now();
@@ -370,14 +382,25 @@ export interface CurrencyProps extends FormattedProps {
 export function Currency(props: CurrencyProps) {
   const locale = useLocale();
   function text(): string {
-    return new Intl.NumberFormat(locale().locale, {
-      style: "currency",
-      currency: props.currency,
-      currencyDisplay: props.display ?? "symbol",
-      notation: props.compact === true ? "compact" : "standard",
-      signDisplay: props.sign ?? "auto",
-      currencySign: props.accounting === true ? "accounting" : "standard",
-    }).format(props.value);
+    const loc = locale().locale;
+    const display = props.display ?? "symbol";
+    const notation = props.compact === true ? "compact" : "standard";
+    const sign = props.sign ?? "auto";
+    const currencySign = props.accounting === true ? "accounting" : "standard";
+    const key = `${loc}|${props.currency}|${display}|${notation}|${sign}|${currencySign}`;
+    let fmt = CURRENCY_CACHE.get(key);
+    if (fmt === undefined) {
+      fmt = new Intl.NumberFormat(loc, {
+        style: "currency",
+        currency: props.currency,
+        currencyDisplay: display,
+        notation,
+        signDisplay: sign,
+        currencySign,
+      });
+      if (CURRENCY_CACHE.size < INTL_CACHE_MAX) CURRENCY_CACHE.set(key, fmt);
+    }
+    return fmt.format(props.value);
   }
   function cls(): Slots {
     return parts(formattedStyles({ numeric: props.numeric !== false }), props.classes);
@@ -468,10 +491,17 @@ export function durationText(
 ): string {
   const seconds = Math.floor(Math.abs(milliseconds) / 1000);
   if (options.length === "digital") {
-    return new Intl.DurationFormat(locale, {
-      style: "digital",
-      hoursDisplay: options.hours ?? "always",
-    }).format({
+    const hoursDisplay = options.hours ?? "always";
+    const key = `${locale}|digital|${hoursDisplay}`;
+    let fmt = DURATION_CACHE.get(key);
+    if (fmt === undefined) {
+      fmt = new Intl.DurationFormat(locale, {
+        style: "digital",
+        hoursDisplay,
+      });
+      if (DURATION_CACHE.size < INTL_CACHE_MAX) DURATION_CACHE.set(key, fmt);
+    }
+    return fmt.format({
       hours: Math.floor(seconds / 3600),
       minutes: Math.floor(seconds / 60) % 60,
       seconds: seconds % 60,
@@ -482,10 +512,18 @@ export function durationText(
   // would be written for no time: the smallest unit is shown regardless.
   const [smallest] = Object.keys(units);
   const none = Object.values(units).every((amount) => amount === 0);
-  return new Intl.DurationFormat(locale, {
-    style: options.length ?? "short",
-    ...(none && smallest !== undefined ? { [`${smallest}Display`]: "always" } : {}),
-  }).format(units);
+  const style = options.length ?? "short";
+  const showZero = none && smallest !== undefined ? smallest : "";
+  const key = `${locale}|${style}|${showZero}`;
+  let fmt = DURATION_CACHE.get(key);
+  if (fmt === undefined) {
+    fmt = new Intl.DurationFormat(locale, {
+      style,
+      ...(showZero !== "" ? { [`${showZero}Display`]: "always" } : {}),
+    });
+    if (DURATION_CACHE.size < INTL_CACHE_MAX) DURATION_CACHE.set(key, fmt);
+  }
+  return fmt.format(units);
 }
 
 /**

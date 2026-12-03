@@ -40,10 +40,15 @@ export const dockedPanelsStyles = variants({
   slots: {
     root: arc(layout.minZero, place.fill),
     main: arc(layout.minZero, place.fill, { overflow: "auto" }),
-    panel: arc(layout.column, bg.card, edge.start, place.fill),
+    panel: arc(layout.column, bg.card, place.fill),
     header: arc(layout.row, gap[2], edge.bottom, place.paddedBar),
     title: arc(type.subheading, layout.grow, layout.minZero, layout.clip, layout.nowrap),
-    body: arc(panel.body, { padding: space.x4 }),
+    body: arc(panel.body, {
+      paddingInline: space.x4,
+      paddingBlockStart: space.x4,
+      paddingBlockEnd: space.x3,
+      "& > :last-child": { marginBlockEnd: space.x3 },
+    }),
     footer: arc(edge.top, { padding: space.x3 }),
     toggle: arc({}),
     count: arc(fg.default),
@@ -274,21 +279,21 @@ export function DockedPanelToggle(props: DockedPanelToggleProps) {
   }
   const Icon = untrack(() => shown()?.icon);
   return (
-    <IconButton
-      id={docked().toggleId(props.panel)}
-      class={arc(cls().toggle, props.class, props.className)}
-      label={
-        count() > 0
-          ? messages().panelWithCount(shown()?.label ?? "", count())
-          : (shown()?.label ?? "")
-      }
-      variant="ghost"
-      isPressed={docked().active() === props.panel}
-      onPress={() => docked().toggle(props.panel)}
-    >
-      <Indicator count={count()} size="sm" tone="info" label="" class={cls().count}>
+    <Indicator count={count()} size="sm" tone="info" label="" class={cls().count}>
+      <IconButton
+        id={docked().toggleId(props.panel)}
+        class={arc(cls().toggle, props.class, props.className)}
+        label={
+          count() > 0
+            ? messages().panelWithCount(shown()?.label ?? "", count())
+            : (shown()?.label ?? "")
+        }
+        variant="ghost"
+        isPressed={docked().active() === props.panel}
+        onPress={() => docked().toggle(props.panel)}
+      >
         {Icon === undefined ? null : <Icon />}
-      </Indicator>
-    </IconButton>
+      </IconButton>
+    </Indicator>
   );
 }

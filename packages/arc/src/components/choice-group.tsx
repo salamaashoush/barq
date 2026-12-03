@@ -40,12 +40,14 @@ export interface ChoiceShortcut {
 
 export const choiceGroupStyles = variants({
   slots: {
-    shortcuts: arc(layout.row, layout.wrap, gap[1]),
+    shortcuts: arc(layout.row, layout.wrap, gap[3]),
     shortcut: arc({}),
     group: arc(layout.fill, gap[3]),
     option: arc({}),
     optionLabel: arc({}),
-    optionDescription: arc({}),
+    optionDescription: arc({
+      '[data-slot="choice-group-option"][data-disabled] &': { opacity: "60%" },
+    }),
     caveat: arc(type.meta, tone.warning, fg.tone),
     control: arc({}),
     readList: arc(plainList, layout.column, gap[1], type.body),
@@ -54,7 +56,10 @@ export const choiceGroupStyles = variants({
   variants: {
     layout: {
       column: { group: arc(layout.column) },
-      row: { group: arc(layout.row, layout.wrap, { columnGap: space.x6 }) },
+      row: {
+        group: arc(layout.row, layout.wrap, { columnGap: space.x6 }),
+        option: arc({ width: "auto" }),
+      },
       grid: {
         group: arc({
           display: "grid",

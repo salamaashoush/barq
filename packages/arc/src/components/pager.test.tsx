@@ -119,6 +119,7 @@ describe("Pager", () => {
     ));
     expect(screen.getByRole("navigation", { name: "الصفحات" })).toBeDefined();
     expect(slot("pager-range").textContent).toBe("١–٢٠ من ٤٥");
+    expect(slot("pager-current").textContent).toBe("Page ١ of ٣");
     expect(pages()).toEqual(["١", "٢", "٣"]);
     expect(collectCss()).toContain(":dir(rtl)");
   });

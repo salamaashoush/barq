@@ -3,10 +3,11 @@ import { variants } from "@barqjs/css";
 import { Toolbar as AriaToolbar } from "@barqjs/aria/toolbar";
 import { on } from "@barqjs/ui/conditions";
 import { Separator } from "@barqjs/ui/separator";
+import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { bg, edge, gap, layout, rounded, space, surface, zIndex } from "../style/index.ts";
+import { edge, gap, layout, radius, rounded, space, surface, zIndex } from "../style/index.ts";
 
 export const toolbarStyles = variants({
   slots: {
@@ -17,20 +18,28 @@ export const toolbarStyles = variants({
       /** In the flow, no surface of its own. */
       plain: {},
       /** A pill over the content: a canvas's tools, a selection's actions. */
-      floating: { root: arc(surface.elevated, rounded.full, { padding: space.x1 }) },
+      floating: {
+        root: arc(surface.elevated, rounded.full, {
+          padding: space.x1,
+          width: "fit-content",
+          "& button": { borderRadius: radius.full },
+        }),
+      },
       /**
        * Along the bottom of a pane, and on a compact window held at the
        * bottom of the screen above the home indicator, as Material's docked
        * toolbar is.
        */
       docked: {
-        root: arc(edge.top, bg.page, {
+        root: arc(edge.top, {
+          backgroundColor: "var(--arc-surface, var(--background))",
           padding: space.x1_5,
           [on.belowMd]: {
             position: "sticky",
             insetBlockEnd: "0",
             zIndex: zIndex.sticky,
             justifyContent: "space-around",
+            backgroundColor: tokens.background,
             paddingBlockEnd: "max(calc(var(--spacing) * 1.5), env(safe-area-inset-bottom))",
           },
         }),
@@ -38,9 +47,10 @@ export const toolbarStyles = variants({
     },
     orientation: {
       horizontal: {},
-      vertical: { root: arc(layout.column, { alignItems: "stretch" }) },
+      vertical: { root: arc(layout.column, { alignItems: "stretch", width: "fit-content" }) },
     },
   },
+  compound: [{ when: { variant: "floating", orientation: "vertical" }, use: { root: rounded.xl } }],
   defaults: { variant: "plain", orientation: "horizontal" },
 });
 
@@ -102,13 +112,27 @@ export interface ToolbarSeparatorProps {
   orientation?: "horizontal" | "vertical";
 }
 
+const toolbarSeparatorStyles = variants({
+  base: arc({ alignSelf: "stretch" }),
+  variants: {
+    orientation: {
+      vertical: arc({ marginBlock: space.x1 }),
+      horizontal: arc({ width: "auto", marginInline: space.x1 }),
+    },
+  },
+  defaults: { orientation: "vertical" },
+});
+
 /** A line between groups of a toolbar's controls. */
 export function ToolbarSeparator(props: ToolbarSeparatorProps) {
+  function orientation(): "horizontal" | "vertical" {
+    return props.orientation ?? "vertical";
+  }
   return (
     <Separator
-      class={arc({ alignSelf: "stretch", marginBlock: space.x1 }, props.class)}
+      class={arc(toolbarSeparatorStyles({ orientation: orientation() }), props.class)}
       data-slot="toolbar-separator"
-      orientation={props.orientation ?? "vertical"}
+      orientation={orientation()}
     />
   );
 }
