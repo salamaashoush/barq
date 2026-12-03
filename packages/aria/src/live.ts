@@ -14,6 +14,8 @@
  * ignored or infuriating.
  */
 
+import { isServer } from "@barqjs/web";
+
 import { focusWithin } from "./interactions/focus-events.ts";
 
 export type Assertiveness = "assertive" | "polite";
@@ -122,8 +124,20 @@ class Announcer {
 
 let announcer: Announcer | null = null;
 
+interface NodeEnv {
+  NODE_ENV?: string;
+}
+
+interface ProcessShape {
+  env?: NodeEnv;
+}
+
+interface ProcessGlobal {
+  process?: ProcessShape;
+}
+
 /** Whether the first announcement should wait for the region to settle. */
-const isTest = typeof process !== "undefined" && process.env.NODE_ENV === "test";
+const isTest = (globalThis as ProcessGlobal).process?.env?.NODE_ENV === "test";
 
 /**
  * Say something to assistive technology.
@@ -146,6 +160,8 @@ export function announce(
   assertiveness: Assertiveness = "assertive",
   timeout: number = DEFAULT_TIMEOUT,
 ): () => void {
+  if (isServer || typeof document === "undefined") return () => {};
+
   // A region the page took out of the document says nothing, and an
   // application that replaces the body's content does take it out.
   if (announcer !== null && !announcer.isAttached()) destroyAnnouncer();

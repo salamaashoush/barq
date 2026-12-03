@@ -31,6 +31,7 @@ import {
   type CallSite,
   type Child,
   For,
+  Show,
   createMemo,
   createContext,
   createEffect,
@@ -1823,6 +1824,17 @@ function FieldBody(incoming: FieldBodyProps) {
     },
   );
 
+  function present(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== false && value !== "";
+  }
+
+  function errorContent(): Child {
+    const given = props.errorMessage?.();
+    if (given !== undefined && given !== null && given !== "") return given;
+    const found = errors();
+    return found.length === 0 ? null : found.join(" ");
+  }
+
   return (
     <DateFieldProvider
       value={{
@@ -1833,7 +1845,9 @@ function FieldBody(incoming: FieldBodyProps) {
         isInvalid,
       }}
     >
-      <span {...labelProps}>{() => props.label?.()}</span>
+      <Show when={present(props.label?.())}>
+        <span {...labelProps}>{() => props.label?.()}</span>
+      </Show>
       <div {...elementProps} ref={mergeRefs(domRef.set, props.ref?.())}>
         {/* Keyed by INDEX, not by the segment: a new object every read would
             rebuild every element on every keystroke, and the one holding
@@ -1843,15 +1857,12 @@ function FieldBody(incoming: FieldBodyProps) {
         </For>
       </div>
       <input {...inputProps} value={incoming.inputValue()} ref={inputRef.set} />
-      <span {...descriptionProps}>{() => props.description?.()}</span>
-      <span {...errorMessageProps}>
-        {() => {
-          const given = props.errorMessage?.();
-          if (given !== undefined && given !== null && given !== "") return given;
-          const found = errors();
-          return found.length === 0 ? null : found.join(" ");
-        }}
-      </span>
+      <Show when={present(props.description?.())}>
+        <span {...descriptionProps}>{() => props.description?.()}</span>
+      </Show>
+      <Show when={present(errorContent())}>
+        <span {...errorMessageProps}>{errorContent()}</span>
+      </Show>
     </DateFieldProvider>
   );
 }

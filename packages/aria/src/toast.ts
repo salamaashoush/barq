@@ -27,6 +27,7 @@
  */
 
 import { createSignal, type Accessor, type Child } from "@barqjs/core";
+import { tryCleanup } from "@barqjs/primitives/utils";
 import { isServer } from "@barqjs/web";
 
 import { access, type MaybeAccessor } from "./utils.ts";
@@ -641,6 +642,8 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
     reset();
   }
 
+  tryCleanup(release);
+
   return {
     offset,
     isSwiping: swiping,
@@ -662,6 +665,7 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onCancel);
+      tryCleanup(release);
       return true;
     },
   };

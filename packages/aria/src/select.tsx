@@ -851,9 +851,22 @@ export function Select<T>(props: SelectComponentProps<T>) {
     }));
   }
 
+  function present(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== false && value !== "";
+  }
+
+  function errorContent(): Child {
+    const given = props.errorMessage;
+    if (given !== undefined && given !== null && given !== "") return given;
+    const found = errors();
+    return found.length === 0 ? null : found.join(" ");
+  }
+
   return (
     <>
-      <span {...labelProps}>{props.label}</span>
+      <Show when={present(props.label)}>
+        <span {...labelProps}>{props.label}</span>
+      </Show>
       <button {...buttonElementProps} ref={mergeRefs(triggerRef.set, props.ref)}>
         <SelectValue />
       </button>
@@ -890,15 +903,12 @@ export function Select<T>(props: SelectComponentProps<T>) {
           render={renderOption as unknown as (item: unknown) => Child}
         />
       </Popover>
-      <span {...descriptionProps}>{props.description}</span>
-      <span {...errorMessageProps}>
-        {() => {
-          const given = props.errorMessage;
-          if (given !== undefined && given !== null && given !== "") return given;
-          const found = errors();
-          return found.length === 0 ? null : found.join(" ");
-        }}
-      </span>
+      <Show when={present(props.description)}>
+        <span {...descriptionProps}>{props.description}</span>
+      </Show>
+      <Show when={present(errorContent())}>
+        <span {...errorMessageProps}>{errorContent()}</span>
+      </Show>
     </>
   );
 }
@@ -1623,6 +1633,7 @@ export function SelectViewport(props: SelectViewportComponentProps) {
     shouldSelectOnPressUp: () => true,
     shouldUseVirtualFocus: () => undefined,
     staticItems: parts.registry,
+    isRegistering: content.isRegistering,
   };
 
   if (content.isRegistering) {

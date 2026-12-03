@@ -25,6 +25,7 @@ import {
   type Accessor,
   type Child,
   createEffect,
+  createMemo,
   For,
   createContext,
   getContext,
@@ -522,6 +523,10 @@ export interface TabsComponentProps<T> extends StyleProps, ItemAccessors<T> {
  * labelling follow the selection.
  */
 export function Tabs<T>(props: TabsComponentProps<T>) {
+  // Tabs of items inside written-out ones (an editor's tabs in a view that a
+  // side bar's tabs switch) are their own: the outer root's context stops here.
+  const scope = getOwner();
+  if (scope !== null) install(scope, ValueTabsContext, () => null);
   const options = fromProps(cells(props) as unknown as Incoming<Record<string, unknown>>);
   const state = tabListState<T>({
     ...(options as TabListStateOptions<T>),
@@ -707,8 +712,8 @@ export interface TabPanelComponentProps<T> extends StyleProps {
 export function TabPanel<T>(props: TabPanelComponentProps<T>) {
   const tabs = useTabs();
   return (
-    <For each={[...tabs.state.collection()]}>
-      {(node: Node<unknown>) => <OnePanel node={node} of={cells(props)} />}
+    <For each={[...tabs.state.collection()]} keyed={(node: Node<unknown>) => node.key}>
+      {(node: Accessor<Node<unknown>>) => <OnePanel node={node} of={cells(props)} />}
     </For>
   );
 }
@@ -744,14 +749,32 @@ function afterEnterAnimations(element: Element, done: () => void): () => void {
   };
 }
 
+function shallowEqualPanelItem(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false;
+  const objA = a as Record<string, unknown>;
+  const objB = b as Record<string, unknown>;
+  const keysA = Object.keys(objA);
+  const keysB = Object.keys(objB);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(objB, k) || !Object.is(objA[k], objB[k]))
+      return false;
+  }
+  return true;
+}
+
 interface OnePanelSlot<T> {
-  node: Node<unknown>;
+  node: Accessor<Node<unknown>>;
   of: Incoming<TabPanelComponentProps<T>>;
 }
 
 function OnePanel<T>(panel: OnePanelSlot<T>) {
   const props = panel.of;
-  const key = panel.node.key;
+  const key = untrack(() => panel.node().key);
+  const panelValue = createMemo(() => panel.node().value as T, {
+    equals: shallowEqualPanelItem,
+  });
   const domRef = makeRef<HTMLDivElement>();
   const tabs = useTabs();
 
@@ -820,7 +843,7 @@ function OnePanel<T>(panel: OnePanelSlot<T>) {
   return (
     <Show when={isMounted() || gate.isPresent()}>
       <div {...elementProps} ref={mergeRefs(domRef.set, props.ref?.())}>
-        {renderPanel(panel.node.value as T)}
+        {renderPanel(panelValue())}
       </div>
     </Show>
   );

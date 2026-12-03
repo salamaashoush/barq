@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { createRoot, createSignal, flush } from "@barqjs/core";
+import { createRoot, createSignal, flush, runWithOwner } from "@barqjs/core";
 import {
   NumberParser,
   filter,
+  numberFormatter,
   provideDirection,
   provideLocale,
   relativeTimeFormatter,
@@ -162,4 +163,65 @@ test("a relative time is formatted in the locale in scope", () => {
     expect(format().resolvedOptions().locale).toBe("de-DE");
     dispose();
   });
+});
+
+test("useLocale called without an owner does not attach a global languagechange listener", () => {
+  const originalAdd = window.addEventListener;
+  const added: string[] = [];
+  window.addEventListener = function (
+    this: Window,
+    ...args: Parameters<typeof window.addEventListener>
+  ) {
+    added.push(args[0]);
+    return originalAdd.apply(this, args);
+  } as typeof window.addEventListener;
+
+  try {
+    const locale = runWithOwner(null, () => useLocale());
+    expect(locale().locale.length).toBeGreaterThan(0);
+    expect(added).not.toContain("languagechange");
+  } finally {
+    window.addEventListener = originalAdd;
+  }
+});
+
+test("formatter caches evict past 256 entries while keeping hot entries cached", () => {
+  const realNumberFormat = Intl.NumberFormat;
+  let constructed = 0;
+  // eslint-disable-next-line @typescript-eslint/no-extraneous-class
+  Intl.NumberFormat = new Proxy(realNumberFormat, {
+    construct(target, args) {
+      constructed++;
+      return Reflect.construct(target, args);
+    },
+  });
+
+  try {
+    constructed = 0;
+    createRoot((dispose) => {
+      provideLocale("en-US");
+      const pairs: [number, number][] = [];
+      for (let minInt = 1; minInt <= 15; minInt++) {
+        for (let minFrac = 0; minFrac < 18; minFrac++) {
+          pairs.push([minInt, minFrac]);
+        }
+      }
+      // 270 distinct option combinations (15 * 18 = 270) exceed the 256-entry cap.
+      for (const [minimumIntegerDigits, minimumFractionDigits] of pairs) {
+        numberFormatter({ minimumIntegerDigits, minimumFractionDigits })();
+      }
+      const afterFill = constructed;
+      // Accessing the most recent entry hits the cache with zero new allocations.
+      const [lastInt, lastFrac] = pairs[269]!;
+      numberFormatter({ minimumIntegerDigits: lastInt, minimumFractionDigits: lastFrac })();
+      expect(constructed).toBe(afterFill);
+      // Accessing the oldest entry triggers re-creation because it was evicted.
+      const [firstInt, firstFrac] = pairs[0]!;
+      numberFormatter({ minimumIntegerDigits: firstInt, minimumFractionDigits: firstFrac })();
+      expect(constructed).toBe(afterFill + 1);
+      dispose();
+    });
+  } finally {
+    Intl.NumberFormat = realNumberFormat;
+  }
 });

@@ -34,6 +34,7 @@ import {
   provide,
   Show,
   createSignal,
+  untrack,
 } from "@barqjs/core";
 import { isServer, Portal } from "@barqjs/web";
 import { ref as makeRef, mergeRefs, type RefTarget } from "@barqjs/primitives/refs";
@@ -644,26 +645,55 @@ export interface TooltipComponentProps extends StyleProps {
 export function Tooltip(props: TooltipComponentProps) {
   clearTriggerSlot();
   const target = usePortalTarget();
-  const domRef = makeRef<HTMLDivElement>();
   const trigger = useTooltipTrigger();
   const locale = useLocale();
+
+  return (
+    <Show when={trigger.state.isOpen()}>
+      <Portal mount={portalContainer(target)}>
+        <TooltipBody
+          outer={cells(props)}
+          forwardedRef={props.ref}
+          trigger={trigger}
+          direction={() => locale().direction}
+        >
+          {props.children}
+        </TooltipBody>
+      </Portal>
+    </Show>
+  );
+}
+
+interface TooltipBodyProps {
+  outer: Incoming<TooltipComponentProps>;
+  forwardedRef?: RefTarget<HTMLDivElement>;
+  trigger: ReturnType<typeof useTooltipTrigger>;
+  direction: Accessor<"ltr" | "rtl">;
+  children?: Child;
+}
+
+function TooltipBody(props: TooltipBodyProps) {
+  const domRef = makeRef<HTMLDivElement>();
+  const arrowRef = makeRef<Element>();
+  const outer = props.outer;
+  const trigger = props.trigger;
+
   function placement(): Placement {
-    return props.placement ?? "top";
+    return outer.placement?.() ?? "top";
   }
 
-  const arrowRef = makeRef<Element>();
   const position = overlayPosition({
     targetRef: trigger.triggerRef,
     overlayRef: domRef,
     arrowRef,
-    arrowBoundaryOffset: () => props.arrowBoundaryOffset,
+    arrowBoundaryOffset: () => outer.arrowBoundaryOffset?.(),
     placement,
-    offset: () => props.offset ?? 8,
-    crossOffset: () => props.crossOffset,
-    shouldFlip: () => props.shouldFlip,
-    containerPadding: () => props.containerPadding,
+    offset: () => outer.offset?.() ?? 8,
+    crossOffset: () => outer.crossOffset?.(),
+    shouldFlip: () => outer.shouldFlip?.(),
+    containerPadding: () => outer.containerPadding?.(),
     isOpen: trigger.state.isOpen,
-    direction: () => locale().direction,
+    direction: () => props.direction(),
   });
 
   const { tooltipProps } = tooltip(
@@ -671,36 +701,35 @@ export function Tooltip(props: TooltipComponentProps) {
     trigger.state,
   );
 
-  const elementProps = mergeProps(
-    tooltipProps,
-    trigger.tooltipProps,
-    position.overlayProps,
-    filterDOMProps(fromProps(cells(props)), { global: true }),
-    styleProps(cells(props)),
-    {
-      "data-placement": position.placement,
-      "data-side": position.placement,
-      "data-align": () => alignOf(placement()),
-      "data-skip-animation": trigger.state.shouldSkipAnimation,
-      "data-testid": () => props["data-testid"],
-    },
-  );
+  const { elementProps, forwardedRef } = untrack(() => ({
+    elementProps: mergeProps(
+      tooltipProps,
+      trigger.tooltipProps,
+      position.overlayProps,
+      filterDOMProps(fromProps(outer), { global: true }),
+      styleProps(outer),
+      {
+        "data-placement": position.placement,
+        "data-side": position.placement,
+        "data-align": () => alignOf(placement()),
+        "data-skip-animation": trigger.state.shouldSkipAnimation,
+        "data-testid": () => outer["data-testid"]?.(),
+      },
+    ),
+    forwardedRef: props.forwardedRef,
+  }));
 
   return (
-    <Show when={trigger.state.isOpen()}>
-      <Portal mount={portalContainer(target)}>
-        <div {...elementProps} ref={mergeRefs(domRef.set, props.ref)}>
-          <OverlayArrowProvider
-            value={{
-              placement: position.placement,
-              arrowProps: position.arrowProps,
-              ref: arrowRef.set,
-            }}
-          >
-            {props.children}
-          </OverlayArrowProvider>
-        </div>
-      </Portal>
-    </Show>
+    <div {...elementProps} ref={mergeRefs(domRef.set, forwardedRef)}>
+      <OverlayArrowProvider
+        value={{
+          placement: position.placement,
+          arrowProps: position.arrowProps,
+          ref: arrowRef.set,
+        }}
+      >
+        {props.children}
+      </OverlayArrowProvider>
+    </div>
   );
 }

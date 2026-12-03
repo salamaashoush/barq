@@ -612,26 +612,81 @@ export function Popover(props: PopoverComponentProps) {
     close: () => state.setOpen(false),
     toggle: () => state.setOpen(!state.isOpen()),
   };
-  function containsFocus(): boolean {
-    return (props.shouldContainFocus ?? access(trigger?.shouldContainFocus)) !== false;
-  }
   const locale = useLocale();
+  const group = usePopoverGroup();
+  const nested = group !== null && props.isNested === true;
+  const target = usePortalTarget();
+  function mount(): Element | null {
+    return nested
+      ? ((access(group) as Element | null) ?? portalContainer(target))
+      : portalContainer(target);
+  }
+  const gate = presence({ isOpen: state.isOpen, ref: domRef });
+
+  return (
+    <Show when={gate.isPresent()}>
+      <Portal mount={mount()}>
+        <PopoverOpen
+          outer={cells(props)}
+          forwardedRef={props.ref}
+          domRef={domRef}
+          state={state}
+          trigger={trigger}
+          group={group}
+          nested={nested}
+          direction={direction}
+          localeDirection={() => locale().direction}
+          isExiting={gate.isExiting()}
+        >
+          {props.children}
+        </PopoverOpen>
+      </Portal>
+    </Show>
+  );
+}
+
+interface PopoverOpenProps {
+  outer: Incoming<PopoverComponentProps>;
+  forwardedRef?: RefTarget<HTMLDivElement>;
+  domRef: ReturnType<typeof makeRef<HTMLDivElement>>;
+  state: OverlayTriggerState;
+  trigger: ReturnType<typeof usePopoverTrigger>;
+  group: ReturnType<typeof usePopoverGroup>;
+  nested: boolean;
+  direction: Accessor<"ltr" | "rtl" | undefined>;
+  localeDirection: Accessor<"ltr" | "rtl">;
+  isExiting: boolean;
+  children?: Child;
+}
+
+function PopoverOpen(props: PopoverOpenProps) {
+  const outer = props.outer;
+  const options = fromProps(outer);
+  const domRef = props.domRef;
+  const state = props.state;
+  const trigger = props.trigger;
+  const group = props.group;
+  const nested = props.nested;
+
+  function containsFocus(): boolean {
+    return (outer.shouldContainFocus?.() ?? access(trigger?.shouldContainFocus)) !== false;
+  }
   function placement(): Placement {
-    return props.placement ?? "bottom";
+    return outer.placement?.() ?? "bottom";
   }
 
   const arrowRef = makeRef<Element>();
   const position = overlayPosition({
-    targetRef: () => access(props.triggerRef ?? trigger?.triggerRef),
-    targetRect: () => props.triggerRect ?? null,
+    targetRef: () => access(outer.triggerRef?.() ?? trigger?.triggerRef),
+    targetRect: () => outer.triggerRect?.() ?? null,
     overlayRef: domRef,
     arrowRef,
     placement,
-    direction: () => locale().direction,
-    offset: () => props.offset ?? 8,
-    crossOffset: () => props.crossOffset,
-    shouldFlip: () => props.shouldFlip,
-    containerPadding: () => props.containerPadding,
+    direction: () => props.localeDirection(),
+    offset: () => outer.offset?.() ?? 8,
+    crossOffset: () => outer.crossOffset?.(),
+    shouldFlip: () => outer.shouldFlip?.(),
+    containerPadding: () => outer.containerPadding?.(),
     isOpen: state.isOpen,
     onClose: state.close,
   });
@@ -640,18 +695,16 @@ export function Popover(props: PopoverComponentProps) {
   // the outer popover's own container rather than into the body, so that the
   // two are one overlay as far as an outside press and `aria-hidden` are
   // concerned. Pressing a submenu item is not a press outside its menu.
-  const group = usePopoverGroup();
-  const nested = group !== null && props.isNested === true;
   const groupRef = makeRef<HTMLDivElement>();
 
   const { overlayProps } = overlay(
     {
       isOpen: state.isOpen,
       onClose: state.close,
-      isDismissable: () => props.isDismissable !== false,
-      isKeyboardDismissDisabled: () => props.isKeyboardDismissDisabled === true,
+      isDismissable: () => outer.isDismissable?.() !== false,
+      isKeyboardDismissDisabled: () => outer.isKeyboardDismissDisabled?.() === true,
       shouldCloseOnInteractOutside: (element) =>
-        props.shouldCloseOnInteractOutside?.(element) ?? true,
+        outer.shouldCloseOnInteractOutside?.()?.(element) ?? true,
       // Focus was never moved in, so Escape arrives wherever it already was.
       shouldCloseOnEscapeAnywhere: () => !containsFocus(),
       shouldCloseOnBlur: true,
@@ -660,7 +713,7 @@ export function Popover(props: PopoverComponentProps) {
     domRef,
   );
 
-  preventScroll({ isDisabled: () => !state.isOpen() || props.isModal !== true });
+  preventScroll({ isDisabled: () => !state.isOpen() || outer.isModal?.() !== true });
 
   // A modal popover hides the rest of the page. One that is not still has to
   // be exempt from whatever is hiding the page around it: a list opened from
@@ -671,7 +724,7 @@ export function Popover(props: PopoverComponentProps) {
       state.isOpen()
         ? ([
             ((nested ? access(group) : groupRef()) as Element | null) ?? null,
-            props.isModal === true,
+            outer.isModal?.() === true,
           ] as const)
         : null,
     (open) => {
@@ -681,69 +734,60 @@ export function Popover(props: PopoverComponentProps) {
     },
   );
 
-  const elementProps = mergeProps(
-    overlayProps,
-    position.overlayProps,
-    trigger?.overlayProps ?? null,
-    filterDOMProps(options, { global: true, labelable: true }),
-    // Portalled out from under the element that carries `dir`.
-    { dir: () => callerDirection(options) ?? direction() },
-    styleProps(cells(props)),
-    {
-      "data-placement": position.placement,
-      "data-side": position.placement,
-      "data-align": () => alignOf(placement()),
-      "data-testid": () => props["data-testid"],
-    },
-  );
+  const { elementProps, forwardedRef } = untrack(() => ({
+    elementProps: mergeProps(
+      overlayProps,
+      position.overlayProps,
+      trigger?.overlayProps ?? null,
+      filterDOMProps(options, { global: true, labelable: true }),
+      // Portalled out from under the element that carries `dir`.
+      { dir: () => callerDirection(options) ?? props.direction() },
+      styleProps(outer),
+      {
+        "data-placement": position.placement,
+        "data-side": position.placement,
+        "data-align": () => alignOf(placement()),
+        "data-testid": () => outer["data-testid"]?.(),
+      },
+    ),
+    forwardedRef: props.forwardedRef,
+  }));
 
-  const target = usePortalTarget();
-  function mount(): Element | null {
-    return nested
-      ? ((access(group) as Element | null) ?? portalContainer(target))
-      : portalContainer(target);
-  }
-
-  const gate = presence({ isOpen: state.isOpen, ref: domRef });
   const placed: PopoverPlacement = {
     side: position.placement,
     align: () => alignOf(placement()),
-    isExiting: gate.isExiting,
+    isExiting: () => props.isExiting,
   };
 
   return (
-    <Show when={gate.isPresent()}>
-      <Portal mount={mount()}>
-        {/* `display: contents` so the container lays nothing out. It exists to
-            be a PLACE: what a nested popover portals into, and what
-            `aria-hidden` and outside-press detection treat as the whole
-            overlay. A nested popover passes the ROOT's container down rather
-            than its own, so a submenu three deep is still one group. */}
-        <div ref={groupRef.set} style={{ display: "contents" }}>
-          <PopoverGroupProvider value={nested && group !== null ? group : groupRef} placed={placed}>
-            <OverlayArrowProvider
-              value={{
-                placement: position.placement,
-                arrowProps: position.arrowProps,
-                ref: arrowRef.set,
-              }}
-            >
-              <PopoverBody
-                elementProps={elementProps}
-                domRef={domRef}
-                forwardedRef={props.ref}
-                isExiting={gate.isExiting()}
-                containsFocus={containsFocus()}
-                isModal={props.isModal === true}
-                onDismiss={state.close}
-              >
-                {props.children}
-              </PopoverBody>
-            </OverlayArrowProvider>
-          </PopoverGroupProvider>
-        </div>
-      </Portal>
-    </Show>
+    /* `display: contents` so the container lays nothing out. It exists to
+        be a PLACE: what a nested popover portals into, and what
+        `aria-hidden` and outside-press detection treat as the whole
+        overlay. A nested popover passes the ROOT's container down rather
+        than its own, so a submenu three deep is still one group. */
+    <div ref={groupRef.set} style={{ display: "contents" }}>
+      <PopoverGroupProvider value={nested && group !== null ? group : groupRef} placed={placed}>
+        <OverlayArrowProvider
+          value={{
+            placement: position.placement,
+            arrowProps: position.arrowProps,
+            ref: arrowRef.set,
+          }}
+        >
+          <PopoverBody
+            elementProps={elementProps}
+            domRef={domRef}
+            forwardedRef={forwardedRef}
+            isExiting={props.isExiting}
+            containsFocus={containsFocus()}
+            isModal={outer.isModal?.() === true}
+            onDismiss={state.close}
+          >
+            {props.children}
+          </PopoverBody>
+        </OverlayArrowProvider>
+      </PopoverGroupProvider>
+    </div>
   );
 }
 
@@ -772,7 +816,7 @@ function PopoverBody(props: PopoverBodyProps) {
 
   // Read once: a popover does not change its mind about focus while it is open,
   // and a scope that came and went with a prop would restore focus mid-flight.
-  if (!props.containsFocus) {
+  if (!untrack(() => props.containsFocus)) {
     return (
       <div
         {...props.elementProps}

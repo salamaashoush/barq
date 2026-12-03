@@ -42,14 +42,17 @@ export interface HoverResult {
 }
 
 let ignoreEmulatedMouseEvents = false;
+let suppressTimer: ReturnType<typeof setTimeout> | undefined;
 let hoverCount = 0;
 
 function suppressEmulatedMouseEvents(): void {
   ignoreEmulatedMouseEvents = true;
+  if (suppressTimer !== undefined) clearTimeout(suppressTimer);
   // Cleared shortly after: iOS fires the emulated `pointerenter` immediately
   // after `pointerup`, and a touch now must not suppress a genuine mouse hover
   // a minute from now.
-  setTimeout(() => {
+  suppressTimer = setTimeout(() => {
+    suppressTimer = undefined;
     ignoreEmulatedMouseEvents = false;
   }, 500);
 }
@@ -75,6 +78,11 @@ function trackEmulatedMouseEvents(): () => void {
   return () => {
     hoverCount--;
     if (hoverCount > 0) return;
+    if (suppressTimer !== undefined) {
+      clearTimeout(suppressTimer);
+      suppressTimer = undefined;
+    }
+    ignoreEmulatedMouseEvents = false;
     if (typeof PointerEvent !== "undefined") {
       doc.removeEventListener("pointerup", onGlobalPointerUp);
     } else {
@@ -91,7 +99,11 @@ function trackEmulatedMouseEvents(): () => void {
  * <button {...hoverProps} data-hovered={isHovered} />
  * ```
  */
+const ALWAYS_FALSE: Accessor<boolean> = () => false;
+const SERVER_HOVER: HoverResult = { hoverProps: {}, isHovered: ALWAYS_FALSE };
+
 export function hover(options: HoverOptions): HoverResult {
+  if (isServer) return SERVER_HOVER;
   const [hovered, setHovered] = createSignal(false);
   const listeners = globalListeners();
 

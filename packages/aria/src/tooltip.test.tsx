@@ -527,4 +527,36 @@ describe("a tooltip's arrow", () => {
     // A measured offset in pixels, not the centred fallback.
     expect(arrow.style.left).toMatch(/px$/);
   });
+
+  test("closed tooltip defers overlay positioning observers until opened", async () => {
+    let constructed = 0;
+    const RealResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor() {
+        constructed++;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+
+    try {
+      render(() => (
+        <TooltipTrigger delay={0}>
+          <Button>Save</Button>
+          <Tooltip>Saves</Tooltip>
+        </TooltipTrigger>
+      ));
+      flush();
+      expect(constructed).toBe(0);
+
+      user.hover(target());
+      await after(0);
+      flush();
+      expect(screen.getByRole("tooltip")).toBeTruthy();
+      expect(constructed).toBeGreaterThan(0);
+    } finally {
+      globalThis.ResizeObserver = RealResizeObserver;
+    }
+  });
 });

@@ -174,6 +174,29 @@ describe("mergeIds", () => {
   test("identical ids merge to themselves", () => {
     expect(mergeIds("same", "same")).toBe("same");
   });
+
+  test("disposing an id scope unregisters it even after mergeIds repoints it", () => {
+    let mergedAccessor!: () => string;
+    let repointedTo = "";
+    const stop = createRoot((dispose) => {
+      const a = id();
+      const b = id();
+      mergeIds(a, b);
+      flush();
+      mergedAccessor = a;
+      repointedTo = b();
+      return dispose;
+    });
+
+    expect(mergedAccessor()).toBe(repointedTo);
+    stop();
+
+    // After disposal, merging the repointed id with a new target must not
+    // touch the disposed accessor's value (its idGroups entry was removed).
+    mergeIds(repointedTo, "after-dispose");
+    flush();
+    expect(mergedAccessor()).toBe(repointedTo);
+  });
 });
 
 describe("filterDOMProps", () => {

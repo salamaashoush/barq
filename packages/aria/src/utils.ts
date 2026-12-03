@@ -23,6 +23,7 @@ import {
   getContext,
   getOwner,
   install,
+  onCleanup,
   createSignal,
   untrack,
 } from "@barqjs/core";
@@ -200,6 +201,16 @@ export function id(given?: MaybeAccessor<string | undefined>): Accessor<string> 
   if (group === undefined) idGroups.set(generated, [entry]);
   else group.push(entry);
 
+  if (getOwner() !== null) {
+    onCleanup(() => {
+      const members = idGroups.get(now);
+      if (members === undefined) return;
+      const index = members.indexOf(entry);
+      if (index !== -1) members.splice(index, 1);
+      if (members.length === 0) idGroups.delete(now);
+    });
+  }
+
   if (given === undefined) return current;
   return () => access(given) ?? current();
 }
@@ -313,6 +324,7 @@ const GLOBAL_EVENTS = new Set([
   "onClick",
   "onAuxClick",
   "onContextMenu",
+  "onDblClick",
   "onDoubleClick",
   "onMouseDown",
   "onMouseEnter",
@@ -747,6 +759,7 @@ export interface GlobalEvents {
   onClick?: (event: MouseEvent) => void;
   onAuxClick?: (event: MouseEvent) => void;
   onContextMenu?: (event: MouseEvent) => void;
+  onDblClick?: (event: MouseEvent) => void;
   onDoubleClick?: (event: MouseEvent) => void;
   onMouseDown?: (event: MouseEvent) => void;
   onMouseEnter?: (event: MouseEvent) => void;

@@ -13,6 +13,8 @@ export interface ToggleInputParts {
   ref: RefTarget<HTMLInputElement> | undefined;
   children: Incoming<ParentProps>["children"];
   isDisabled: Accessor<boolean>;
+  /** Optional class for the native `<input>`, replacing the default visually-hidden inline style. */
+  inputClass?: string;
 }
 
 /**
@@ -21,7 +23,8 @@ export interface ToggleInputParts {
  * without being asked.
  */
 export function toggleInput(parts: ToggleInputParts) {
-  const { inputProps, focusProps, inputRef, ref, children } = parts;
+  const { inputProps, focusProps, inputRef, ref, children, inputClass } = parts;
+  const inputStyle = inputClass === undefined ? HIDDEN_INPUT_STYLE : undefined;
   if (parts.elementType === "span") {
     const onClick = pressesInput(() => access(inputRef), parts.isDisabled);
 
@@ -30,7 +33,8 @@ export function toggleInput(parts: ToggleInputParts) {
         <input
           {...mergeProps(inputProps, focusProps)}
           ref={mergeRefs(inputRef.set, ref)}
-          style={HIDDEN_INPUT_STYLE}
+          class={inputClass}
+          style={inputStyle}
         />
         {children}
       </span>
@@ -42,7 +46,8 @@ export function toggleInput(parts: ToggleInputParts) {
       <input
         {...mergeProps(inputProps, focusProps)}
         ref={mergeRefs(inputRef.set, ref)}
-        style={HIDDEN_INPUT_STYLE}
+        class={inputClass}
+        style={inputStyle}
       />
       {children}
     </label>

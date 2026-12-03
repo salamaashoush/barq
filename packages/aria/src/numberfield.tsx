@@ -25,6 +25,7 @@ import {
   type Accessor,
   type Child,
   flush,
+  Show,
   createMemo,
   createContext,
   createEffect,
@@ -937,9 +938,22 @@ export function NumberField(props: NumberFieldComponentProps) {
     "data-focus-visible": isFocusVisible,
   });
 
+  function present(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== false && value !== "";
+  }
+
+  function errorContent(): Child {
+    const given = props.errorMessage;
+    if (given !== undefined && given !== null && given !== "") return given;
+    const found = errors();
+    return found.length === 0 ? null : found.join(" ");
+  }
+
   return (
     <>
-      <label {...labelProps}>{props.label}</label>
+      <Show when={present(props.label)}>
+        <label {...labelProps}>{props.label}</label>
+      </Show>
       <div {...elementProps}>
         <button
           {...decrement.buttonProps}
@@ -979,15 +993,12 @@ export function NumberField(props: NumberFieldComponentProps) {
           {props.incrementIcon ?? <span aria-hidden="true">+</span>}
         </button>
       </div>
-      <span {...descriptionProps}>{props.description}</span>
-      <span {...errorMessageProps}>
-        {() => {
-          const given = props.errorMessage;
-          if (given !== undefined && given !== null && given !== "") return given;
-          const found = errors();
-          return found.length === 0 ? null : found.join(" ");
-        }}
-      </span>
+      <Show when={present(props.description)}>
+        <span {...descriptionProps}>{props.description}</span>
+      </Show>
+      <Show when={present(errorContent())}>
+        <span {...errorMessageProps}>{errorContent()}</span>
+      </Show>
     </>
   );
 }

@@ -322,6 +322,28 @@ describe("Tree", () => {
     }
   });
 
+  test("new items keep the rows of the items that stayed, and draw only the replaced one", async () => {
+    const [items, setItems] = createSignal<Folder[]>(FOLDERS);
+    render(() => <Files items={items()} />);
+    const kept = row("Project 1");
+    const changed = row("Reports 2");
+    const [projects, reports] = FOLDERS as [Folder, Folder];
+    setItems([
+      projects,
+      {
+        ...reports,
+        children: (reports.children ?? []).map((child) =>
+          child.id === "reports-2" ? { ...child, name: "Reports 2, renamed" } : child,
+        ),
+      },
+    ]);
+    flush();
+    expect(row("Project 1")).toBe(kept);
+    expect(row("Reports 1")).toBeDefined();
+    expect(row("Reports 2, renamed")).not.toBe(changed);
+    expect(changed.isConnected).toBe(false);
+  });
+
   test("a row that cannot be selected does not claim to be unselected", () => {
     render(() => <Files />);
     for (const element of rows()) expect(element.hasAttribute("aria-selected")).toBe(false);

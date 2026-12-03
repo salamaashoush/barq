@@ -46,6 +46,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  flush,
   getContext,
   onCleanup,
   onSettled,
@@ -745,8 +746,12 @@ export function commandInput(
     options.onValueChange?.(input.value);
     // The field has already changed itself. When the caller owns the text and
     // declined, nothing re-renders on a value that did not move, so the DOM
-    // has to be put back by hand.
-    if (isControlled() && input.value !== state.search()) input.value = state.search();
+    // has to be put back by hand. Read after the flush: before it the text
+    // reads as it was before the keystroke, and writing that back throws the
+    // caret to the start.
+    if (!isControlled()) return;
+    flush();
+    if (input.value !== state.search()) input.value = state.search();
   }
 
   return {

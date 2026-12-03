@@ -36,6 +36,7 @@ let currentPointerType: PointerType = "keyboard";
 const handlers = new Set<ModalityHandler>();
 interface TrackedFocus {
   focus: (options?: FocusOptions) => void;
+  refs: number;
 }
 
 const trackedWindows = new Map<Window, TrackedFocus>();
@@ -211,18 +212,30 @@ export function trackModality(element?: Element | null): () => void {
   if (isServer || typeof window === "undefined") return () => {};
 
   const doc = ownerDocument(element);
+  let active = false;
+  let disposed = false;
   function setup(): void {
+    if (disposed || active) return;
+    active = true;
     setupModalityListeners(element);
   }
 
   if (doc.readyState !== "loading") {
     setup();
-    return () => untrackModality(element);
+    return () => {
+      disposed = true;
+      if (!active) return;
+      active = false;
+      untrackModality(element);
+    };
   }
 
   doc.addEventListener("DOMContentLoaded", setup);
   return () => {
+    disposed = true;
     doc.removeEventListener("DOMContentLoaded", setup);
+    if (!active) return;
+    active = false;
     untrackModality(element);
   };
 }
@@ -230,7 +243,11 @@ export function trackModality(element?: Element | null): () => void {
 function setupModalityListeners(element?: Element | null): void {
   const view = ownerWindow(element);
   const doc = ownerDocument(element);
-  if (trackedWindows.has(view)) return;
+  const existing = trackedWindows.get(view);
+  if (existing !== undefined) {
+    existing.refs++;
+    return;
+  }
 
   // A programmatic `focus()` must not change the modality, but a focus with no
   // preceding user event must be read as virtual. Telling the two apart needs
@@ -274,7 +291,7 @@ function setupModalityListeners(element?: Element | null): void {
     doc.addEventListener("mouseup", onPointerEvent, true);
   }
 
-  trackedWindows.set(view, { focus: original });
+  trackedWindows.set(view, { focus: original, refs: 1 });
 }
 
 /** Undo {@link trackModality} for a window, including the prototype patch. */
@@ -284,6 +301,10 @@ export function untrackModality(element?: Element | null): void {
   const doc = ownerDocument(element);
   const tracked = trackedWindows.get(view);
   if (tracked === undefined) return;
+  if (tracked.refs > 1) {
+    tracked.refs--;
+    return;
+  }
 
   Reflect.defineProperty(view.HTMLElement.prototype, "focus", {
     configurable: true,

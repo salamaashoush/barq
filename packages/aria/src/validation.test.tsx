@@ -324,6 +324,51 @@ describe("Form", () => {
 
     expect(field().hasAttribute("aria-invalid")).toBe(false);
   });
+
+  test("removes the form reset listener even if the input is detached before cleanup", () => {
+    const activeResetListeners = new Set<EventListenerOrEventListenerObject>();
+    const origAdd = HTMLFormElement.prototype.addEventListener;
+    const origRemove = HTMLFormElement.prototype.removeEventListener;
+    HTMLFormElement.prototype.addEventListener = function (
+      eventType: string,
+      listener: EventListenerOrEventListenerObject | null,
+      opts?: boolean | AddEventListenerOptions,
+    ) {
+      if (listener === null) return;
+      if (eventType === "reset") activeResetListeners.add(listener);
+      return origAdd.call(this, eventType, listener, opts);
+    };
+    HTMLFormElement.prototype.removeEventListener = function (
+      eventType: string,
+      listener: EventListenerOrEventListenerObject | null,
+      opts?: boolean | EventListenerOptions,
+    ) {
+      if (listener === null) return;
+      if (eventType === "reset") activeResetListeners.delete(listener);
+      return origRemove.call(this, eventType, listener, opts);
+    };
+
+    try {
+      const view = render(() => (
+        <Form>
+          <TextField label="Email" isRequired validationBehavior="native" />
+        </Form>
+      ));
+      flush();
+
+      const input = field();
+      expect(activeResetListeners.size).toBeGreaterThan(0);
+
+      // Detach the input so `input.form` becomes null before unmount cleanup runs.
+      input.remove();
+      expect(input.form).toBeNull();
+      view.unmount();
+      expect(activeResetListeners.size).toBe(0);
+    } finally {
+      HTMLFormElement.prototype.addEventListener = origAdd;
+      HTMLFormElement.prototype.removeEventListener = origRemove;
+    }
+  });
 });
 
 describe("a checkbox validates", () => {

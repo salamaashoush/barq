@@ -873,3 +873,44 @@ describe("a modal that is still entering", () => {
     expect(sheet.closest("[inert]")).toBeNull();
   });
 });
+
+describe("preventScroll", () => {
+  test("compensates scrollbar width using logical padding-inline-end when scrollbarGutter is absent", () => {
+    const root = document.documentElement;
+    const realStyle = root.style;
+    const styleDesc = Object.getOwnPropertyDescriptor(root, "style");
+    const widthDesc = Object.getOwnPropertyDescriptor(root, "clientWidth");
+    const innerWidthDesc = Object.getOwnPropertyDescriptor(window, "innerWidth");
+    const proxiedStyle = new Proxy(realStyle, {
+      has(target, prop) {
+        if (prop === "scrollbarGutter") return false;
+        return Reflect.has(target, prop);
+      },
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    Object.defineProperty(root, "style", { configurable: true, get: () => proxiedStyle });
+    Object.defineProperty(root, "clientWidth", { configurable: true, value: 984 });
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+
+    const { unmount } = render(() => {
+      preventScroll({});
+      return null;
+    });
+    flush();
+
+    try {
+      expect(realStyle.getPropertyValue("padding-inline-end")).toBe("16px");
+      expect(realStyle.getPropertyValue("padding-right")).toBe("");
+    } finally {
+      unmount();
+      if (styleDesc !== undefined) Object.defineProperty(root, "style", styleDesc);
+      else Reflect.deleteProperty(root, "style");
+      if (widthDesc !== undefined) Object.defineProperty(root, "clientWidth", widthDesc);
+      else Reflect.deleteProperty(root, "clientWidth");
+      if (innerWidthDesc !== undefined) Object.defineProperty(window, "innerWidth", innerWidthDesc);
+    }
+  });
+});

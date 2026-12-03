@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flush } from "@barqjs/core";
+import { createRoot, flush } from "@barqjs/core";
 
 import { toastQueue, toastSwipe } from "./toast.ts";
 
@@ -664,6 +664,36 @@ describe("toastSwipe.track", () => {
     flush();
     expect(thrown).toEqual([]);
     expect(swipe.isSwiping()).toBe(false);
+    row.remove();
+  });
+
+  test("disposing the owning root mid-swipe removes the window pointer listeners", () => {
+    const thrown: string[] = [];
+    const held: boolean[] = [];
+    const row = document.createElement("li");
+    document.body.append(row);
+
+    const [dispose, swipe] = createRoot((d) => [
+      d,
+      toastSwipe({
+        directions: ["down"],
+        onDismiss: (way) => thrown.push(way),
+        onHold: (isHeld) => held.push(isHeld),
+      }),
+    ]);
+
+    expect(swipe.track(down(row, { clientX: 0, clientY: 0 }), row)).toBe(true);
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 40 }));
+    flush();
+    expect(swipe.offset()).toEqual({ x: 0, y: 40 });
+
+    dispose();
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 90 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, clientY: 90 }));
+    flush();
+    expect(held).toEqual([true, false]);
+    expect(thrown).toEqual([]);
+    expect(swipe.offset()).toEqual({ x: 0, y: 40 });
     row.remove();
   });
 });

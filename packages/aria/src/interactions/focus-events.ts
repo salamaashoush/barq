@@ -15,6 +15,7 @@
  */
 
 import { type Accessor, createSignal } from "@barqjs/core";
+import { isServer } from "@barqjs/web";
 import { tryCleanup } from "@barqjs/primitives/utils";
 import { activeElement, contains, ownerDocument, targetElement } from "../dom.ts";
 import { access, type DOMProps, type MaybeAccessor } from "../utils.ts";
@@ -98,7 +99,16 @@ function watchDisabledBlur(onBlur: (event: FocusEvent) => void): DisabledBlurWat
  * <input {...focusProps} data-focused={isFocused} />
  * ```
  */
+const ALWAYS_FALSE: Accessor<boolean> = () => false;
+const EMPTY_PROPS: DOMProps = {};
+const SERVER_FOCUS: FocusResult = { isFocused: ALWAYS_FALSE, focusProps: EMPTY_PROPS };
+const SERVER_FOCUS_WITHIN: FocusWithinResult = {
+  isFocusWithin: ALWAYS_FALSE,
+  focusWithinProps: EMPTY_PROPS,
+};
+
 export function focused(options: FocusOptions = {}): FocusResult {
+  if (isServer) return SERVER_FOCUS;
   const [isFocused, setIsFocused] = createSignal(false);
 
   function onBlur(event: FocusEvent): void {
@@ -160,6 +170,7 @@ export interface FocusWithinResult {
  * listener on a container never hears a child take focus.
  */
 export function focusWithin(options: FocusWithinOptions = {}): FocusWithinResult {
+  if (isServer) return SERVER_FOCUS_WITHIN;
   const [isFocusWithin, setIsFocusWithin] = createSignal(false);
   // What the handlers test. The signal is for readers: a write to it lands at
   // the next flush, and a handler that passes focus on to a child sends a

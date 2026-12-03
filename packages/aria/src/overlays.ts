@@ -404,7 +404,10 @@ export function closeOnScroll(options: CloseOnScrollOptions): void {
         options.onClose?.();
       }
 
-      return addEvent(propagationTargets(trigger), "scroll", onScroll, true);
+      return addEvent(propagationTargets(trigger), "scroll", onScroll, {
+        capture: true,
+        passive: true,
+      });
     },
   );
 }
@@ -644,7 +647,7 @@ function preventScrollStandard(): () => void {
     scrollbarWidth > 0
       ? "scrollbarGutter" in root.style
         ? setStyle(root, "scrollbar-gutter", "stable")
-        : setStyle(root, "padding-right", `${scrollbarWidth}px`)
+        : setStyle(root, "padding-inline-end", `${scrollbarWidth}px`)
       : () => {};
 
   return chain(compensate, setStyle(root, "overflow", "hidden"));
@@ -1295,7 +1298,7 @@ export function overlayPosition(options: PositionOptions): PositionResult {
         containerBox.left + (Number.parseFloat(style.borderLeftWidth) || 0) - container.scrollLeft;
     }
 
-    setPosition({
+    const next: MeasuredPlacement = {
       element,
       top: placed.top - originTop,
       left: placed.left - originLeft,
@@ -1305,8 +1308,34 @@ export function overlayPosition(options: PositionOptions): PositionResult {
       targetHeight: targetBox.height,
       originX,
       originY,
-    });
-    setResolvedAxis(axis);
+    };
+    const prev = untrack(position);
+    const sameAxis = untrack(resolvedAxis) === axis;
+    // When an unconstrained overlay sits in document flow and window scroll moves
+    // it on the compositor, `top` and `left` in page coordinates do not change —
+    // rewriting `maxHeight` by 1px on every scroll pixel would force layout thrash
+    // without changing the overlay's rendered height.
+    const maxHeightStable =
+      prev.maxHeight === next.maxHeight ||
+      (prev.element === next.element &&
+        overlayBox.height > 0 &&
+        overlayBox.height + 1 < prev.maxHeight &&
+        overlayBox.height + 1 < next.maxHeight);
+    const samePlacement =
+      prev.element === next.element &&
+      sameAxis &&
+      Math.abs(prev.top - next.top) < 0.5 &&
+      Math.abs(prev.left - next.left) < 0.5 &&
+      Math.abs(prev.targetWidth - next.targetWidth) < 0.5 &&
+      Math.abs(prev.targetHeight - next.targetHeight) < 0.5 &&
+      Math.abs(prev.maxWidth - next.maxWidth) < 0.5 &&
+      Math.abs(prev.originX - next.originX) < 0.5 &&
+      Math.abs(prev.originY - next.originY) < 0.5 &&
+      maxHeightStable;
+    if (!samePlacement) {
+      setPosition(next);
+    }
+    if (!sameAxis) setResolvedAxis(axis);
 
     if (arrowBox !== null) {
       // Centred on the TARGET, not on the overlay: after a shift the two are
@@ -1367,12 +1396,37 @@ export function overlayPosition(options: PositionOptions): PositionResult {
         update();
 
         const view = window;
-        view.addEventListener("resize", onChange);
-        view.addEventListener("scroll", onChange, true);
+        let frame = 0;
+        function schedule(): void {
+          if (frame !== 0) return;
+          frame = view.requestAnimationFrame(() => {
+            frame = 0;
+            update();
+          });
+        }
+        function onScroll(event: Event): void {
+          const scrolled = event.target;
+          if (
+            scrolled !== null &&
+            scrolled !== view &&
+            scrolled !== view.document &&
+            scrolled !== view.document.documentElement &&
+            scrolled !== view.document.body
+          ) {
+            const target = access(options.targetRef) ?? null;
+            if (target === null || !(scrolled instanceof Node) || !scrolled.contains(target)) {
+              return;
+            }
+          }
+          schedule();
+        }
+        view.addEventListener("resize", schedule, { passive: true });
+        view.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
         return () => {
-          view.removeEventListener("resize", onChange);
-          view.removeEventListener("scroll", onChange, true);
+          if (frame !== 0) view.cancelAnimationFrame(frame);
+          view.removeEventListener("resize", schedule);
+          view.removeEventListener("scroll", onScroll, { capture: true });
         };
       },
     );

@@ -1510,7 +1510,8 @@ function styleOf(props: DOMProps): Record<string, string> {
   return (props.style as () => Record<string, string>)();
 }
 
-const CHECKERBOARD = "repeating-conic-gradient(#e1e1e1 0% 25%, white 0% 50%) 50% / 16px 16px";
+const CHECKERBOARD =
+  "repeating-conic-gradient(var(--barq-checker-a, #e1e1e1) 0% 25%, var(--barq-checker-b, white) 0% 50%) 50% / 12px 12px";
 
 interface TrackGradient {
   track: Record<string, string>;
@@ -1618,9 +1619,9 @@ describe("a colour slider's track", () => {
     ).toStartWith("linear-gradient(in hwb to right, hwb(120 0% 20%), hwb(120 100% 20%))");
   });
 
-  test("a disabled track has no gradient", () => {
+  test("a disabled track keeps its gradient so CSS opacity dims it cleanly", () => {
     const { track: style } = track({ channel: "hue", isDisabled: true });
-    expect(style.background).toBeUndefined();
+    expect(style.background).toContain("linear-gradient(");
     expect(style.position).toBe("relative");
   });
 
@@ -1816,5 +1817,60 @@ describe("a swatch's own attributes", () => {
     const swatch = document.getElementById("red");
     expect(swatch?.getAttribute("data-slot")).toBe("color-swatch");
     expect(swatch?.getAttribute("role")).toBe("img");
+  });
+});
+
+describe("sibling controls stay in sync", () => {
+  test("changing hue after editing saturation and brightness preserves the area values", () => {
+    const [color, setColor] = createSignal<Color>(parseColor("hsb(32, 85%, 95%)"));
+    render(() => (
+      <div>
+        <ColorArea
+          value={color()}
+          onChange={setColor}
+          colorSpace="hsb"
+          xChannel="saturation"
+          yChannel="brightness"
+        />
+        <ColorSlider channel="hue" colorSpace="hsb" value={color()} onChange={setColor} />
+      </div>
+    ));
+    const [sat, bright, hue] = screen.getAllByRole<HTMLInputElement>("slider");
+    user.focus(sat as HTMLElement);
+    user.keyDown("Home");
+    flush();
+    expect(color().getChannelValue("saturation")).toBe(75);
+    expect(color().getChannelValue("brightness")).toBe(95);
+
+    user.focus(bright as HTMLElement);
+    user.keyDown("PageDown");
+    flush();
+    const afterArea = color();
+    expect(afterArea.getChannelValue("saturation")).toBe(75);
+    expect(afterArea.getChannelValue("brightness")).toBe(85);
+
+    // Moving the hue slider must read the fresh saturation/brightness, not mount-time values.
+    user.focus(hue as HTMLElement);
+    user.keyDown("PageUp");
+    flush();
+    expect(color().getChannelValue("hue")).not.toBe(32);
+    expect(color().getChannelValue("saturation")).toBe(75);
+    expect(color().getChannelValue("brightness")).toBe(85);
+  });
+
+  test("ColorArea with HSB channels stays in HSB when given an RGB hex value", () => {
+    let areaBg = "";
+    render(() => {
+      const state = colorAreaState({
+        value: "#9c7f5d",
+        xChannel: "saturation",
+        yChannel: "brightness",
+      });
+      areaBg = colorAreaGradient({ state }).colorAreaStyleProps.style().background ?? "";
+      return null;
+    });
+    expect(areaBg).toContain("linear-gradient(to top, black, transparent)");
+    expect(areaBg).toContain("linear-gradient(to right, hsla(");
+    expect(areaBg).toContain("0%, 100%, 1), transparent)");
   });
 });

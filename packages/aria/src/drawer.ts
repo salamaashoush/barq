@@ -595,7 +595,9 @@ export function drawerBackground(options: DrawerBackgroundOptions = {}): DrawerB
         }
       }
       if (wrapper === null) return;
-      wrapper.style.transformOrigin = axisOf(direction()).vertical ? "top" : "left";
+      const currentDirection = direction();
+      wrapper.style.transformOrigin =
+        currentDirection === "right" ? "right" : axisOf(currentDirection).vertical ? "top" : "left";
       wrapper.style.overflow = "hidden";
       paint(0, true);
     },

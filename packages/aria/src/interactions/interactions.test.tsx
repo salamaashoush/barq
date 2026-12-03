@@ -15,6 +15,7 @@ import { longPress } from "./long-press.ts";
 import { move } from "./move.ts";
 import { interactOutside } from "./interact-outside.ts";
 import { description } from "./description.ts";
+import { isFocusVisible, trackModality } from "./modality.ts";
 import { mergeProps } from "../utils.ts";
 
 interface HoverableProps {
@@ -688,5 +689,55 @@ describe("description", () => {
       second?.getAttribute("aria-describedby") as string,
     );
     expect(document.querySelectorAll("[id^=barq-description-]")).toHaveLength(1);
+  });
+});
+
+describe("trackModality ref counting", () => {
+  test("disposing one tracker leaves window modality active until the last tracker disposes", () => {
+    const releaseFirst = trackModality();
+    const releaseSecond = trackModality();
+
+    window.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse" }));
+    document.dispatchEvent(
+      new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }),
+    );
+    expect(isFocusVisible()).toBe(false);
+
+    releaseFirst();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    expect(isFocusVisible()).toBe(true);
+
+    releaseSecond();
+  });
+});
+
+describe("hover emulated mouse timer reset", () => {
+  test("a second touch resets the 500ms suppression timer instead of letting the stale timer expire early", async () => {
+    const log: string[] = [];
+    function Target() {
+      const { hoverProps } = hover({
+        onHoverStart: (e) => log.push(`start:${e.pointerType}`),
+      });
+      return (
+        <button type="button" {...hoverProps}>
+          touch target
+        </button>
+      );
+    }
+
+    render(() => <Target />);
+    const button = screen.getByRole("button", { name: "touch target" });
+
+    document.dispatchEvent(new PointerEvent("pointerup", { pointerType: "touch", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 280));
+    document.dispatchEvent(new PointerEvent("pointerup", { pointerType: "touch", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 280));
+    // 560ms after touch 1, only 280ms after touch 2: emulated mouse must still be suppressed.
+    button.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    expect(log).toEqual([]);
+
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    button.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    expect(log).toEqual(["start:mouse"]);
   });
 });

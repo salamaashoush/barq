@@ -1352,19 +1352,42 @@ export interface FocusRingResult {
  * <button {...focusProps} data-focus-visible={isFocusVisible} />
  * ```
  */
+const ALWAYS_FALSE_FOCUS: Accessor<boolean> = () => false;
+const SERVER_FOCUS_RING: FocusRingResult = {
+  isFocused: ALWAYS_FALSE_FOCUS,
+  isFocusVisible: ALWAYS_FALSE_FOCUS,
+  focusProps: {},
+};
+
 export function focusRing(options: FocusRingOptions = {}): FocusRingResult {
-  function within(): boolean {
-    return access(options.within) === true;
-  }
+  if (isServer) return SERVER_FOCUS_RING;
 
   const visible = focusVisible({
     isTextInput: access(options.isTextInput),
     autoFocus: access(options.autoFocus),
   });
 
-  // Both are created and both are gated, rather than one being chosen here:
-  // `within` may be an accessor, and a props object chosen at call time could
-  // not follow it.
+  if (typeof options.within !== "function") {
+    if (options.within === true) {
+      const subtree = focusWithin();
+      return {
+        isFocused: subtree.isFocusWithin,
+        isFocusVisible: () => subtree.isFocusWithin() && visible(),
+        focusProps: subtree.focusWithinProps,
+      };
+    }
+    const element = focused();
+    return {
+      isFocused: element.isFocused,
+      isFocusVisible: () => element.isFocused() && visible(),
+      focusProps: element.focusProps,
+    };
+  }
+
+  function within(): boolean {
+    return access(options.within) === true;
+  }
+
   const element = focused({ isDisabled: within });
   const subtree = focusWithin({ isDisabled: () => !within() });
 

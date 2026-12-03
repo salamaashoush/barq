@@ -341,6 +341,8 @@ export interface CheckboxComponentProps extends StyleProps {
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   ref?: RefTarget<HTMLInputElement>;
+  /** Optional class for the native `<input type="checkbox">`, replacing the visually-hidden inline style. */
+  inputClass?: string;
   onChange?: (isSelected: boolean) => void;
   onFocus?: (event: FocusEvent) => void;
   onBlur?: (event: FocusEvent) => void;
@@ -463,6 +465,7 @@ export function Checkbox(props: Incoming<CheckboxComponentProps>) {
       ref: props.ref?.(),
       children: props.children,
       isDisabled,
+      inputClass: props.inputClass?.(),
     }),
     {
       descriptionProps,
@@ -703,6 +706,7 @@ export function GroupCheckbox(props: Incoming<GroupCheckboxProps>) {
       ref: props.ref?.(),
       children: props.children,
       isDisabled,
+      inputClass: props.inputClass?.(),
     }),
     {
       descriptionProps,

@@ -341,7 +341,16 @@ interface LinkClickMark {
  * <div {...pressProps} role="button" tabIndex={0} data-pressed={isPressed} />
  * ```
  */
+const ALWAYS_FALSE: Accessor<boolean> = () => false;
+const SERVER_PRESS_PROPS: DOMProps = { [PRESSABLE_ATTRIBUTE]: true };
+const SERVER_PRESS: PressResult = { pressProps: SERVER_PRESS_PROPS, isPressed: ALWAYS_FALSE };
+
 export function press(options: PressOptions): PressResult {
+  if (isServer) {
+    return options.isPressed === undefined
+      ? SERVER_PRESS
+      : { pressProps: SERVER_PRESS_PROPS, isPressed: () => access(options.isPressed) === true };
+  }
   const [pressed, setPressed] = createSignal(false);
   const listeners = globalListeners();
 

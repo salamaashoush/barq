@@ -87,16 +87,25 @@ interface TextInfo {
  * written in both Arabic and Latin scripts, and the language tag alone gets it
  * wrong half the time.
  */
+const RTL_CACHE = new Map<string, boolean>();
+const RTL_CACHE_MAX = 256;
+
 export function isRTL(tag: string): boolean {
+  const cached = RTL_CACHE.get(tag);
+  if (cached !== undefined) return cached;
+  let result: boolean | undefined;
   if (typeof Intl.Locale === "function") {
     const locale = new Intl.Locale(tag).maximize();
     const info = locale as Intl.Locale & TextInfoSource;
     const textInfo = typeof info.getTextInfo === "function" ? info.getTextInfo() : info.textInfo;
-    if (textInfo !== undefined) return textInfo.direction === "rtl";
-    if (locale.script !== undefined) return RTL_SCRIPTS.has(locale.script);
+    if (textInfo !== undefined) result = textInfo.direction === "rtl";
+    else if (locale.script !== undefined) result = RTL_SCRIPTS.has(locale.script);
   }
-
-  return RTL_LANGUAGES.has(tag.split("-")[0] as string);
+  if (result === undefined) {
+    result = RTL_LANGUAGES.has(tag.split("-")[0] as string);
+  }
+  if (RTL_CACHE.size < RTL_CACHE_MAX) RTL_CACHE.set(tag, result);
+  return result;
 }
 
 /** The locale set on the page by a server-side localisation provider. */
@@ -122,16 +131,17 @@ export function defaultLocale(): Locale {
 const [browserLocale, setBrowserLocale] = createSignal<Locale>(defaultLocale());
 let languageListeners = 0;
 
+function updateLanguage(): void {
+  setBrowserLocale(defaultLocale());
+}
+
 function watchLanguage(): () => void {
-  if (isServer || typeof window === "undefined") return () => {};
-  function update(): void {
-    setBrowserLocale(defaultLocale());
-  }
-  if (languageListeners === 0) window.addEventListener("languagechange", update);
+  if (isServer || typeof window === "undefined" || getOwner() === null) return () => {};
+  if (languageListeners === 0) window.addEventListener("languagechange", updateLanguage);
   languageListeners++;
   return () => {
     languageListeners--;
-    if (languageListeners === 0) window.removeEventListener("languagechange", update);
+    if (languageListeners === 0) window.removeEventListener("languagechange", updateLanguage);
   };
 }
 
@@ -161,8 +171,9 @@ export const DirectionContext = createContext<Accessor<ReadingDirection> | null>
  * ```
  */
 export function useLocale(): Accessor<Locale> {
-  const provided = getContext(LocaleContext);
-  const declared = getContext(DirectionContext);
+  const owner = getOwner();
+  const provided = owner === null ? null : getContext(LocaleContext, owner);
+  const declared = owner === null ? null : getContext(DirectionContext, owner);
   let base: Accessor<Locale>;
   if (provided !== null && provided !== undefined) {
     base = provided;
@@ -277,17 +288,26 @@ export function provideDirection(direction: MaybeAccessor<ReadingDirection>): Pr
  * list of a thousand rows formatting a number per row constructs a thousand of
  * them unless something remembers.
  */
+const MAX_FORMATTER_CACHE = 256;
+
 function memoised<O extends object, T>(
   create: (locale: string, options?: O) => T,
 ): (locale: string, options?: O) => T {
   const cache = new Map<string, T>();
   return (locale: string, options?: O): T => {
     const key = options === undefined ? locale : `${locale}:${JSON.stringify(options)}`;
-    let value = cache.get(key);
-    if (value === undefined) {
-      value = create(locale, options);
-      cache.set(key, value);
+    const existing = cache.get(key);
+    if (existing !== undefined) {
+      cache.delete(key);
+      cache.set(key, existing);
+      return existing;
     }
+    const value = create(locale, options);
+    if (cache.size >= MAX_FORMATTER_CACHE) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(key, value);
     return value;
   };
 }
@@ -825,7 +845,9 @@ export class StringDictionary<K extends string = string> {
   }
 }
 
-const pluralRules = new Map<string, Intl.PluralRules>();
+const pluralRules = memoised(
+  (locale: string, options?: Intl.PluralRulesOptions) => new Intl.PluralRules(locale, options),
+);
 
 /** Formats one dictionary's messages for one locale. */
 export class StringFormatter<K extends string = string> {
@@ -852,12 +874,7 @@ export class StringFormatter<K extends string = string> {
     const exact = options[`=${count}`];
     if (exact !== undefined) return typeof exact === "function" ? exact() : exact;
 
-    const key = `${this.#locale}:${type}`;
-    let rules = pluralRules.get(key);
-    if (rules === undefined) {
-      rules = new Intl.PluralRules(this.#locale, { type });
-      pluralRules.set(key, rules);
-    }
+    const rules = pluralRules(this.#locale, { type });
 
     const branch = options[rules.select(count)] ?? options.other;
     if (branch === undefined) return "";

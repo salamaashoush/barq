@@ -90,6 +90,8 @@ export interface SwitchComponentProps extends StyleProps {
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   ref?: RefTarget<HTMLInputElement>;
+  /** Optional class for the native `<input role="switch">`, replacing the visually-hidden inline style. */
+  inputClass?: string;
   onChange?: (isSelected: boolean) => void;
   onFocus?: (event: FocusEvent) => void;
   onBlur?: (event: FocusEvent) => void;
@@ -201,6 +203,7 @@ export function Switch(props: Incoming<SwitchComponentProps>) {
       ref: props.ref?.(),
       children: props.children,
       isDisabled,
+      inputClass: props.inputClass?.(),
     }),
     {
       descriptionProps,

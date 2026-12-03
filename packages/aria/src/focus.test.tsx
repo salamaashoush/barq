@@ -240,6 +240,26 @@ describe("focusRing", () => {
 
     expect(screen.getByTestId("group").hasAttribute("data-focused")).toBe(true);
   });
+
+  test("static within option allocates only the needed focus handlers", () => {
+    let direct!: ReturnType<typeof focusRing>;
+    let subtree!: ReturnType<typeof focusRing>;
+    let dynamic!: ReturnType<typeof focusRing>;
+    function Probe() {
+      direct = focusRing();
+      subtree = focusRing({ within: true });
+      dynamic = focusRing({ within: () => false });
+      return null;
+    }
+    render(() => <Probe />);
+
+    expect("onFocus" in direct.focusProps).toBe(true);
+    expect("onFocusIn" in direct.focusProps).toBe(false);
+    expect("onFocusIn" in subtree.focusProps).toBe(true);
+    expect("onFocus" in subtree.focusProps).toBe(false);
+    expect("onFocus" in dynamic.focusProps).toBe(true);
+    expect("onFocusIn" in dynamic.focusProps).toBe(true);
+  });
 });
 
 interface LateProps {

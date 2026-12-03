@@ -902,7 +902,7 @@ export function selectableItem(options: SelectableItemOptions): SelectableItemRe
     },
   };
 
-  function onDoubleClick(event: MouseEvent): void {
+  function onDblClick(event: MouseEvent): void {
     if (!hasSecondaryAction() || modality !== "mouse") return;
     event.stopPropagation();
     event.preventDefault();
@@ -949,7 +949,7 @@ export function selectableItem(options: SelectableItemOptions): SelectableItemRe
     },
     pressProps,
     longPressProps,
-    { onDoubleClick, onDragStartCapture, onClick },
+    { onDblClick, onDragStartCapture, onClick },
   );
 
   /**

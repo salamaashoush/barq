@@ -60,6 +60,7 @@ import {
   onCleanup,
   provide,
   Show,
+  untrack,
 } from "@barqjs/core";
 import { isServer } from "@barqjs/web";
 import { ref as makeRef, mergeRefs, type RefTarget } from "@barqjs/primitives/refs";
@@ -311,7 +312,7 @@ export class TreeCollection<T> implements Collection<T> {
     if (parent.type !== "section") return parent.childNodes;
 
     const rows: Node<T>[] = [];
-    let at = parent.childNodes[0]?.key ?? null;
+    let at: Key | null = parent.childNodes[0]?.key ?? null;
     while (at !== null && at !== parent.nextKey) {
       const node = this.getItem(at);
       if (node === null) break;
@@ -1137,7 +1138,8 @@ export interface TreeComponentProps<T> extends StyleProps, ItemAccessors<T> {
 const NO_ROWS: Node<unknown>[] = [];
 
 interface TreeRowProps {
-  node: Node<unknown>;
+  /** The row's node: a new one each time the collection is rebuilt, for the same item. */
+  node: () => Node<unknown>;
 }
 
 /** A row followed, while it is expanded, by its descendants. */
@@ -1145,13 +1147,15 @@ function TreeRow(props: TreeRowProps) {
   const root = useTree();
   const node = props.node;
   const owner = getOwner();
-  if (owner !== null) install(owner, TreeNodeContext, () => node);
-  const drawn = root.render(node.value);
-  if (node.type !== "item" || root.virtual !== null) return <>{drawn}</>;
+  if (owner !== null) install(owner, TreeNodeContext, () => node());
+  // Drawn once: the row lives as long as its item, which is what it draws.
+  const first = untrack(node);
+  const drawn = root.render(first.value);
+  if (first.type !== "item" || root.virtual !== null) return <>{drawn}</>;
   return (
     <>
       {drawn}
-      <TreeRows nodes={root.state.expandedKeys().has(node.key) ? node.childNodes : NO_ROWS} />
+      <TreeRows nodes={root.state.expandedKeys().has(node().key) ? node().childNodes : NO_ROWS} />
     </>
   );
 }
@@ -1160,8 +1164,17 @@ interface TreeRowsProps {
   nodes: Node<unknown>[];
 }
 
+/**
+ * The rows of one level, each kept while its item is the same item: items
+ * that change rebuild the collection and every node in it, and only the
+ * rows whose item was replaced are drawn again.
+ */
 function TreeRows(props: TreeRowsProps) {
-  return <For each={props.nodes}>{(node: Node<unknown>) => <TreeRow node={node} />}</For>;
+  return (
+    <For each={props.nodes} keyed={(node: Node<unknown>) => node.value ?? node.key}>
+      {(node: () => Node<unknown>) => <TreeRow node={node} />}
+    </For>
+  );
 }
 
 interface HeldDragAndDrop {
@@ -1992,7 +2005,7 @@ export function TreeSection(props: TreeSectionProps) {
         () => (
           <>
             {props.children}
-            {root.virtual === null ? <TreeRows nodes={node.childNodes} /> : null}
+            {root.virtual === null ? <TreeRows nodes={useTreeNode().childNodes} /> : null}
           </>
         ),
       )}

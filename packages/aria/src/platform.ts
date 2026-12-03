@@ -45,8 +45,22 @@ function testPlatform(re: RegExp): boolean {
  * writable, and a suite that pins a platform to exercise its branch would
  * otherwise get whatever the first test that asked happened to see.
  */
+interface NodeEnv {
+  NODE_ENV?: string;
+}
+
+interface ProcessShape {
+  env?: NodeEnv;
+}
+
+interface ProcessGlobal {
+  process?: ProcessShape;
+}
+
 function cached(fn: () => boolean): () => boolean {
-  if (typeof process !== "undefined" && process.env.NODE_ENV === "test") return fn;
+  if ((globalThis as ProcessGlobal).process?.env?.NODE_ENV === "test") {
+    return fn;
+  }
 
   let answer: boolean | null = null;
   return (): boolean => {

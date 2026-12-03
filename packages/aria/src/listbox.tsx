@@ -475,6 +475,11 @@ export interface ListBoxContextValue {
    * collection, and each one says what it is rather than reading a node.
    */
   staticItems?: StaticCollection | undefined;
+  /**
+   * True while a closed `<Select>` mounts options off-document solely to
+   * register their keys and labels. Skips interactive hooks and DOM listeners.
+   */
+  isRegistering?: boolean | undefined;
   /** The list's drag and drop, when it was given `dragAndDropHooks`. */
   dragAndDrop?: CollectionDragAndDrop | undefined;
 }
@@ -1055,6 +1060,11 @@ export function Option(props: OptionComponentProps) {
           },
           isHidden: () => props.isHidden,
         });
+  // Off-document registration for a closed `<Select>`: the element is never
+  // visible or interactive, so skip press/hover/focus/dnd hooks and DOM listeners.
+  if (list.isRegistering === true && written !== null) {
+    return <li ref={written.ref}>{props.children}</li>;
+  }
   const node: Pick<Node<unknown>, "key" | "props"> = written === null
     ? useItemNode()
     : { key: written.key, props: {} };

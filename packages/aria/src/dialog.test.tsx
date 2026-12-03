@@ -1058,4 +1058,41 @@ describe("Popover's veto of an outside press", () => {
     await settle();
     expect(screen.queryByRole("button", { name: "Inside" })).toBeNull();
   });
+
+  test("a closed Popover defers ResizeObserver setup until opened", async () => {
+    let constructed = 0;
+    const RealResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor() {
+        constructed++;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+
+    try {
+      const triggerRef = ref<HTMLButtonElement>();
+      const [open, setOpen] = createSignal(false);
+      render(() => (
+        <>
+          <button type="button" ref={triggerRef.set} onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <Popover triggerRef={triggerRef} isOpen={open()} onOpenChange={setOpen} aria-label="Menu">
+            <p>Content</p>
+          </Popover>
+        </>
+      ));
+      await settle();
+      expect(constructed).toBe(0);
+
+      user.click(screen.getByRole("button", { name: "Open" }));
+      await settle();
+      expect(screen.getByText("Content")).toBeTruthy();
+      expect(constructed).toBeGreaterThan(0);
+    } finally {
+      globalThis.ResizeObserver = RealResizeObserver;
+    }
+  });
 });

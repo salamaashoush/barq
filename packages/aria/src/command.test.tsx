@@ -113,6 +113,30 @@ interface PaletteProps {
   alwaysRender?: boolean;
 }
 
+/** A browser's own edit: the value changes, then `input` fires, with no flush between. */
+function edit(element: HTMLInputElement, text: string): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(
+    element,
+    text,
+  );
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Every value written to `element` from script after a browser's own edit. */
+function writesTo(element: HTMLInputElement): string[] {
+  const writes: string[] = [];
+  const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value");
+  Object.defineProperty(element, "value", {
+    configurable: true,
+    get: () => own?.get?.call(element) as string,
+    set: (next: string) => {
+      writes.push(next);
+      own?.set?.call(element, next);
+    },
+  });
+  return writes;
+}
+
 function Palette(props: PaletteProps) {
   function run(value: string): void {
     return props.onSelect?.(value);
@@ -592,6 +616,24 @@ describe("Command", () => {
     setSearch("cal");
     await settle();
     expect(input().value).toBe("cal");
+    expect(drawn()).toEqual(["Calendar", "Calculator"]);
+  });
+
+  test("a controlled search that takes a keystroke never writes back the text from before it", async () => {
+    const [search, setSearch] = createSignal("");
+    render(() => <Palette search={search()} onSearchChange={setSearch} />);
+    await settle();
+
+    const element = input();
+    const writes = writesTo(element);
+    edit(element, "cal");
+    // A write of "" here is the text from before the keystroke, which a
+    // browser answers by putting the caret at the start. Writing back what
+    // the field already holds leaves the caret where it is.
+    expect(writes.filter((written) => written !== "cal")).toEqual([]);
+    expect(element.value).toBe("cal");
+    await settle();
+    expect(search()).toBe("cal");
     expect(drawn()).toEqual(["Calendar", "Calculator"]);
   });
 

@@ -628,6 +628,22 @@ describe("the page behind", () => {
     expect(nestedDrawerTransform("bottom", 800, 0.5)).toBe("scale(0.99) translate3d(0, -8px, 0)");
     expect(nestedDrawerTransform("left", 800, 1)).toBe("scale(1) translate3d(0px, 0, 0)");
   });
+
+  test("right drawer scales the wrapper from the right edge", () => {
+    const wrapper = document.createElement("div");
+    wrapper.setAttribute("data-drawer-wrapper", "");
+    document.body.append(wrapper);
+
+    const background = drawerBackground({
+      direction: "right",
+      viewport: () => 1000,
+      duration: 10,
+    });
+    background.open();
+    expect(wrapper.style.transformOrigin).toBe("right");
+    background.close();
+    wrapper.remove();
+  });
 });
 
 interface DrawerSetup {

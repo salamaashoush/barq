@@ -110,6 +110,42 @@ function inSpace(color: Color | undefined, space: ColorSpace | undefined): Color
   return color === undefined || space === undefined ? color : color.toFormat(space);
 }
 
+/** Whether two Colour objects carry the exact same space and channel numbers. */
+function sameColorChannels(a: Color, b: Color): boolean {
+  if (a === b) return true;
+  if (a.getColorSpace() !== b.getColorSpace()) return false;
+  const [c1, c2, c3] = a.getColorChannels();
+  return (
+    a.getChannelValue(c1) === b.getChannelValue(c1) &&
+    a.getChannelValue(c2) === b.getChannelValue(c2) &&
+    a.getChannelValue(c3) === b.getChannelValue(c3) &&
+    a.getChannelValue("alpha") === b.getChannelValue("alpha")
+  );
+}
+
+/** Infer the editing space when explicit channels belong to HSB or HSL on an RGB colour. */
+function areaSpaceOf(
+  color: Color | undefined,
+  explicit: ColorSpace | undefined,
+  x: ColorChannel | undefined,
+  y: ColorChannel | undefined,
+): ColorSpace | undefined {
+  if (explicit !== undefined) return explicit;
+  if (color === undefined) return undefined;
+  const own = color.getColorChannels();
+  if (x !== undefined && !own.includes(x)) {
+    if (y === "brightness" || x === "brightness") return "hsb";
+    if (y === "lightness" || x === "lightness") return "hsl";
+    return color.getChannelSpace(x);
+  }
+  if (y !== undefined && !own.includes(y)) {
+    if (y === "brightness") return "hsb";
+    if (y === "lightness") return "hsl";
+    return color.getChannelSpace(y);
+  }
+  return undefined;
+}
+
 /** The decimal places of a step: 1 has none, 0.001 has three. */
 function placesOf(step: number): number {
   const text = String(step);
@@ -213,11 +249,20 @@ export function colorSliderState(options: ColorSliderStateOptions): ColorSliderS
   const words = channelWords();
 
   // What the LAST write produced, so a drag reads its own change back rather
-  // than the value a controlled owner has not caught up with yet. The drag
-  // flag is kept the same way: a key press starts and ends a drag in one
-  // tick, before the signal's write is published.
-  let live = value();
+  // than the value a controlled owner has not caught up with yet — while still
+  // picking up external changes from sibling controls (like a ColorArea).
+  let lastExternal = value();
+  let live = lastExternal;
   let isDragging = false;
+
+  function readLive(): Color {
+    const external = value();
+    if (!sameColorChannels(external, lastExternal)) {
+      lastExternal = external;
+      live = external;
+    }
+    return live;
+  }
 
   function setValue(next: Color): void {
     live = next;
@@ -230,7 +275,7 @@ export function colorSliderState(options: ColorSliderStateOptions): ColorSliderS
 
   function setChannelValue(next: number): void {
     if (isDisabled()) return;
-    setValue(live.withChannelValue(channel(), next));
+    setValue(readLive().withChannelValue(channel(), next));
   }
 
   return {
@@ -258,10 +303,12 @@ export function colorSliderState(options: ColorSliderStateOptions): ColorSliderS
       const was = isDragging;
       isDragging = next;
       writeDragging(next);
-      if (was && !next) options.onChangeEnd?.(live);
+      if (was && !next) options.onChangeEnd?.(readLive());
     },
-    increment: (step) => setChannelValue(live.getChannelValue(channel()) + (step ?? range().step)),
-    decrement: (step) => setChannelValue(live.getChannelValue(channel()) - (step ?? range().step)),
+    increment: (step) =>
+      setChannelValue(readLive().getChannelValue(channel()) + (step ?? range().step)),
+    decrement: (step) =>
+      setChannelValue(readLive().getChannelValue(channel()) - (step ?? range().step)),
     displayColor: () => {
       const current = value();
       if (channel() === "alpha") return current;
@@ -328,12 +375,18 @@ export interface ColorAreaState {
 }
 
 export function colorAreaState(options: ColorAreaStateOptions): ColorAreaState {
-  function space(): ColorSpace | undefined {
-    return access(options.colorSpace);
+  function convert(color: Color | undefined): Color | undefined {
+    const space = areaSpaceOf(
+      color,
+      access(options.colorSpace),
+      access(options.xChannel),
+      access(options.yChannel),
+    );
+    return inSpace(color, space);
   }
   const [value, setValueRaw] = controllable<Color>(
-    () => inSpace(asColor(access(options.value)), space()),
-    () => inSpace(asColor(access(options.defaultValue)) ?? defaultColor(), space()),
+    () => convert(asColor(access(options.value))),
+    () => convert(asColor(access(options.defaultValue)) ?? defaultColor()) ?? defaultColor(),
     options.onChange,
   );
 
@@ -343,8 +396,17 @@ export function colorAreaState(options: ColorAreaStateOptions): ColorAreaState {
   }
   const words = channelWords();
 
-  let live = value();
+  let lastExternal = value();
+  let live = lastExternal;
   let isDragging = false;
+  function readLive(): Color {
+    const external = value();
+    if (!sameColorChannels(external, lastExternal)) {
+      lastExternal = external;
+      live = external;
+    }
+    return live;
+  }
   function setValue(next: Color): void {
     live = next;
     setValueRaw(next);
@@ -384,11 +446,11 @@ export function colorAreaState(options: ColorAreaStateOptions): ColorAreaState {
 
   function set(channel: ColorChannel, next: number): void {
     if (isDisabled()) return;
-    setValue(live.withChannelValue(channel, next));
+    setValue(readLive().withChannelValue(channel, next));
   }
 
   function step(channel: ColorChannel, by: number): void {
-    return set(channel, live.getChannelValue(channel) + by);
+    return set(channel, readLive().getChannelValue(channel) + by);
   }
 
   return {
@@ -408,12 +470,13 @@ export function colorAreaState(options: ColorAreaStateOptions): ColorAreaState {
     yPercent: () => percentOf(yChannel()),
     setPercents: (x, y) => {
       if (isDisabled()) return;
-      const xLimits = live.getChannelRange(xChannel());
-      const yLimits = live.getChannelRange(yChannel());
+      const base = readLive();
+      const xLimits = base.getChannelRange(xChannel());
+      const yLimits = base.getChannelRange(yChannel());
       const xValue = xLimits.minValue + clamp(x, 0, 1) * (xLimits.maxValue - xLimits.minValue);
       const yValue = yLimits.minValue + clamp(y, 0, 1) * (yLimits.maxValue - yLimits.minValue);
       setValue(
-        live
+        base
           .withChannelValue(xChannel(), Math.round(xValue / xLimits.step) * xLimits.step)
           .withChannelValue(yChannel(), Math.round(yValue / yLimits.step) * yLimits.step),
       );
@@ -422,12 +485,12 @@ export function colorAreaState(options: ColorAreaStateOptions): ColorAreaState {
       const was = isDragging;
       isDragging = next;
       writeDragging(next);
-      if (was && !next) options.onChangeEnd?.(live);
+      if (was && !next) options.onChangeEnd?.(readLive());
     },
-    incrementX: (by) => step(xChannel(), by ?? live.getChannelRange(xChannel()).step),
-    decrementX: (by) => step(xChannel(), -(by ?? live.getChannelRange(xChannel()).step)),
-    incrementY: (by) => step(yChannel(), by ?? live.getChannelRange(yChannel()).step),
-    decrementY: (by) => step(yChannel(), -(by ?? live.getChannelRange(yChannel()).step)),
+    incrementX: (by) => step(xChannel(), by ?? readLive().getChannelRange(xChannel()).step),
+    decrementX: (by) => step(xChannel(), -(by ?? readLive().getChannelRange(xChannel()).step)),
+    incrementY: (by) => step(yChannel(), by ?? readLive().getChannelRange(yChannel()).step),
+    decrementY: (by) => step(yChannel(), -(by ?? readLive().getChannelRange(yChannel()).step)),
     valueText: () => {
       const current = value();
       return `${words(current, xChannel())}, ${words(current, yChannel())}`;
@@ -460,7 +523,8 @@ function interpolation(space: ColorSpace): string {
 }
 
 /** The squares that show through a transparent stop, as React Spectrum draws them. */
-const CHECKERBOARD = "repeating-conic-gradient(#e1e1e1 0% 25%, white 0% 50%) 50% / 16px 16px";
+const CHECKERBOARD =
+  "repeating-conic-gradient(var(--barq-checker-a, #e1e1e1) 0% 25%, var(--barq-checker-b, white) 0% 50%) 50% / 12px 12px";
 
 /**
  * A slider's track: the channel from its minimum to its maximum, in the
@@ -543,6 +607,7 @@ export function colorSlider(
   function endOnRelease(element: Element): void {
     if (isServer) return;
     listeners.add(element.ownerDocument.defaultView ?? window, "pointerup", () => {
+      position = null;
       state.setDragging(false);
       listeners.removeAll();
     });
@@ -557,8 +622,8 @@ export function colorSlider(
   }
 
   const { moveProps } = move({
-    onMoveStart: () => {
-      position = null;
+    onMoveStart: (event) => {
+      if (event.pointerType === "keyboard") position = null;
       state.setDragging(true);
     },
     onMove: (event) => {
@@ -585,7 +650,10 @@ export function colorSlider(
       else position += isMirrored() ? -event.deltaX : event.deltaX;
       state.setPercent(position / size);
     },
-    onMoveEnd: () => state.setDragging(false),
+    onMoveEnd: () => {
+      position = null;
+      state.setDragging(false);
+    },
   });
 
   function onTrackDown(clientX: number, clientY: number): void {
@@ -594,9 +662,14 @@ export function colorSlider(
     const box = track.getBoundingClientRect();
     const size = isVertical() ? box.height : box.width;
     if (size === 0) return;
-    const offset = (isVertical() ? clientY : clientX) - (isVertical() ? box.top : box.left);
+    const offset = isVertical()
+      ? box.bottom - clientY
+      : isMirrored()
+        ? box.right - clientX
+        : clientX - box.left;
+    position = offset;
     state.setDragging(true);
-    state.setPercent(isVertical() || isMirrored() ? 1 - offset / size : offset / size);
+    state.setPercent(offset / size);
     (access(options.inputRef) as HTMLInputElement | null)?.focus();
     endOnRelease(track);
   }
@@ -613,20 +686,17 @@ export function colorSlider(
       },
       // The track draws itself: up a vertical one, and towards the end of
       // the line on a horizontal one. Forced colours would flatten it into
-      // nothing to choose from; a disabled one offers nothing, and has none.
+      // nothing to choose from. Disabled tracks keep their gradient so CSS
+      // opacity dims the channel visually instead of leaving a blank bar.
       style: () => ({
         position: "relative",
         "touch-action": "none",
         "forced-color-adjust": "none",
-        ...(state.isDisabled()
-          ? {}
-          : {
-              background: sliderTrack(
-                state.displayColor(),
-                state.channel(),
-                isVertical() ? "top" : isMirrored() ? "left" : "right",
-              ),
-            }),
+        background: sliderTrack(
+          state.displayColor(),
+          state.channel(),
+          isVertical() ? "top" : isMirrored() ? "left" : "right",
+        ),
         ...access(options.style),
       }),
     }),
@@ -748,7 +818,24 @@ function layered(
 }
 
 /** The area's own background for the channels it shows, at the third channel's value. */
-function areaBackground(color: Color, channels: ChannelAxes, end: "left" | "right"): Style {
+function areaBackground(
+  inputColor: Color,
+  inputChannels: ChannelAxes,
+  end: "left" | "right",
+): Style {
+  const inferred = areaSpaceOf(inputColor, undefined, inputChannels.x, inputChannels.y);
+  const color = inferred === undefined ? inputColor : inputColor.toFormat(inferred);
+  const channels: ChannelAxes =
+    inferred === undefined
+      ? inputChannels
+      : {
+          x: inputChannels.x,
+          y: inputChannels.y,
+          z:
+            color
+              .getColorChannels()
+              .find((ch) => ch !== inputChannels.x && ch !== inputChannels.y) ?? inputChannels.z,
+        };
   const zValue = color.getChannelValue(channels.z);
   switch (color.getColorSpace()) {
     case "rgb": {
@@ -995,8 +1082,8 @@ export function colorArea(options: ColorAreaOptions, state: ColorAreaState): Col
   }
 
   const { moveProps } = move({
-    onMoveStart: () => {
-      position = null;
+    onMoveStart: (event) => {
+      if (event.pointerType === "keyboard") position = null;
       state.setDragging(true);
     },
     onMove: (event) => {
@@ -1026,6 +1113,7 @@ export function colorArea(options: ColorAreaOptions, state: ColorAreaState): Col
       state.setPercents(position.x / box.width, 1 - position.y / box.height);
     },
     onMoveEnd: () => {
+      position = null;
       state.setDragging(false);
       focusAxis();
     },
@@ -1036,9 +1124,11 @@ export function colorArea(options: ColorAreaOptions, state: ColorAreaState): Col
     if (container === null || state.isDisabled()) return;
     const box = container.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) return;
-    const x = (clientX - box.left) / box.width;
+    const px = isMirrored() ? box.right - clientX : clientX - box.left;
+    const py = clientY - box.top;
+    position = { x: px, y: py };
     state.setDragging(true);
-    state.setPercents(isMirrored() ? 1 - x : x, 1 - (clientY - box.top) / box.height);
+    state.setPercents(px / box.width, 1 - py / box.height);
     // A pointer drives both channels at once, so it lands on X — which is what
     // a reader then announces, and what the arrows move next.
     axis = "x";
@@ -1046,6 +1136,7 @@ export function colorArea(options: ColorAreaOptions, state: ColorAreaState): Col
     if (isServer) return;
     const view = container.ownerDocument.defaultView ?? window;
     listeners.add(view, "pointerup", () => {
+      position = null;
       state.setDragging(false);
       listeners.removeAll();
     });
@@ -1241,8 +1332,18 @@ export function colorWheelState(options: ColorWheelStateOptions = {}): ColorWhee
 
   // What the LAST write produced, so a drag reads its own change back rather
   // than the value a controlled owner has not caught up with yet.
-  let live = value();
+  let lastExternal = value();
+  let live = lastExternal;
   let isDragging = false;
+
+  function readLive(): Color {
+    const external = value();
+    if (!sameColorChannels(external, lastExternal)) {
+      lastExternal = external;
+      live = external;
+    }
+    return live;
+  }
 
   function setValue(next: Color): void {
     live = next;
@@ -1270,7 +1371,7 @@ export function colorWheelState(options: ColorWheelStateOptions = {}): ColorWhee
     const wrapped = next > 360 ? 0 : next;
     const snapped = Math.round(mod(wrapped, 360) / step()) * step();
     if (hue() === snapped) return;
-    setValue(live.withChannelValue("hue", snapped));
+    setValue(readLive().withChannelValue("hue", snapped));
   }
 
   return {
