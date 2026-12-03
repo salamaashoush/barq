@@ -14,6 +14,7 @@
  */
 
 import type { VarReference } from "./atoms.ts";
+import { contained } from "./atoms.ts";
 import { hash, register } from "./sheet.ts";
 
 export type TokenValue = string | number;
@@ -61,7 +62,8 @@ function declare(
       continue;
     }
     const property = name(path);
-    declarations.push(`${property}:${String(value)}`);
+    const text = String(value);
+    if (contained(property, text)) declarations.push(`${property}:${text}`);
     out[token] = `var(${property})`;
   }
   return out;
@@ -154,6 +156,7 @@ function redeclare(vars: Record<string, unknown>, values: ValueTree, declaration
     // so a theme needs nothing from the call that produced it.
     const property = /^var\((--[^,)]+)/.exec(typeof reference === "string" ? reference : "")?.[1];
     if (property === undefined) continue;
-    declarations.push(`${property}:${String(value)}`);
+    const text = String(value);
+    if (contained(property, text)) declarations.push(`${property}:${text}`);
   }
 }

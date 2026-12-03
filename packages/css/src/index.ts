@@ -85,6 +85,9 @@ export {
 } from "./sheet.ts";
 export type { CssSink } from "./sheet.ts";
 
+// A shadow root styled as the document is.
+export { mirrorDocumentStyles } from "./shadow.ts";
+
 export type CssValue = string | number | false | null | undefined;
 
 const compiled = new Map<string, string>();

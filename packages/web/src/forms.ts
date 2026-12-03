@@ -17,6 +17,8 @@
  *    measuring rather than by testing.
  */
 
+import { getOwner, onCleanup } from "@barqjs/core";
+
 /** What `element[name] = value` would coerce to, for a DOMString property. */
 function stringify(value: unknown): string {
   return typeof value === "string" ? value : String(value);
@@ -360,11 +362,12 @@ function keepChoice(select: HTMLSelectElement, wanted: string): void {
   if (typeof MutationObserver === "undefined") return;
   const choice: Choice = { wanted, held: select.value === wanted };
   CHOICES.set(select, choice);
-  select.addEventListener("change", () => {
+  function onChange(): void {
     choice.wanted = select.value;
     choice.held = true;
-  });
-  new MutationObserver((records) => {
+  }
+  select.addEventListener("change", onChange);
+  const observer = new MutationObserver((records) => {
     if (select.value === choice.wanted) {
       choice.held = true;
       return;
@@ -381,7 +384,15 @@ function keepChoice(select: HTMLSelectElement, wanted: string): void {
     }
     select.value = choice.wanted;
     choice.held = select.value === choice.wanted;
-  }).observe(select, { childList: true, subtree: true });
+  });
+  observer.observe(select, { childList: true, subtree: true });
+  if (getOwner() !== null) {
+    onCleanup(() => {
+      observer.disconnect();
+      select.removeEventListener("change", onChange);
+      if (CHOICES.get(select) === choice) CHOICES.delete(select);
+    });
+  }
 }
 
 function writeChoice(select: HTMLSelectElement, wanted: string): boolean {

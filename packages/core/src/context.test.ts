@@ -14,7 +14,10 @@ import {
   ContextNotFoundError,
   onCleanup,
   flush,
+  block,
   createSignal,
+  getOwner,
+  inFrame,
   runWithOwner,
 } from "./signals.ts";
 
@@ -376,6 +379,50 @@ describe("cleanup order (LIFO)", () => {
 
       flush();
       expect(order).toEqual([3, 2, 1]);
+    }),
+  );
+
+  test(
+    "inFrame carry() evaluates cells lazily in document order while preserving context",
+    rooted(() => {
+      const ctx = createContext("default");
+      const order: string[] = [];
+      const [label, setLabel] = createSignal("v1");
+
+      const items = createRoot(() => {
+        const frame = getOwner()!;
+        return inFrame(frame, () => {
+          setContext(ctx, "provided");
+          const leading = block(() => {
+            order.push(`block0:${getContext(ctx)}`);
+            return "b0";
+          });
+          function cell(): string {
+            const v = `${getContext(ctx)}:${label()}`;
+            order.push(`cell1:${v}`);
+            return v;
+          }
+          const trailing = block(() => {
+            order.push(`block2:${getContext(ctx)}`);
+            return "b2";
+          });
+          return [leading, cell, trailing] as const;
+        });
+      });
+
+      // Nothing in the returned fragment ran eagerly during carry()
+      expect(order).toEqual([]);
+
+      // Placing the fragment in document order runs 0 -> 1 -> 2
+      expect(items[0]()).toBe("b0");
+      expect(items[1]()).toBe("provided:v1");
+      expect(items[2]()).toBe("b2");
+      expect(order).toEqual(["block0:provided", "cell1:provided:v1", "block2:provided"]);
+
+      // Reactive updates on the cell still see the frame's context
+      runWithOwner(null, () => setLabel("v2"));
+      flush();
+      expect(items[1]()).toBe("provided:v2");
     }),
   );
 });

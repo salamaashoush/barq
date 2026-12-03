@@ -141,6 +141,12 @@ export interface RangeHost<N extends object = object> {
    * that builds through another renderer's refuses such a node.
    */
   owns?(node: object): boolean;
+  /**
+   * Fast path for list rows: when a row body returns a single host node that
+   * cannot be a live edge (e.g. a DOM Element), return it directly without
+   * wrapping in a 1-element array or consulting `LIVE_ROWS`.
+   */
+  singleRow?: (value: unknown) => N | null;
 }
 
 /**
@@ -859,8 +865,16 @@ export function eachIn<T, N extends object>(
   const claim = site.claim ?? null;
   let rowCursor: Cursor | null = claim === null ? null : claims!.openCursor(claim);
   const body = row as Block<unknown>;
+  const singleRow = host.singleRow;
   function rowOf(args: readonly unknown[]): object[] {
     return host.row(build(host, getOwner(), body, args));
+  }
+  function rowFromValue(produced: unknown): Row {
+    if (singleRow !== undefined) {
+      const direct = singleRow(produced);
+      if (direct !== null) return direct;
+    }
+    return listRow(host.row(host.toNodes(produced as Child, getOwner())));
   }
   // A list with nothing to claim builds its rows cold, and says so to each
   // one: a row is built by the list's own node, under whatever cursor the
@@ -897,7 +911,15 @@ export function eachIn<T, N extends object>(
           // The closure exists only for the hydrating cursor to wrap, and it is
           // one allocation PER ROW. Nothing is hydrating in the ordinary case.
           if (rowCursor === null) {
-            return listRow(cold ? withoutClaim(() => rowOf([index])) : rowOf([index]));
+            if (!cold) {
+              if (diagnosticsEnabled()) countCall(body);
+              return rowFromValue(
+                typeof body === "function"
+                  ? (body as (...rest: readonly unknown[]) => unknown)(index)
+                  : body,
+              );
+            }
+            return listRow(withoutClaim(() => rowOf([index])));
           }
           return listRow(claims!.inRow(rowCursor, () => rowOf([index])));
         },
@@ -908,7 +930,15 @@ export function eachIn<T, N extends object>(
         activation++;
         if (OWNERSHIP.sink !== null) traceRow(given);
         if (rowCursor === null) {
-          return listRow(cold ? withoutClaim(() => rowOf([item])) : rowOf([item]));
+          if (!cold) {
+            if (diagnosticsEnabled()) countCall(body);
+            return rowFromValue(
+              typeof body === "function"
+                ? (body as (...rest: readonly unknown[]) => unknown)(item)
+                : body,
+            );
+          }
+          return listRow(withoutClaim(() => rowOf([item])));
         }
         return listRow(claims!.inRow(rowCursor, () => rowOf([item])));
       }
@@ -916,7 +946,15 @@ export function eachIn<T, N extends object>(
         activation++;
         if (OWNERSHIP.sink !== null) traceRow(given);
         if (rowCursor === null) {
-          return listRow(cold ? withoutClaim(() => rowOf([item, index])) : rowOf([item, index]));
+          if (!cold) {
+            if (diagnosticsEnabled()) countCall(body);
+            return rowFromValue(
+              typeof body === "function"
+                ? (body as (...rest: readonly unknown[]) => unknown)(item, index)
+                : body,
+            );
+          }
+          return listRow(withoutClaim(() => rowOf([item, index])));
         }
         return listRow(claims!.inRow(rowCursor, () => rowOf([item, index])));
       }

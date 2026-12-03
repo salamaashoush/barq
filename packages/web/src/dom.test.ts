@@ -8,12 +8,15 @@ import { boundary } from "./dom-flow.ts";
 import {
   ScopeMissingError,
   block,
+  createContext,
   createMemo,
   createRoot,
+  onCleanup,
   rootScope,
   runWithOwner,
   flush,
   createSignal,
+  useContext,
   type RefObject,
 } from "@barqjs/core";
 import { disposeScope, thrownBy } from "@barqjs/core/internal";
@@ -908,6 +911,41 @@ describe("Memory and cleanup", () => {
     flush();
     expect(effectRuns).toBe(2); // Should not increase
   });
+
+  test("reactive insert disposes previous child scopes when it re-runs", () => {
+    const [step, setStep] = createSignal(0);
+    let cleaned = 0;
+
+    const dispose = render(() => {
+      const host = element("div", {});
+      insert(host, () => {
+        const n = step();
+        return () => {
+          onCleanup(() => {
+            cleaned++;
+          });
+          return element("span", { children: `step-${n}` });
+        };
+      });
+      return host;
+    }, container);
+
+    expect(container.textContent).toBe("step-0");
+    expect(cleaned).toBe(0);
+
+    setStep(1);
+    flush();
+    expect(container.textContent).toBe("step-1");
+    expect(cleaned).toBe(1);
+
+    setStep(2);
+    flush();
+    expect(container.textContent).toBe("step-2");
+    expect(cleaned).toBe(2);
+
+    dispose();
+    expect(cleaned).toBe(3);
+  });
 });
 
 describe("Edge cases and error handling", () => {
@@ -974,6 +1012,81 @@ describe("Edge cases and error handling", () => {
   test("preserves viewBox casing", () => {
     const el = createRoot(() => element("svg", { viewBox: "0 0 100 100" })) as SVGSVGElement;
     expect(el.getAttribute("viewBox")).toBe("0 0 100 100");
+  });
+
+  test("preserves preserveAspectRatio and other camelCase SVG attributes", () => {
+    const el = createRoot(() =>
+      element("svg", {
+        preserveAspectRatio: "none",
+        viewBox: "0 0 100 32",
+        children: [
+          element("linearGradient", {
+            gradientUnits: "userSpaceOnUse",
+            gradientTransform: "rotate(90)",
+            spreadMethod: "reflect",
+          }),
+          element("feGaussianBlur", {
+            stdDeviation: "2",
+            edgeMode: "duplicate",
+          }),
+          element("marker", {
+            markerWidth: "10",
+            markerHeight: "10",
+            markerUnits: "strokeWidth",
+            refX: "5",
+            refY: "5",
+          }),
+          element("path", {
+            pathLength: "100",
+            strokeWidth: "2",
+            fillOpacity: "0.5",
+          }),
+        ],
+      }),
+    ) as SVGSVGElement;
+
+    expect(el.getAttribute("preserveAspectRatio")).toBe("none");
+    expect(el.hasAttribute("preserve-aspect-ratio")).toBe(false);
+    expect(el.getAttribute("viewBox")).toBe("0 0 100 32");
+
+    const grad = el.querySelector("linearGradient");
+    expect(grad?.getAttribute("gradientUnits")).toBe("userSpaceOnUse");
+    expect(grad?.getAttribute("gradientTransform")).toBe("rotate(90)");
+    expect(grad?.getAttribute("spreadMethod")).toBe("reflect");
+
+    const blur = el.querySelector("feGaussianBlur");
+    expect(blur?.getAttribute("stdDeviation")).toBe("2");
+    expect(blur?.getAttribute("edgeMode")).toBe("duplicate");
+
+    const marker = el.querySelector("marker");
+    expect(marker?.getAttribute("markerWidth")).toBe("10");
+    expect(marker?.getAttribute("markerHeight")).toBe("10");
+    expect(marker?.getAttribute("markerUnits")).toBe("strokeWidth");
+    expect(marker?.getAttribute("refX")).toBe("5");
+    expect(marker?.getAttribute("refY")).toBe("5");
+
+    const path = el.querySelector("path");
+    expect(path?.getAttribute("pathLength")).toBe("100");
+    expect(path?.getAttribute("stroke-width")).toBe("2");
+    expect(path?.getAttribute("fill-opacity")).toBe("0.5");
+  });
+
+  test("preserves reactive preserveAspectRatio on SVG", () => {
+    const [ratio, setRatio] = createSignal("none");
+    const el = createRoot(() =>
+      element("svg", {
+        preserveAspectRatio: ratio,
+        viewBox: "0 0 100 32",
+      }),
+    ) as SVGSVGElement;
+
+    expect(el.getAttribute("preserveAspectRatio")).toBe("none");
+    expect(el.hasAttribute("preserve-aspect-ratio")).toBe(false);
+
+    setRatio("xMidYMid meet");
+    flush();
+    expect(el.getAttribute("preserveAspectRatio")).toBe("xMidYMid meet");
+    expect(el.hasAttribute("preserve-aspect-ratio")).toBe(false);
   });
 });
 
@@ -1540,5 +1653,40 @@ describe("capture-phase events", () => {
 
     child.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
     expect(seen).toEqual(["capture"]);
+  });
+
+  test("render disposes the root scope when the rendered block throws", () => {
+    let cleaned = 0;
+    const host = document.createElement("div");
+    expect(() =>
+      render(() => {
+        onCleanup(() => {
+          cleaned++;
+        });
+        throw new Error("boom");
+      }, host),
+    ).toThrow("boom");
+    expect(cleaned).toBe(1);
+  });
+
+  test("createContext provider unwraps non-function block arrays and keeps scope alive", () => {
+    const Ctx = createContext("default");
+    let seen = "";
+    let cleaned = 0;
+    const child = block(() => {
+      const held = useContext(Ctx) as string | (() => string);
+      seen = typeof held === "function" ? held() : held;
+      onCleanup(() => {
+        cleaned++;
+      });
+      return document.createTextNode(seen);
+    });
+    const host = document.createElement("div");
+    const dispose = render(() => Ctx({ value: "provided", children: [child] }), host);
+    expect(seen).toBe("provided");
+    expect(host.textContent).toBe("provided");
+    expect(cleaned).toBe(0);
+    dispose();
+    expect(cleaned).toBe(1);
   });
 });

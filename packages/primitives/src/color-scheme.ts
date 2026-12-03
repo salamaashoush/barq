@@ -1,9 +1,10 @@
 import {
   type Accessor,
   createContext,
-  createRenderEffect,
+  createEffect,
   createSignal,
   getOwner,
+  onCleanup,
   runWithOwner,
   setContext,
   useContext,
@@ -157,6 +158,7 @@ export function colorSchemeScript<T extends string = "light" | "dark">(
 
 function apply<T extends string>(theme: T, o: Resolved<T>): void {
   const root = document.documentElement;
+  if (root === null) return;
   const value = o.values[theme] ?? theme;
   if (o.attribute === "class") {
     for (const each of o.themes) root.classList.remove(o.values[each] ?? each);
@@ -177,7 +179,7 @@ function withoutTransitions(change: () => void): void {
   sheet.replaceSync("*,*::before,*::after{transition:none!important}");
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   change();
-  void getComputedStyle(document.body).opacity;
+  if (document.body !== null) void getComputedStyle(document.body).opacity;
   requestAnimationFrame(() => {
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((each) => each !== sheet);
   });
@@ -239,6 +241,7 @@ export function colorScheme<T extends string = "light" | "dark">(
 
   const [picked, setChoice] = createSignal<string>(
     served === undefined || served === null ? live : valid(served, o),
+    { ownedWrite: true },
   );
   const choice = picked as Accessor<SchemeChoice<T>>;
   const [system, setSystem] = createSignal<"light" | "dark" | undefined>(
@@ -285,7 +288,12 @@ export function colorScheme<T extends string = "light" | "dark">(
     const cookies = (globalThis as CookieStoreHost).cookieStore;
     if (cookies !== undefined) on(cookies, "change", reread);
     let first = true;
-    createRenderEffect(resolved, (theme) => {
+    // `createEffect` rather than `createRenderEffect`: when `hydrate(..., document)`
+    // recovers from a mismatch or renders cold onto `document`, `clearContainer`
+    // removes the old `<html>` before building the replacement, so
+    // `document.documentElement` is `null` until `insertRendered` attaches the
+    // new root and `flush()` runs effects.
+    createEffect(resolved, (theme) => {
       if (theme === undefined) return;
       if (first || !o.disableTransitionOnChange) apply(theme, o);
       else withoutTransitions(() => apply(theme, o));
@@ -293,8 +301,16 @@ export function colorScheme<T extends string = "light" | "dark">(
     });
   }
 
+  let disposed = false;
+  if (owner !== null) {
+    onCleanup(() => {
+      disposed = true;
+    });
+  }
+
   if (hydrating) {
     onHydrationEnd(() => {
+      if (disposed) return;
       setChoice(live as string);
       setSystem(osTheme());
       runWithOwner(owner, wire);

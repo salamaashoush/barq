@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush, createRoot } from "@barqjs/core";
-import { clearPersisted, peekPersisted, persisted } from "./storage.ts";
+import { clearPersisted, peekPersisted, persisted, persistedSession } from "./storage.ts";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
@@ -201,5 +201,44 @@ describe("peekPersisted", () => {
     expect(peekPersisted("missing", 5)).toBe(5);
     localStorage.setItem("bad", "{");
     expect(peekPersisted("bad", "safe")).toBe("safe");
+  });
+});
+
+describe("blocked web storage", () => {
+  test("survives a throwing localStorage or sessionStorage getter", () => {
+    const localDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const sessionDescriptor = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+    function throwStorage(): never {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    }
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get: throwStorage });
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get: throwStorage });
+
+    try {
+      const errors: string[] = [];
+      const [dispose, value, setValue, sessionValue] = createRoot((d) => {
+        const [v, setV] = persisted("blocked", "initial", {
+          onError: (_err, phase) => errors.push(phase),
+        });
+        const [sv] = persistedSession("blocked-session", "fallback", {
+          onError: (_err, phase) => errors.push(phase),
+        });
+        return [d, v, setV, sv] as const;
+      });
+      expect(value()).toBe("initial");
+      expect(sessionValue()).toBe("fallback");
+      expect(errors).toEqual(["read", "read"]);
+      setValue("updated");
+      flush();
+      expect(value()).toBe("updated");
+      expect(peekPersisted("blocked", "safe")).toBe("safe");
+      expect(() => clearPersisted("blocked")).not.toThrow();
+      dispose();
+    } finally {
+      if (localDescriptor !== undefined)
+        Object.defineProperty(globalThis, "localStorage", localDescriptor);
+      if (sessionDescriptor !== undefined)
+        Object.defineProperty(globalThis, "sessionStorage", sessionDescriptor);
+    }
   });
 });

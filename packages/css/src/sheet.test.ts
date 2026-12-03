@@ -308,7 +308,12 @@ describe("the sheet > hydration", () => {
     serve(application, () => {
       registerCss("barq-arc:theme", THEME("0.25rem"));
     });
-    expect(document.getElementById("barq-css-late")?.textContent).toContain("--spacing: 0.25rem");
+    const lateText = document.getElementById("barq-css-late")?.textContent ?? "";
+    expect(lateText).toContain("--spacing: 0.25rem");
+    // A late block in `@layer barq.theme` cannot beat unlayered atoms or atoms
+    // in `@layer barq.adopt`, so the late sheet must not duplicate head atoms.
+    expect(lateText).not.toContain("{color:red}");
+    expect(lateText).not.toContain("{display:flex}");
     // The hydrating render registers what the server did, then a control changes it.
     registerCss("barq-arc:theme", THEME("0.25rem"));
     // A hydration that renders `<body>` can leave a new element under the id.
@@ -319,6 +324,33 @@ describe("the sheet > hydration", () => {
       "--spacing: 0.25rem",
     );
     expect(painted()).toContain("--spacing: 0.2rem");
+  });
+
+  test("replacing #barq-css across navigations does not freeze old themes into the adopted sheet", () => {
+    serve(application, () => {
+      registerCss("barq-arc:theme", THEME("0.25rem"));
+    });
+    registerCss("barq-arc:theme", THEME("0.25rem"));
+
+    // Simulate `<HeadContent />` replacing `#barq-css` on each client navigation
+    // as the user switches Compact -> Spacious -> Comfortable -> Compact.
+    function swapHeadStyle(): void {
+      const current = document.getElementById("barq-css");
+      current?.replaceWith(current.cloneNode(true));
+    }
+
+    registerCss("barq-arc:theme", THEME("0.225rem"));
+    swapHeadStyle();
+    registerCss("barq-arc:theme", THEME("0.285rem"));
+    swapHeadStyle();
+    registerCss("barq-arc:theme", THEME("0.25rem"));
+    swapHeadStyle();
+    registerCss("barq-arc:theme", THEME("0.225rem"));
+
+    const text = painted();
+    expect(text).toContain("--spacing: 0.225rem");
+    expect(text).not.toContain("--spacing: 0.285rem");
+    expect(text.match(/--spacing: 0\.225rem/g)).toHaveLength(1);
   });
 
   test("a module replaced after hydration loses the rules only it had", () => {
@@ -514,5 +546,93 @@ describe("the sheet > a late sheet with a block in it", () => {
     requests.enter(null);
     setCssSink(null);
     expect(late.indexOf(".blate{color:blue}")).toBeLessThan(late.indexOf(`.${early}{color:red}`));
+  });
+
+  test("module-scoped registerCss(key, rules, true) stays visible to later requests", () => {
+    resetCss();
+    let current = new Map<string, string>();
+    const sink = Object.assign(
+      (key: string, sheetText: string): boolean => {
+        current.set(key, sheetText);
+        return true;
+      },
+      {
+        owns: (key: string): boolean => current.has(key),
+      },
+    );
+    setCssSink(sink);
+    registerCss("/m/shared-card.tsx", "@layer gallery{.a-pad_1{padding:24px}}", true);
+    registerCss("arc:theme", "@layer barq.theme{:root{--primary:red}}");
+    const first = collectCssParts();
+    // Switch to a second request whose own per-request map is empty.
+    current = new Map<string, string>();
+    const second = collectCssParts();
+    setCssSink(null);
+    expect(first.atoms).toContain(".a-pad_1");
+    expect(first.blocks).toContain("--primary:red");
+    // Module CSS registered during req1 remains visible on req2, while req1's
+    // per-request theme does not leak.
+    expect(second.atoms).toContain(".a-pad_1");
+    expect(second.blocks).not.toContain("--primary:red");
+  });
+
+  test("since() does not leak another concurrent request's atoms when a late block shares the layer", () => {
+    resetCss();
+    let current = new Map<string, string>();
+    let lateReader: (() => string) | undefined;
+    const sink = Object.assign(
+      (key: string, sheetText: string): boolean => {
+        current.set(key, sheetText);
+        return true;
+      },
+      {
+        head: (late: () => string): void => {
+          lateReader = late;
+        },
+        owns: (key: string): boolean => current.has(key),
+      },
+    );
+    setCssSink(sink);
+
+    // Shared module atom in `barq.theme` visible to every request.
+    registerCss("/m/shared.tsx", "@layer barq.theme{.a-color_shared{color:blue}}", true);
+
+    // Request 1 registers a request-scoped atom in `barq.theme`.
+    const req1 = new Map<string, string>();
+    current = req1;
+    registerCss("req1:atom", "@layer barq.theme{.a-color_req1{color:hotpink}}");
+
+    // Request 2 starts, reads `<head>`, then registers a late block in `barq.theme`
+    // and a request-scoped atom of its own in `barq.theme`.
+    const req2 = new Map<string, string>();
+    current = req2;
+    collectCssParts();
+    registerCss("req2:theme", "@layer barq.theme{:root{--surface:white}}");
+    registerCss("req2:atom", "@layer barq.theme{.a-color_req2{color:green}}");
+    const late = lateReader?.() ?? "";
+
+    setCssSink(null);
+    expect(late).toContain("--surface:white");
+    expect(late).toContain(".a-color_shared{color:blue}");
+    expect(late).toContain(".a-color_req2{color:green}");
+    expect(late).not.toContain(".a-color_req1{color:hotpink}");
+  });
+
+  test("hoists @layer order declarations ahead of early @layer blocks", () => {
+    registerCss("/m/arc.tsx", "@layer barq.arc{.a-padding_x{padding:1rem}}");
+    registerCss("/m/layers.ts", "@layer barq.reset, barq.base, barq.ui, barq.arc;");
+    registerCss("/m/reset.ts", "@layer barq.reset{*{padding:0}}");
+
+    const full = collectCss();
+    expect(full.indexOf("@layer barq.reset, barq.base, barq.ui, barq.arc;")).toBe(0);
+    expect(full.indexOf("@layer barq.arc{")).toBeGreaterThan(
+      full.indexOf("@layer barq.reset, barq.base, barq.ui, barq.arc;"),
+    );
+
+    const parts = collectCssParts();
+    expect(parts.blocks.indexOf("@layer barq.reset, barq.base, barq.ui, barq.arc;")).toBe(0);
+    expect(parts.blocks.indexOf("@layer barq.arc{")).toBeGreaterThan(
+      parts.blocks.indexOf("@layer barq.reset, barq.base, barq.ui, barq.arc;"),
+    );
   });
 });

@@ -383,7 +383,7 @@ function engineChannel(observe: Observe): HostChannel {
 }
 
 let diagnosticSequence = 0;
-const localListeners = new Set<DiagnosticListener>();
+const localListeners = /* @__PURE__ */ new Set<DiagnosticListener>();
 let listening = 0;
 let reporter: DiagnosticListener | null = null;
 /** Mirrors "anything will hear it" as a single load for hot paths. */
@@ -756,7 +756,7 @@ interface Numbering {
   ids: number;
 }
 
-const NUMBERING = engineCreateContext<Numbering | null>(null);
+const NUMBERING = /* @__PURE__ */ engineCreateContext<Numbering | null>(null);
 
 function numberingAt(id: string): Numbering {
   return { id, scopes: 0, values: 0, ids: 0 };
@@ -860,7 +860,7 @@ export function disposeScope(scope: Scope): void {
   (scope as unknown as Disposable).dispose();
 }
 
-const aborts = new WeakMap<Scope, AbortController>();
+const aborts = /* @__PURE__ */ new WeakMap<Scope, AbortController>();
 
 /**
  * O3.4: an `AbortSignal` that fires when the scope dies, so native listeners
@@ -911,7 +911,7 @@ export function pin<A extends unknown[], R>(
 // on the page is matched by. A client that hydrates two regions of one page
 // the server rendered under two prefixes has to number each from where the
 // server did, whatever else it mounted first.
-const rootCounts = new Map<symbol | null, Map<string, number>>();
+const rootCounts = /* @__PURE__ */ new Map<symbol | null, Map<string, number>>();
 
 function nextRootId(renderId: string): string {
   let counts = rootCounts.get(activeAsyncSession);
@@ -981,7 +981,7 @@ export const CONTEXT_MISS: unique symbol = Symbol("context-miss");
 /** Context key for error boundaries; value is (err: unknown) => void */
 export const ERROR_BOUNDARY: unique symbol = Symbol("error-boundary");
 
-const channels = new Map<string | symbol, EngineContext<unknown>>();
+const channels = /* @__PURE__ */ new Map<string | symbol, EngineContext<unknown>>();
 
 function channel(key: string | symbol): EngineContext<unknown> {
   let found = channels.get(key);
@@ -1135,9 +1135,16 @@ function carry<R>(value: R, home: Scope, bindings: Map<string | symbol, unknown>
   // handed on untouched as `unwrapBlocks` hands it on.
   if (typeof value !== "function" || (value as Arity).length > 0) return value;
   const cell = value as unknown as () => unknown;
-  return runWithOwner(home, () =>
-    internalMemo(() => carry(cell(), home, bindings), { transparent: true }),
-  ) as unknown as R;
+  // Built lazily on first read, like `isBlock` above: an eager memo here would
+  // evaluate `{row()}` inside a carried fragment `[<Show>, () => row(), <For>]`
+  // before the leading `<Show>` claims its hydration range.
+  let memo: (() => unknown) | undefined;
+  return (() => {
+    memo ??= runWithOwner(home, () =>
+      internalMemo(() => carry(cell(), home, bindings), { transparent: true }),
+    );
+    return memo();
+  }) as unknown as R;
 }
 
 /** Value can be static or a reactive accessor */
@@ -1214,13 +1221,22 @@ export function createContext<T>(
     provideOn(instance, id, providedValue(props.value));
     let built = false;
     try {
-      if (typeof props.children !== "function") return props.children as JSXElement;
+      if (typeof props.children !== "function") {
+        const out = runWithOwner(instance, () =>
+          unwrapBlocks(props.children as JSXElement, instance),
+        );
+        built = true;
+        return out;
+      }
       const children = props.children as () => JSXElement;
       if (OWNERSHIP.sink !== null) OWNERSHIP.sink.blockEnter("Provider.children", instance);
-      const out = runWithOwner(instance, () => unwrapBlocks(children(), instance));
-      if (OWNERSHIP.sink !== null) OWNERSHIP.sink.blockExit("Provider.children");
-      built = true;
-      return out;
+      try {
+        const out = runWithOwner(instance, () => unwrapBlocks(children(), instance));
+        built = true;
+        return out;
+      } finally {
+        if (OWNERSHIP.sink !== null) OWNERSHIP.sink.blockExit("Provider.children");
+      }
     } finally {
       // O4.4: a subtree that threw half-way is disposed, not abandoned.
       if (!built) disposeScope(instance);
@@ -1480,7 +1496,12 @@ export function bindEffect<T>(
   compute: (prev: T | undefined) => T,
   apply: (value: T, prev: T | undefined) => void | (() => void),
 ): void {
-  effectUnder(getOwner(), "bindEffect", compute, apply);
+  const owner = getOwner();
+  if (owner === null || (getObserver() === null && !isDisposed(owner))) {
+    renderEffect(compute, apply);
+    return;
+  }
+  underScope(owner, "bindEffect", () => renderEffect(compute, apply));
 }
 
 /**
@@ -1701,16 +1722,19 @@ interface SeedHost {
   __BARQ_DATA__?: Record<string, unknown>;
 }
 
-/** The payload a server render left on the page, while any of it is unclaimed. */
-function seeds(): Record<string, unknown> | undefined {
-  return (globalThis as SeedHost).__BARQ_DATA__;
+/** Whether the server payload still holds at least one unclaimed seed. */
+function hasSeeds(): boolean {
+  const store = (globalThis as SeedHost).__BARQ_DATA__;
+  if (store === undefined) return false;
+  for (const key in store) {
+    if (Object.hasOwn(store, key)) return true;
+  }
+  return false;
 }
 
 /** Whether async values declared now are followed, and so need a key. */
 function seeding(): boolean {
-  return (
-    following || activeAsyncSession !== null || hydrationData.size !== 0 || seeds() !== undefined
-  );
+  return following || activeAsyncSession !== null || hydrationData.size !== 0 || hasSeeds();
 }
 
 /**
@@ -1729,7 +1753,7 @@ export function followAsync(on: boolean): boolean {
 // ============================================================================
 
 /** In-flight async computations, stamped with the session that started them */
-const inFlight = new Map<PromiseLike<unknown>, symbol | null>();
+const inFlight = /* @__PURE__ */ new Map<PromiseLike<unknown>, symbol | null>();
 
 /**
  * The flight each async memo is waiting on, by the engine node that owns it.
@@ -1738,7 +1762,7 @@ const inFlight = new Map<PromiseLike<unknown>, symbol | null>();
  * the promise to wait for when the flight is not its own session's: a memo two
  * renders share is stamped with whichever declared it.
  */
-const flights = new WeakMap<object, PromiseLike<unknown>>();
+const flights = /* @__PURE__ */ new WeakMap<object, PromiseLike<unknown>>();
 
 /** What a `NotReadyError` says about itself: the engine node that threw it. */
 interface Unready {
@@ -1766,7 +1790,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 }
 
 /** Resolved values of keyed async computeds, bucketed by session (SSR) */
-const hydrationData = new Map<symbol | null, Map<string, unknown>>();
+const hydrationData = /* @__PURE__ */ new Map<symbol | null, Map<string, unknown>>();
 
 /**
  * The bucket a session records into, opened on first use.
@@ -1809,7 +1833,7 @@ interface PendingSeed {
   vacant: boolean;
 }
 
-const pendingSeeds = new Map<symbol | null, Map<string, PendingSeed>>();
+const pendingSeeds = /* @__PURE__ */ new Map<symbol | null, Map<string, PendingSeed>>();
 
 /**
  * What a pending seed the server gave up on RESOLVES with, so the read that is
@@ -1866,7 +1890,7 @@ export function pendingSeedsOf(session?: symbol): Record<string, Promise<unknown
 }
 
 /** The keys each session declared under `<NoHydration>`, which never reach the page. */
-const unhydrated = new Map<symbol | null, Set<string>>();
+const unhydrated = /* @__PURE__ */ new Map<symbol | null, Set<string>>();
 
 /**
  * Give up on every key this session never sent, so no client read waits for a
@@ -1919,7 +1943,7 @@ export function currentRenderSession(): symbol | null {
  * bracket has closed, by a recompute the engine scheduled or another render's
  * flush happened to run, still finds the render it belongs to.
  */
-const RENDER_SESSION = engineCreateContext<symbol | null>(null);
+const RENDER_SESSION = /* @__PURE__ */ engineCreateContext<symbol | null>(null);
 
 /**
  * The session a declaration made here belongs to: its render's, when the owner
@@ -1939,7 +1963,7 @@ function declaringSession(owner: Owner | null): symbol | null {
  * Set on the scope a `<NoHydration>` opens, and cleared on the one a nested
  * `<Hydration>` opens in a server render.
  */
-const NO_HYDRATE = engineCreateContext<boolean>(false);
+const NO_HYDRATE = /* @__PURE__ */ engineCreateContext<boolean>(false);
 
 /** Mark whether what is declared under `scope` reaches a hydrating client. */
 export function setHydratable(scope: Scope, hydratable: boolean): void {
@@ -2002,6 +2026,9 @@ function getSeed(key: string): SeedLookup {
   if (store && Object.hasOwn(store, key)) {
     const value = store[key];
     delete store[key]; // consume: a later refresh() refetches for real
+    // Clear the empty global once the last seed is claimed so `seeding()`
+    // returns to `false` for the rest of the page's lifetime.
+    if (!hasSeeds()) (globalThis as SeedHost).__BARQ_DATA__ = undefined;
     return { found: true, value };
   }
   return { found: false };
@@ -2013,7 +2040,7 @@ function getSeed(key: string): SeedLookup {
  * memo would commit as `undefined` and a declared one would take in place of
  * its `loadingValue`. A later run supersedes it, so its callbacks never fire.
  */
-const UNASKED: PromiseLike<never> = new Promise<never>(() => {});
+const UNASKED: PromiseLike<never> = /* @__PURE__ */ new Promise<never>(() => {});
 
 /**
  * The seed a `"hybrid"` memo whose compute returned an async iterable is sent
@@ -2050,7 +2077,7 @@ function liveSeed(value: unknown): LiveSeed {
  * The keys each server render sends as live seeds: `"hybrid"` streams, and
  * `from()` subscriptions, which are marked to resubscribe.
  */
-const liveKeys = new Map<symbol, Map<string, boolean>>();
+const liveKeys = /* @__PURE__ */ new Map<symbol, Map<string, boolean>>();
 
 const SUBSCRIPTION = Symbol.for("barq.subscription");
 
@@ -2091,7 +2118,7 @@ export function from<T>(source: FromSource<T>): AsyncIterable<T> {
 }
 
 /** Flights a streamed shell waits for: those of `deferStream` memos, by render. */
-const deferred = new Map<symbol, Set<PromiseLike<unknown>>>();
+const deferred = /* @__PURE__ */ new Map<symbol, Set<PromiseLike<unknown>>>();
 
 /** What a streamed shell is still waiting on before it may flush. */
 export function deferredFlightsOf(session: symbol): PromiseLike<unknown>[] {
@@ -2478,7 +2505,7 @@ function followStream<T>(
  * Pruned against `inFlight`, which drops a promise when it settles, so this
  * holds only work that is genuinely outstanding.
  */
-const abandoned = new Set<PromiseLike<unknown>>();
+const abandoned = /* @__PURE__ */ new Set<PromiseLike<unknown>>();
 
 function inFlightOf(
   session: symbol | undefined,
@@ -2627,12 +2654,15 @@ export function clearHydrationData(session?: symbol): void {
     }
     unhydrated.delete(session);
     unhydrated.delete(null);
+    pendingSeeds.delete(session);
+    pendingSeeds.delete(null);
     liveKeys.delete(session);
     deferred.delete(session);
   } else {
     hydrationData.clear();
     inFlight.clear();
     unhydrated.clear();
+    pendingSeeds.clear();
     liveKeys.clear();
     deferred.clear();
   }

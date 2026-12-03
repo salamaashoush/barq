@@ -124,14 +124,16 @@ function flatten(sources: readonly Source[]): Source[] {
  * The Cell reads THROUGH rather than closing over the value, so a source
  * object mutated after the first read is still seen.
  */
+const NOT_FOUND = Symbol();
+
 function carrier(
   sources: readonly Source[],
   filter: Filter,
   key: string,
-  minted: Map<string, Cell<unknown>>,
+  minted: Map<string, Cell<unknown>> | null,
 ): unknown {
   const value = lookup(sources, filter, key);
-  if (!filter.carriers || typeof value === "function" || value === undefined) return value;
+  if (minted === null || typeof value === "function" || value === undefined) return value;
   let held = minted.get(key);
   if (held === undefined) {
     held = (): unknown => lookup(sources, filter, key);
@@ -140,26 +142,24 @@ function carrier(
   return held;
 }
 
-function lookup(sources: readonly Source[], filter: Filter, key: string): unknown {
-  if (!admits(filter, key)) return undefined;
+function lookupRaw(sources: readonly Source[], filter: Filter, key: string): unknown {
+  if (!admits(filter, key)) return NOT_FOUND;
   for (let i = sources.length - 1; i >= 0; i--) {
     const source = recordOf(sources[i]);
     if (source === null || source === undefined) continue;
     if (!(key in source)) continue;
     return source[key];
   }
-  return undefined;
+  return NOT_FOUND;
+}
+
+function lookup(sources: readonly Source[], filter: Filter, key: string): unknown {
+  const value = lookupRaw(sources, filter, key);
+  return value === NOT_FOUND ? undefined : value;
 }
 
 function present(sources: readonly Source[], filter: Filter, key: string): boolean {
-  if (!admits(filter, key)) return false;
-  for (let i = sources.length - 1; i >= 0; i--) {
-    const source = recordOf(sources[i]);
-    if (source === null || source === undefined) continue;
-    if (!(key in source)) continue;
-    return true;
-  }
-  return false;
+  return lookupRaw(sources, filter, key) !== NOT_FOUND;
 }
 
 function keysOf(sources: readonly Source[], filter: Filter): string[] {
@@ -191,7 +191,7 @@ function view(sources: readonly Source[], filter: Filter): Record<string, unknow
   // prop's IDENTITY — a handler compared across renders, an array in a `For` —
   // so `props.k === props.k` has to hold, and a fresh closure per read would
   // break exactly the claim C3.4 makes about copying a Cell.
-  const minted = new Map<string, Cell<unknown>>();
+  const minted = filter.carriers ? new Map<string, Cell<unknown>>() : null;
   // A fresh, EXTENSIBLE target: the ownKeys invariant rejects a key the target
   // does not have unless the target can grow, and a frozen one cannot.
   const target: Record<string, unknown> = {};
@@ -212,9 +212,19 @@ function view(sources: readonly Source[], filter: Filter): Record<string, unknow
     },
     getOwnPropertyDescriptor(_target, key: string | symbol): PropertyDescriptor | undefined {
       if (typeof key === "symbol" || key === SOURCES) return undefined;
-      if (!present(list, filter, key)) return undefined;
+      const raw = lookupRaw(list, filter, key);
+      if (raw === NOT_FOUND) return undefined;
+      let value = raw;
+      if (minted !== null && typeof value !== "function" && value !== undefined) {
+        let held = minted.get(key);
+        if (held === undefined) {
+          held = (): unknown => lookup(list, filter, key);
+          minted.set(key, held);
+        }
+        value = held;
+      }
       return {
-        value: carrier(list, filter, key, minted),
+        value,
         writable: true,
         enumerable: true,
         configurable: true,
@@ -307,14 +317,23 @@ function isLive(source: Held): boolean {
 function fold(sources: readonly Source[]): Record<string, unknown> | null {
   let last: Record<string, unknown> | null = null;
   let lastIndex = -1;
+  let presentCount = 0;
   for (let i = 0; i < sources.length; i++) {
     const source = sources[i];
     if (source === null || source === undefined) continue;
     if (typeof source === "function" || isLive(source)) return null;
     last = source;
     lastIndex = i;
+    presentCount++;
   }
   if (last === null) return null;
+  if (
+    presentCount === 1 &&
+    !Object.hasOwn(last, "__proto__") &&
+    !Object.hasOwn(last, "constructor")
+  ) {
+    return last;
+  }
 
   const out: Record<string, unknown> = {};
   let fromLastOnly = true;
@@ -558,11 +577,27 @@ export function carry(source: unknown): unknown {
 /** What {@link asRecord} brands a bag with, for {@link carry}. */
 const PART = Symbol.for("barq.props.part");
 
-/** The keys a DOM spread hands a function under as it is: a handler and a `ref`. */
+/**
+ * The keys a component part bag (`asRecord`) hands a function under as it is:
+ * camelCase handlers (`onClick`), explicit event namespaces (`on:*`, `oncapture:*`),
+ * and `ref`. Lowercase words like `one` or `only` remain ordinary component props.
+ */
 function passesAsIs(key: string): boolean {
   if (key === "ref") return true;
+  if (!key.startsWith("on")) return false;
   const third = key.charCodeAt(2);
-  return key.startsWith("on") && third >= 65 && third <= 90;
+  return (third >= 65 && third <= 90) || third === 58 /* : */ || key.startsWith("oncapture:");
+}
+
+/**
+ * The keys a DOM element spread (`elementProps`) attaches as event listeners or
+ * `ref`, matching `dom.ts::spread`'s `isEventKey` (which accepts lowercase
+ * `onclick`/`oninput` as well as camelCase `onClick` and `on:`/`oncapture:`).
+ */
+function elementPassesAsIs(key: string): boolean {
+  return (
+    key === "ref" || (key.length > 2 && key.charCodeAt(0) === 111 && key.charCodeAt(1) === 110)
+  );
 }
 
 /**
@@ -576,7 +611,7 @@ export function elementProps(record: Record<string, unknown>): Record<string, un
   let out: Record<string, unknown> | null = null;
   for (const key in record) {
     const held = record[key];
-    if (typeof held !== "function" || !passesAsIs(key)) continue;
+    if (typeof held !== "function" || !elementPassesAsIs(key)) continue;
     if (out === null) {
       out = {};
       for (const each in record) out[each] = record[each];

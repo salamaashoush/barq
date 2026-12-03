@@ -6,9 +6,11 @@
  * registered when nothing is hydrating still runs, a microtask later.
  */
 
+import { setHydrationSession } from "@barqjs/core/internal";
 import { describe, expect, test } from "bun:test";
 
-import { hydrate, isHydrating, onHydrationEnd, render } from "./index.ts";
+import { claimElement, withinElement } from "./hydration.ts";
+import { hydrate, isHydrating, onHydrationEnd, render, template } from "./index.ts";
 
 function microtask(): Promise<void> {
   return Promise.resolve();
@@ -67,5 +69,90 @@ describe("hydration state", () => {
     expect(ran).toBe(false);
     await microtask();
     expect(ran).toBe(true);
+  });
+
+  test("hydrating a document skips foreign nodes inserted before <head> and <body>", () => {
+    const doc = document.implementation.createHTMLDocument("ext");
+    const extScript = doc.createElement("script");
+    extScript.setAttribute("data-ext", "before-head");
+    doc.documentElement.insertBefore(extScript, doc.head);
+
+    const extStyle = doc.createElement("style");
+    extStyle.setAttribute("data-ext", "before-body");
+    doc.documentElement.insertBefore(extStyle, doc.body);
+
+    const main = doc.createElement("main");
+    main.textContent = "ok";
+    doc.body.appendChild(main);
+
+    const originalHtml = doc.documentElement;
+    const originalHead = doc.head;
+    const originalBody = doc.body;
+
+    interface ClaimedNodes {
+      head: Element | null;
+      body: Element | null;
+      main: Element | null;
+    }
+    const claimed: ClaimedNodes = {
+      head: null,
+      body: null,
+      main: null,
+    };
+
+    const dispose = hydrate(() => {
+      const html = claimElement("html");
+      expect(html).toBe(originalHtml);
+      withinElement(html!, () => {
+        claimed.head = claimElement("head");
+        claimed.body = claimElement("body");
+        withinElement(claimed.body!, () => {
+          claimed.main = claimElement("main");
+        });
+      });
+      return html!;
+    }, doc);
+
+    expect(hydrate.report.recovered).toBe(false);
+    expect(doc.documentElement).toBe(originalHtml);
+    expect(claimed.head).toBe(originalHead);
+    expect(claimed.body).toBe(originalBody);
+    expect(claimed.main).toBe(main);
+    expect(doc.documentElement.querySelector('script[data-ext="before-head"]')).toBe(extScript);
+    expect(doc.documentElement.querySelector('style[data-ext="before-body"]')).toBe(extStyle);
+    dispose();
+  });
+
+  test("claims is cleared after hydrate completes and after hydrate throws", () => {
+    const view = template("<span></span>");
+    const okContainer = document.createElement("div");
+    const dispose = hydrate(() => view(), okContainer);
+    dispose();
+
+    const badContainer = document.createElement("div");
+    expect(() =>
+      hydrate(() => {
+        throw new Error("boom");
+      }, badContainer),
+    ).toThrow("boom");
+
+    const probeSession = {
+      container: okContainer,
+      marked: false,
+      stack: [],
+      mismatches: [],
+      claimed: 0,
+      ranges: 0,
+      built: 0,
+      taken: [],
+      abandoned: null,
+    };
+    setHydrationSession(probeSession);
+    try {
+      view();
+      expect(probeSession.built).toBe(0);
+    } finally {
+      setHydrationSession(null);
+    }
   });
 });

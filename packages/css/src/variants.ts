@@ -20,6 +20,7 @@
  */
 
 import { atoms } from "./atoms.ts";
+import { onReset } from "./sheet.ts";
 
 export type VariantGroups = Record<string, Record<string, string>>;
 
@@ -257,6 +258,7 @@ export function variants(spec: ErasedSpec): unknown {
   // A component re-rendering asks for the same selection over and over, and
   // merging it again each time is the whole cost.
   const composed = new Map<number, unknown>();
+  onReset(() => composed.clear());
   return (props?: Selection) => {
     const selection = select(props);
     let hit = composed.get(selection);

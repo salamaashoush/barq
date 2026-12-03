@@ -229,6 +229,32 @@ describe("colorScheme in the browser", () => {
     flush();
     expect(scheme.resolved()).toBe("dark");
   });
+
+  test("survives document hydration recovery when documentElement is briefly null", () => {
+    document.cookie = "theme=dark; Path=/";
+    const original = document.documentElement;
+    // Simulate `hydrate(fn, document)` recovery: `clearContainer(document)` removes
+    // `documentElement` before evaluating the tree, then appends the rebuilt `<html>`
+    // and runs `flush()`.
+    let scheme!: ColorScheme;
+    let built!: HTMLElement;
+    const dispose = createRoot((release) => {
+      original.remove();
+      expect(document.documentElement).toBeNull();
+      scheme = colorScheme();
+      built = document.createElement("html");
+      built.append(document.createElement("head"), document.createElement("body"));
+      document.append(built);
+      return release;
+    });
+    disposers.push(dispose);
+    flush();
+
+    expect(scheme.resolved()).toBe("dark");
+    expect(document.documentElement).toBe(built);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+  });
 });
 
 describe("colorSchemeScript", () => {

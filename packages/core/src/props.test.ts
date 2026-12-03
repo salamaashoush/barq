@@ -19,7 +19,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { cell, merge, omit, props, SOURCES } from "./props.ts";
+import { cell, elementProps, merge, omit, props, SOURCES } from "./props.ts";
 import { createSignal } from "./signals.ts";
 
 interface Counting<T> {
@@ -352,5 +352,25 @@ describe("a spread of plain values into a component", () => {
     const merged = merge({ count: 1 }, { flag: true });
     expect(merged["count"]).toBe(1);
     expect(merged["flag"]).toBe(true);
+  });
+
+  test("elementProps unwraps both camelCase and lowercase on* event handlers", () => {
+    function onClick(): string {
+      return "clicked";
+    }
+    function onInput(): string {
+      return "typed";
+    }
+    const resolved = elementProps({
+      onClick: () => onClick,
+      onclick: () => onClick,
+      oninput: () => onInput,
+      title: () => "hi",
+    });
+    expect(resolved["onClick"]).toBe(onClick);
+    expect(resolved["onclick"]).toBe(onClick);
+    expect(resolved["oninput"]).toBe(onInput);
+    expect(typeof resolved["title"]).toBe("function");
+    expect((resolved["title"] as () => string)()).toBe("hi");
   });
 });

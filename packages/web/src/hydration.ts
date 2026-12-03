@@ -186,12 +186,17 @@ function firstClaimable(container: Node): Node | null {
   return node;
 }
 
-export function beginHydration(container: Node): void {
+let takenByParent: Map<Node, Range[]> | null = null;
+let runClaimed: (<T>(work: () => T) => T) | null = null;
+
+export function beginHydration(container: Node, withClaims?: <T>(work: () => T) => T): void {
   walk = WALK;
+  runClaimed = withClaims ?? null;
   installClaimWalk(CLAIM_WALK);
+  takenByParent = new Map();
   setHydrationSession({
     container,
-    marked: hasRanges(container),
+    marked: false,
     stack: [{ parent: container, next: firstClaimable(container), end: null }],
     mismatches: [],
     claimed: 0,
@@ -260,7 +265,7 @@ export function claimLate<T>(container: Node, work: () => T): LateClaim<T> {
   };
   setHydrationSession(late);
   try {
-    return { value: work(), abandoned: late.abandoned };
+    return { value: runClaimed === null ? work() : runClaimed(work), abandoned: late.abandoned };
   } finally {
     setHydrationSession(null);
     holeTaken = null;
@@ -294,7 +299,7 @@ function isBlank(node: Node): boolean {
   return node.nodeType === TEXT && (node as Text).data === "";
 }
 
-function hasRanges(root: Node): boolean {
+export function hasRanges(root: Node): boolean {
   for (let node = root.firstChild; node !== null; node = node.nextSibling) {
     if (node.nodeType === COMMENT && (node as Comment).data.charAt(0) === OPEN) return true;
     if (node.nodeType === ELEMENT && hasRanges(node)) return true;
@@ -305,6 +310,7 @@ function hasRanges(root: Node): boolean {
 export function endHydration(): HydrationReport {
   const ended = session();
   setHydrationSession(null);
+  takenByParent = null;
   holeTaken = null;
   drainHydrationEnd();
   if (ended === null) return { mismatches: [], claimed: 0, ranges: 0, built: 0 };
@@ -506,8 +512,9 @@ function leads(node: Text, value: string): boolean {
 function split(node: Text, at: number): Text {
   const state = session();
   const rest = node.splitText(at);
-  if (state !== null) {
-    for (const range of state.taken) {
+  if (state !== null && node.parentNode !== null) {
+    const bucket = takenByParent?.get(node.parentNode) ?? state.taken;
+    for (const range of bucket) {
       if (range.parent !== node.parentNode) continue;
       const index = range.nodes.indexOf(node);
       if (index >= 0) range.nodes.splice(index + 1, 0, rest);
@@ -537,9 +544,26 @@ function claimElementWalk(tag: string): Element | null {
   if (state === null) return null;
   const cursor = state.stack[state.stack.length - 1];
   if (cursor === undefined) return null;
-  const node = cursor.next;
+  let node: Node | null = cursor.next;
   if (node === null || node === cursor.end) return null;
   const expect = tag.toUpperCase();
+  // Browser extensions commonly inject `<script>` or `<style>` directly under
+  // `<html>` before `<head>` or between `<head>` and `<body>`. Skip foreign
+  // siblings when claiming the document's singleton structural roots so
+  // hydration does not throw away the server-rendered document.
+  if (expect === "HTML" || expect === "HEAD" || expect === "BODY") {
+    let probe: Node | null = node;
+    while (probe !== null && probe !== cursor.end) {
+      if (
+        probe.nodeType === ELEMENT &&
+        (probe.nodeName === expect || probe.nodeName.toUpperCase() === expect)
+      ) {
+        node = probe;
+        break;
+      }
+      probe = probe.nextSibling;
+    }
+  }
   if (node.nodeType !== ELEMENT) return null;
   if (node.nodeName !== expect && node.nodeName.toUpperCase() !== expect) {
     throw new HydrationMismatch(
@@ -944,6 +968,14 @@ function took(range: Range): Range {
     // read as one that claimed something, and `hydrate` never said so.
     if (range.open !== null || range.parent !== state.container) state.ranges++;
     state.taken.push(range);
+    if (takenByParent !== null) {
+      let bucket = takenByParent.get(range.parent);
+      if (bucket === undefined) {
+        bucket = [];
+        takenByParent.set(range.parent, bucket);
+      }
+      bucket.push(range);
+    }
   }
   return range;
 }

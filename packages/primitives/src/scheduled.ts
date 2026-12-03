@@ -261,6 +261,7 @@ export function leadingAndTrailing<Args extends unknown[]>(
  * what keeps two readers in one flush agreeing, whichever of them runs first.
  */
 export function scheduled(schedule: (fire: Clear) => Clear): Accessor<boolean> {
+  if (isServer) return () => false;
   let fired = 0;
   // Keyed by the reading computation rather than counted through its cleanup:
   // a computation's cleanups run after its next run, which is too late to tell

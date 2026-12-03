@@ -6,8 +6,8 @@ import {
   getOwner,
   runWithOwner,
 } from "@barqjs/core";
-import { listen } from "@barqjs/web";
-import { type Clear, type MaybeAccessor, access } from "./utils.ts";
+import { isServer, listen } from "@barqjs/web";
+import { type Clear, type MaybeAccessor, access, noop } from "./utils.ts";
 
 /**
  * The event map a target publishes, so `type` autocompletes and the handler's
@@ -103,6 +103,7 @@ export function on<T extends EventTarget, K extends EventTypeOf<T>>(
   handler: EventHandler<T, K>,
   options?: MaybeAccessor<Options>,
 ): Clear {
+  if (isServer) return noop;
   return createRoot((dispose) => {
     if (isAccessor(target) || isAccessor(type) || isAccessor(options)) {
       // `listen` removes its listener with the owner in scope, and an effect's

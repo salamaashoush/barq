@@ -38,7 +38,6 @@ import {
   report,
   usualCauses,
   inDocumentOrder,
-  wireIsMarked,
   withoutClaim,
   provideDefaultHost,
   mountTree,
@@ -78,6 +77,7 @@ import {
   claimRange,
   claimText,
   endHydration,
+  hasRanges,
   hole,
   takenAtHole,
   withRangeTaken,
@@ -151,6 +151,71 @@ const SVG_TAGS: Record<string, 1> = {
   view: 1,
 };
 
+// SVG attributes that must NOT be kebab-cased (case-sensitive camelCase SVG
+// attributes plus `class`). Presentation attributes like `strokeWidth` are
+// still kebab-cased to `stroke-width`.
+const SVG_KEBAB_EXEMPT = /* @__PURE__ */ new Set([
+  "class",
+  "viewBox",
+  "preserveAspectRatio",
+  "gradientUnits",
+  "gradientTransform",
+  "patternUnits",
+  "patternContentUnits",
+  "patternTransform",
+  "clipPathUnits",
+  "maskUnits",
+  "maskContentUnits",
+  "filterUnits",
+  "primitiveUnits",
+  "spreadMethod",
+  "markerWidth",
+  "markerHeight",
+  "markerUnits",
+  "refX",
+  "refY",
+  "baseFrequency",
+  "baseProfile",
+  "numOctaves",
+  "stdDeviation",
+  "tableValues",
+  "surfaceScale",
+  "specularConstant",
+  "specularExponent",
+  "diffuseConstant",
+  "kernelMatrix",
+  "kernelUnitLength",
+  "targetX",
+  "targetY",
+  "edgeMode",
+  "stitchTiles",
+  "preserveAlpha",
+  "xChannelSelector",
+  "yChannelSelector",
+  "limitingConeAngle",
+  "pointsAtX",
+  "pointsAtY",
+  "pointsAtZ",
+  "pathLength",
+  "startOffset",
+  "textLength",
+  "lengthAdjust",
+  "systemLanguage",
+  "requiredExtensions",
+  "requiredFeatures",
+  "attributeName",
+  "attributeType",
+  "calcMode",
+  "keyTimes",
+  "keySplines",
+  "repeatCount",
+  "repeatDur",
+  "keyPoints",
+  "glyphRef",
+  "viewTarget",
+  "zoomAndPan",
+]);
+
 // CSS properties whose bare number is a count or a ratio, not a length.
 const CSS_NUMBER_PROPS: Record<string, 1> = {
   "animation-iteration-count": 1,
@@ -222,9 +287,19 @@ const USER_MUTABLE_PROPS: Record<string, 1> = {
 };
 
 /** The property halves of `USER_MUTABLE_PROPS`, so the tag is only computed for a name that could need it. */
-const USER_MUTABLE_NAMES = new Set(
-  Object.keys(USER_MUTABLE_PROPS).map((k) => k.slice(k.indexOf(":") + 1)),
-);
+const USER_MUTABLE_NAMES = /* @__PURE__ */ new Set([
+  "value",
+  "selectedIndex",
+  "checked",
+  "indeterminate",
+  "selected",
+  "open",
+  "currentTime",
+  "volume",
+  "muted",
+  "scrollTop",
+  "scrollLeft",
+]);
 
 function isUserMutable(tag: string, name: string): boolean {
   if (!USER_MUTABLE_NAMES.has(name)) return false;
@@ -253,7 +328,7 @@ const DOM_PROPS: Record<string, 1> = {
 // Solid 1 document listener calls what it finds there, so one such widget on
 // the page ran every handler here twice. A root's listener walks up from the
 // event target calling them, respecting stopPropagation.
-const DELEGATED_EVENTS = new Set([
+const DELEGATED_EVENTS = /* @__PURE__ */ new Set([
   "beforeinput",
   "click",
   "dblclick",
@@ -280,7 +355,7 @@ const DELEGATED_EVENTS = new Set([
 
 // A root's listener for one of these can never fire from a descendant, so a
 // compiler that emits delegateEvents([...]) for one has produced a dead handler.
-const NON_BUBBLING_EVENTS = new Set([
+const NON_BUBBLING_EVENTS = /* @__PURE__ */ new Set([
   "abort",
   "blur",
   "error",
@@ -295,7 +370,7 @@ const NON_BUBBLING_EVENTS = new Set([
   "unload",
 ]);
 
-const warnedNonBubbling = new Set<string>();
+const warnedNonBubbling = /* @__PURE__ */ new Set<string>();
 
 /** A delegated handler: plain listener or [handler, data] tuple (the tuple
  * form lets compiled list rows share one function without per-row closures) */
@@ -349,8 +424,8 @@ interface DelegatedContainer {
 }
 
 /** Every type a compiled module or a runtime binding has asked to delegate. */
-const delegatedEvents = new Set<string>();
-const delegatedContainers = new Map<Node, DelegatedContainer>();
+const delegatedEvents = /* @__PURE__ */ new Set<string>();
+const delegatedContainers = /* @__PURE__ */ new Map<Node, DelegatedContainer>();
 
 /**
  * Written on an event by the first root that walks it: the root, so a root
@@ -396,7 +471,12 @@ function asHandler(e: Event, run: () => void): void {
 
 function dispatchDelegated(e: Event, container: Node, state: DelegatedContainer): void {
   const marked = (e as Event & Record<string, unknown>)[EVENT_OWNER] as Node | undefined;
-  const target = ((e.composedPath?.()[0] as Node | undefined) ?? e.target) as Node | null;
+  const rawTarget = e.target as Node | null;
+  const shadow = rawTarget !== null ? (rawTarget as Partial<Element>).shadowRoot : undefined;
+  const target =
+    shadow !== null && shadow !== undefined
+      ? ((e.composedPath?.()[0] as Node | undefined) ?? rawTarget)
+      : rawTarget;
   let resume: Node | null = null;
   if (marked !== undefined) {
     if (marked === container || !container.contains(marked)) return;
@@ -411,19 +491,22 @@ function dispatchDelegated(e: Event, container: Node, state: DelegatedContainer)
   // The inner root already ran the target's handler when the target is the
   // inner root's own container.
   let node: Node | null = resume === null ? target : resume === target ? above(resume) : resume;
-
-  // Reflect the element whose handler is running, like native bubbling
-  Object.defineProperty(e, "currentTarget", {
-    configurable: true,
-    get() {
-      return node ?? container;
-    },
-  });
+  let definedCurrentTarget = false;
 
   try {
     while (node !== null) {
       const handler = (node as Node & Record<string, unknown>)[key] as DelegatedHandler | undefined;
       if (handler && !(node as Partial<HTMLButtonElement>).disabled) {
+        if (!definedCurrentTarget) {
+          definedCurrentTarget = true;
+          // Reflect the element whose handler is running, like native bubbling
+          Object.defineProperty(e, "currentTarget", {
+            configurable: true,
+            get() {
+              return node ?? container;
+            },
+          });
+        }
         const owner = scopeOf(node);
         try {
           // The compiled path writes this expando ITSELF — `_el$1.__bq_click = h` —
@@ -469,7 +552,9 @@ function dispatchDelegated(e: Event, container: Node, state: DelegatedContainer)
   } finally {
     // The override outlives the walk otherwise, so anything reading
     // currentTarget after dispatch would see the container forever.
-    delete (e as Partial<Record<"currentTarget", unknown>>).currentTarget;
+    if (definedCurrentTarget) {
+      delete (e as Partial<Record<"currentTarget", unknown>>).currentTarget;
+    }
   }
 }
 
@@ -508,13 +593,23 @@ function toListener(value: DelegatedHandler): EventListener {
   return (e: Event) => value[0](value[1], e);
 }
 
+// Only events whose delegated handlers never need `preventDefault()` to block
+// compositor scrolling may be attached passively. `touchstart`, `touchmove`,
+// and `wheel` are intentionally excluded because sliders, drag/move handles,
+// and zoomable canvases call `preventDefault()` inside them.
+const PASSIVE_DELEGATED_EVENTS = /* @__PURE__ */ new Set(["touchend"]);
+
 function listenOn(container: Node, state: DelegatedContainer, type: string): void {
   if (state.listeners.has(type)) return;
   function listener(e: Event): void {
     return dispatchDelegated(e, container, state);
   }
   state.listeners.set(type, listener);
-  container.addEventListener(type, listener);
+  container.addEventListener(
+    type,
+    listener,
+    PASSIVE_DELEGATED_EVENTS.has(type) ? { passive: true } : undefined,
+  );
 }
 
 function declareDelegated(type: string): void {
@@ -609,8 +704,9 @@ export function delegateEvents(types: string[]): void {
   }
 }
 
-// Cache for kebab-case conversions
-const kebabCache = new Map<string, string>();
+// Cache for kebab-case conversions (bounded for long-lived SSR processes)
+const kebabCache = /* @__PURE__ */ new Map<string, string>();
+const KEBAB_CACHE_LIMIT = 4096;
 
 /**
  * A style object's key as the declaration's name. A custom property is the
@@ -631,12 +727,16 @@ function cssValue(cssProperty: string, raw: unknown): string {
 }
 
 /**
- * Convert camelCase to kebab-case (cached)
+ * Convert camelCase to kebab-case (cached), matching `@barqjs/css` and the
+ * compiler's SSR style folder (including vendor prefixes like `WebkitTransform`
+ * and `msTransform`).
  */
 function toKebabCase(str: string): string {
   let result = kebabCache.get(str);
   if (result === undefined) {
-    result = str.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
+    const dashed = str.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`);
+    result = dashed.startsWith("ms-") ? `-${dashed}` : dashed;
+    if (kebabCache.size >= KEBAB_CACHE_LIMIT) kebabCache.clear();
     kebabCache.set(str, result);
   }
   return result;
@@ -747,7 +847,7 @@ export type Channel = (element: Element, name: string, value: unknown, prev?: un
  *
  * The same holds for the three global attributes that spell their values out.
  */
-const ENUMERATED_ATTRS = new Set([
+const ENUMERATED_ATTRS = /* @__PURE__ */ new Set([
   "contenteditable",
   "contentEditable",
   "draggable",
@@ -814,12 +914,16 @@ export function setAttr(element: Element, name: string, value: unknown, prev?: u
  * never bake: HTML would set the default attribute, which diverges on a dirty
  * form field.
  */
-export function setDomProp(
-  element: Element,
-  name: string,
-  value: unknown,
-  prev?: unknown,
-): unknown {
+const PROP_CHANNEL = /* @__PURE__ */ Symbol();
+const STYLE_CHANNEL = /* @__PURE__ */ Symbol();
+
+interface TaggedChannel {
+  (element: Element, name: string, value: unknown, prev?: unknown): unknown;
+  [PROP_CHANNEL]?: true;
+  [STYLE_CHANNEL]?: typeof readKeys;
+}
+
+function writeDomProp(element: Element, name: string, value: unknown, prev?: unknown): unknown {
   if (value === prev && arguments.length > 3) return prev;
   // The `setHtml` rule, for `innerHTML` written as a prop: the server's nodes
   // are already what this write would build.
@@ -827,8 +931,9 @@ export function setDomProp(
     name === "innerHTML" &&
     prev === undefined &&
     typeof value === "string" &&
+    claims !== null &&
     hydrating() &&
-    parsesTo(element, value)
+    claims.parsesTo(element, value)
   ) {
     return value;
   }
@@ -838,7 +943,7 @@ export function setDomProp(
   if (name === "textContent" && (typeof value === "string" || typeof value === "number")) {
     const only = element.firstChild;
     if (value !== "" && only !== null && only.nodeType === 3 && only.nextSibling === null) {
-      (only as Text).data = String(value);
+      (only as Text).data = typeof value === "string" ? value : String(value);
       return value;
     }
   }
@@ -847,6 +952,13 @@ export function setDomProp(
   setProperty(element, name, value === undefined ? coerceLive(name, value) : value);
   return value;
 }
+
+export const setDomProp: (
+  element: Element,
+  name: string,
+  value: unknown,
+  prev?: unknown,
+) => unknown = /* @__PURE__ */ Object.assign(writeDomProp, { [PROP_CHANNEL]: true as const });
 
 /**
  * The user-mutable channel. It takes NO `prev`, and that is the whole
@@ -898,12 +1010,20 @@ interface ClassCache {
  * token another channel put there survives.
  */
 export function setClass(element: Element, _name: string, value: unknown, prev?: unknown): unknown {
+  if (value === prev && typeof value === "string") return prev;
   const className = classToString(value);
   if (className === prev) return prev;
   const held = element as Element & ClassCache;
   const owned = prev === undefined ? (held.$$class ?? null) : (prev as string | null);
   const current = element.getAttribute("class");
-  held.$$class = className;
+  // Skip creating the `$$class` expando on clean initial null writes or when
+  // the caller already threads `prev` and no expando was previously recorded.
+  if (prev === undefined) {
+    if (className === null && current === null && held.$$class === undefined) return null;
+    held.$$class = className;
+  } else if (held.$$class !== undefined) {
+    held.$$class = className;
+  }
   if (current === owned) {
     if (className === null) {
       element.removeAttribute("class");
@@ -936,7 +1056,7 @@ function splitClass(value: string | null): Set<string> {
 }
 
 /** The whole `style` attribute: a css string, or an object diffed per property. */
-export function setStyle(element: Element, _name: string, value: unknown, prev?: unknown): unknown {
+function writeStyle(element: Element, _name: string, value: unknown, prev?: unknown): unknown {
   const style = (element as Partial<ElementCSSInlineStyle>).style;
   if (!style) return prev;
   if (isObject(value)) {
@@ -963,6 +1083,13 @@ export function setStyle(element: Element, _name: string, value: unknown, prev?:
   return undefined;
 }
 
+export const setStyle: (
+  element: Element,
+  _name: string,
+  value: unknown,
+  prev?: unknown,
+) => unknown = /* @__PURE__ */ Object.assign(writeStyle, { [STYLE_CHANNEL]: readKeys });
+
 interface HtmlProp {
   __html?: string;
 }
@@ -976,14 +1103,16 @@ export function setHtml(element: Element, _name: string, value: unknown, prev?: 
   // sole-occupant `textContent` write does at a hole, in the one channel that
   // cannot go through `insert`. Comparing the serialisation is exactly what the
   // write would have produced, so skipping it is a no-op with the nodes kept.
-  if (prev === undefined && hydrating() && parsesTo(element, html)) return html;
+  if (prev === undefined && claims !== null && hydrating() && claims.parsesTo(element, html)) {
+    return html;
+  }
   if (html !== prev) element.innerHTML = html;
   return html;
 }
 
 let inert: Document | null = null;
 
-const LEADING_NEWLINE = new Set(["pre", "listing", "textarea"]);
+const LEADING_NEWLINE = /* @__PURE__ */ new Set(["pre", "listing", "textarea"]);
 
 /**
  * Whether `html`, parsed where `element` stands, gives the children it already
@@ -1235,8 +1364,8 @@ export function bindProp(element: Element, write: Channel, name: string, value: 
   // either. A single tracked function would make the two paths disagree about
   // what an element effect depends on, which is a divergence no DOM comparison
   // would show until something in a channel started reading.
-  const keyed = write === setStyle;
-  const property = write === setDomProp;
+  const readStyleKeys = (write as TaggedChannel)[STYLE_CHANNEL];
+  const property = (write as TaggedChannel)[PROP_CHANNEL] === true;
   const read: () => unknown = () => readOpaque(value(), name, property);
   let prev: unknown;
   effectUnder(
@@ -1244,7 +1373,7 @@ export function bindProp(element: Element, write: Channel, name: string, value: 
     "setProp",
     // C3.8 on the READ, not only on the value: a Cell that YIELDS a Block
     // carries no brand, so only a test at the read site can see it.
-    keyed ? () => readKeys(read()) : read,
+    readStyleKeys !== undefined ? () => readStyleKeys(read()) : read,
     (next) => {
       prev = write(element, name, next, prev);
     },
@@ -1286,7 +1415,7 @@ export function readOpaque(value: unknown, name: string, property?: boolean): un
  * which is O(bound fields) per keystroke for no reachable case. The map is
  * weak, so a counter dies with the signal it belongs to.
  */
-const reportedEdits = new WeakMap<object, [Accessor<number>, Setter<number>]>();
+const reportedEdits = /* @__PURE__ */ new WeakMap<object, [Accessor<number>, Setter<number>]>();
 
 function editsOf(value: object): [Accessor<number>, Setter<number>] {
   let counter = reportedEdits.get(value);
@@ -1408,7 +1537,7 @@ function channelOf(key: string, isSvg: boolean, tag: string): Channel {
 
 /**
  * The attribute name the channel is handed: `className`/`htmlFor` normalised,
- * and kebab-cased inside the SVG namespace with the two documented exemptions.
+ * and kebab-cased inside the SVG namespace except for `SVG_KEBAB_EXEMPT`.
  */
 /**
  * One spelling per thing a prop writes, so a name the compiler resolved can be
@@ -1424,7 +1553,7 @@ function spreadKey(key: string, isSvg: boolean): string {
 
 function attrNameOf(name: string, isSvg: boolean): string {
   let propKey = name === "className" ? "class" : name === "htmlFor" ? "for" : name;
-  if (isSvg && propKey !== "class" && propKey !== "viewBox") {
+  if (isSvg && !SVG_KEBAB_EXEMPT.has(propKey)) {
     propKey = toKebabCase(propKey);
   }
   return propKey;
@@ -1613,7 +1742,7 @@ function setStylePropDirect(style: CSSStyleDeclaration, cssProperty: string, val
  * hide/show cycle — and target #8 hands the runtime eager bodies as a matter of
  * course, so this is the ordinary path rather than an edge of it.
  */
-const drainedFragments = new WeakMap<DocumentFragment, Node[]>();
+const drainedFragments = /* @__PURE__ */ new WeakMap<DocumentFragment, Node[]>();
 
 function drainFragment(fragment: DocumentFragment): Node[] {
   if (fragment.firstChild === null) {
@@ -1970,7 +2099,7 @@ function insertLive(
       const produced = yielded(buildChild(value, owner), owner);
       if (OWNERSHIP.sink !== null) OWNERSHIP.sink.blockExit("insert");
       if (typeof produced === "string" || typeof produced === "number") return produced;
-      return normalizeChildToNodes(produced, heldNodes(parent, held), given);
+      return normalizeChildToNodes(produced, heldNodes(parent, held), owner ?? given);
     },
     (resolved) => {
       held = placeHeld(parent, resolved, held, anchor);
@@ -2204,7 +2333,7 @@ function insertClaimed(
     // server hands every component out as one, built where it was called. Its
     // first read goes on from what that build took, or a Block beside it in
     // the array it yields claims from the top of the range again.
-    const before = takenAtHole(claim);
+    let before: Taken | undefined = takenAtHole(claim);
     // O4.5: the effect belongs to the scope this call was GIVEN, not to
     // whatever happened to be current at the call site. Without this the
     // argument is decoration — a hole inserted under scope A while B is ambient
@@ -2216,13 +2345,16 @@ function insertClaimed(
       "insert",
       () => {
         const owner = getOwner();
+        const scope = owner ?? given;
         if (OWNERSHIP.sink !== null) OWNERSHIP.sink.blockEnter("insert", given);
         // The FIRST run is the claiming one, and only the first: the nodes it
         // produces are the server's, and every later run is an ordinary update
-        // against them. `first` is cleared before the build so a value that
-        // throws does not leave the cursor open over a range nobody owns.
+        // against them. `first` and `before` are cleared before the build so
+        // neither retains the initial hydrated DOM subtree after navigation.
         const claiming = first;
+        const prior = before;
         first = null;
+        before = undefined;
         let produced: Child;
         let taken: Node[] | null = null;
         if (claiming === null) {
@@ -2249,10 +2381,10 @@ function insertClaimed(
               // of strings as much as either: its text is the server's, and
               // only the cursor knows which text node each string is.
               return holdsAFunction(built) || isArray(built)
-                ? inDocumentOrder(() => childToNodes(built, given))
+                ? inDocumentOrder(() => childToNodes(built, scope))
                 : built;
             },
-            before,
+            prior,
           );
           produced = run.value;
           taken = run.taken;
@@ -2271,7 +2403,7 @@ function insertClaimed(
           detectTextDrift(current, produced);
           adoptText(current, produced);
         }
-        return resolveInsert(produced, current, given);
+        return resolveInsert(produced, current, scope);
       },
       (resolved) => {
         if (resolved !== CLAIMED) current = placeInsert(parent, resolved, current, anchor);
@@ -2358,8 +2490,18 @@ function claimTemplate(cached: Node, detect: boolean | string): Node | null {
  * of another module, which no bundler folds, so the development arm of
  * `claimTemplate` shipped too.
  */
-const CLAIMS = { insertClaimed, claimTemplate };
+const CLAIMS = { insertClaimed, claimTemplate, parsesTo };
 let claims: typeof CLAIMS | null = null;
+
+function withClaims<T>(body: () => T): T {
+  const prev = claims;
+  claims = CLAIMS;
+  try {
+    return body();
+  } finally {
+    claims = prev;
+  }
+}
 
 /** Text written through the one text node the server sent is that node, reused. */
 function adoptText(claimed: readonly Node[], produced: Child): void {
@@ -2705,7 +2847,7 @@ export function spread(
 }
 
 /** The writes each `<select>`'s spreads are holding until its options exist. */
-const HELD_SELECTIONS = new WeakMap<Element, (() => void)[]>();
+const HELD_SELECTIONS = /* @__PURE__ */ new WeakMap<Element, (() => void)[]>();
 
 /**
  * Write the `value` and `selectedIndex` that {@link spread} held back on a
@@ -2935,6 +3077,7 @@ export function render(
       });
     });
   } catch (error) {
+    disposeScope(root);
     unregisterDelegatedRoot(container);
     throw error;
   }
@@ -3176,7 +3319,7 @@ function pointAt(rec: CapturedEvent): Node | null {
   return document.elementFromPoint(rec.x, rec.y);
 }
 
-const KEYBOARD = new Set(["keydown", "keyup", "keypress"]);
+const KEYBOARD = /* @__PURE__ */ new Set(["keydown", "keyup", "keypress"]);
 
 function eventFor(rec: CapturedEvent): Event {
   if (KEYBOARD.has(rec.type)) {
@@ -3252,35 +3395,41 @@ function hydrateContainer(
   // was on the wire would show its fallback, which is a worse failure than the
   // mismatch that caused it. Recovery means "as if nothing happened", and the
   // id epoch is the other half of that.
-  const seeds = { ...(globalThis as SeedHost).__BARQ_DATA__ };
+  const rawSeeds = (globalThis as SeedHost).__BARQ_DATA__;
+  const seeds = rawSeeds !== undefined ? { ...rawSeeds } : undefined;
   registerDelegatedRoot(container);
+  const prevClaims = claims;
   claims = CLAIMS;
-  installClaimEffect();
-  installFlowClaims();
-  installMismatchCauses();
-  beginHydration(container);
-  const marked = wireIsMarked();
-  // The server numbered every scope it opened, whether or not a value was
-  // waiting under it, and an id is a position in that numbering. A page with
-  // nothing seeded counts the same way while it claims.
-  const followed = followAsync(true);
+  let claimReport: HydrationReport;
   try {
-    clear = mount(fn, container, true, options);
-  } catch (error) {
-    failure = mismatchIn(error);
-    if (failure === null) {
-      endHydration();
-      unregisterDelegatedRoot(container);
-      throw error;
+    installClaimEffect();
+    installFlowClaims();
+    installMismatchCauses();
+    beginHydration(container, withClaims);
+    // The server numbered every scope it opened, whether or not a value was
+    // waiting under it, and an id is a position in that numbering. A page with
+    // nothing seeded counts the same way while it claims.
+    const followed = followAsync(true);
+    try {
+      clear = mount(fn, container, true, options);
+    } catch (error) {
+      failure = mismatchIn(error);
+      if (failure === null) {
+        endHydration();
+        unregisterDelegatedRoot(container);
+        throw error;
+      }
+      // Wrapped means it left a computation with nothing to catch it, and the
+      // engine stops scheduling for good when that happens. The tree it stopped
+      // for is discarded below, so there is nothing left to protect.
+      if (failure !== error) resetErrorHalt();
+    } finally {
+      followAsync(followed);
     }
-    // Wrapped means it left a computation with nothing to catch it, and the
-    // engine stops scheduling for good when that happens. The tree it stopped
-    // for is discarded below, so there is nothing left to protect.
-    if (failure !== error) resetErrorHalt();
+    claimReport = endHydration();
   } finally {
-    followAsync(followed);
+    claims = prevClaims;
   }
-  const claimReport = endHydration();
 
   // Nothing was claimed and there WAS markup to claim. That is a page the
   // compiler never made hydratable — an un-compiled tree, or a module built
@@ -3289,6 +3438,7 @@ function hydrateContainer(
   // because a walk that never happened cannot disagree with anything, so it is
   // detected here by what did not happen rather than by what did.
   if (failure === null && served && claimReport.claimed === 0 && claimReport.ranges === 0) {
+    const marked = hasRanges(container);
     failure = new HydrationMismatch(
       "not-hydratable",
       marked
@@ -3341,6 +3491,10 @@ function hydrateContainer(
   // that the client tree is not the server's; the read that drifted has
   // already resolved by now.
   unclaimedSeeds();
+  const leftover = (globalThis as SeedHost).__BARQ_DATA__;
+  if (leftover !== undefined && Object.keys(leftover).length === 0) {
+    (globalThis as SeedHost).__BARQ_DATA__ = undefined;
+  }
   replayCapturedEvents(hydrate.report.recovered);
   let disposed = false;
   return (): void => {
@@ -3434,9 +3588,9 @@ function mount(
     const abandoned = claiming ? abandonedClaim() : null;
     if (abandoned !== null) throw abandoned;
   } catch (error) {
-    // `hydrate` recovers from a mismatch by rendering again, and the bindings
-    // this attempt already filed must not outlive it beside the second tree.
-    if (mismatchIn(error) !== null) disposeScope(root);
+    // Dispose any bindings this attempt filed so neither hydration mismatch
+    // recovery nor an application throw leaves orphaned effects or listeners.
+    disposeScope(root);
     throw error;
   }
   // The walk ends with the build. What the flush runs is the first round of
@@ -3505,11 +3659,13 @@ export function template(
     // returned, which is now the SERVER's node. A clone is what happens when
     // nothing is being hydrated, and `claimNode` throws rather than returning
     // one when the server's tree is not the client's.
-    if (claims !== null && hydrating()) {
-      const claimed = claims.claimTemplate(cached, detect);
-      if (claimed !== null) return claimed;
+    if (claims !== null) {
+      if (hydrating()) {
+        const claimed = claims.claimTemplate(cached, detect);
+        if (claimed !== null) return claimed;
+      }
+      builtNode();
     }
-    builtNode();
     return cached.cloneNode(true);
   };
 }

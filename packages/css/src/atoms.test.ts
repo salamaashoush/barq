@@ -291,6 +291,27 @@ describe("variants > a boolean axis", () => {
     // @ts-expect-error -- the axis has no `maybe` arm
     variants({ variants: axes, defaults: { loud: "maybe" } });
   });
+
+  test("clears its composed cache on resetCss()", () => {
+    let reads = 0;
+    const toneA = atoms({ color: "red" });
+    const button = variants({
+      variants: {
+        tone: {
+          get a() {
+            reads++;
+            return toneA;
+          },
+        },
+      },
+    });
+    expect(button({ tone: "a" })).toBe(toneA);
+    expect(button({ tone: "a" })).toBe(toneA);
+    expect(reads).toBe(1);
+    resetCss();
+    expect(button({ tone: "a" })).toBe(toneA);
+    expect(reads).toBe(2);
+  });
 });
 
 describe("mergeStyles", () => {

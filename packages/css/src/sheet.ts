@@ -96,8 +96,20 @@ let late: Element | null = null;
  * The sheet as text, kept until a registration changes it: a server reads the
  * whole sheet once a request, and most requests register nothing.
  */
+interface IndexedAtom {
+  readonly key: string;
+  readonly entry: Entry;
+  readonly part: Part;
+}
+
+interface PartIndex {
+  readonly partOwners: ReadonlyMap<string, readonly Entry[]>;
+  readonly atomsByLayer: ReadonlyMap<string, readonly IndexedAtom[]>;
+}
+
 let serialised: string | null = null;
 let split: SheetParts | null = null;
+let partIndex: PartIndex | null = null;
 
 /**
  * A sheet as the two places it goes in a document: every rule that is not an
@@ -131,6 +143,7 @@ export function resetCss(): void {
   registered.clear();
   serialised = null;
   split = null;
+  partIndex = null;
   adopted = null;
   served = null;
   owned = null;
@@ -285,6 +298,10 @@ export function register(key: string, rules: string, tier = 0, keyed = false): s
   // is what makes it that request's.
   if (held !== undefined && held.rules === rules) {
     if (keyed && sink?.(key, rules) !== true) held.request = false;
+    if (typeof document !== "undefined" && owned !== null && !owned.isConnected) {
+      if (holding > 0) painting = true;
+      else paint();
+    }
     return key;
   }
   const claimed = sink?.(key, rules) === true;
@@ -301,6 +318,7 @@ export function register(key: string, rules: string, tier = 0, keyed = false): s
   }
   serialised = null;
   split = null;
+  partIndex = null;
   if (holding > 0) painting = true;
   else paint();
   return key;
@@ -308,6 +326,7 @@ export function register(key: string, rules: string, tier = 0, keyed = false): s
 
 let holding = 0;
 let painting = false;
+let pendingPaint = false;
 
 /**
  * Registrations between this and {@link release} rewrite the `<style>` once.
@@ -356,8 +375,16 @@ function paint(): void {
   if (typeof document === "undefined") return;
   const blocks = document.getElementById(SHEET_ID);
   const atoms = document.getElementById(ATOMS_SHEET_ID);
-  if (blocks !== owned || (atoms !== null && atoms !== ownedAtoms)) adopt(blocks, atoms);
-  else adoptLate();
+  // Adopt the server-rendered sheet ONCE, before this module has owned a
+  // `<style>` of its own. A later navigation (e.g. `<HeadContent />` replacing
+  // `#barq-css`) hands over a DOM node whose text came from this registry's
+  // own previous paint — adopting it again would freeze replaced themes and
+  // densities into `adopted`/`served` permanently.
+  if (adopted === null && owned === null && (blocks !== null || atoms !== null)) {
+    adopt(blocks, atoms);
+  } else {
+    adoptLate();
+  }
   // `document.head` is NULL for part of a hydration: the client render rebuilds
   // the document, and a module registering a rule in that window crashed the
   // whole page with `Cannot read properties of null (reading 'appendChild')`.
@@ -368,7 +395,16 @@ function paint(): void {
   // `<HeadContent />` as a keyed list — an element this appends there is one
   // that list did not produce, so the next reconcile would take it away again.
   const host = document.head ?? document.body;
-  if (host === null) return;
+  if (host === null) {
+    if (!pendingPaint) {
+      pendingPaint = true;
+      queueMicrotask(() => {
+        pendingPaint = false;
+        paint();
+      });
+    }
+    return;
+  }
   const text = sheetParts();
   const link = document.head?.querySelector(ATOMS_LINK) ?? null;
   const ownBlocks = blocks ?? created(SHEET_ID);
@@ -427,10 +463,23 @@ function constructible(): boolean {
   );
 }
 
+/** Called when the document adopts a sheet this module made, for roots that share them. */
+const adoptions = new Set<() => void>();
+
+/**
+ * Calls `listener` whenever the document gains a stylesheet this module
+ * adopted; a shadow root mirroring the document's styles adopts it too.
+ */
+export function onSheetAdopted(listener: () => void): () => void {
+  adoptions.add(listener);
+  return () => adoptions.delete(listener);
+}
+
 function adoptConstructed(text: string): void {
   if (constructed === null) {
     constructed = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, constructed];
+    for (const listener of adoptions) listener();
   }
   if (constructedText === text) return;
   constructedText = text;
@@ -465,6 +514,7 @@ function adopt(blocks: Element | null, atoms: Element | null): void {
     late = null;
     serialised = null;
     split = null;
+    partIndex = null;
   }
   adoptLate();
 }
@@ -481,6 +531,7 @@ function adoptLate(): void {
   }
   serialised = null;
   split = null;
+  partIndex = null;
 }
 
 /**
@@ -544,8 +595,8 @@ function retire(entry: Entry, rules: string, tier: number): void {
  * environment: without it, dev and tests had no CSS at all while the build had
  * an asset, which is two systems with a hole between them.
  */
-export function registerCss(key: string, rules: string): void {
-  register(key, rules, 0, true);
+export function registerCss(key: string, rules: string, module = false): void {
+  register(key, rules, 0, !module);
 }
 
 /**
@@ -669,25 +720,105 @@ function sheetParts(): SheetParts {
  * rule that is not an atom it ends with EVERY atom again: a block a module
  * brought during the render would otherwise beat an atom already in the head.
  */
+function sheetPartIndex(): PartIndex {
+  if (partIndex !== null) return partIndex;
+  const partOwners = new Map<string, Entry[]>();
+  const atomsByLayer = new Map<string, IndexedAtom[]>();
+  for (const [key, entry] of registered) {
+    for (const part of partsOf(entry)) {
+      let owners = partOwners.get(part.id);
+      if (owners === undefined) {
+        owners = [entry];
+        partOwners.set(part.id, owners);
+      } else {
+        owners.push(entry);
+      }
+      if (part.tier !== PINNED) {
+        let bucket = atomsByLayer.get(part.layer);
+        const item = { key, entry, part };
+        if (bucket === undefined) {
+          bucket = [item];
+          atomsByLayer.set(part.layer, bucket);
+        } else {
+          bucket.push(item);
+        }
+      }
+    }
+  }
+  partIndex = { partOwners, atomsByLayer };
+  return partIndex;
+}
+
 function since(mark: number, head: ReadonlySet<Entry>): string {
   const fresh: Entry[] = [];
-  const held = new Set<string>();
   for (const [key, entry] of registered) {
     // A request's own keyed sheet it registered again after its head was
     // read: unchanged, so its mark did not move, and not in that head.
     const again = entry.request === true && !head.has(entry) && sink?.owns?.(key) === true;
-    if (entry.mark > mark || again) fresh.push(entry);
-    else if (head.has(entry)) for (const part of partsOf(entry)) held.add(part.id);
+    if ((entry.mark > mark && visible(key, entry)) || again) fresh.push(entry);
   }
   if (fresh.length === 0) return "";
-  const arranged = arrange(everyPart(fresh), held, true);
+  const index = sheetPartIndex();
+  const freshParts: Part[] = [];
+  const held = new Set<string>();
+  for (const entry of fresh) {
+    for (const part of partsOf(entry)) {
+      freshParts.push(part);
+      if (held.has(part.id)) continue;
+      const owners = index.partOwners.get(part.id);
+      if (owners !== undefined && owners.some((owner) => head.has(owner))) {
+        held.add(part.id);
+      }
+    }
+  }
+  const arranged = arrange(freshParts, held, true);
+  // A late non-atom block can only beat an earlier atom in the SAME cascade
+  // layer (including `""` for unlayered rules): unlayered atoms always beat
+  // `@layer` blocks, and two distinct layers resolve by layer order rather than
+  // document order. Re-emitting only atoms that share a layer with a late block
+  // avoids duplicating the entire head atom sheet when a theme registers
+  // `@layer barq.theme { :root { … } }` during SSR.
+  const blockLayers = new Set<string>();
+  for (const part of arranged.top) {
+    if (part.tier === PINNED && part.text !== "") blockLayers.add(part.layer);
+  }
+  for (const [layer, parts] of arranged.layers) {
+    if (parts.some((part) => part.tier === PINNED && part.text !== "")) blockLayers.add(layer);
+  }
+  if (blockLayers.size === 0) return print(arranged);
+  const shadowed: Part[] = [];
+  for (const layer of blockLayers) {
+    const bucket = index.atomsByLayer.get(layer);
+    if (bucket !== undefined) {
+      for (const item of bucket) {
+        if (visible(item.key, item.entry)) shadowed.push(item.part);
+      }
+    }
+  }
+  if (shadowed.length === 0) return print(arranged);
   const blocks = printParts(arranged).blocks;
-  if (blocks.replace(/@layer [\w.-]+\{\}/g, "") === "") return print(arranged);
-  return blocks + printParts(arrange(everyPart(registered.values()), null, true)).atoms;
+  // Combine brand-new atoms from unaffected layers with all atoms from layers
+  // shadowed by late blocks so nothing fresh is dropped.
+  const atoms: Part[] = [...shadowed];
+  for (const part of arranged.top) {
+    if (part.tier !== PINNED && !blockLayers.has(part.layer)) atoms.push(part);
+  }
+  for (const [layer, parts] of arranged.layers) {
+    if (!blockLayers.has(layer)) {
+      for (const part of parts) if (part.tier !== PINNED) atoms.push(part);
+    }
+  }
+  return blocks + printParts(arrange(atoms, null, true)).atoms;
 }
 
 function* everyPart(entries: Iterable<Entry>): Generator<Part> {
   for (const entry of entries) yield* partsOf(entry);
+}
+
+const LAYER_STATEMENT = /^@layer\s+[^;{]+;\s*$/;
+
+function isLayerStatement(part: Part): boolean {
+  return part.layer === "" && part.tier === PINNED && LAYER_STATEMENT.test(part.text.trim());
 }
 
 /**
@@ -732,6 +863,22 @@ function arrange(parts: Iterable<Part>, skip: Set<string> | null, order: boolean
     }
   }
   if (!order) return { top, layers };
+  // Hoist `@layer a, b, c;` order declarations ahead of the first `@layer x { … }`
+  // block: in CSS Cascade Layers a layer's position is fixed by its FIRST
+  // appearance, so an early module registering `@layer barq.arc { … }` must
+  // never lock `barq.arc` ahead of `barq.reset`.
+  const firstLayer = top.findIndex((part) => part.layer !== "");
+  if (firstLayer >= 0) {
+    const hoisted: Part[] = [];
+    for (let i = top.length - 1; i > firstLayer; i--) {
+      const part = top[i];
+      if (part !== undefined && isLayerStatement(part)) {
+        hoisted.unshift(part);
+        top.splice(i, 1);
+      }
+    }
+    if (hoisted.length > 0) top.splice(firstLayer, 0, ...hoisted);
+  }
   // A compiled module's atoms arrive in that module's order, which puts a
   // `@media` rule from one module before a base rule from the next. Ordered the
   // way `orderCss` orders the built asset, so a page is the same served by the
@@ -928,7 +1075,7 @@ function partsOf(entry: Entry): Part[] {
       addUnits("", statement);
       continue;
     }
-    const layer = statement.slice("@layer ".length, open - 1);
+    const layer = statement.slice("@layer".length, open - 1).trim();
     const inner = statements(statement.slice(open, -1));
     for (const rule of inner.closed) addUnits(layer, rule);
     // An empty block still names its layer where it stands, which is the
@@ -1233,7 +1380,10 @@ function orderAtoms(list: Part[]): void {
   if (sorted) return;
   const blocks = list.filter((part) => part.tier === PINNED);
   const atoms = list.filter((part) => part.tier !== PINNED).toSorted(precedes);
-  list.splice(0, list.length, ...blocks, ...atoms);
+  let at = 0;
+  for (let i = 0; i < blocks.length; i++) list[at++] = blocks[i];
+  for (let i = 0; i < atoms.length; i++) list[at++] = atoms[i];
+  list.length = at;
 }
 
 interface SplitStatements {
@@ -1299,7 +1449,7 @@ function stringEnd(text: string, open: number): number {
  * `0` when it is anything else.
  */
 function layerOpen(statement: string): number {
-  const match = /^@layer [\w.-]+\{/.exec(statement);
+  const match = /^@layer\s+[\w.-]+\s*\{/.exec(statement);
   return match === null ? 0 : match[0].length;
 }
 

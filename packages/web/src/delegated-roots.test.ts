@@ -273,3 +273,53 @@ describe("a portal's delegated events", () => {
 test("clearDelegatedEvents is gone: a root's listeners leave with the root", () => {
   expect("clearDelegatedEvents" in core).toBe(false);
 });
+
+describe("passive delegated listeners", () => {
+  function listenerOptionsOn(
+    target: EventTarget,
+  ): Map<string, boolean | AddEventListenerOptions | undefined> {
+    const captured = new Map<string, boolean | AddEventListenerOptions | undefined>();
+    const add = target.addEventListener.bind(target);
+    target.addEventListener = (
+      name: string,
+      listener: EventListenerOrEventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ): void => {
+      captured.set(name, options);
+      add(name, listener, options);
+    };
+    return captured;
+  }
+
+  test("attaches passive: true for touchend while keeping touchstart/touchmove/wheel cancelable", () => {
+    const container = host();
+    const options = listenerOptionsOn(container);
+    const counts = listenersOn(container, "touchend");
+    const seen: string[] = [];
+
+    const dispose = render(() => {
+      const node = document.createElement("div");
+      delegate(node, "touchstart", () => seen.push("touchstart"));
+      delegate(node, "touchmove", () => seen.push("touchmove"));
+      delegate(node, "touchend", () => seen.push("touchend"));
+      delegate(node, "wheel", () => seen.push("wheel"));
+      delegate(node, "click", () => seen.push("click"));
+      return node;
+    }, container);
+
+    expect(options.get("touchend")).toEqual({ passive: true });
+    expect(options.get("touchstart")).toBeUndefined();
+    expect(options.get("touchmove")).toBeUndefined();
+    expect(options.get("wheel")).toBeUndefined();
+    expect(options.get("click")).toBeUndefined();
+
+    const child = container.firstElementChild!;
+    child.dispatchEvent(new Event("touchend", { bubbles: true }));
+    expect(seen).toEqual(["touchend"]);
+
+    dispose();
+    expect(counts.removed).toBe(1);
+    child.dispatchEvent(new Event("touchend", { bubbles: true }));
+    expect(seen).toEqual(["touchend"]);
+  });
+});

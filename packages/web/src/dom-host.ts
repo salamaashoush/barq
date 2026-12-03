@@ -68,7 +68,19 @@ export const DOM_HOST: RangeHost<Node> = {
   insertRange,
   removeRange: removeNodes,
   owns: (node) => node instanceof Node,
+  singleRow: (value) => (value instanceof Node && value.nodeType === 1 ? value : null),
 };
+
+const EMPTY_ROWS: readonly Row[] = [];
+
+function canClearWholeParent(parent: Node, anchor: Node | null, rows: readonly Row[]): boolean {
+  if (anchor !== null || parent.childNodes.length !== rows.length) return false;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (isNodes(row) || row.parentNode !== parent) return false;
+  }
+  return true;
+}
 
 function rowFirst(row: Row): Node | undefined {
   return isNodes(row) ? row[0] : row;
@@ -128,17 +140,36 @@ export function syncRowsDom(
   const leaving = head === 0 && was === current.length ? current : current.slice(head, was);
   const arriving = head === 0 && now === next.length ? next : next.slice(head, now);
 
+  let previous: readonly Row[] = leaving;
   if (leaving.length > 0) {
     // Emptying the list is its own case, and not only to skip a `Set` of
-    // every group: it is the one removal that can go through `removeNodes`'s
-    // single-call path, which is what `clear rows` is.
+    // every group: it is the one removal that can go through the single-call
+    // `textContent = ""` fast path, which is what `clear rows` is.
     if (arriving.length === 0) {
-      removeNodes(standingRows(DOM_HOST, leaving));
+      if (head === 0 && was === current.length && canClearWholeParent(parent, anchor, leaving)) {
+        parent.textContent = "";
+      } else {
+        removeNodes(standingRows(DOM_HOST, leaving));
+      }
+      previous = EMPTY_ROWS;
     } else {
       const kept = new Set(arriving);
-      for (const group of leaving) {
-        if (kept.has(group)) continue;
-        eachStanding(group, detach);
+      let survived = 0;
+      for (let i = 0; i < leaving.length; i++) {
+        if (kept.has(leaving[i])) survived++;
+      }
+      if (survived === 0) {
+        if (head === 0 && was === current.length && canClearWholeParent(parent, anchor, leaving)) {
+          parent.textContent = "";
+        } else {
+          removeNodes(standingRows(DOM_HOST, leaving));
+        }
+        previous = EMPTY_ROWS;
+      } else {
+        for (const group of leaving) {
+          if (kept.has(group)) continue;
+          eachStanding(group, detach);
+        }
       }
     }
   }
@@ -151,7 +182,7 @@ export function syncRowsDom(
       after = lead;
       break;
     }
-    syncNodeOrder(parent, after, leaving, arriving);
+    syncNodeOrder(parent, after, previous, arriving);
   }
 }
 

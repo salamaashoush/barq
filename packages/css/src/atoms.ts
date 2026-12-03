@@ -258,7 +258,7 @@ function stringEnd(value: string, open: number): number {
  * form. The one `;` allowed is the one {@link firstThatWorks} writes, between
  * two declarations of the same property.
  */
-function contained(property: string, value: string): boolean {
+export function contained(property: string, value: string): boolean {
   let nested = 0;
   let braces = 0;
   for (let index = 0; index < value.length; index++) {
@@ -669,7 +669,19 @@ function join(outer: string, inner: string): string {
  * contents, identifiers and attribute values keep their case.
  * `canonical_condition` in the compiler is the same function.
  */
+const canonicalCache = new Map<string, string>();
+const CANONICAL_LIMIT = 4096;
+
 export function canonical(condition: string): string {
+  const hit = canonicalCache.get(condition);
+  if (hit !== undefined) return hit;
+  const result = computeCanonical(condition);
+  if (canonicalCache.size >= CANONICAL_LIMIT) canonicalCache.clear();
+  canonicalCache.set(condition, result);
+  return result;
+}
+
+function computeCanonical(condition: string): string {
   const trimmed = condition.trim();
   if (trimmed.startsWith("@")) {
     const name = /^@[A-Za-z0-9-]*/.exec(trimmed)?.[0] ?? "@";
@@ -944,6 +956,9 @@ onReset(() => {
   pairs = new Map();
   paired = 0;
   split = new Map();
+  canonicalCache.clear();
+  dynamicTargetCache.clear();
+  variables.clear();
 });
 
 function joined(applied: Map<string, string>): string {
@@ -1161,14 +1176,27 @@ interface DynamicTarget {
   readonly conditionHash: string;
 }
 
+const dynamicTargetCache = new Map<string, DynamicTarget | null>();
+const DYNAMIC_TARGET_LIMIT = 4096;
+
 /** The declaration a variable stands for, or `null` for a name no dynamic group made. */
 function dynamicTarget(name: string): DynamicTarget | null {
+  const cached = dynamicTargetCache.get(name);
+  if (cached !== undefined) return cached;
   const body = name.slice(2, name.lastIndexOf("-"));
-  if (variableFor(body, "") === name) return { property: body, conditionHash: "" };
-  const cut = body.lastIndexOf("-");
-  if (cut < 0) return null;
-  const target = { property: body.slice(0, cut), conditionHash: body.slice(cut + 1) };
-  return variableFor(target.property, target.conditionHash) === name ? target : null;
+  let result: DynamicTarget | null = null;
+  if (variableFor(body, "") === name) {
+    result = { property: body, conditionHash: "" };
+  } else {
+    const cut = body.lastIndexOf("-");
+    if (cut >= 0) {
+      const target = { property: body.slice(0, cut), conditionHash: body.slice(cut + 1) };
+      if (variableFor(target.property, target.conditionHash) === name) result = target;
+    }
+  }
+  if (dynamicTargetCache.size >= DYNAMIC_TARGET_LIMIT) dynamicTargetCache.clear();
+  dynamicTargetCache.set(name, result);
+  return result;
 }
 
 function dynamicLonghands(property: string): readonly string[] {

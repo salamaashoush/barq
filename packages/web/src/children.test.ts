@@ -47,11 +47,14 @@ function List(props) {
     </ul>
   );
 }
+function more() {
+  return count() > 1 ? <u>more</u> : null;
+}
 export const App = () => (
   <List>
     <b>salama</b>
     <Leaf />
-    {count() > 1 ? <u>more</u> : null}
+    {more()}
   </List>
 );`;
 
