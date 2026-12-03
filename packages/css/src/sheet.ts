@@ -373,8 +373,12 @@ function collision(name: string, first: string, second: string): Error {
 
 function paint(): void {
   if (typeof document === "undefined") return;
-  const blocks = document.getElementById(SHEET_ID);
-  const atoms = document.getElementById(ATOMS_SHEET_ID);
+  const allBlocks = document.querySelectorAll(`#${SHEET_ID}`);
+  const blocks = allBlocks[0] ?? null;
+  for (let i = 1; i < allBlocks.length; i++) allBlocks[i]?.remove();
+  const allAtoms = document.querySelectorAll(`#${ATOMS_SHEET_ID}`);
+  const atoms = allAtoms[0] ?? null;
+  for (let i = 1; i < allAtoms.length; i++) allAtoms[i]?.remove();
   // Adopt the server-rendered sheet ONCE, before this module has owned a
   // `<style>` of its own. A later navigation (e.g. `<HeadContent />` replacing
   // `#barq-css`) hands over a DOM node whose text came from this registry's

@@ -648,6 +648,17 @@ export function clientHeadAssets(
         // A key twice in ONE list is two tags, not one node in two places, and
         // handing `insert` the same node twice loses one of them.
         let node = kept.has(key) ? undefined : held.get(key);
+        if (node === undefined && stableStyle && typeof tag.attrs?.id === "string") {
+          // `@barqjs/css`'s `paint()` may have inserted `#barq-css` or
+          // `#barq-css-atoms` dynamically on a route whose SSR document had
+          // none. Claim that live node instead of creating a duplicate
+          // `<style>` with the same id after it (which shadows every later
+          // `getElementById("barq-css")` write).
+          const existing = document.getElementById(tag.attrs.id);
+          if (existing !== null && existing.tagName.toLowerCase() === tag.tag) {
+            node = existing;
+          }
+        }
         if (node === undefined) {
           node = element(tag.tag, tagProps(tag, index));
         } else if (stableStyle && tag.children !== undefined && node.textContent !== tag.children) {

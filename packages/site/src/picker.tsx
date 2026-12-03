@@ -190,18 +190,14 @@ const popup = ui({
   overflowY: "auto",
   borderRadius: "calc(var(--radius) + 4px)",
   borderStyle: "var(--ui-border-style)",
-  borderWidth: "0px",
-  backgroundColor: "color-mix(in srgb, oklch(14.5% 0 none) 80%, transparent)",
+  borderWidth: "1px",
+  borderColor: "var(--border)",
+  backgroundColor: "var(--popover)",
   padding: "calc(var(--spacing) * 1.5)",
-  color: "var(--color-neutral-100)",
-  "--ui-ring-shadow":
-    "var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor)",
-  boxShadow:
-    "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
-  "--ui-ring-color": "color-mix(in srgb, oklch(14.5% 0 none) 80%, transparent)",
+  color: "var(--popover-foreground)",
+  boxShadow: "0 10px 25px -5px rgb(0 0 0 / 0.14), 0 4px 10px -6px rgb(0 0 0 / 0.1)",
   "@supports (color: color-mix(in lab, red, red))": {
-    backgroundColor: "color-mix(in oklab, var(--color-neutral-950) 80%, transparent)",
-    "--ui-ring-color": "color-mix(in oklab, var(--color-neutral-950) 80%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--popover) 95%, transparent)",
   },
   "--ui-backdrop-blur": "blur(var(--blur-xl))",
   backdropFilter: "var(--ui-backdrop-blur,)",
@@ -209,14 +205,6 @@ const popup = ui({
   outlineStyle: "none",
   "@media (width >= 48rem)": {
     width: "calc(var(--spacing) * 52)",
-  },
-  ":is(.dark *)": {
-    backgroundColor: "color-mix(in srgb, oklch(26.9% 0 none) 90%, transparent)",
-    "--ui-ring-color": "color-mix(in srgb, oklch(37.1% 0 none) 50%, transparent)",
-    "@supports (color: color-mix(in lab, red, red))": {
-      backgroundColor: "color-mix(in oklab, var(--color-neutral-800) 90%, transparent)",
-      "--ui-ring-color": "color-mix(in oklab, var(--color-neutral-700) 50%, transparent)",
-    },
   },
   "[data-closed] &": { overflow: "hidden" },
 });
@@ -238,20 +226,10 @@ const radioItem = ui({
   "--ui-outline-style": "none",
   outlineStyle: "none",
   userSelect: "none",
-  ":is(& *)": { color: "var(--color-neutral-100)" },
-  // `focus:` upstream, which is real DOM focus there and here alike; a menu in
-  // this package moves focus rather than a virtual highlight, and writes
-  // `data-focused` alongside it.
+  color: "var(--popover-foreground)",
   "&[data-focused]": {
-    backgroundColor: "var(--color-neutral-600)",
-    color: "var(--color-neutral-100)",
-  },
-  ":is(&[data-focused] *)": { color: "var(--color-neutral-100)" },
-  ":is(.dark *)[data-focused]": {
-    backgroundColor: "color-mix(in srgb, oklch(37.1% 0 none) 80%, transparent)",
-    "@supports (color: color-mix(in lab, red, red))": {
-      backgroundColor: "color-mix(in oklab, var(--color-neutral-700) 80%, transparent)",
-    },
+    backgroundColor: "var(--accent)",
+    color: "var(--accent-foreground)",
   },
   "@media (pointer: coarse)": {
     gap: "calc(var(--spacing) * 3)",
@@ -286,15 +264,14 @@ const groupLabel = ui({
   lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
   "--ui-font-weight": "var(--font-weight-medium)",
   fontWeight: "var(--font-weight-medium)",
-  color: "var(--color-neutral-400)",
+  color: "var(--muted-foreground)",
 });
 
 const rule = ui({
   marginInline: "calc(var(--spacing) * -1.5)",
   marginBlock: "calc(var(--spacing) * 1.5)",
   height: "1px",
-  backgroundColor: "var(--color-neutral-600)",
-  ":is(.dark *)": { backgroundColor: "var(--color-neutral-700)" },
+  backgroundColor: "var(--border)",
 });
 
 /** The dot beside an item, which is the same colour the trigger shows. */
@@ -309,7 +286,7 @@ const itemDot = ui({
 const itemDotHollow = ui({
   borderStyle: "var(--ui-border-style)",
   borderWidth: "1px",
-  borderColor: "var(--color-neutral-600)",
+  borderColor: "var(--border)",
 });
 
 const itemLabel = ui({

@@ -21,7 +21,14 @@
  * fixed theme of their own, which is what the iframe was buying.
  */
 
-import { createEffect, createSignal, type Accessor } from "@barqjs/core";
+import {
+  createContext,
+  createEffect,
+  createSignal,
+  onCleanup,
+  useContext,
+  type Accessor,
+} from "@barqjs/core";
 import { useLocation } from "@barqjs/router";
 import { installTheme, type ThemeSelection } from "@barqjs/ui";
 
@@ -304,37 +311,18 @@ export function wearStyleOn(element: HTMLElement | null, name: string, still: ()
 export interface SiteParams {
   params: Accessor<Params>;
   set(next: Partial<Params>): void;
+  reset(): void;
 }
 
-/**
- * The theme the SITE wears, from the same URL the designer writes.
- *
- * Every page outside `/create` had no theme at all: `design()` is the
- * designer's own, so `--chart-1`, `--radius` and the rest were undefined
- * everywhere else. An undefined `var()` is not a fallback — the declaration is
- * invalid at computed-value time and the property takes its INITIAL value — so
- * the charts drew grey, every corner was square and the type was the browser's.
- *
- * The style class goes on `<html>` here, which is what the designer must NOT
- * do: putting it there while the customizer is on screen makes the customizer
- * restyle ITSELF under the pointer, and a menu item that resizes as you hover
- * it swaps rows forever. There is no customizer on any other page, so the
- * document is the right scope and the whole page is themed.
- */
-/**
- * What the site reads out of the URL, and the two things that still change.
- *
- * The THEME is not one of them. `src/theme.ts` is a `globalCss` block the
- * compiler folds into the stylesheet the document links, so the page arrives
- * themed rather than being themed by a script — which is the whole of the FOUC
- * answer and is what `barq-ui init` writes into any project. Registering the
- * same rules from an effect here would have been a second source for one fact,
- * and the one that runs after the document is already on screen.
- *
- * What is left is genuinely dynamic: the `dark` class, and the style class an
- * explicit `?style=` asks for. Both are attributes on `<html>`, and `dark` is
- * written by the SERVER into the markup rather than toggled on hydration.
- */
+export const SiteContext = createContext<SiteParams | null>(null);
+
+/** Read the single shared site params installed by `SiteLayout`. */
+export function useSite(): SiteParams {
+  const ctx = useContext(SiteContext)();
+  if (ctx !== null) return ctx;
+  return installSite();
+}
+
 export function installSite(): SiteParams {
   const here = useLocation();
   const [current, setCurrent] = createSignal<Params>(read(here().search));
@@ -343,15 +331,6 @@ export function installSite(): SiteParams {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.classList.toggle("dark", now.dark);
-    // The style is NOT put on the document by default, because upstream's site
-    // does not wear one: their chrome imports `registry/new-york-v4/ui/*`
-    // directly and only the designer's preview is styled. A site that styled
-    // itself disagreed with theirs everywhere a style has an opinion — the
-    // announcement badge came out at a 32px radius against their `rounded-full`
-    // — which is the opposite of what a port is for.
-    //
-    // An EXPLICIT `?style=` still applies, because being able to read this site
-    // in each of the eight is worth having and costs nothing when nobody asks.
     wearStyleOn(
       root,
       now.style === DEFAULTS.style ? NONE : now.style,
@@ -359,37 +338,71 @@ export function installSite(): SiteParams {
     );
   }
 
-  // The front page's card panel, which upstream marks `theme-neutral`. Scoped,
-  // so it is a rule ABOUT an element rather than the document's own theme, and
-  // registering it during render is what puts it in the inlined sheet.
+  function writeUrl(now: Params): void {
+    if (typeof history !== "undefined") {
+      history.replaceState(null, "", `${location.pathname}${write(now)}`);
+    }
+  }
+
   installTheme({ base: "neutral", scope: DEMO_SCOPE });
   createEffect(current, apply);
 
-  // The router owns the URL, so its location is what the theme follows. A
-  // `popstate` listener would miss a `<Link>` — that is a `pushState` — and a
-  // click listener guessing at a microtask would race the router's own write.
+  // Sync on real route navigations: if the incoming URL explicitly carries
+  // query params (e.g. a shared link or Back/Forward), adopt them; otherwise
+  // preserve the user's current theme/dark state into the new route's URL.
+  let lastPath = here().pathname;
+  let lastSearch = here().search;
   createEffect(
-    () => read(here().search),
-    (next) => {
-      setCurrent((prev) => (write(next) === write(prev) ? prev : next));
+    () => [here().pathname, here().search] as const,
+    ([path, search]) => {
+      if (path === lastPath && search === lastSearch) return;
+      const searchChanged = search !== lastSearch;
+      lastPath = path;
+      lastSearch = search;
+      if (searchChanged && search !== "") {
+        const next = read(search);
+        setCurrent((prev) => (write(next) === write(prev) ? prev : next));
+      } else {
+        const desired = write(current());
+        if (desired !== "" && typeof location !== "undefined" && location.search !== desired) {
+          writeUrl(current());
+        }
+      }
     },
   );
+
+  if (typeof window !== "undefined") {
+    function onPopState(): void {
+      setCurrent(read(location.search));
+    }
+    window.addEventListener("popstate", onPopState);
+    onCleanup(() => window.removeEventListener("popstate", onPopState));
+  }
 
   return {
     params: current,
     set(next) {
       const now = setCurrent((prev) => ({ ...prev, ...next }));
-      if (typeof history !== "undefined") {
-        history.replaceState(null, "", `${location.pathname}${write(now)}`);
-      }
+      writeUrl(now);
+    },
+    reset() {
+      const now = setCurrent((prev) => ({ ...DEFAULTS, dark: prev.dark }));
+      writeUrl(now);
     },
   };
 }
 
 export function design(): Design {
-  const [committed, setCommitted] = createSignal<Params>(
-    read(typeof location === "undefined" ? "" : location.search),
-  );
+  const shared = useContext(SiteContext)();
+  const local =
+    shared === null
+      ? createSignal<Params>(read(typeof location === "undefined" ? "" : location.search))
+      : null;
+
+  function committed(): Params {
+    return shared !== null ? shared.params() : local![0]();
+  }
+
   const hovered = previewOverride<Params>();
   function previewed(): Params {
     return { ...committed(), ...hovered.value() };
@@ -407,14 +420,6 @@ export function design(): Design {
 
   function apply(now: Params): void {
     themePreview(now);
-    // BOTH, and they are different claims. The preview wears the theme being
-    // configured; the page around it wears the fixed one and only follows the
-    // light/dark switch. Pinning the chrome to light left the body white behind
-    // a dark page, which is not what shadcn's looks like — their site is dark
-    // when you are working dark, and only the customizer is dark unconditionally.
-    //
-    // This cannot bring the flicker back: `dark` is the one parameter no picker
-    // previews, so it changes on a commit and never under the pointer.
     host?.classList.toggle("dark", now.dark);
     if (typeof document !== "undefined") {
       document.documentElement.classList.toggle("dark", now.dark);
@@ -422,21 +427,8 @@ export function design(): Design {
     wearStyle(now.style);
   }
 
-  // The chrome first, so the page has tokens before the preview overrides them
-  // inside its own subtree. Two scopes, never one: `:root` matches `<html>` and
-  // the preview's selector matches the preview, so they never contend.
   installTheme(CHROME);
-
-  // During render as well as from the effect: an effect's apply runs after the
-  // render and a server render never reaches it, so this registration is what
-  // puts the preview's theme in the inlined sheet.
   themePreview(previewed());
-
-  // An EFFECT rather than a call at each of the four places that change
-  // something. The override is debounced, so its signal lands a beat after the
-  // pointer settles and a caller that applied eagerly would read the value it
-  // had before. Reading `previewed()` here is what makes both halves — the
-  // committed choice and the hovered one — reach the page the same way.
   createEffect(previewed, apply);
 
   function writeUrl(now: Params): void {
@@ -444,23 +436,25 @@ export function design(): Design {
     history.replaceState(null, "", `${location.pathname}${write(now)}`);
   }
 
-  // Back and Forward are real here — the router owns the path and every block
-  // is a route — so the search has to be read back on one too: `retainSearchParams`
-  // carries it across a navigation, and a page that never re-read it would show
-  // the theme it started with whatever the URL said.
-  if (typeof window !== "undefined") {
-    window.addEventListener("popstate", () => {
-      setCommitted(read(location.search));
-    });
+  if (shared === null && typeof window !== "undefined") {
+    function onPopState(): void {
+      local![1](read(location.search));
+    }
+    window.addEventListener("popstate", onPopState);
+    onCleanup(() => window.removeEventListener("popstate", onPopState));
   }
 
   return {
     params: committed,
     previewed,
     set(next) {
-      const now = setCommitted((prev) => ({ ...prev, ...next }));
       hovered.clear();
-      writeUrl(now);
+      if (shared !== null) {
+        shared.set(next);
+      } else {
+        const now = local![1]((prev) => ({ ...prev, ...next }));
+        writeUrl(now);
+      }
     },
     preview(next) {
       hovered.set(next);
@@ -470,12 +464,20 @@ export function design(): Design {
     },
     item: () => committed().item,
     setItem(next) {
-      writeUrl(setCommitted((prev) => ({ ...prev, item: next })));
+      if (shared !== null) {
+        shared.set({ item: next });
+      } else {
+        writeUrl(local![1]((prev) => ({ ...prev, item: next })));
+      }
     },
     reset() {
-      setCommitted(DEFAULTS);
       hovered.clear();
-      if (typeof history !== "undefined") history.replaceState(null, "", location.pathname);
+      if (shared !== null) {
+        shared.reset();
+      } else {
+        local![1](DEFAULTS);
+        if (typeof history !== "undefined") history.replaceState(null, "", location.pathname);
+      }
     },
     wear(element) {
       host = element;

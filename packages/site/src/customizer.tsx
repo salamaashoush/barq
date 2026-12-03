@@ -225,7 +225,7 @@ export function Customizer(props: CustomizerProps) {
   }
 
   return (
-    <Card size="sm" class={ui(card, "dark")} data-slot="customizer">
+    <Card size="sm" class={card} data-slot="customizer">
       <CardHeader bordered class={head}>
         <MainMenu
           design={props.design}

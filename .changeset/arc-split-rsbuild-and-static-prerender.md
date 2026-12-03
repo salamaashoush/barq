@@ -11,6 +11,7 @@
 "@barqjs/compiler": minor
 "@barqjs/core": patch
 "@barqjs/css": patch
+"@barqjs/router": patch
 "@barqjs/rsbuild": minor
 "@barqjs/start": patch
 "@barqjs/ui": patch

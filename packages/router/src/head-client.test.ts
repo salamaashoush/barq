@@ -121,3 +121,36 @@ test("reuses the #barq-css <style> node in place when its rules change across na
     dispose();
   });
 });
+
+test("claims a dynamically inserted #barq-css <style> on later navigation without duplicating it", () => {
+  createRoot((dispose) => {
+    const assets = clientHeadAssets(state);
+    let hasSheet = false;
+    function list() {
+      return hasSheet
+        ? [
+            {
+              tag: "style" as const,
+              attrs: { id: "barq-css" },
+              children: assets.inlineCss?.blocks ?? "",
+              identity: "style:barq-css",
+            },
+          ]
+        : [];
+    }
+    const renderTree = assets.tagTree!(list) as () => Element[];
+    expect(renderTree()).toEqual([]);
+
+    const live = document.createElement("style");
+    live.id = "barq-css";
+    live.textContent = '@layer barq.theme{[data-slot="preview"]{--primary:red}}';
+    document.head.append(live);
+    hasSheet = true;
+
+    const afterNav = renderTree();
+    expect(afterNav).toHaveLength(1);
+    expect(afterNav[0]).toBe(live);
+    expect(document.querySelectorAll("#barq-css")).toHaveLength(1);
+    dispose();
+  });
+});

@@ -469,12 +469,19 @@ const switcher = css`
   align-items: center;
   gap: 0.25rem;
   border-radius: calc(var(--radius) + 4px);
-  background-color: color-mix(in oklab, var(--card) 90%, transparent);
+  border: 1px solid var(--border);
+  background-color: color-mix(in oklab, var(--card) 92%, transparent);
+  color: var(--foreground);
   padding: 0.25rem;
   box-shadow:
     0 20px 25px -5px rgb(0 0 0 / 0.1),
     0 8px 10px -6px rgb(0 0 0 / 0.1);
   backdrop-filter: blur(12px);
+
+  & [data-active="true"] {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
 `;
 
 const row = css`
@@ -1717,7 +1724,7 @@ export function Designer() {
               </div>
             </DirectionProvider>
           </PreviewPortal>
-          <div class={ui("dark", switcher)} data-slot="preview-switcher">
+          <div class={switcher} data-slot="preview-switcher">
             <For each={() => VIEWS}>
               {(each: (typeof VIEWS)[number]) => (
                 <Button

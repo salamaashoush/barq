@@ -1,12 +1,16 @@
-import { For, createSignal, type Child } from "@barqjs/core";
+import { For, createSignal, onCleanup, type Child } from "@barqjs/core";
 import { css } from "@barqjs/css";
+import type { Key } from "@barqjs/aria/collections";
 import { ArrowRight } from "@barqjs/lucide/icons/arrow-right";
 import { Menu } from "@barqjs/lucide/icons/menu";
 import { Search } from "@barqjs/lucide/icons/search";
-import { Link, Outlet, useLocation } from "@barqjs/router";
+import { Link, Outlet, useLocation, useNavigate } from "@barqjs/router";
 import {
   Badge,
   Button,
+  CommandDialog,
+  CommandGroup,
+  CommandItem,
   Kbd,
   Separator,
   Sheet,
@@ -15,7 +19,9 @@ import {
   SheetTrigger,
 } from "@barqjs/ui";
 
-import { installSite } from "./params.ts";
+import { CATALOG } from "./blocks/catalog.ts";
+import { GUIDES } from "./docs/guides/registry-data.ts";
+import { SiteContext, installSite, useSite } from "./params.ts";
 
 /**
  * The site around the pages, which is shadcn's own.
@@ -209,6 +215,7 @@ const commandButton = css`
   color: var(--muted-foreground);
   border: 0;
   cursor: pointer;
+  white-space: nowrap;
 
   &:hover {
     background-color: var(--accent);
@@ -422,7 +429,7 @@ export function MobileNav() {
  * mode travels in a shared link the way every other choice does.
  */
 export function ModeSwitcher() {
-  const site = installSite();
+  const site = useSite();
   return (
     <Button
       variant="ghost"
@@ -451,6 +458,119 @@ export function ModeSwitcher() {
   );
 }
 
+interface SearchEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly to?: string;
+  readonly children?: readonly SearchEntry[];
+}
+
+const CHART_TYPES = ["area", "bar", "line", "pie", "radar", "radial", "tooltip"] as const;
+
+const SEARCH_GROUPS: readonly SearchEntry[] = [
+  {
+    id: "pages",
+    name: "Pages",
+    children: NAV.map((item) => ({ id: `page:${item.to}`, name: item.label, to: item.to })),
+  },
+  {
+    id: "guides",
+    name: "Guides",
+    children: GUIDES.map((guide) => ({
+      id: `guide:${guide.slug}`,
+      name: guide.title,
+      to: `/docs/${guide.slug}`,
+    })),
+  },
+  {
+    id: "charts",
+    name: "Charts",
+    children: CHART_TYPES.map((type) => ({
+      id: `chart:${type}`,
+      name: `${type[0]!.toUpperCase()}${type.slice(1)} Chart`,
+      to: `/charts/${type}`,
+    })),
+  },
+  {
+    id: "blocks",
+    name: "Blocks",
+    children: CATALOG.map((block) => ({
+      id: `block:${block.name}`,
+      name: block.description,
+      to: `/blocks/${block.name}`,
+    })),
+  },
+];
+
+interface SearchTarget extends SearchEntry {
+  readonly to: string;
+}
+
+const SEARCH_BY_KEY = new Map<string, string>(
+  SEARCH_GROUPS.flatMap((group) =>
+    (group.children ?? [])
+      .filter((entry): entry is SearchTarget => entry.to !== undefined)
+      .map((entry) => [entry.id, entry.to] as const),
+  ),
+);
+
+function SiteSearch() {
+  const [open, setOpen] = createSignal(false);
+  const navigate = useNavigate();
+
+  if (typeof window !== "undefined") {
+    function onKeyDown(event: KeyboardEvent): void {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+  }
+
+  function run(key: Key): void {
+    const to = SEARCH_BY_KEY.get(String(key));
+    if (to === undefined) return;
+    setOpen(false);
+    void navigate({ to });
+  }
+
+  return (
+    <>
+      <button type="button" class={commandButton} onClick={() => setOpen(true)}>
+        <Search size={16} />
+        Search docs…
+        <span class={commandHint}>
+          <Kbd>⌘K</Kbd>
+        </span>
+      </button>
+      <CommandDialog
+        isOpen={open()}
+        onOpenChange={(next: boolean) => setOpen(next)}
+        title="Search documentation"
+        description="Jump to a page, guide, chart, or block."
+        items={SEARCH_GROUPS}
+        getKey={(entry: SearchEntry) => entry.id}
+        getTextValue={(entry: SearchEntry) => entry.name}
+        getChildren={(entry: SearchEntry) => entry.children}
+        placeholder="Search pages, guides, blocks…"
+        aria-label="Search documentation"
+        empty="No results found."
+        onAction={run}
+      >
+        {(entry: SearchEntry) =>
+          entry.children === undefined ? (
+            <CommandItem>{entry.name}</CommandItem>
+          ) : (
+            <CommandGroup heading={entry.name} />
+          )
+        }
+      </CommandDialog>
+    </>
+  );
+}
+
 export function SiteHeader() {
   return (
     <header class={header} data-slot="site-header">
@@ -472,13 +592,7 @@ export function SiteHeader() {
               </For>
             </div>
             <Separator orientation="vertical" class={crossSeparator} />
-            <button type="button" class={commandButton}>
-              <Search size={16} />
-              Search components…
-              <span class={commandHint}>
-                <Kbd>⌘K</Kbd>
-              </span>
-            </button>
+            <SiteSearch />
             <Separator orientation="vertical" />
             <ModeSwitcher />
           </div>
@@ -525,18 +639,15 @@ export function SiteLayout() {
   const site = installSite();
 
   return (
-    // `dark` is on the LAYOUT, not on `<html>`. The shell renders outside the
-    // router's context, so it cannot read the location; the theme's dark rule
-    // is a plain `.dark` class and matches here just as well. Written into the
-    // server's markup either way, which is what stops a dark page arriving
-    // light and flipping on hydration.
-    <div class={() => (site.params().dark ? `${layout} dark` : layout)} data-slot="layout">
-      <SiteHeader />
-      <main class={main}>
-        <Outlet />
-      </main>
-      <SiteFooter />
-    </div>
+    <SiteContext value={site}>
+      <div class={() => (site.params().dark ? `${layout} dark` : layout)} data-slot="layout">
+        <SiteHeader />
+        <main class={main}>
+          <Outlet />
+        </main>
+        <SiteFooter />
+      </div>
+    </SiteContext>
   );
 }
 
