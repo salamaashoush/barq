@@ -631,20 +631,85 @@ export function spreadAttrs(props: unknown, tag?: string, svg?: boolean): string
   if (!isObject(resolved)) return "";
   let out = "";
   for (const key in resolved) {
-    out += attr(svg === true ? svgName(key) : key, resolved[key], tag);
+    const val = resolved[key];
+    if (val === undefined || val === null) continue;
+    if (key.charCodeAt(0) === 111 && key.charCodeAt(1) === 110) continue;
+    out += attr(svg === true ? svgName(key) : key, val, tag);
   }
   return out;
 }
 
+const SVG_KEBAB_EXEMPT = new Set([
+  "className",
+  "class",
+  "viewBox",
+  "preserveAspectRatio",
+  "gradientUnits",
+  "gradientTransform",
+  "patternUnits",
+  "patternContentUnits",
+  "patternTransform",
+  "clipPathUnits",
+  "maskUnits",
+  "maskContentUnits",
+  "filterUnits",
+  "primitiveUnits",
+  "spreadMethod",
+  "markerWidth",
+  "markerHeight",
+  "markerUnits",
+  "refX",
+  "refY",
+  "baseFrequency",
+  "baseProfile",
+  "numOctaves",
+  "stdDeviation",
+  "tableValues",
+  "surfaceScale",
+  "specularConstant",
+  "specularExponent",
+  "diffuseConstant",
+  "kernelMatrix",
+  "kernelUnitLength",
+  "targetX",
+  "targetY",
+  "edgeMode",
+  "stitchTiles",
+  "preserveAlpha",
+  "xChannelSelector",
+  "yChannelSelector",
+  "limitingConeAngle",
+  "pointsAtX",
+  "pointsAtY",
+  "pointsAtZ",
+  "pathLength",
+  "startOffset",
+  "textLength",
+  "lengthAdjust",
+  "systemLanguage",
+  "requiredExtensions",
+  "requiredFeatures",
+  "attributeName",
+  "attributeType",
+  "calcMode",
+  "keyTimes",
+  "keySplines",
+  "repeatCount",
+  "repeatDur",
+  "keyPoints",
+  "glyphRef",
+  "viewTarget",
+  "zoomAndPan",
+]);
+
 /**
  * A spread key as the attribute it names inside the SVG namespace, which is
  * `attrNameOf` in the DOM renderer and has to stay it: `strokeWidth` is
- * `stroke-width`, and `class` and `viewBox` are written as they are. Left
- * camel-cased, the browser reads an attribute no SVG element has, and an icon
- * is drawn with the default stroke until the page hydrates.
+ * `stroke-width`, while case-sensitive SVG attributes such as `viewBox` and
+ * `preserveAspectRatio` are written as they are.
  */
 function svgName(key: string): string {
-  if (key === "className" || key === "class" || key === "viewBox") return key;
+  if (SVG_KEBAB_EXEMPT.has(key)) return key;
   return key.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
 }
 
@@ -1353,13 +1418,17 @@ function loadingBoundary(
   // A resume runs outside the error boundary that stood around this one, so
   // a boundary the resume parks is told which one that was.
   const catcher = CATCHER;
+  const revealGroup = REVEAL;
   function build(): string {
     const outer = CATCHER;
+    const outerReveal = REVEAL;
     CATCHER = catcher;
+    REVEAL = revealGroup;
     try {
       return buildUnder(childScope(own, "branch", numbering), body, NO_ARGS);
     } finally {
       CATCHER = outer;
+      REVEAL = outerReveal;
     }
   }
   // A read of a value that has not arrived throws, and a string render has no

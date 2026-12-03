@@ -268,7 +268,10 @@ export function createMatcher<T>(
     names: (string | null)[],
   ): FlatRoute<T> | null {
     if (index === segments.length) {
-      if (current.leaf !== null) return current.leaf;
+      if (current.leaf !== null) {
+        names.fill(null, index);
+        return current.leaf;
+      }
       // An OPTIONAL that consumed nothing is still a route: `/posts/detail`
       // reaches the leaf under `{-$category}` by skipping it, and the pattern
       // may end in one — `/posts/{-$category}` serves `/posts`.
@@ -283,6 +286,7 @@ export function createMatcher<T>(
       if (current.splat !== null) {
         values[index] = "";
         names[index] = current.splatName;
+        names.fill(null, index + 1);
         return current.splat;
       }
       return null;
@@ -360,10 +364,13 @@ export function createMatcher<T>(
       if (inner !== null) {
         values[index] = inner;
         names[index] = current.splatName;
+        // Clear any deeper captures written by failed sibling branches before backtracking.
+        names.fill(null, index + 1);
         return current.splat;
       }
     }
 
+    names[index] = null;
     return null;
   }
 

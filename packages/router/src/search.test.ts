@@ -167,4 +167,15 @@ describe("toSearchString", () => {
   test("nothing at all is an empty string, not a bare question mark", () => {
     expect(toSearchString({})).toBe("");
   });
+
+  test("searchRecord handles Object.prototype keys without collision or prototype pollution", () => {
+    const record = searchRecord(
+      new URLSearchParams("toString=1&constructor=x&__proto__=polluted&toString=2"),
+    );
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+    expect(record["toString"]).toEqual(["1", "2"]);
+    expect(record["constructor"]).toBe("x");
+    expect(Object.hasOwn(record, "__proto__")).toBe(true);
+    expect(record["__proto__"]).toBe("polluted");
+  });
 });

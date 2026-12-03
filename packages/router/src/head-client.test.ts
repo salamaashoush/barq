@@ -94,3 +94,30 @@ test("a navigation resolves the next route's head without an untracked read", as
     warn.mockRestore();
   }
 });
+
+test("reuses the #barq-css <style> node in place when its rules change across navigations", () => {
+  const style = document.createElement("style");
+  style.id = "barq-css";
+  style.textContent = ":root{--spacing:0.25rem}";
+  document.head.append(style);
+  createRoot((dispose) => {
+    const assets = clientHeadAssets(state);
+    function list() {
+      return [
+        {
+          tag: "style" as const,
+          attrs: { id: "barq-css" },
+          children: assets.inlineCss?.blocks ?? "",
+          identity: "style:barq-css",
+        },
+      ];
+    }
+    const renderTree = assets.tagTree!(list) as () => Element[];
+    const first = renderTree();
+    style.textContent = ":root{--spacing:0.225rem}";
+    const second = renderTree();
+    expect(second[0]).toBe(first[0]);
+    expect(second[0]?.textContent).toBe(":root{--spacing:0.225rem}");
+    dispose();
+  });
+});

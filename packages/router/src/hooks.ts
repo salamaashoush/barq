@@ -378,18 +378,26 @@ export function useSearchParams(): [
   ): void {
     const current = state.search();
     const record = typeof next === "function" ? next(current) : next;
-    const kept = new URLSearchParams();
-    for (const [key, value] of Object.entries(record)) {
-      if (value !== "" && value !== undefined) kept.set(key, value);
+    // Pass explicit `undefined` for keys dropped from `current` so a route's
+    // `retainSearchParams` middleware honours the removal instead of copying
+    // the old value back.
+    const out: Record<string, string | undefined> = {};
+    for (const key of current.keys()) {
+      if (!(key in record)) out[key] = undefined;
     }
-    const query = kept.toString();
+    for (const [key, value] of Object.entries(record)) {
+      out[key] = value === "" || value === undefined ? undefined : value;
+    }
     const { pathname, hash } = state.location();
     // `replace`, because a filter is not a place you navigate BACK through —
     // and `resetScroll`, for the same reason. The old router's setter replaced
     // without resetting, so every keystroke in a filter box saved a scroll
     // position under the OLD query and restored `(0,0)` for the new one: the
     // list jumped to the top as you typed.
-    void state.navigate(`${pathname}${query === "" ? "" : `?${query}`}${hash}`, {
+    void state.navigate({
+      to: pathname,
+      hash: hash === "" ? undefined : hash.slice(1),
+      search: out,
       replace: true,
       resetScroll: true,
     });

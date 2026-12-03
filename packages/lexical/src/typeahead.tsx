@@ -184,7 +184,8 @@ export function LexicalTypeaheadMenuPlugin<TOption extends MenuOption>(
       function closeUnlessComposing(): void {
         if (!editor.isComposing()) close();
       }
-      const editorWindow = editor._window ?? window;
+      const editorWindow = editor._window ?? (typeof window === "undefined" ? null : window);
+      if (editorWindow === null) return;
       const range = editorWindow.document.createRange();
       const selection = $getSelection();
       const text = $isRangeSelection(selection) ? getTextUpToAnchor(selection) : null;

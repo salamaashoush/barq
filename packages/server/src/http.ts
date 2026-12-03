@@ -20,6 +20,8 @@ import {
 import type { NodeWritable } from "./server.ts";
 import { escapeAttribute } from "./ssr.ts";
 
+const SHARED_ENCODER = new TextEncoder();
+
 export interface SSRResponseOptions {
   /** The status and headers a page answers with where the head does not say. */
   readonly responseInit?: ResponseInit;
@@ -145,52 +147,62 @@ export function createSSRResponse(
     return html(transform === undefined ? result : transform(result), head);
   }
 
-  const encoder = new TextEncoder();
   return new Promise<Response>((resolve) => {
     let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
     let flushed = false;
     let closed = false;
     let stop: () => void = () => {};
-    function enqueue(text: string): void {
-      if (closed || controller === null || text === "") return;
+    function openStream(): boolean {
+      if (flushed) return !closed;
+      flushed = true;
+      if (stub !== undefined) commitResponseStub(stub, { allowLateLocation: true, event });
+      const head = deriveHead(stub, options.responseInit);
+      if (stub !== undefined && stub.headers.get("location") !== null) {
+        closed = true;
+        resolve(redirectFrom(stub, head));
+        stop();
+        return false;
+      }
+      resolve(
+        html(
+          new ReadableStream<Uint8Array>({
+            start(given) {
+              controller = given;
+            },
+            cancel() {
+              if (closed) return;
+              closed = true;
+              stop();
+            },
+          }),
+          head,
+        ),
+      );
+      return true;
+    }
+    function enqueueBytes(bytes: Uint8Array): void {
+      if (closed || controller === null || bytes.byteLength === 0) return;
       try {
-        controller.enqueue(encoder.encode(text));
+        controller.enqueue(bytes);
       } catch {
         // The consumer has gone; the render is stopped by `cancel`.
         closed = true;
       }
     }
+    function enqueue(text: string): void {
+      if (closed || controller === null || text === "") return;
+      enqueueBytes(SHARED_ENCODER.encode(text));
+    }
     function write(chunk: string): void {
-      if (!flushed) {
-        flushed = true;
-        if (stub !== undefined) commitResponseStub(stub, { allowLateLocation: true, event });
-        const head = deriveHead(stub, options.responseInit);
-        if (stub !== undefined && stub.headers.get("location") !== null) {
-          closed = true;
-          resolve(redirectFrom(stub, head));
-          stop();
-          return;
-        }
-        resolve(
-          html(
-            new ReadableStream<Uint8Array>({
-              start(given) {
-                controller = given;
-              },
-              cancel() {
-                if (closed) return;
-                closed = true;
-                stop();
-              },
-            }),
-            head,
-          ),
-        );
-      }
+      if (!openStream()) return;
       enqueue(transform === undefined ? chunk : transform(chunk));
     }
+    function writeBytes(chunk: Uint8Array): void {
+      if (!openStream()) return;
+      enqueueBytes(chunk);
+    }
     function end(): void {
-      if (!flushed) write("");
+      if (!flushed) openStream();
       if (closed || controller === null) return;
       const location = stub?.headers.get("location") ?? null;
       if (location !== null && navigable(location)) {
@@ -216,20 +228,39 @@ export function createSSRResponse(
       stop = () => {
         void reader.cancel().catch(() => {});
       };
-      const decoder = new TextDecoder();
-      void (async () => {
-        try {
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            write(decoder.decode(value, { stream: true }));
-            if (closed) return;
+      if (transform === undefined) {
+        // Pass through UTF-8 byte chunks directly without decoding and re-encoding.
+        void (async () => {
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              writeBytes(value);
+              if (closed) return;
+            }
+          } catch {
+            // A stream that errored has said all it will.
           }
-        } catch {
-          // A stream that errored has said all it will.
-        }
-        end();
-      })();
+          end();
+        })();
+      } else {
+        const decoder = new TextDecoder();
+        void (async () => {
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              write(decoder.decode(value, { stream: true }));
+              if (closed) return;
+            }
+            const tail = decoder.decode();
+            if (tail !== "" && !closed) write(tail);
+          } catch {
+            // A stream that errored has said all it will.
+          }
+          end();
+        })();
+      }
       return;
     }
     result.pipe({ write, end });

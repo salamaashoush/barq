@@ -399,7 +399,7 @@ describe("the seed encoder", () => {
       // would otherwise end the lazy match early — so this pattern is coupled to
       // that snippet's first bytes and moves with it.
       ...html.matchAll(
-        /Object\.assign\(window\.__BARQ_DATA__\|\|\{\},([\s\S]*?)\);\(function\(\)\{var s=\[\]/g,
+        /Object\.assign\(window\.__BARQ_DATA__\|\|\{\},([\s\S]*?)\);\(function\(\)\{var s=new WeakSet/g,
       ),
     ]
       .map((m) => m[1] ?? "")

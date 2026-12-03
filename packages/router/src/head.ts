@@ -335,9 +335,10 @@ export function resolveHead(
   const scripts: KeyedTag[] = [];
   for (const match of matches) {
     for (const link of match.links ?? []) {
+      const identity = linkIdentity(link);
       links.push({
-        identity: linkIdentity(link),
-        tag: { tag: "link", attrs: attrsOf(link, nonce) },
+        identity,
+        tag: { tag: "link", attrs: attrsOf(link, nonce), identity },
       });
     }
     for (const style of match.styles ?? []) {
@@ -516,7 +517,16 @@ function escapeAttribute(value: string): string {
  * the only sequence that has to go, and it goes by breaking the `<`.
  * `@barqjs/server`'s `ssr.ts` makes the same choice for the same reason.
  */
+const SCRIPT_BREAK = /<!--|<\/(?=script\b)/gi;
+const STYLE_BREAK = /<\/(?=style\b)/gi;
+
 function escapeRawText(value: string, tag: string): string {
+  if (tag === "script") {
+    return value.replaceAll(SCRIPT_BREAK, (match) => (match === "<!--" ? "<\\!--" : "<\\/"));
+  }
+  if (tag === "style") {
+    return value.replaceAll(STYLE_BREAK, "<\\/");
+  }
   return value.replaceAll(new RegExp(`</(?=${tag}\\b)`, "gi"), "<\\/");
 }
 

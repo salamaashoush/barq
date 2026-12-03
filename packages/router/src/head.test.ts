@@ -14,6 +14,7 @@ import {
   resolveHead,
   resolveScripts,
   styleText,
+  tagKey,
 } from "./head.ts";
 
 function html(matches: readonly MatchAssets[]): string {
@@ -178,6 +179,29 @@ describe("links", () => {
       { links: [{ rel: "canonical", href: "/b" }] },
     ]);
     expect(out.match(/rel="canonical"/g)).toHaveLength(1);
+  });
+
+  test("links carry their identity so stylesheets keep their tagKey across index shifts", () => {
+    const before = resolveHead([
+      {
+        meta: [{ title: "First" }],
+        links: [{ rel: "stylesheet", href: "/shared.css" }],
+      },
+    ]);
+    const after = resolveHead([
+      {
+        meta: [{ title: "Second" }, { name: "description", content: "added" }],
+        links: [{ rel: "stylesheet", href: "/shared.css" }],
+      },
+    ]);
+
+    const linkBefore = before.find((tag) => tag.tag === "link")!;
+    const linkAfter = after.find((tag) => tag.tag === "link")!;
+    expect(linkBefore.identity).toBeDefined();
+    expect(linkAfter.identity).toBe(linkBefore.identity);
+    expect(tagKey(linkAfter, after.indexOf(linkAfter))).toBe(
+      tagKey(linkBefore, before.indexOf(linkBefore)),
+    );
   });
 });
 

@@ -1473,4 +1473,36 @@ describe("the registry a call is answered from", () => {
     const response = await handleServerFn(post("src/data/report.ts#absent", undefined));
     expect(response?.status).toBe(404);
   });
+
+  test("concurrent cold-start calls coalesce onto one manifest load and 404s do not re-import", async () => {
+    const fn = createServerFn({ method: "POST" }).handler(async () => "coalesced");
+    fn.meta.id = "src/data/report.ts#coalesced";
+    let loads = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mountOnDemand(async () => {
+      loads++;
+      await gate;
+      mountOf(fn);
+    });
+
+    const first = handleServerFn(post(fn.meta.id, undefined));
+    const second = handleServerFn(post(fn.meta.id, undefined));
+    const missing = handleServerFn(post("src/data/report.ts#missing", undefined));
+    await Promise.resolve();
+    expect(loads).toBe(1);
+    release();
+
+    const [res1, res2, resMissing] = await Promise.all([first, second, missing]);
+    expect(res1?.status).toBe(200);
+    expect(res2?.status).toBe(200);
+    expect(resMissing?.status).toBe(404);
+    expect(loads).toBe(1);
+
+    const laterMissing = await handleServerFn(post("src/data/report.ts#still-missing", undefined));
+    expect(laterMissing?.status).toBe(404);
+    expect(loads).toBe(1);
+  });
 });

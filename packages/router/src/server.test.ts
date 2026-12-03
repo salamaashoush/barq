@@ -30,6 +30,7 @@ import {
   RouterProvider,
   linkAttrHref,
   linkHref,
+  useRouter,
 } from "./components.ts";
 
 import { useLocation } from "./hooks.ts";
@@ -2891,6 +2892,99 @@ describe("a cancelled response", () => {
     });
     const response = await handler(get("/slow"));
     await response.body!.cancel("gone before the shell");
+  });
+
+  test("cancelling does not stall on channel.written() and runs onRenderFinished once", async () => {
+    let finishedCount = 0;
+    const shellTable = [
+      {
+        id: "__root__",
+        path: "/",
+        shellComponent: (props: ChildrenProps) => {
+          useRouter().serverSsr?.onRenderFinished(() => {
+            finishedCount++;
+          });
+          return ssrHtml(
+            `<html><head>${esc(HeadContent())}</head><body>${esc(props.children)}${esc(Scripts())}</body></html>`,
+          );
+        },
+        children: [
+          {
+            id: "/slow",
+            path: "slow",
+            loader: () => new Promise((resolve) => setTimeout(() => resolve("late"), 50)),
+            component: (props: DataProps) => ssrHtml(`<main>${esc(String(props.data()))}</main>`),
+          },
+        ],
+      },
+    ] as never;
+
+    for (const useShell of [false, true]) {
+      finishedCount = 0;
+      const handler = createPageHandler({
+        routeTree: useShell ? shellTable : table,
+        stream: true,
+        dehydrate: () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve({ slow: true }), 4000);
+          }),
+        app: (state) => {
+          state.serverSsr?.onRenderFinished(() => {
+            finishedCount++;
+          });
+          return renderRoutes(state);
+        },
+        document: useShell ? undefined : document,
+      });
+
+      const started = Date.now();
+      const response = await handler(get("/slow"));
+      const reader = response.body!.getReader();
+      await reader.read();
+      await reader.cancel("client aborted");
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const elapsed = Date.now() - started;
+
+      expect(elapsed).toBeLessThan(1500);
+      expect(finishedCount).toBe(1);
+    }
+  });
+});
+
+describe("stylesheet deduplication", () => {
+  test("does not emit duplicate stylesheet links shared between clientAssets.css and routeCss", async () => {
+    const shellTable = [
+      {
+        id: "__root__",
+        path: "/",
+        shellComponent: (props: ChildrenProps) =>
+          ssrHtml(
+            `<html><head>${esc(HeadContent())}</head><body>${esc(props.children)}${esc(Scripts())}</body></html>`,
+          ),
+        children: [
+          {
+            id: "/home",
+            path: "",
+            component: () => ssrHtml("<main>home</main>"),
+          },
+        ],
+      },
+    ] as never;
+    const handler = createPageHandler({
+      routeTree: shellTable,
+      stream: false,
+      app: (state) => renderRoutes(state),
+      clientAssets: { css: ["/assets/app.css"] },
+      routeCss: {
+        __root__: ["/assets/app.css"],
+        "/home": ["/assets/app.css", "/assets/home.css"],
+      },
+    });
+
+    const response = await handler(get("/"));
+    const body = await response.text();
+    expect(body.match(/href="\/assets\/app\.css"/g)).toHaveLength(1);
+    expect(body.match(/href="\/assets\/home\.css"/g)).toHaveLength(1);
   });
 });
 

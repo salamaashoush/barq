@@ -49,10 +49,28 @@ export class SearchParamError extends Error {
 export function searchRecord(search: URLSearchParams): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [name, value] of search) {
-    const seen = out[name];
-    if (seen === undefined) out[name] = value;
-    else if (Array.isArray(seen)) (seen as string[]).push(value);
-    else out[name] = [seen as string, value];
+    if (Object.hasOwn(out, name)) {
+      const seen = out[name];
+      if (Array.isArray(seen)) {
+        (seen as string[]).push(value);
+      } else {
+        Object.defineProperty(out, name, {
+          value: [seen as string, value],
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    } else if (name === "__proto__") {
+      Object.defineProperty(out, name, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    } else {
+      out[name] = value;
+    }
   }
   return out;
 }

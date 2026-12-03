@@ -589,8 +589,12 @@ function carriesPending(value: unknown, seen: WeakSet<object> = new WeakSet()): 
   if (seen.has(value)) return false;
   seen.add(value);
   if (Array.isArray(value)) return value.some((item) => carriesPending(item, seen));
-  if (Object.getPrototypeOf(value) !== Object.prototype) return false;
-  return Object.values(value as Record<string, unknown>).some((item) => carriesPending(item, seen));
+  const proto = Object.getPrototypeOf(value) as unknown;
+  if (proto !== Object.prototype && proto !== null) return false;
+  for (const key in value as Record<string, unknown>) {
+    if (carriesPending((value as Record<string, unknown>)[key], seen)) return true;
+  }
+  return false;
 }
 
 /**
@@ -646,12 +650,14 @@ export function createSeedEncoder(adapters?: readonly AnySerializationAdapter[])
           else onLater(payload);
         },
         onDone: finish,
-        onError(error) {
+        onError() {
           // A rejection after the shell has flushed cannot become a status, and
           // tearing the body over it is worse than the value simply never
           // arriving: the client's read falls through to a fetch when the
-          // channel closes.
-          onLater(`/* seed serialization failed: ${JSON.stringify(String(error))} */`);
+          // channel closes. Never interpolate `String(error)` into an inline
+          // script comment: untrusted error text could contain `*/` or
+          // `</script>` and leak internal server error details.
+          onLater("/* seed serialization failed */");
           finish();
         },
       });

@@ -296,6 +296,14 @@ describe("braced segments", () => {
     expect(matcher.match("/a/one/b/7")?.params).toEqual({ x: "one", y: "7" });
   });
 
+  test("backtracking from a deeper param branch to a shallower splat leaks no params", () => {
+    const matcher = matcherFor([leaf("/files/$dir/$file/meta"), leaf("/files/$")]);
+    expect(matcher.match("/files/a/b/other")).toEqual({
+      route: expect.objectContaining({ fullPath: "/files/$" }),
+      params: { _splat: "a/b/other" },
+    });
+  });
+
   test("two optionals in a row", () => {
     const matcher = matcherFor([leaf("/{-$a}/{-$b}/end")]);
     expect(matcher.match("/end")?.params).toEqual({});

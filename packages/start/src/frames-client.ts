@@ -390,6 +390,7 @@ function mount(state: FrameState, props: Record<string, unknown>): Node {
   fillAll(placed, payload);
   bindAll(placed, payload);
   placed.claiming = false;
+  if (!FRAMES.has(state.ref.address)) FRAMES.set(state.ref.address, state);
   state.mounts.add(placed);
   useHead(() => state.head());
   if (adopted) onHydrationEnd(() => connect(state));
@@ -397,7 +398,10 @@ function mount(state: FrameState, props: Record<string, unknown>): Node {
     state.mounts.delete(placed);
     for (const occurrence of placed.occurrences.values()) occurrence.dispose();
     for (const binding of placed.bindings.values()) binding.dispose();
-    if (state.mounts.size === 0) state.connection?.stop();
+    if (state.mounts.size === 0) {
+      state.connection?.stop();
+      if (FRAMES.get(state.ref.address) === state) FRAMES.delete(state.ref.address);
+    }
   });
   return host;
 }
@@ -904,7 +908,9 @@ function update(site: Mount, payload: FramePayload, markup: string): void {
     setPayload(site.host, payload);
   });
   const occurrences = new Map<Comment, Occurrence>();
-  for (const occurrence of context.used) {
+  const pending = [...context.used];
+  for (let at = 0; at < pending.length; at++) {
+    const occurrence = pending[at];
     occurrences.set(occurrence.start, occurrence);
     const record = recordAt(payload, slotIndex(occurrence.start.data));
     if (record === undefined) continue;
@@ -912,8 +918,12 @@ function update(site: Mount, payload: FramePayload, markup: string): void {
     if (occurrence.region !== null && record.region !== undefined) {
       const region = document.createElement("template");
       region.innerHTML = record.region;
-      withoutClaim(() => morphChildren(occurrence.region!, region.content, context));
-      for (const nested of context.used) occurrences.set(nested.start, nested);
+      const regionContext: MorphContext = { mount: site, payload, keep, used: new Set() };
+      withoutClaim(() => morphChildren(occurrence.region!, region.content, regionContext));
+      for (const nested of regionContext.used) {
+        context.used.add(nested);
+        pending.push(nested);
+      }
     }
   }
   for (const occurrence of site.occurrences.values()) {

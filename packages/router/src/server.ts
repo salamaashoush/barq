@@ -1222,13 +1222,18 @@ export function createPageHandler(
               ...chainFiles(rendered, options.routeAssets),
             ]),
           ];
+          const css = [
+            ...new Set([
+              ...(options.clientAssets?.css ?? []),
+              ...chainFiles(rendered, options.routeCss),
+            ]),
+          ];
           hints.collect(
             "static",
             staticHints(
               [...(options.clientAssets?.scripts ?? []), ...preloads],
               [
-                ...(options.clientAssets?.css ?? []),
-                ...chainFiles(rendered, options.routeCss),
+                ...css,
                 ...(options.clientAssets?.atoms === undefined ? [] : [options.clientAssets.atoms]),
               ],
               crossOrigin,
@@ -1336,10 +1341,7 @@ export function createPageHandler(
             // route-split application is usually nothing at all.
             clientAssets: {
               ...options.clientAssets,
-              css: [
-                ...(options.clientAssets?.css ?? []),
-                ...chainFiles(rendered, options.routeCss),
-              ],
+              css,
             },
             inlineCss,
             // This request's own rules, and no other request's. Read at
@@ -1793,7 +1795,7 @@ export function contextScript(
     href: url.pathname + url.search + url.hash,
     produced,
   });
-  const attr = nonce === undefined ? "" : ` nonce="${nonce}"`;
+  const attr = nonce === undefined || nonce === "" ? "" : ` nonce="${escapeAttribute(nonce)}"`;
   return `<script${attr}>window.${ROUTE_CONTEXT_GLOBAL}=${payload}</script>`;
 }
 
@@ -2152,6 +2154,27 @@ function cancelStream(
  */
 const DOCTYPE = "<!doctype html>";
 
+async function finishStream(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  encoder: TextEncoder,
+  channel: RenderChannel,
+  answer: () => Response | null,
+  nonce: string | undefined,
+  tail: string,
+  isCancelled: () => boolean,
+): Promise<void> {
+  if (isCancelled()) return;
+  channel.renderFinished();
+  await channel.written();
+  if (isCancelled()) return;
+  const drained = channel.drain();
+  if (drained !== "") controller.enqueue(encoder.encode(drained));
+  const late = redirectScript(answer(), nonce);
+  if (late !== "") controller.enqueue(encoder.encode(late));
+  if (tail !== "") controller.enqueue(encoder.encode(tail));
+  controller.close();
+}
+
 function wrapStream(
   stream: ReadableStream<Uint8Array>,
   options: PageOptions,
@@ -2188,28 +2211,50 @@ function wrapStream(
   const encoder = new TextEncoder();
   // HELD FOR `cancel`, which is the whole of the fix below.
   let reading: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let cancelled = false;
+  let completed = false;
+  function doneOnce(): void {
+    if (completed) return;
+    completed = true;
+    channel.renderFinished();
+    done();
+  }
   return new ReadableStream<Uint8Array>({
     async start(controller) {
-      controller.enqueue(encoder.encode(await shellOf(options, head, url)));
-      const reader = stream.getReader();
-      reading = reader;
       function inject(markup: string): void {
-        if (markup !== "") controller.enqueue(encoder.encode(markup));
+        if (!cancelled && markup !== "") controller.enqueue(encoder.encode(markup));
       }
       try {
-        await relay(reader, channel, (chunk) => controller.enqueue(chunk), inject);
+        const shell = await shellOf(options, head, url);
+        if (cancelled) return;
+        controller.enqueue(encoder.encode(shell));
+        const reader = stream.getReader();
+        reading = reader;
+        try {
+          await relay(
+            reader,
+            channel,
+            (chunk) => {
+              if (!cancelled) controller.enqueue(chunk);
+            },
+            inject,
+          );
+        } finally {
+          reading = null;
+          reader.releaseLock();
+        }
+        await finishStream(
+          controller,
+          encoder,
+          channel,
+          answer,
+          options.nonce,
+          tail,
+          () => cancelled,
+        );
       } finally {
-        reading = null;
-        reader.releaseLock();
+        doneOnce();
       }
-      channel.renderFinished();
-      await channel.written();
-      inject(channel.drain());
-      const late = redirectScript(answer(), options.nonce);
-      if (late !== "") controller.enqueue(encoder.encode(late));
-      controller.enqueue(encoder.encode(tail));
-      controller.close();
-      done();
     },
     cancel(reason) {
       // The client went away. Cancelling the inner stream is what stops the
@@ -2225,8 +2270,9 @@ function wrapStream(
       // the error reached the top and took the process with it:
       // `ERR_INVALID_STATE` out of `ServerResponse.emit`, twice in one session.
       // Cancelling through the reader is allowed while it holds the lock.
+      cancelled = true;
       cancelStream(reading, stream, reason);
-      done();
+      doneOnce();
     },
   });
 }
@@ -2488,14 +2534,21 @@ function shellStream(
   // and whatever the shell put between them — captured once and never appended to.
   let tail = "";
   let reading: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let cancelled = false;
+  let completed = false;
+  function doneOnce(): void {
+    if (completed) return;
+    completed = true;
+    channel.renderFinished();
+    done();
+  }
   return new ReadableStream<Uint8Array>({
     async start(controller) {
-      const reader = stream.getReader();
-      reading = reader;
       function inject(markup: string): void {
-        if (markup !== "") controller.enqueue(encoder.encode(markup));
+        if (!cancelled && markup !== "") controller.enqueue(encoder.encode(markup));
       }
       async function forward(value: Uint8Array): Promise<void> {
+        if (cancelled) return;
         if (!first) {
           controller.enqueue(value);
           return;
@@ -2504,6 +2557,7 @@ function shellStream(
         let head = DOCTYPE + new TextDecoder().decode(value);
         if (options.transformShell !== undefined) {
           head = await options.transformShell(head, url);
+          if (cancelled) return;
         }
         // The LAST one: a `</body>` inside the page's own text is escaped,
         // but a shell is free to contain more than one element that ends in
@@ -2516,24 +2570,33 @@ function shellStream(
         controller.enqueue(encoder.encode(finishShell(head)));
       }
       try {
-        await relay(reader, channel, forward, inject);
+        if (cancelled) return;
+        const reader = stream.getReader();
+        reading = reader;
+        try {
+          await relay(reader, channel, forward, inject);
+        } finally {
+          reading = null;
+          reader.releaseLock();
+        }
+        await finishStream(
+          controller,
+          encoder,
+          channel,
+          answer,
+          options.nonce,
+          tail,
+          () => cancelled,
+        );
       } finally {
-        reading = null;
-        reader.releaseLock();
+        doneOnce();
       }
-      channel.renderFinished();
-      await channel.written();
-      inject(channel.drain());
-      const late = redirectScript(answer(), options.nonce);
-      if (late !== "") controller.enqueue(encoder.encode(late));
-      if (tail !== "") controller.enqueue(encoder.encode(tail));
-      controller.close();
-      done();
     },
     cancel(reason) {
+      cancelled = true;
       // Through the READER while one holds the lock — see `wrapStream`.
       cancelStream(reading, stream, reason);
-      done();
+      doneOnce();
     },
   });
 }

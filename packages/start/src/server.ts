@@ -87,6 +87,7 @@ interface Mounted {
   readonly registry: Map<string, ServerFn<unknown, unknown>>;
   /** How to mount the build's manifest, once something has said. */
   manifest: (() => Promise<unknown>) | null;
+  loading: Promise<unknown> | null;
 }
 
 /**
@@ -100,6 +101,7 @@ interface Mounted {
 const MOUNTED = ((globalThis as Record<symbol, unknown>)[Symbol.for("barq.start.server-fns")] ??= {
   registry: new Map<string, ServerFn<unknown, unknown>>(),
   manifest: null,
+  loading: null,
 }) as Mounted;
 
 const REGISTRY = MOUNTED.registry;
@@ -114,6 +116,7 @@ const REGISTRY = MOUNTED.registry;
  */
 export function mountOnDemand(manifest: () => Promise<unknown>): void {
   MOUNTED.manifest = manifest;
+  MOUNTED.loading = null;
 }
 
 /**
@@ -179,6 +182,7 @@ export function mountedFn(id: string): ServerFn<unknown, unknown> | undefined {
 export function unmountAll(): void {
   REGISTRY.clear();
   MOUNTED.manifest = null;
+  MOUNTED.loading = null;
 }
 
 export interface HandlerOptions {
@@ -379,7 +383,14 @@ export async function handleServerFn(
 
   let fn = REGISTRY.get(id);
   if (fn === undefined && MOUNTED.manifest !== null) {
-    await MOUNTED.manifest();
+    const loader = MOUNTED.manifest;
+    const loading = (MOUNTED.loading ??= loader());
+    try {
+      await loading;
+      if (MOUNTED.manifest === loader) MOUNTED.manifest = null;
+    } finally {
+      if (MOUNTED.loading === loading) MOUNTED.loading = null;
+    }
     fn = REGISTRY.get(id);
   }
   if (fn === undefined) return unknownFunction();

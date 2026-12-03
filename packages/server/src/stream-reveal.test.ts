@@ -77,3 +77,60 @@ test("a natural Reveal swaps each boundary as it settles", async () => {
 
   expect(chunkWith(parts, "<b>fast</b>")).toBeLessThan(chunkWith(parts, "<b>slow</b>"));
 });
+
+test("REVEAL is preserved across a Loading resume so nested parked boundaries join the same Reveal", async () => {
+  function nestedPage() {
+    const outerReady = createMemo(async () => {
+      await wait(5);
+      return "outer";
+    });
+    const innerReady = createMemo(async () => {
+      await wait(30);
+      return "inner";
+    });
+    const siblingReady = createMemo(async () => {
+      await wait(10);
+      return "sibling";
+    });
+    return html(
+      `<main>${esc(
+        reveal("together", false, () =>
+          html(
+            esc(
+              ssrLoading({
+                fallback: () => html("<i>outer-wait</i>"),
+                children: () =>
+                  html(
+                    `<div>${esc(outerReady())}${esc(
+                      ssrLoading({
+                        fallback: () => html("<i>inner-wait</i>"),
+                        children: () => html(`<span>${esc(innerReady())}</span>`),
+                      }),
+                    )}</div>`,
+                  ),
+              }),
+            ) +
+              esc(
+                ssrLoading({
+                  fallback: () => html("<i>sib-wait</i>"),
+                  children: () => html(`<em>${esc(siblingReady())}</em>`),
+                }),
+              ),
+          ),
+        ),
+      )}</main>`,
+    );
+  }
+
+  const reader = renderToStream(nestedPage).readable.getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    parts.push(decoder.decode(next.value));
+  }
+
+  const innerAt = chunkWith(parts, "<span>inner</span>");
+  const siblingAt = chunkWith(parts, "<em>sibling</em>");
+  expect(innerAt).toBeGreaterThan(-1);
+  expect(siblingAt).toBe(innerAt);
+});

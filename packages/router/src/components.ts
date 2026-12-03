@@ -636,11 +636,23 @@ export function clientHeadAssets(
     tagTree: (list) => () => {
       const kept = new Map<string, Element>();
       const nodes = list().map((tag, index) => {
-        const key = tagKey(tag, index);
+        // The framework's own inline sheets (`#barq-css`, `#barq-css-atoms`) are
+        // mutated in place by `@barqjs/css` whenever themes, densities, or new
+        // rules register. Keying them by their full `children` text caused
+        // `<HeadContent />` to tear down and recreate `#barq-css` on every
+        // theme/density switch — causing a flash of unstyled content. Key by
+        // stable identity instead and keep the existing `<style>` element in place.
+        const stableStyle =
+          tag.identity === "style:barq-css" || tag.identity === "style:barq-css-atoms";
+        const key = stableStyle ? tag.identity : tagKey(tag, index);
         // A key twice in ONE list is two tags, not one node in two places, and
         // handing `insert` the same node twice loses one of them.
-        const node =
-          (kept.has(key) ? undefined : held.get(key)) ?? element(tag.tag, tagProps(tag, index));
+        let node = kept.has(key) ? undefined : held.get(key);
+        if (node === undefined) {
+          node = element(tag.tag, tagProps(tag, index));
+        } else if (stableStyle && tag.children !== undefined && node.textContent !== tag.children) {
+          node.textContent = tag.children;
+        }
         if (!kept.has(key)) kept.set(key, node);
         return node;
       });

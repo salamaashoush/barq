@@ -42,7 +42,7 @@ import {
   parseLocation,
 } from "./history.ts";
 import { type LocationRewrite, defaultOrigin, publicHref, rewriteHistory } from "./rewrite.ts";
-import { type Match, type Matcher, createMatcher } from "./matcher.ts";
+import { type FlatRoute, type Match, type Matcher, createMatcher } from "./matcher.ts";
 import {
   type AnyRouteDefinition,
   type Route,
@@ -1326,6 +1326,38 @@ interface RedirectTarget {
   readonly options?: NavigateOptions;
 }
 
+interface CompiledRouteTable {
+  readonly matcher: Matcher<Route>;
+  readonly byId: ReadonlyMap<string, FlatRoute<Route>>;
+}
+
+interface CachedMatchers {
+  sensitive?: CompiledRouteTable;
+  insensitive?: CompiledRouteTable;
+}
+
+const MATCHER_CACHE = new WeakMap<readonly AnyRouteDefinition[], CachedMatchers>();
+
+function compiledRouteTable(
+  routeTree: readonly AnyRouteDefinition[],
+  caseSensitive: boolean,
+): CompiledRouteTable {
+  let slot = MATCHER_CACHE.get(routeTree);
+  if (slot === undefined) {
+    slot = {};
+    MATCHER_CACHE.set(routeTree, slot);
+  }
+  const existing = caseSensitive ? slot.sensitive : slot.insensitive;
+  if (existing !== undefined) return existing;
+  const matcher = createMatcher(flattenRoutes(routeTree), { caseSensitive });
+  const byId = new Map<string, FlatRoute<Route>>();
+  for (const route of matcher.routes) byId.set(route.id, route);
+  const built: CompiledRouteTable = { matcher, byId };
+  if (caseSensitive) slot.sensitive = built;
+  else slot.insensitive = built;
+  return built;
+}
+
 export function createRouter<Dehydrated = unknown>(
   provided: RouterConfig<Dehydrated>,
 ): RouterState {
@@ -1383,8 +1415,13 @@ export function createRouter<Dehydrated = unknown>(
   // place a router is normally used. On a server, or under a test with no
   // `window`, memory is still the only thing that can work.
   const origin = config.origin ?? defaultOrigin();
+  const ownHistoryAbort =
+    config.history === undefined && typeof window !== "undefined" ? new AbortController() : null;
   const givenHistory =
-    config.history ?? (typeof window === "undefined" ? memoryHistory() : browserHistory());
+    config.history ??
+    (typeof window === "undefined"
+      ? memoryHistory()
+      : browserHistory({ base, signal: ownHistoryAbort?.signal }));
   const history =
     config.rewrite === undefined
       ? givenHistory
@@ -1405,9 +1442,10 @@ export function createRouter<Dehydrated = unknown>(
     const text = config.stringifySearch(record);
     return text === "" || text.startsWith("?") ? text : `?${text}`;
   }
-  const matcher = createMatcher(flattenRoutes(config.routeTree), {
-    caseSensitive: config.caseSensitive,
-  });
+  const { matcher, byId: routesById } = compiledRouteTable(
+    config.routeTree,
+    config.caseSensitive === true,
+  );
 
   const [location, setLocation] = createSignal<Location>(history.current());
   // Bumped by `invalidate`, and read by every loader cell, so invalidating is a
@@ -1938,6 +1976,9 @@ export function createRouter<Dehydrated = unknown>(
     if (existing === undefined) {
       return mint(route, forParams, forSearch, seedKey, deps, cause);
     }
+    // Refresh insertion order on cache hit so `evict()` evicts least-recently-used.
+    entries.delete(seedKey);
+    entries.set(seedKey, existing);
     // A `stay` never downgrades an `enter`, and a real navigation upgrades a
     // preload — which is what moves the entry off the preload budget.
     if (cause !== "preload" && existing.preload) {
@@ -2355,7 +2396,7 @@ export function createRouter<Dehydrated = unknown>(
     // depending on which route rendered it.
     const anchor = options.from === undefined ? here.pathname : concrete(options.from, read);
 
-    const destination = matcher.routes.find((route) => route.id === pathPart);
+    const destination = routesById.get(pathPart);
     const given = options.params;
     function next(): Record<string, unknown> {
       return given === undefined || given === true
@@ -2439,6 +2480,12 @@ export function createRouter<Dehydrated = unknown>(
     return locate(options, track);
   }
 
+  /** `enter` the first time a route appears in the chain, `stay` while it stays. */
+  let previous: readonly Route[] = [];
+  function causeFor(route: Route): LoadCause {
+    return previous.includes(route) ? "stay" : "enter";
+  }
+
   function matchOf(route: Route, at: MatchInputs): RouteMatch {
     const { seedKey, deps } =
       at.entry === undefined
@@ -2497,7 +2544,7 @@ export function createRouter<Dehydrated = unknown>(
     };
   }
 
-  function matches(): readonly RouteMatch[] {
+  const matches = createMemo((): readonly RouteMatch[] => {
     loads();
     const raw = rawParams();
     const forSearch = search();
@@ -2515,7 +2562,7 @@ export function createRouter<Dehydrated = unknown>(
         searchError: searched.failures[depth] ?? undefined,
       }),
     );
-  }
+  });
 
   async function parentMatch(
     route: Route,
@@ -2584,12 +2631,6 @@ export function createRouter<Dehydrated = unknown>(
   function contextAt(route: Route): Record<string, unknown> {
     const at = untrack(chain).indexOf(route);
     return untrack(contexts)[at] ?? rootContext;
-  }
-
-  /** `enter` the first time a route appears in the chain, `stay` while it stays. */
-  let previous: readonly Route[] = [];
-  function causeFor(route: Route): LoadCause {
-    return previous.includes(route) ? "stay" : "enter";
   }
 
   /**
@@ -2708,6 +2749,7 @@ export function createRouter<Dehydrated = unknown>(
       // A popstate has no `navigate` to have run `beforeLoad`, so the context
       // for the entry it lands on is rebuilt asynchronously and the render sees
       // the ancestors' contribution as soon as it settles.
+      const contextSeq = ++contextToken;
       if (pendingContexts !== null) {
         settleContexts(pendingContexts);
         pendingContexts = null;
@@ -2716,10 +2758,12 @@ export function createRouter<Dehydrated = unknown>(
         writeContexts([]);
         if (chainNeedsContext(candidate?.route.chain ?? [])) armContexts();
         void runBeforeLoad(next, candidate).then(
-          (result) => settleContexts(result.contexts),
+          (result) => {
+            if (contextSeq === contextToken) settleContexts(result.contexts);
+          },
           () => {
             /* a guard's answer on a back button has nowhere to go; the boundary shows it */
-            releaseContexts();
+            if (contextSeq === contextToken) releaseContexts();
           },
         );
       }
@@ -3055,7 +3099,11 @@ export function createRouter<Dehydrated = unknown>(
     );
   }
 
+  let navToken = 0;
+  let contextToken = 0;
+
   async function attemptNavigate(asked: NavigateOptions, redirects: number): Promise<void> {
+    const seq = ++navToken;
     // Middlewares run on the way OUT, while the location is being built, so a
     // retained key is present in it rather than patched on afterwards.
     const target = locate(asked, untrack);
@@ -3082,8 +3130,10 @@ export function createRouter<Dehydrated = unknown>(
     ) {
       return;
     }
+    if (seq !== navToken) return;
 
     const verdict = await runGuards(target);
+    if (seq !== navToken) return;
     if (verdict === false) return;
     if (typeof verdict === "string") {
       // A refused route must not be left in the URL bar, so a guard's redirect
@@ -3102,12 +3152,14 @@ export function createRouter<Dehydrated = unknown>(
     try {
       produced = (await runBeforeLoad(target, candidate)).contexts;
     } catch (error) {
+      if (seq !== navToken) return;
       if (isRedirect(error)) {
         await follow(error, redirects, "routes' `beforeLoad`s");
         return;
       }
       throw error;
     }
+    if (seq !== navToken) return;
     pendingContexts = produced;
     pendingNavigate = asked;
     pendingIsNavigate = true;
@@ -3275,14 +3327,17 @@ export function createRouter<Dehydrated = unknown>(
     isTransitioning,
     resolvedLocation,
     get state() {
-      return untrack(() => ({
-        status: status(),
-        isLoading: status() === "pending",
-        isTransitioning: committing() > 0,
-        matches: matches(),
-        location: location(),
-        resolvedLocation: resolvedLocation(),
-      }));
+      return untrack(() => {
+        const currentStatus = status();
+        return {
+          status: currentStatus,
+          isLoading: currentStatus === "pending",
+          isTransitioning: committing() > 0,
+          matches: matches(),
+          location: location(),
+          resolvedLocation: resolvedLocation(),
+        };
+      });
     },
     async load(options) {
       if (started) {
@@ -3335,7 +3390,7 @@ export function createRouter<Dehydrated = unknown>(
       if (started) return;
       started = true;
       const here = untrack(location);
-      const candidate = matcher.match(here.pathname);
+      const candidate = matcher.match(unmask(here));
       if (chainNeedsContext(candidate?.route.chain ?? [])) armContexts();
       // The server's `beforeLoad`s, if this is the page it rendered. A client
       // that has already navigated must not adopt a context built for a
@@ -3398,7 +3453,7 @@ export function createRouter<Dehydrated = unknown>(
       // A ROUTE ID first, exactly as `<Link to>` resolves one: `/posts/$id`
       // names a route, and matching it against the pathname as a literal would
       // compare `$id` to `7`.
-      const named = matcher.routes.find((route) => route.id === options.to);
+      const named = routesById.get(options.to);
       const pattern = named?.fullPath;
       const reached =
         pattern === undefined
@@ -3463,6 +3518,7 @@ export function createRouter<Dehydrated = unknown>(
     },
     dispose() {
       unsubscribe();
+      ownHistoryAbort?.abort();
       scroll.dispose();
       blockers.clear();
       guardUnload();

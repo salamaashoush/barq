@@ -3744,3 +3744,66 @@ describe("remountDeps", () => {
     dispose();
   });
 });
+
+describe("matches memoization and LRU cache eviction", () => {
+  test("matches() keeps reference identity across repeated reads within the same state", async () => {
+    const state = createRouter({
+      routeTree: [
+        {
+          id: "/",
+          path: "/",
+          loader: async () => "ok",
+          component: (() => null) as never,
+        },
+      ] as never as AnyRouteDefinition[],
+      history: memoryHistory({ initial: ["/"] }),
+    });
+    await state.load();
+    const first = state.matches();
+    const second = state.matches();
+    expect(second).toBe(first);
+    expect(state.state.matches).toBe(first);
+    state.dispose();
+  });
+
+  test("acquire() refreshes insertion order so evict() drops least-recently-used entries", async () => {
+    const ran: string[] = [];
+    const state = createRouter({
+      routeTree: [
+        {
+          id: "/posts/$id",
+          path: "/posts/$id",
+          loader: async ({ params }: RawParamsArgs) => {
+            ran.push(params.id);
+            return `post ${params.id}`;
+          },
+          component: (() => null) as never,
+        },
+      ] as never as AnyRouteDefinition[],
+      history: memoryHistory({ initial: ["/posts/1"] }),
+      cacheSize: 2,
+      defaults: { staleTime: 60_000 },
+    });
+
+    await state.load();
+    await state.navigate("/posts/2");
+    await state.load();
+    // Cache hit on /posts/1 moves it ahead of /posts/2 in LRU order.
+    await state.navigate("/posts/1");
+    await state.load();
+    // Navigating to /posts/3 exceeds cacheSize=2, so /posts/2 (LRU) must be evicted.
+    await state.navigate("/posts/3");
+    await state.load();
+    expect(ran).toEqual(["1", "2", "3"]);
+
+    // Returning to /posts/1 hits cache; returning to /posts/2 re-runs loader.
+    await state.navigate("/posts/1");
+    await state.load();
+    expect(ran).toEqual(["1", "2", "3"]);
+
+    await state.navigate("/posts/2");
+    await state.load();
+    expect(ran).toEqual(["1", "2", "3", "2"]);
+    state.dispose();
+  });
+});

@@ -170,6 +170,7 @@ export function renderToString(fn: RootRender, options: RenderToStringOptions = 
             `<script${nonceAttr(scriptNonce(options.nonce))}>` +
               adapted(
                 `window.__BARQ_DATA__=Object.assign(window.__BARQ_DATA__||{},${encodeSeed(data, options.plugins)});${SEED_SETTLE_GUARD}`,
+                options.plugins,
               ) +
               "</script>",
           );
@@ -476,10 +477,18 @@ function attributesOf(tag: HeadTag): Record<string, string> {
   return out;
 }
 
+const INVALID_ATTR_NAME = /[\s\0"'>/=]/;
+
 function headMarkup(key: string, tag: HeadTag): string {
   let attributes = "";
-  for (const [name, value] of Object.entries(attributesOf(tag))) {
-    attributes += value === "" ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`;
+  const props = tag.props;
+  if (props !== undefined) {
+    for (const [name, raw] of Object.entries(props)) {
+      if (raw === undefined || raw === null || raw === false) continue;
+      if (name === "" || INVALID_ATTR_NAME.test(name)) continue;
+      const value = raw === true ? "" : String(raw);
+      attributes += value === "" ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`;
+    }
   }
   attributes += ` data-bh="${escapeAttribute(key)}"`;
   if (tag.tag === "meta" || tag.tag === "link" || tag.tag === "base")
@@ -998,25 +1007,30 @@ async function settleNested<T>(value: T, seen: WeakSet<object> = new WeakSet()):
     return moved ? (out.map((entry) => entry.next) as T) : value;
   }
 
-  // Plain objects only: a `Map`, a `Date` or a class instance is handed over as
-  // it stands, so nothing this walk touches changes how the encoder sees it.
-  if (Object.getPrototypeOf(value) !== Object.prototype) return value;
+  // Plain objects only (including null-prototype objects): a `Map`, a `Date`
+  // or a class instance is handed over as it stands, so nothing this walk
+  // touches changes how the encoder sees it.
+  const proto = Object.getPrototypeOf(value) as unknown;
+  if (proto !== Object.prototype && proto !== null) return value;
   seen.add(value);
+  const entries = Object.entries(value as Record<string, unknown>);
   let moved = false;
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-    let next: unknown;
-    try {
-      next = await settleNested(item, seen);
-    } catch (error) {
-      next = placed(error);
-    }
-    if (next !== item) moved = true;
-    out[key] = next;
-  }
-  // The ORIGINAL when nothing moved, so identity and cycles survive the common
-  // case untouched: only a subtree that actually held a promise is rebuilt.
-  return moved ? (out as T) : value;
+  const settledEntries = await Promise.all(
+    entries.map(async ([key, item]) => {
+      try {
+        const next = await settleNested(item, seen);
+        if (next !== item) moved = true;
+        return [key, next] as const;
+      } catch (error) {
+        moved = true;
+        return [key, placed(error)] as const;
+      }
+    }),
+  );
+  if (!moved) return value;
+  const out: Record<string, unknown> = proto === null ? Object.create(null) : {};
+  for (const [key, next] of settledEntries) out[key] = next;
+  return out as T;
 }
 
 interface MaybeThenable {
@@ -1592,6 +1606,8 @@ interface Unrefable {
   unref?: () => void;
 }
 
+const SHARED_ENCODER = new TextEncoder();
+
 /** The bytes of a streamed render. */
 function streamBody(
   job: Job,
@@ -1601,10 +1617,11 @@ function streamBody(
 ): ReadableStream<Uint8Array> {
   const session = job.session;
   const parked = job.parked;
-  const encoder = new TextEncoder();
+  const encoder = SHARED_ENCODER;
   const nonce = scriptNonce(options.nonce);
   const scripts = options.noScripts !== true;
   const report = reporter(options);
+  const adapterBootstrap = { sent: false };
 
   // Whether a failure has taken this error boundary, or one it stands in, off
   // the page: what was parked under it has nowhere left to go.
@@ -1706,6 +1723,8 @@ function streamBody(
       header +
       adapted(
         `window.__BARQ_DATA__=Object.assign(window.__BARQ_DATA__||{},${payload});${SEED_SETTLE_GUARD}`,
+        options.plugins,
+        adapterBootstrap,
       )
     );
   }
@@ -1721,7 +1740,9 @@ function streamBody(
    * undefined (reading 's')` on the first deferred value of an adapted page.
    */
   function resolutions(): string {
-    return later.length === 0 ? "" : adapted(later.splice(0, later.length).join(";"));
+    return later.length === 0
+      ? ""
+      : adapted(later.splice(0, later.length).join(";"), options.plugins, adapterBootstrap);
   }
 
   /**
@@ -1751,8 +1772,27 @@ function streamBody(
       any = true;
     }
     if (!any) return "";
+    let encoded: string;
+    try {
+      encoded = seeds.encode(settledValues);
+    } catch {
+      // A settled loader value holding a brand-new (unreferenced) nested
+      // promise cannot be synchronously cross-serialized; settle every other
+      // key rather than aborting the whole settlement batch.
+      const safe: Record<string, unknown> = {};
+      let anySafe = false;
+      for (const [key, value] of Object.entries(settledValues)) {
+        if (seeds.hasPending(value)) continue;
+        safe[key] = value;
+        anySafe = true;
+      }
+      if (!anySafe) return "";
+      encoded = seeds.encode(safe);
+    }
     return adapted(
-      `window.__BARQ_DATA__=Object.assign(window.__BARQ_DATA__||{},${seeds.encode(settledValues)});${SEED_SETTLE_GUARD}`,
+      `window.__BARQ_DATA__=Object.assign(window.__BARQ_DATA__||{},${encoded});${SEED_SETTLE_GUARD}`,
+      options.plugins,
+      adapterBootstrap,
     );
   }
 
@@ -2362,12 +2402,12 @@ const ADAPTER_BOOTSTRAP =
   "var f=window.__BARQ_ADAPTERS__.get(k);return f?f(v):v};";
 
 const SEED_SETTLE_GUARD =
-  "(function(){var s=[];var w=function(v){" +
+  "(function(){var s=new WeakSet();var w=function(v){" +
   "if(!v||typeof v!=='object')return;" +
   "if(typeof v.then==='function'){v.then(null,function(){});return}" +
-  "if(s.indexOf(v)!==-1)return;s.push(v);" +
+  "if(s.has(v))return;s.add(v);" +
   "if(Array.isArray(v)){v.forEach(w);return}" +
-  "if(Object.getPrototypeOf(v)!==Object.prototype)return;" +
+  "var p=Object.getPrototypeOf(v);if(p!==Object.prototype&&p!==null)return;" +
   "for(var k in v)w(v[k])};w(window.__BARQ_DATA__)})()";
 
 function hydrationScriptFor(
@@ -2376,7 +2416,7 @@ function hydrationScriptFor(
   plugins: readonly AnySerializationAdapter[] | undefined,
 ): string {
   return (
-    `<script${nonceAttr(nonce)}>${adapted(`window.__BARQ_DATA__=${encodeSeed(data, plugins)};${SEED_SETTLE_GUARD};`)}` +
+    `<script${nonceAttr(nonce)}>${adapted(`window.__BARQ_DATA__=${encodeSeed(data, plugins)};${SEED_SETTLE_GUARD};`, plugins)}` +
     `${EVENT_CAPTURE_SNIPPET}</script>`
   );
 }
@@ -2387,9 +2427,23 @@ function hydrationScriptFor(
  * The guard rides INSIDE the thunk: it walks `__BARQ_DATA__` to mark promises
  * handled, and there is nothing to walk until the assignment has run.
  */
-function adapted(assignment: string): string {
-  if (serializationAdapters().length === 0) return assignment;
-  return `${ADAPTER_BOOTSTRAP}window.__BARQ_SEED__.push(function(){${assignment}});`;
+interface BootstrapState {
+  sent: boolean;
+}
+
+function adapted(
+  assignment: string,
+  plugins?: readonly AnySerializationAdapter[],
+  bootstrap?: BootstrapState,
+): string {
+  if (serializationAdapters().length === 0 && (plugins === undefined || plugins.length === 0)) {
+    return assignment;
+  }
+  const prefix =
+    bootstrap !== undefined && bootstrap.sent
+      ? ""
+      : (bootstrap !== undefined && (bootstrap.sent = true), ADAPTER_BOOTSTRAP);
+  return `${prefix}window.__BARQ_SEED__.push(function(){${assignment}});`;
 }
 
 /**
@@ -2429,6 +2483,7 @@ async function seedScriptFor(
     adapted(
       `window.__BARQ_DATA__=Object.assign(window.__BARQ_DATA__||{},${initial});` +
         `${statements}${SEED_SETTLE_GUARD};`,
+      plugins,
     ) +
     `${EVENT_CAPTURE_SNIPPET}</script>`
   );
