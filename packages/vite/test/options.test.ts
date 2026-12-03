@@ -48,8 +48,13 @@ interface DedupeProbe {
   dedupe: string[];
 }
 
+interface ExperimentalProbe {
+  bundledDev?: boolean;
+}
+
 interface ConfigOutput {
   resolve: DedupeProbe;
+  experimental?: ExperimentalProbe;
 }
 
 function hook(plugin: Plugin, name: keyof Plugin): Hook {
@@ -295,5 +300,36 @@ describe("`server-only` and `client-only`", () => {
 
   test("anything else is not the plugin's", () => {
     expect(resolveMarker("server-only-ish", "client")).toBeNull();
+  });
+});
+
+describe("bundled dev mode (Rolldown)", () => {
+  async function configResult(
+    options: BarqOptions,
+    user: Record<string, unknown>,
+    command: "serve" | "build",
+  ): Promise<ConfigOutput> {
+    const plugins = await barq(options);
+    const config = named(plugins, "barq:config");
+    return hook(config, "config").call(config, user, {
+      command,
+      mode: command === "serve" ? "development" : "production",
+    }) as ConfigOutput;
+  }
+
+  test("enables Rolldown bundledDev by default during serve, not build", async () => {
+    const serveOut = await configResult({}, {}, "serve");
+    expect(serveOut.experimental?.bundledDev).toBe(true);
+
+    const buildOut = await configResult({}, {}, "build");
+    expect(buildOut.experimental).toBeUndefined();
+  });
+
+  test("respects bundledDev: false opt-out and user experimental.bundledDev: false", async () => {
+    const pluginOptOut = await configResult({ bundledDev: false }, {}, "serve");
+    expect(pluginOptOut.experimental).toBeUndefined();
+
+    const userOptOut = await configResult({}, { experimental: { bundledDev: false } }, "serve");
+    expect(userOptOut.experimental).toBeUndefined();
   });
 });

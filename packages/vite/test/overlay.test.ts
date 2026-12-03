@@ -285,6 +285,17 @@ describe("what the page reports while it runs", () => {
     );
   });
 
+  test("ignores benign ResizeObserver loop notifications", () => {
+    const overlay = mount();
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        message: "ResizeObserver loop completed with undelivered notifications.",
+      }),
+    );
+    expect(overlay.open()).toBe(false);
+    expect(document.getElementById("barq-diagnostics")).toBeNull();
+  });
+
   test("a rejection nothing handled is one too, and runtime entries can be cleared", () => {
     const overlay = mount();
     const event = new Event("unhandledrejection") as RejectionEvent;

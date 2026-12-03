@@ -48,6 +48,7 @@ import type { Plugin, RunnableDevEnvironment, ViteBuilder, ViteDevServer } from 
 import {
   type BarqCompilerOptions,
   type CompilerApi,
+  DIAGNOSTICS_CLIENT_ID,
   atomsAsset,
   barqStylesheets,
   barqVitePlugin,
@@ -737,6 +738,19 @@ function moveViteClientToBody(markup: string): string {
   if (found === null) return markup;
   const tag = found[0].trim();
   const without = markup.slice(0, found.index) + markup.slice(found.index + found[0].length);
+  const bodyStart = without.search(/<body\b[^>]*>/i);
+  if (bodyStart !== -1) {
+    // Place Vite's client before the first module script in `<body>` so
+    // `bundledDev`'s `__rolldown_runtime__` initializes before bundled entry
+    // scripts evaluate, while staying after the app's hydration markup.
+    const firstModuleScript = without
+      .slice(bodyStart)
+      .search(/<script\b[^>]*\btype=["']module["']/i);
+    if (firstModuleScript !== -1) {
+      const at = bodyStart + firstModuleScript;
+      return without.slice(0, at) + tag + without.slice(at);
+    }
+  }
   const close = without.lastIndexOf("</body>");
   return close === -1 ? without + tag : without.slice(0, close) + tag + without.slice(close);
 }
@@ -748,6 +762,10 @@ async function transformShell(server: ViteDevServer, shell: string, url: URL): P
   const head = out.slice(0, cut);
   const trailing = out.slice(cut + SHELL_END.length);
   if (trailing.trim() === "") return moveViteClientToBody(head);
+  const bodyClose = head.lastIndexOf("</body>");
+  if (bodyClose !== -1) {
+    return moveViteClientToBody(head.slice(0, bodyClose) + trailing + head.slice(bodyClose));
+  }
   const close = head.lastIndexOf("</head>");
   return moveViteClientToBody(
     close === -1 ? trailing + head : head.slice(0, close) + trailing + head.slice(close),
@@ -1120,19 +1138,30 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
     return id.split("?")[0] ?? id;
   }
 
+  function invalidateManifest(): void {
+    const graph = server?.environments[ENVIRONMENTS.server]?.moduleGraph;
+    const module = graph?.getModuleById(RESOLVED_MANIFEST_ID);
+    if (module !== undefined && module !== null) graph?.invalidateModule(module);
+  }
+
   function record(id: string, artifact: string): void {
     const file = fileOf(id);
+    const prev = found.get(file)?.names;
     const names = namesOf(artifact);
     if (names === null) {
-      found.delete(file);
+      if (found.delete(file)) invalidateManifest();
       return;
     }
     found.set(file, { file, names });
     // A module that gains or loses a server function has to invalidate the
-    // manifest, or the dev server keeps mounting yesterday's set.
-    const graph = server?.environments[ENVIRONMENTS.server]?.moduleGraph;
-    const module = graph?.getModuleById(RESOLVED_MANIFEST_ID);
-    if (module !== undefined && module !== null) graph?.invalidateModule(module);
+    // manifest, or the dev server keeps mounting yesterday's set. Body-only
+    // edits that leave the exported function list unchanged need not reload
+    // the whole manifest.
+    const unchanged =
+      prev !== undefined &&
+      prev.length === names.length &&
+      prev.every((entry, i) => entry === names[i]);
+    if (!unchanged) invalidateManifest();
   }
 
   /**
@@ -1151,6 +1180,12 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
    * module at.
    */
   function clientEntryUrl(): string {
+    if (
+      server?.environments[ENVIRONMENTS.client]?.bundledDev !== undefined &&
+      !hasIndexHtml(root)
+    ) {
+      return `${base}assets/index.js`;
+    }
     const own = findEntry(root, srcDirectory, "client");
     if (own === null) return `${base}@id/${CLIENT_ENTRY_ID}`;
     return base + relative(root, own).replaceAll("\\", "/");
@@ -1501,6 +1536,17 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
       // end of this hook — so the root is resolved the way Vite resolves it.
       const projectRoot = resolve(user.root ?? process.cwd());
       const ownsEntry = hasIndexHtml(projectRoot);
+      const wantBundledDiagnostics =
+        env.command === "serve" &&
+        !ownsEntry &&
+        (user.experimental?.bundledDev === true ||
+          user.environments?.[ENVIRONMENTS.client]?.isBundled === true) &&
+        options.compiler?.dev !== false;
+      const clientInput: Record<string, string> | undefined = ownsEntry
+        ? undefined
+        : wantBundledDiagnostics
+          ? { index: CLIENT_ENTRY_ID, diagnostics: DIAGNOSTICS_CLIENT_ID }
+          : { index: CLIENT_ENTRY_ID };
       const inputs = {
         // NAMED, both of them. The client name is what `generateBundle` above
         // identifies its own entry chunk by, and the ssr name is the emitted
@@ -1516,7 +1562,7 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
         // it. Keyed on the FILE rather than on `pages`, because those are two
         // different questions and `packages/start`'s own build fixture answers
         // them differently: it turns pages off and still wants this entry.
-        client: ownsEntry ? undefined : { index: CLIENT_ENTRY_ID },
+        client: clientInput,
         // `server.js` is what the build imports to prerender, `serve.js` is
         // what a person runs, and `index.js` is what a host that owns this
         // environment imports. `defaultServeEntry` says why the first two
@@ -1547,7 +1593,20 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
           [ENVIRONMENTS.client]: {
             consumer: "client" as const,
             build: {
-              rollupOptions: { input: inputs.client },
+              ...(env.command === "serve" &&
+              (user.experimental?.bundledDev === true ||
+                user.environments?.[ENVIRONMENTS.client]?.isBundled === true)
+                ? {
+                    rolldownOptions: {
+                      input: inputs.client,
+                      // Disable Rolldown's lazy proxy stubs in bundled dev:
+                      // they emit bare `import("\0...")` specifiers for virtual
+                      // entries (`\0barq-start-entry`), and bundling chunks in
+                      // Rust up front makes client route transitions instant.
+                      experimental: { devMode: { lazy: false } },
+                    },
+                  }
+                : { rollupOptions: { input: inputs.client } }),
               outDir: `${outputDirectory}/client`,
             },
           },
@@ -1748,13 +1807,13 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
       }
       (globalThis as DevStylesheetsHolder)[DEV_STYLESHEETS] = async (routes: readonly string[]) => {
         const entry = findRouterEntry(root, srcDirectory);
+        const initial = pageStylesheets(viteServer, routes, entry);
+        if (initial.lazy.length === 0) return initial;
         // A lazy module is imported once per process, and only when it
         // renders, which is after the head is written. Imported here first, it
         // registers its rules in time for this page's head on the first
         // request as on every later one.
-        for (const id of pageStylesheets(viteServer, routes, entry).lazy) {
-          await environment.runner.import(id);
-        }
+        await Promise.all(initial.lazy.map((id) => environment.runner.import(id)));
         return pageStylesheets(viteServer, routes, entry);
       };
 
@@ -1919,6 +1978,13 @@ export function barqStart(options: BarqStartOptions = {}): Plugin[] {
           void (async () => {
             try {
               req.url = pathOf(req);
+              const bundled = viteServer.environments[ENVIRONMENTS.client]?.bundledDev;
+              if (bundled !== undefined && !bundled.hasBuildOutput) {
+                const deadline = Date.now() + 30_000;
+                while (!bundled.hasBuildOutput && Date.now() < deadline) {
+                  await new Promise((done) => setTimeout(done, 15));
+                }
+              }
               await diagnostics.ready();
               const response = await (await pageFetch())(new NodeRequest({ req, res }));
               await sendNodeResponse(res, response);

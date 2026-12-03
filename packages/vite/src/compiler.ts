@@ -19,7 +19,9 @@ const NATIVE_PACKAGE = "@barqjs/compiler";
 
 /** Custom HMR event the in-page panel listens on. */
 export const DIAGNOSTICS_EVENT = "barq:diagnostics";
-const CLIENT_ID = "virtual:barq-diagnostics";
+/** Virtual module id for the in-page dev diagnostics overlay. */
+export const DIAGNOSTICS_CLIENT_ID = "virtual:barq-diagnostics";
+const CLIENT_ID = DIAGNOSTICS_CLIENT_ID;
 const RESOLVED_CLIENT_ID = "\0virtual:barq-diagnostics";
 
 export type BarqDiagnosticLevel = "note" | "warning" | "error";
@@ -868,9 +870,9 @@ function publishesSource(exports: unknown): boolean {
  * design system, which builds on `@barqjs/aria`, which peers on
  * `@barqjs/primitives`, and the last one is as much source as the first.
  */
-function barqPackages(root: string): string[] {
+function barqPackages(root: string, packages?: readonly InstalledPackage[]): string[] {
   const names = new Set<string>();
-  for (const { manifest } of installedPackages(root)) {
+  for (const { manifest } of packages ?? installedPackages(root)) {
     if (typeof manifest.name === "string" && publishesSource(manifest.exports)) {
       names.add(manifest.name);
     }
@@ -1095,8 +1097,13 @@ function installedPackages(root: string): InstalledPackage[] {
  * application that installs it compiles those components' children for it
  * with no configuration.
  */
-export function discoverBoundaries(root: string): BarqBoundary[] {
-  const found = installedPackages(root).flatMap(({ manifest }) => declaredBoundaries(manifest));
+export function discoverBoundaries(
+  root: string,
+  packages?: readonly InstalledPackage[],
+): BarqBoundary[] {
+  const found = (packages ?? installedPackages(root)).flatMap(({ manifest }) =>
+    declaredBoundaries(manifest),
+  );
   return mergeBoundaries([], found);
 }
 
@@ -1104,8 +1111,13 @@ export function discoverBoundaries(root: string): BarqBoundary[] {
  * Every intrinsic claim the project's dependencies and workspace packages
  * declare, under `"barq": { "intrinsics": [...] }`.
  */
-export function discoverIntrinsics(root: string): BarqIntrinsic[] {
-  return installedPackages(root).flatMap(({ dir, manifest }) => declaredIntrinsics(manifest, dir));
+export function discoverIntrinsics(
+  root: string,
+  packages?: readonly InstalledPackage[],
+): BarqIntrinsic[] {
+  return (packages ?? installedPackages(root)).flatMap(({ dir, manifest }) =>
+    declaredIntrinsics(manifest, dir),
+  );
 }
 
 /**
@@ -1206,13 +1218,29 @@ interface ResolveSlice {
   noExternal?: unknown;
 }
 
+interface ExperimentalConfigSlice {
+  bundledDev?: boolean;
+}
+
 interface UserConfigSlice {
   root?: string;
+  experimental?: ExperimentalConfigSlice;
   resolve?: ResolveSlice;
   optimizeDeps?: OptimizeDepsSlice;
 }
 
+interface BundledInputSlice {
+  input?: string | string[] | Record<string, string>;
+}
+
+interface EnvironmentBuildSlice {
+  rollupOptions?: BundledInputSlice;
+  rolldownOptions?: BundledInputSlice;
+}
+
 interface EnvironmentConfigSlice {
+  isBundled?: boolean;
+  build?: EnvironmentBuildSlice;
   optimizeDeps?: OptimizeDepsSlice;
 }
 
@@ -1245,6 +1273,7 @@ interface CompilerTransformContext {
 
 interface CompileExtras {
   cssExports?: boolean;
+  sourcemap?: boolean;
 }
 
 export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
@@ -1275,6 +1304,7 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
   let dev = compilerOptions.dev;
   let server: ViteDevServer | undefined;
   let serving = false;
+  let bundledDev = false;
   let root = process.cwd();
   // The configured entries until `config` knows the root to discover from.
   let boundaries = mergeBoundaries(compilerOptions.boundaries ?? [], []);
@@ -1332,15 +1362,25 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
     config(config: UserConfigSlice, env) {
       if (dev === undefined) dev = env.command === "serve" || env.mode !== "production";
       serving = env.command === "serve";
+      bundledDev = serving && config.experimental?.bundledDev === true;
       root = resolve(config.root ?? process.cwd());
-      boundaries = mergeBoundaries(compilerOptions.boundaries ?? [], discoverBoundaries(root));
-      intrinsics = mergeIntrinsics(compilerOptions.intrinsics ?? [], discoverIntrinsics(root));
+      // Walk `node_modules` / workspaces ONCE at startup rather than three
+      // separate times across boundaries, intrinsics, and barq packages.
+      const installed = installedPackages(root);
+      boundaries = mergeBoundaries(
+        compilerOptions.boundaries ?? [],
+        discoverBoundaries(root, installed),
+      );
+      intrinsics = mergeIntrinsics(
+        compilerOptions.intrinsics ?? [],
+        discoverIntrinsics(root, installed),
+      );
 
       // A barq package ships SOURCE, so Vite must not externalise it: node
       // would be handed the `.ts` the condition resolved to and refuse it.
       // Named rather than matched, because "a package that publishes source"
       // is a fact about its manifest and not about its name.
-      const bundled = compilePackages ? barqPackages(config.root ?? process.cwd()) : [];
+      const bundled = compilePackages ? barqPackages(root, installed) : [];
       if (bundled.length > 0) {
         config.resolve ??= {};
         const already = config.resolve.noExternal;
@@ -1377,9 +1417,25 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
     },
 
     configEnvironment(name: string, config: EnvironmentConfigSlice) {
+      if (name === "client") {
+        if (!serving || !dev || overlay === false || !(config.isBundled ?? bundledDev)) return;
+        config.build ??= {};
+        const opts = (config.build.rolldownOptions ??= {});
+        const existing = opts.input ?? config.build.rollupOptions?.input;
+        if (existing === undefined) {
+          const html = join(root, "index.html");
+          if (existsSync(html)) {
+            opts.input = { index: html, diagnostics: CLIENT_ID };
+          }
+        } else if (typeof existing === "object" && !Array.isArray(existing)) {
+          if (!("diagnostics" in existing)) {
+            opts.input = { ...existing, diagnostics: CLIENT_ID };
+          }
+        }
+        return;
+      }
       // Vite seeds only the client environment's optimizer from the top level,
       // and a server environment that turns discovery on scans TSX too.
-      if (name === "client") return;
       config.optimizeDeps ??= {};
       config.optimizeDeps.rolldownOptions ??= {};
       config.optimizeDeps.rolldownOptions.transform ??= {};
@@ -1552,6 +1608,9 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
     // Dev only, so no byte of the panel can reach a production bundle.
     transformIndexHtml() {
       if (!dev || overlay === false || !server) return undefined;
+      const bundled = server.environments.client?.bundledDev;
+      const src =
+        bundled !== undefined ? `${server.config.base}assets/diagnostics.js` : `/@id/${CLIENT_ID}`;
       return [
         {
           tag: "script",
@@ -1560,7 +1619,7 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
           // NUL in the attribute and 404s, so the overlay never loaded at all.
           // Measured against a dev server: `/@id/\0virtual:barq-diagnostics` is
           // 404, `/@id/virtual:barq-diagnostics` is 200.
-          attrs: { type: "module", src: `/@id/${CLIENT_ID}` },
+          attrs: { type: "module", src },
           injectTo: "body",
         },
       ];
@@ -1698,8 +1757,15 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
         return file;
       }
 
-      async function unchanged(stamps: ReadonlyMap<string, number>): Promise<boolean> {
+      async function unchanged(
+        stamps: ReadonlyMap<string, number>,
+        known?: readonly [string, number],
+      ): Promise<boolean> {
         for (const [file, at] of stamps) {
+          if (known !== undefined && file === known[0]) {
+            if (known[1] !== at) return false;
+            continue;
+          }
           try {
             if ((await stat(file)).mtimeMs !== at) return false;
           } catch {
@@ -1723,7 +1789,7 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
           return NOTHING_FOLDED;
         }
         const hit = exportsByFile.get(dependency);
-        if (hit !== undefined && (await unchanged(hit.stamps))) return hit;
+        if (hit !== undefined && (await unchanged(hit.stamps, [dependency, modified]))) return hit;
 
         let source: string;
         try {
@@ -1741,7 +1807,9 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
             depth - 1,
             seen,
             carried,
-            { cssExports: true },
+            // Only `cssExports` and `css` are read from this compile, so skip
+            // sourcemap generation.
+            { cssExports: true, sourcemap: false },
             stamps,
           );
           folded = { rows: out.cssExports ?? [], css: out.css ?? "", carried, stamps };
@@ -1775,8 +1843,9 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
         depth: number,
         seen: Set<string>,
         into: Map<string, string>,
+        preloaded?: FoldedModule,
       ): Promise<void> => {
-        const folded = await exportsOf(dependency, depth, new Set(seen));
+        const folded = preloaded ?? (await exportsOf(dependency, depth, new Set(seen)));
         const names =
           name === "*"
             ? [...new Set(folded.rows.map((row) => row[0] ?? ""))].filter(
@@ -1884,27 +1953,35 @@ export function barqVitePlugin(options: BarqVitePluginOptions = {}): Plugin {
             (entry) => !asked.has(`${entry[0]}\u0000${entry[1]}`),
           );
           if (wanted.length === 0) break;
+          const resolvedWanted = await Promise.all(
+            wanted.map(async ([specifier, name]) => {
+              asked.add(`${specifier}\u0000${name}`);
+              const resolved = await this.resolve?.(specifier ?? "", file);
+              if (!resolved || resolved.external === true || resolved.external === "absolute") {
+                return null;
+              }
+              const dependency = sourceOf(resolved.id);
+              // A watched dependency, so editing the token file retransforms
+              // every module that folded against it.
+              this.addWatchFile?.(dependency);
+              return { specifier: specifier ?? "", name: name ?? "", dependency };
+            }),
+          );
           let learned = false;
-          for (const [specifier, name] of wanted) {
-            asked.add(`${specifier}\u0000${name}`);
-            const resolved = await this.resolve?.(specifier ?? "", file);
-            if (!resolved || resolved.external === true || resolved.external === "absolute")
-              continue;
-            const dependency = sourceOf(resolved.id);
-            // A watched dependency, so editing the token file retransforms
-            // every module that folded against it.
-            this.addWatchFile?.(dependency);
-            const { rows, stamps: read } = await exportsOf(dependency, depth, new Set(seen));
-            for (const [one, at] of read) stamps?.set(one, at);
+          for (const item of resolvedWanted) {
+            if (item === null) continue;
+            const { specifier, name, dependency } = item;
+            const folded = await exportsOf(dependency, depth, new Set(seen));
+            for (const [one, at] of folded.stamps) stamps?.set(one, at);
             let answered = false;
-            for (const row of rows) {
+            for (const row of folded.rows) {
               if (row[1] === "from" || (name !== "*" && row[0] !== name)) continue;
-              cssImports.push([specifier ?? "", ...row]);
+              cssImports.push([specifier, ...row]);
               answered = true;
             }
             if (!answered) continue;
             learned = true;
-            await carry(dependency, name ?? "", depth, seen, carried);
+            await carry(dependency, name, depth, seen, carried, folded);
           }
           if (!learned) break;
           out = compiler.transform(source, { ...base, cssImports });

@@ -40,6 +40,8 @@ async function dev(): Promise<Dev> {
     root,
     configLoader: "runner",
     logLevel: "silent",
+    // Tests unbundled middleware HMR (`client.transformRequest` + `server.watcher`).
+    experimental: { bundledDev: false },
     server: {
       // Vite calls this for a change once every plugin's `hotUpdate` has run,
       // and the payloads are sent by the time it returns: the end of what one

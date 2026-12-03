@@ -95,6 +95,12 @@ export interface BarqOptions {
    * @default true
    */
   readonly dev?: boolean;
+  /**
+   * Bundle the client graph with Rolldown during `vite dev` (Vite 8 full
+   * bundle mode) instead of serving hundreds of unbundled ESM modules.
+   * @default true
+   */
+  readonly bundledDev?: boolean;
   /** Replacing an edited component in place under `vite dev`. */
   readonly refresh?: RefreshOptions;
   /**
@@ -183,7 +189,14 @@ function configPlugin(
         );
       }
       const root = resolve(user.root ?? process.cwd());
+      const testing = env.mode === "test" || process.env.VITEST !== undefined;
+      const useBundledDev =
+        serving &&
+        !testing &&
+        options.bundledDev !== false &&
+        user.experimental?.bundledDev === undefined;
       return {
+        ...(useBundledDev ? { experimental: { bundledDev: true } } : {}),
         resolve: { dedupe: RUNTIME_PACKAGES.filter((name) => packageDir(root, name) !== null) },
       };
     },

@@ -643,6 +643,16 @@ a.code:hover { color: var(--fg); text-decoration: underline; }
   }
 
   function onError(event: ErrorEvent): void {
+    // Browsers emit this as a non-fatal ErrorEvent (with no `error` object)
+    // when a ResizeObserver cannot deliver all observations in one frame.
+    // Opening a blocking overlay for it obscures the controls that resized.
+    if (
+      (event.error === null || event.error === undefined) &&
+      typeof event.message === "string" &&
+      event.message.startsWith("ResizeObserver loop")
+    ) {
+      return;
+    }
     return report("error", undefined, event.error ?? event.message);
   }
   function onRejection(event: PromiseRejectionEvent): void {
