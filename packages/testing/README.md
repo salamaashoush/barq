@@ -17,7 +17,7 @@ bun add -d @barqjs/testing
 Components under test go through the barq compiler, like an application build.
 Under `vite`/vitest that is `barq()` from `@barqjs/vite`; under `bun test`, a
 preload that hands `.tsx` to `@barqjs/compiler` (this package's own
-[`src/preload.ts`](./src/preload.ts) is one). Bun's generic JSX transform gives
+[`src/preload.ts`](https://github.com/salamaashoush/barq/blob/main/packages/testing/src/preload.ts) is one). Bun's generic JSX transform gives
 different semantics and is not supported.
 
 ## Rendering a component
@@ -260,3 +260,8 @@ This exists for two environment traps. Both cost every suite the same afternoon.
 - `@barqjs/testing/router`: `renderRoute`.
 - `@barqjs/testing/server`: `ssrPage`, `callServerFn`, `testRequest`,
   `runInRequest`, `cookiesOf`.
+
+## Links
+
+- [Testing Guide](https://salamaashoush.github.io/barq/guide/testing)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/testing)

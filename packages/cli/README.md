@@ -127,3 +127,9 @@ if (result.summary.errors > 0) process.exitCode = 1;
 
 `check`, `codes`, `applyFixes`, `formatText` and `projectOptions` are exported, with the types of
 what they take and return.
+
+## Links
+
+- [CLI Reference](https://salamaashoush.github.io/barq/reference/cli)
+- [Compiler Diagnostics](https://salamaashoush.github.io/barq/compiler/diagnostics)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/cli)

@@ -33,14 +33,61 @@ function Counter() {
 const dispose = render(() => <Counter />, document.getElementById("app")!);
 ```
 
+## Hydrating, portals, head and client-only components
+
+```tsx
+import { createSignal } from "@barqjs/core";
+import { Portal, clientOnly, hydrate, useHead } from "@barqjs/web";
+
+const Chart = clientOnly(() => import("./Chart.tsx"));
+
+function Page() {
+  const [open, setOpen] = createSignal(false);
+  useHead({ tag: "title", children: "Dashboard" });
+
+  return (
+    <main>
+      <Chart fallback={<p>Loading chart…</p>} />
+      <button type="button" onClick={() => setOpen((v) => !v)}>
+        Toggle dialog
+      </button>
+      {open() ? (
+        <Portal mount="#modal-root">
+          <div role="dialog">Settings</div>
+        </Portal>
+      ) : null}
+    </main>
+  );
+}
+
+hydrate(() => <Page />, document.getElementById("app")!);
+```
+
+Server-side HTML rendering (`renderToString`, `renderToStream`) lives in
+[`@barqjs/server`](https://github.com/salamaashoush/barq/tree/main/packages/server#readme).
+Request helpers (`getRequestEvent`, `httpStatus`, `httpHeader`,
+`getTraceContext`) and environment flags (`isClient`, `isServer`) are exported
+from `@barqjs/web` so isomorphic components never need to import a server
+package.
+
 ## Entries
 
-- `@barqjs/web`: the renderer and its public API.
+- `@barqjs/web`: the renderer and its public API (`render`, `hydrate`, `Portal`,
+  `dynamic`, `clientOnly`, `useHead`, `isClient`, `isServer`, and the request
+  API).
 - `@barqjs/web/host`: installs the document as the host `@barqjs/core`'s
   components render through when they are called rather than compiled. The
   compiler imports it into each module that needs it; code that calls `<Show>`
   or `<For>` without the compiler imports it once itself.
-- `@barqjs/web/jsx-runtime`: the JSX types, for `jsxImportSource`.
+- `@barqjs/web/jsx-runtime` and `@barqjs/web/jsx-dev-runtime`: the JSX types for
+  `jsxImportSource` (covering both `"jsx": "react-jsx"` and
+  `"jsx": "react-jsxdev"`).
 - `@barqjs/web/interp`: the reference backend, for development and tests.
 - `@barqjs/web/internal`: what `@barqjs/server` and `@barqjs/start` share with
   the renderer. Not application API.
+
+## Links
+
+- [Components & JSX Guide](https://salamaashoush.github.io/barq/guide/components-and-jsx)
+- [Package Reference](https://salamaashoush.github.io/barq/reference/packages)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/web)

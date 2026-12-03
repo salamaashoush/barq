@@ -153,3 +153,8 @@ A tree rendered this way renders `<Show>` and its siblings through this host
 even in an app that also renders into the document. `<Portal mount={node}>`
 mounts into another node of the same host, and into the render root when
 `mount` is left out.
+
+## Links
+
+- [Three.js & Universal Renderers Guide](https://salamaashoush.github.io/barq/guide/three-and-universal)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/universal)

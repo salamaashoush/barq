@@ -10,14 +10,14 @@ made with `@barqjs/universal`.
 
 It also generates the file route table, splits route and middleware modules into
 their client and server halves, compiles `@barqjs/css` blocks to a stylesheet,
-and reports mistakes before the code runs: 28 [diagnostics](./docs/README.md),
-each with a stable `BARQ` code, a page that shows the fix, and a required reason
-to silence it.
+and reports mistakes before the code runs: 32 active [diagnostics](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md)
+(`BARQ001`–`BARQ035`, with retired `BARQ005`–`BARQ007` excluded), each with a stable `BARQ` code,
+a page that shows the fix, and a required reason to silence it.
 
 ## Install
 
-Applications do not call this package. `@barqjs/vite` depends on it and runs it
-on every `.jsx` and `.tsx` file:
+Applications do not call this package directly. `@barqjs/vite` (or `@barqjs/rsbuild`
+for Rspack) depends on it and runs it on every `.jsx` and `.tsx` file:
 
 ```bash
 bun add -d @barqjs/vite
@@ -35,9 +35,9 @@ export default defineConfig({
 There is one pipeline. If the native binary cannot be loaded, the plugin throws
 rather than compiling the file some other way.
 
-The binary is built per platform. The targets are listed under `napi.targets` in
-`package.json`: Linux x64 and arm64 (glibc), macOS x64 and arm64, and Windows
-x64 and arm64.
+The binary is built per platform. The 7 targets are listed under `napi.targets` in
+`package.json`: Linux x64 and arm64 (glibc), Linux x64 (musl), macOS x64 and arm64,
+and Windows x64 and arm64.
 
 ## Coming from Solid
 
@@ -56,7 +56,7 @@ Where it differs:
   `SymbolId`), never from how it is spelled. `createSignal` imported under
   another name is still a signal.
 - The checks run in the compiler, one file at a time, and print a code with a
-  docs page. See [docs/README.md](./docs/README.md).
+  docs page. See [docs/README.md](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md).
 
 ## Writing code the compiler understands
 
@@ -80,7 +80,7 @@ export const Counter = () => (
 
 Passing the accessor itself, `{count}`, is also live. Using it as a value,
 `count * 2` or `` `${count}` ``, is a bug that
-[BARQ001](./docs/BARQ001.md) reports.
+[BARQ001](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ001.md) reports.
 
 Props are written as values. `props.title` and a destructured
 `{ title, tone = "warm", ...rest }` both follow the prop, because the compiler
@@ -121,8 +121,8 @@ const { code, map, warnings, diagnostics } = transform(source, {
 - `diagnostics`: run the source-level checks. Defaults to `dev`; set it in CI to
   run them on a production build.
 - `checks`, `defaultCategory`, `strictCss`: change the level of a code. See
-  [docs/README.md](./docs/README.md#changing-a-level-for-the-whole-project).
-- `routes`: the route patterns [BARQ013](./docs/BARQ013.md) checks `<Link to>`
+  [docs/README.md](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md#changing-a-level-for-the-whole-project).
+- `routes`: the route patterns [BARQ013](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ013.md) checks `<Link to>`
   against. Absent turns the check off.
 - `moduleSource`: where the emitted code imports the renderer from. Defaults
   to `@barqjs/web`.
@@ -135,8 +135,8 @@ const { code, map, warnings, diagnostics } = transform(source, {
   `setProp` call under the name the author wrote, all imported from
   `moduleSource`, which is then a module that exports what
   `@barqjs/universal`'s `createRenderer` returned. `bind:` and a form `action`
-  are errors there ([BARQ027](./docs/BARQ027.md)), as are `ssr`, `hydratable`
-  and `interp` ([BARQ028](./docs/BARQ028.md)).
+  are errors there ([BARQ027](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ027.md)), as are `ssr`, `hydratable`
+  and `interp` ([BARQ028](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ028.md)).
 - `renderers`: per-file renderer selection, a list of
   `{ include, target, moduleSource }`. A file whose name matches one of an
   entry's `include` globs compiles for that entry's `target` (`"universal"` by
@@ -155,7 +155,7 @@ const { code, map, warnings, diagnostics } = transform(source, {
   the option. Under `ssr` the boundary renders and a universal boundary's
   children are left out of the server module; `@barqjs/vite` also reads
   `"barq": { "boundaries": [...] }` from a dependency's `package.json`.
-  [DESIGN.md](./DESIGN.md#8-renderer-boundaries-and-claimed-intrinsics) has the emission.
+  [DESIGN.md](https://github.com/salamaashoush/barq/blob/main/packages/compiler/DESIGN.md#8-renderer-boundaries-and-claimed-intrinsics) has the emission.
 - `intrinsics`: tags a renderer claims, a list of
   `{ tags, claimUnknown, target, moduleSource }`. Outside every boundary, a
   tree of intrinsic elements whose root tag one entry claims, and the
@@ -168,7 +168,7 @@ const { code, map, warnings, diagnostics } = transform(source, {
   not have. A tag with a hyphen is always the document's. JSX written inside a
   claimed tree follows it, and so does a component such as `<Show>` whose JSX
   all went to one renderer. Two entries claiming one tag is
-  [BARQ029](./docs/BARQ029.md), and the tree stays the document's.
+  [BARQ029](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ029.md), and the tree stays the document's.
 - `templates`: `false` emits `element()` calls instead of cloned templates.
 - `optimize`: `0` turns every optimisation off. The output is larger and slower
   and never behaves differently.
@@ -203,7 +203,8 @@ The package also exports the pieces `@barqjs/vite` builds on:
   handlers from the client half.
 - `middlewareSplit(source, filename, startSource?)`: the client half of a module
   that declares middleware, with `.server(...)` removed.
-- `orderCss(css, layers?)` and `layerOrder(sheets)`: order the atoms and cascade
+- `orderCss(css, layers?)`, `gatherAtoms(sheets)` and `layerOrder(sheets)`:
+  order the atoms, gather them across code-split chunks, and resolve cascade
   layers of a bundled stylesheet.
 
 ### Deeply nested input
@@ -228,15 +229,24 @@ A Rust toolchain is required. `@napi-rs/cli` needs Node on `PATH`
 (`^20.17.0 || ^22.13.0 || >= 23.5.0`) even when it is run through Bun.
 
 ```sh
-bun run build         # napi build --platform --release
-bun run build:debug   # napi build --platform, much faster, same file names
+bun run build         # napi build --platform --release --no-js
+bun run build:debug   # napi build --platform --no-js, much faster, same file names
 bun test              # the differential harness, needs the binding built first
-bun run test          # cargo fmt --check, clippy, cargo test, then bun test
+bun run check:fmt     # cargo fmt --check
+bun run check:clippy  # cargo clippy --workspace --all-targets -- -D warnings
+cargo test            # Rust unit and integration tests
 ```
 
-`index.js`, `index.d.ts` and `barq-compiler.<triple>.node` are build output and
-are not committed. Until one of the build commands has run, the test harness
-fails with a message saying so, and `@barqjs/vite` throws naming the command.
+`index.d.ts` and `barq-compiler.<triple>.node` are build output and are not
+committed (`index.js` is committed and loads the platform binding). Until one of
+the build commands has run, the test harness fails with a message saying so, and
+`@barqjs/vite` throws naming the command.
 
 The fixture corpus the harness runs is described in
-[fixtures/README.md](./fixtures/README.md).
+[fixtures/README.md](https://github.com/salamaashoush/barq/blob/main/packages/compiler/fixtures/README.md).
+
+## Links
+
+- [How the Compiler Works](https://salamaashoush.github.io/barq/compiler/how-it-works)
+- [Compiler Diagnostics](https://salamaashoush.github.io/barq/compiler/diagnostics)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/compiler)

@@ -176,3 +176,8 @@ createVirtualizer(() => ({
 The React adapter's `useFlushSync`, `directDomUpdates` and `containerRef` are
 not ported. A barq write is flushed in a microtask, before the browser paints,
 and a scroll already updates only the fields that changed.
+
+## Links
+
+- [Data & Forms Guide](https://salamaashoush.github.io/barq/guide/data-and-forms)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/virtual)

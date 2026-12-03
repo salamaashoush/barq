@@ -14,7 +14,7 @@ the signatures are this package's own rather than a port, so read them below.
 bun add @barqjs/primitives
 ```
 
-`@barqjs/core` and `@barqjs/web` are peer dependencies. One package, twenty-seven modules, nothing
+`@barqjs/core` and `@barqjs/web` are peer dependencies. One package, thirty modules, nothing
 running at import time. Ask for one primitive and you pay for one primitive.
 Bundled from `dist` with `Bun.build`, minified, `@barqjs/core` left external:
 
@@ -443,3 +443,9 @@ use `sleep` where the point is the waiting rather than the scheduling.
 `src/server.test.ts` measures all of this in a process that never had a DOM,
 which is the only place it can be measured: this package's own test setup
 registers happy-dom, and `isServer` is read once at module scope.
+
+## Links
+
+- [Reactivity Guide](https://salamaashoush.github.io/barq/guide/reactivity)
+- [Package Reference](https://salamaashoush.github.io/barq/reference/packages)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/primitives)

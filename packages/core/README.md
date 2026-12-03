@@ -5,8 +5,8 @@ runs once; afterwards only the nodes that read a changed signal are touched,
 with no virtual DOM and no dependency arrays. Reactivity is Solid's engine,
 `@solidjs/signals`, exported under its own names.
 
-Nothing here touches a document. [`@barqjs/web`](../web#readme) renders into
-one, and [`@barqjs/universal`](../universal#readme) builds a renderer for any
+Nothing here touches a document. [`@barqjs/web`](https://github.com/salamaashoush/barq/tree/main/packages/web#readme) renders into
+one, and [`@barqjs/universal`](https://github.com/salamaashoush/barq/tree/main/packages/universal#readme) builds a renderer for any
 other host from its node operations.
 
 ## Install
@@ -105,9 +105,9 @@ Two places show the record:
 `omit(props, "title")` answers with the props without those names. Nothing is copied, so
 every prop stays live, and what it answers with is read as values like `props` itself.
 
-Props are read-only. Assigning to one is [BARQ030](../compiler/docs/BARQ030.md), and a
+Props are read-only. Assigning to one is [BARQ030](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ030.md), and a
 pattern the compiler cannot keep live, such as a default inside a nested pattern, is
-[BARQ031](../compiler/docs/BARQ031.md).
+[BARQ031](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ031.md).
 
 ## Signals, memos and effects
 
@@ -252,7 +252,7 @@ no setter, which is a type error and a `BIND_TARGET_NOT_WRITABLE` diagnostic.
 
 `bind:` is a document binding, which `@barqjs/web` carries out. A file compiled
 for a custom renderer reports it as
-[BARQ027](../compiler/docs/BARQ027.md).
+[BARQ027](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ027.md).
 
 ## `createSignal(fn)`: writable state that re-seeds
 
@@ -438,11 +438,11 @@ value updates the consumers that read it.
 - `@barqjs/core`: the public surface. Under the `development` export condition,
   which Vite's dev server and Vitest set, it resolves the engine's development
   build, which throws on model violations, and installs the console reporter for
-  the [runtime diagnostics](docs/diagnostics). A finding prints as its code and
+  the [runtime diagnostics](https://github.com/salamaashoush/barq/tree/main/packages/core/docs/diagnostics). A finding prints as its code and
   message, then `in <App> › <Row> › li.title`, the component path down to the
   binding or primitive, then `at src/Row.tsx:15:15`, where that is written. The
   first report of a code ends with its page and the section of
-  [the repair guide](skills/diagnostics/SKILL.md) for it.
+  [the repair guide](https://github.com/salamaashoush/barq/blob/main/packages/core/skills/diagnostics/SKILL.md) for it.
 - `@barqjs/core/hot`: component replacement for a development server, which
   `@barqjs/vite` wires up.
 - `@barqjs/core/internal`: the runtime surface a renderer and `@barqjs/server`
@@ -458,7 +458,13 @@ Every name above is Solid 2.0's, and so are the rest: the engine's
 `createProjection`, `createOptimistic`, `createOptimisticStore`, `action` and
 `mapArray`, and the components and factories `Repeat`, `Reveal`, `dynamic` and
 `lazy`.
-[docs/solid-2.0.md](docs/solid-2.0.md) lists where barq differs and why, which
+[docs/solid-2.0.md](https://github.com/salamaashoush/barq/blob/main/packages/core/docs/solid-2.0.md) lists where barq differs and why, which
 Solid 1.x APIs are gone and what replaces each, and what the compiler checks
 before anything runs. The compiler's own diagnostics are in
-[compiler/docs](../compiler/docs/README.md).
+[compiler/docs](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md).
+
+## Links
+
+- [Reactivity Guide](https://salamaashoush.github.io/barq/guide/reactivity)
+- [Components & JSX Guide](https://salamaashoush.github.io/barq/guide/components-and-jsx)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/core)

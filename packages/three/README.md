@@ -167,3 +167,8 @@ there. The event carries the intersection (`object`, `point`, `distance`,
   moves.
 - `applyProps(object, props)` writes props onto any object with the rules
   above.
+
+## Links
+
+- [Three.js & Universal Renderers Guide](https://salamaashoush.github.io/barq/guide/three-and-universal)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/three)

@@ -788,13 +788,13 @@ placeholders are legal in, and everything that widening lets through (`$var`,
 
 ## Diagnostics
 
-- [BARQ014](../compiler/docs/BARQ014.md), an error: the block is not CSS
+- [BARQ014](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ014.md), an error: the block is not CSS
   this compiler can compile.
-- [BARQ015](../compiler/docs/BARQ015.md), a note: an interpolation is known
+- [BARQ015](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ015.md), a note: an interpolation is known
   only at run time, so the block stays on the runtime.
-- [BARQ016](../compiler/docs/BARQ016.md), a note: `atoms` has more than one
+- [BARQ016](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ016.md), a note: `atoms` has more than one
   conditional argument, so it stays on the runtime.
-- [BARQ017](../compiler/docs/BARQ017.md), a note: a style object could not
+- [BARQ017](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ017.md), a note: a style object could not
   be read, so `@barqjs/css`'s runtime evaluates the call.
 
 `barq({ compiler: { strictCss: true } })` turns all four into errors, and an
@@ -849,3 +849,8 @@ const card = ui(shared.ring, { color: "red", display: "flex" });
 
 The one thing that does not fold beside an opaque argument is `null`, because a
 removal has to see what came before it. Written after one, the call stays whole.
+
+## Links
+
+- [Styling & CSS Guide](https://salamaashoush.github.io/barq/guide/styling-and-css)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/css)

@@ -9,8 +9,9 @@ server functions and the server build, from one call to `barq()`.
 bun add -d @barqjs/vite vite
 ```
 
-Every barq application needs it. Without it a `.tsx` file goes through a generic
-JSX transform and gets different semantics.
+Every Vite-based barq application needs it (use `@barqjs/rsbuild` if you build
+with Rsbuild/Rspack). Without a barq plugin, a `.tsx` file goes through a
+generic JSX transform and gets different semantics.
 
 ## Usage
 
@@ -45,8 +46,8 @@ the same here.
   routes, the dev server's page and function middleware, `vite preview`, and a
   `vite build` that builds the client and then the server. `true` is `{}`. Its
   options are `@barqjs/start`'s: `prerender`, `server`, `spa`, `allowedOrigins`,
-  `importProtection`, `srcDirectory`, `outputDirectory`, plus `verify` and `env`
-  below.
+  `importProtection`, `buildId`, `srcDirectory`, `outputDirectory`, plus `verify`
+  and `env` below.
 - `router`: file routes from `@barqjs/router`. On when `src/routes` exists
   and the package is installed; `false` turns it off, and an object sets
   `routesDir`, `routeTree` and `codeSplitting`. The route table is generated
@@ -54,6 +55,8 @@ the same here.
   `<Link to>` against.
 - `dev`: resolve the development builds under `vite dev` and compile with
   the dev-only diagnostics. On by default; no effect on `vite build`.
+- `bundledDev`: bundle the client graph with Rolldown during `vite dev`
+  (Vite 8 `experimental.bundledDev`, skipped in test runs). On by default.
 - `refresh`: `{ disabled: true }` turns off replacing an edited component
   in place.
 - `conditions`: export conditions every environment resolves first. A
@@ -240,3 +243,8 @@ barq builds, so under such a host they do not run, and the build says so.
 `@barqjs/vite/internal` is not public API. It holds the compiler loader the
 repository's own `bun test` preloads install, and the CSS registration it
 appends to a compiled module. It can change in any release.
+
+## Links
+
+- [Build Plugins Guide](https://salamaashoush.github.io/barq/compiler/build-plugins)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/vite)

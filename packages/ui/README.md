@@ -2,13 +2,13 @@
 
 The source of barq's styled, accessible components, with twenty-four colour
 themes and styles compiled to a stylesheet at build time. Behaviour comes from
-[`@barqjs/aria`](../aria#readme), styling from [`@barqjs/css`](../css#readme),
-and icons from [`@barqjs/lucide`](../lucide#readme). The designs and themes are
+[`@barqjs/aria`](https://github.com/salamaashoush/barq/tree/main/packages/aria#readme), styling from [`@barqjs/css`](https://github.com/salamaashoush/barq/tree/main/packages/css#readme),
+and icons from [`@barqjs/lucide`](https://github.com/salamaashoush/barq/tree/main/packages/lucide#readme). The designs and themes are
 shadcn/ui's, with none of React, Radix or Tailwind underneath.
 
 There are two ways to use these components, from one source. As with shadcn,
-an app can copy their source with [`barq-ui`](../ui-cli#readme), and from then
-on they are its own code. Or it imports [`@barqjs/arc`](../arc#readme), the
+an app can copy their source with [`barq-ui`](https://github.com/salamaashoush/barq/tree/main/packages/ui-cli#readme), and from then
+on they are its own code. Or it imports [`@barqjs/arc`](https://github.com/salamaashoush/barq/tree/main/packages/arc#readme), the
 design system built on them, which depends on this package so a fix here
 reaches both. Import arc rather than this package directly.
 
@@ -316,7 +316,7 @@ Recharts. `barq-ui add` names either as a package to install.
 
 ## Icons
 
-[`@barqjs/lucide`](../lucide#readme), which is every lucide icon as a barq
+[`@barqjs/lucide`](https://github.com/salamaashoush/barq/tree/main/packages/lucide#readme), which is every lucide icon as a barq
 component. The components here import the couple of dozen they draw with; the
 rest is yours.
 
@@ -326,9 +326,9 @@ import { Check, ChevronDown } from "@barqjs/lucide";
 
 ## The docs site
 
-[`packages/site`](../site) is this package's documentation: a page per
+[`packages/site`](https://github.com/salamaashoush/barq/tree/main/packages/site) is this package's documentation: a page per
 component with every one of its examples, the blocks, the charts and the theme
-designer. Run it with `bun run dev` in that directory. Its suite renders every
+designer (live at [salamaashoush.github.io/barq/ui/](https://salamaashoush.github.io/barq/ui/)). Run it with `bun run dev` in that directory. Its suite renders every
 example. What it is for beyond that is the one question a headless DOM cannot
 answer: whether the rules a class produced add up to shadcn's look.
 
@@ -355,7 +355,7 @@ Never edit a generated file: `tools/exports.ts` was stale once and rewrote
 `package.json` to point at a `dist` that does not exist, and the fix is always
 the generator.
 
-**[`PORTING.md`](PORTING.md) is the procedure**: adding or updating a
+**[`PORTING.md`](https://github.com/salamaashoush/barq/blob/main/packages/ui/PORTING.md) is the procedure**: adding or updating a
 component end to end, what to check at each step, and the traps that cost a
 session each.
 
@@ -381,3 +381,9 @@ wrong element, which `verify` called a success.
 
 MIT. The design is [shadcn/ui](https://ui.shadcn.com)'s, which is MIT; the icon
 shapes are [lucide](https://lucide.dev)'s, which is ISC.
+
+## Links
+
+- [Design System Guide](https://salamaashoush.github.io/barq/guide/design-system)
+- [UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/ui)

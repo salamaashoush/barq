@@ -871,3 +871,9 @@ uses (`wheelNavigation`, `keyboardNavigation`, `PointerNavigation`,
 ## License
 
 MIT. Portions are ported from Excalidraw, MIT, Copyright (c) 2020 Excalidraw.
+
+## Links
+
+- [Package Reference](https://salamaashoush.github.io/barq/reference/packages)
+- [Arc Gallery (`@barqjs/arc`)](https://salamaashoush.github.io/barq/arc/)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/diagram)

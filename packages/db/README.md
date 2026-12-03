@@ -202,3 +202,8 @@ Upstream keeps the suite in its repository rather than publishing it, so
 `conformance/upstream.ts` checks out `packages/db/tests` at a pinned commit
 whose `@tanstack/db` is the version this package depends on. The drivers are
 `conformance/live-query.vitest.ts` and `conformance/infinite.vitest.ts`.
+
+## Links
+
+- [Data & Forms Guide](https://salamaashoush.github.io/barq/guide/data-and-forms)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/db)

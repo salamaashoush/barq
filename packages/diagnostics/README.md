@@ -271,7 +271,7 @@ assertBudget(artifact, { maxSilentHoldMs: 0, scopes: { "/TodoRow/": 1 } });
 
 ## For agents
 
-[`skills/agent-loops/SKILL.md`](./skills/agent-loops/SKILL.md) ships with the
+[`skills/agent-loops/SKILL.md`](https://github.com/salamaashoush/barq/blob/main/packages/diagnostics/skills/agent-loops/SKILL.md) ships with the
 package: when to capture, how to read the artifact, and the loop from a finding
 to its repair. The repair for each code is in
 `@barqjs/core/skills/diagnostics/SKILL.md`.
@@ -279,3 +279,9 @@ to its repair. The repair for each code is in
 ## License
 
 MIT
+
+## Links
+
+- [Compiler Diagnostics](https://salamaashoush.github.io/barq/compiler/diagnostics)
+- [Testing Guide](https://salamaashoush.github.io/barq/guide/testing)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/diagnostics)

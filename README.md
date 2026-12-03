@@ -7,19 +7,23 @@ catches mistakes before they run, styling with no runtime, and typed routing and
 server functions, all in one toolchain. A component runs once, and when a signal
 changes only the DOM nodes that read it update.
 
+**[Framework Docs](https://salamaashoush.github.io/barq/)** · **[UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/)** · **[Arc Gallery (`@barqjs/arc`)](https://salamaashoush.github.io/barq/arc/)**
+
 ## What you get
 
-- **One toolchain.** `barq()` from `@barqjs/vite` runs the compiler, writes the
-  file route table and builds the server. Routing, server functions, server
-  rendering, components, accessible primitives, forms, queries, tables, virtual
-  lists, icons and test utilities are barq packages that share its conventions.
+- **One toolchain.** `barq()` from `@barqjs/vite` (or `@barqjs/rsbuild` for
+  Rspack) runs the compiler, writes the file route table and builds the server.
+  Routing, server functions, server rendering, design-system components,
+  accessible primitives, forms, queries, tables, virtual lists, icons and test
+  utilities are barq packages that share its conventions.
 - **A compiler that reports mistakes.** The Rust compiler turns JSX into cloned
   templates and direct DOM writes, with no virtual DOM, or into calls on a
-  renderer of your own for a host that is not a document. It reports 33
-  diagnostics, each with a stable `BARQ` code and a page that shows the fix: an
-  accessor used without being called, a store destructured into snapshots, a
-  `<Link to>` that no route matches, markup the HTML parser would build
-  differently. Silencing one takes a written reason.
+  renderer of your own for a host that is not a document. It reports 32 active
+  diagnostics (`BARQ001`–`BARQ035`, with retired `BARQ005`–`BARQ007` excluded), each with a
+  stable `BARQ` code and a page that shows the fix: an accessor used without
+  being called, a store destructured into snapshots, a `<Link to>` that no route
+  matches, markup the HTML parser would build differently. Silencing one takes a
+  written reason.
 - **Findings a tool can act on.** `barq check` runs those diagnostics over a
   project with no build and no dev server, prints text or JSON, and `--fix`
   applies the edits the findings carry. A development build names the signal,
@@ -153,7 +157,8 @@ The framework:
 - [`@barqjs/universal`](./packages/universal#readme): `createRenderer`, barq on a host other than the document.
 - [`@barqjs/three`](./packages/three#readme): three.js scenes as JSX, with `<Canvas>`, `useFrame`, `useThree` and `useLoader`.
 - [`@barqjs/vite`](./packages/vite#readme): the Vite plugin, `barq()`.
-- [`@barqjs/compiler`](./packages/compiler#readme): the native JSX compiler the plugin runs.
+- [`@barqjs/rsbuild`](./packages/rsbuild#readme): the Rsbuild plugin for Rspack builds, with the Rust compiler, file routes, compiled styles, SSR and full-stack start builds.
+- [`@barqjs/compiler`](./packages/compiler#readme): the native JSX compiler the build plugins run.
 - [`@barqjs/router`](./packages/router#readme): file routes, loaders, head management, SSR and prerendering.
 - [`@barqjs/start`](./packages/start#readme): server functions, middleware, sessions, cookies and the server.
 - [`@barqjs/server`](./packages/server#readme): `renderToString`, `renderToStream` and hydration.
@@ -163,11 +168,20 @@ The framework:
 - [`@barqjs/cli`](./packages/cli#readme): `barq check`, the compiler's findings for a whole project as text or JSON, with `--fix`.
 - [`create-barq`](./packages/create-barq#readme): the project scaffolder.
 
+Design system (`@barqjs/arc`):
+
+- [`@barqjs/arc`](./packages/arc#readme): barq's design system: themes, app shell, pages, data tables, form fields and product patterns on `@barqjs/ui`.
+- [`@barqjs/arc-charts`](./packages/arc-charts#readme): accessible TanStack Charts visualisations (combo, donut, funnel, gauge, heatmap, scatter) with data tables for `@barqjs/arc`.
+- [`@barqjs/arc-chat`](./packages/arc-chat#readme): messaging, AI chat, calls, emoji picker, chat composer and message editing for `@barqjs/arc`.
+- [`@barqjs/arc-code`](./packages/arc-code#readme): code blocks, CodeMirror 6 editors, diffs, tabs, terminal transcripts and LSP client/worker tooling for `@barqjs/arc`.
+- [`@barqjs/arc-editor`](./packages/arc-editor#readme): Lexical rich text editor, block editor, document renderer, DOCX import and Yjs collaboration for `@barqjs/arc`.
+- [`@barqjs/arc-monaco`](./packages/arc-monaco#readme): Monaco editor, diff viewer, Arc theme sync and LSP client bridge for `@barqjs/arc`.
+- [`@barqjs/arc-terminal`](./packages/arc-terminal#readme): terminal emulator, virtual POSIX shell and optional browser VM runtime for `@barqjs/arc`.
+- [`@barqjs/arc-workbench`](./packages/arc-workbench#readme): IDE and playground chrome for `@barqjs/arc`: workbench, REPL, file explorer, virtual FS, problems, tests and outline views.
+
 Components and libraries:
 
-- [`@barqjs/ui-cli`](./packages/ui-cli#readme): `barq-ui add`, which copies styled, accessible
-  components and 24 colour themes into your project, from the source in
-  [`packages/ui`](./packages/ui#readme).
+- [`@barqjs/ui`](./packages/ui#readme) and [`@barqjs/ui-cli`](./packages/ui-cli#readme): styled, accessible components and 24 colour themes, copied into your project with `barq-ui add` or consumed through `@barqjs/arc`.
 - [`@barqjs/aria`](./packages/aria#readme): accessible interactions and headless components.
 - [`@barqjs/primitives`](./packages/primitives#readme): scheduling, events, observers, browser APIs and motion.
 - [`@barqjs/lucide`](./packages/lucide#readme): every lucide icon as a component.
@@ -181,7 +195,13 @@ Components and libraries:
 
 ## Documentation
 
-Each package README is the reference for that package. Beyond them:
+Online:
+
+- [Framework Docs](https://salamaashoush.github.io/barq/): guides, compiler architecture, diagnostics reference and package docs.
+- [UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/): live component showcase, blocks, charts and theme builder.
+- [Arc Gallery (`@barqjs/arc`)](https://salamaashoush.github.io/barq/arc/): live showcase for the Arc design system and domain suites.
+
+In this repository, each package README is the reference for that package. Beyond them:
 
 - [Compiler diagnostics](./packages/compiler/docs/README.md): every code the
   compiler reports, what it means and how to fix it.
@@ -190,24 +210,28 @@ Each package README is the reference for that package. Beyond them:
 - [Benchmarks](./packages/benchmark/SOLID2-RESULTS.md): rendering, server
   rendering, hydration and bundle size, with the machine and the method behind
   each number.
-- [`packages/site`](./packages/site): the docs site for the components, with every
-  component's examples and the theme builder. Run it with
-  `bun run --cwd packages/site dev` after a root `bun run build`.
+- [`packages/site`](./packages/site) and [`packages/arc-gallery`](./packages/arc-gallery):
+  the component and design-system galleries, with every component's examples and
+  the theme builder. Run either with `bun run --cwd packages/site dev` or
+  `bun run --cwd packages/arc-gallery dev` after a root `bun run build`.
 - [`packages/kitchen-sink`](./packages/kitchen-sink): one application that uses
   every feature, built and prerendered by CI.
 
 ## Repository layout
 
 ```
+docs-site/                                                   framework documentation site
 packages/
   core, web, server, universal, three                        the runtime and its renderers
-  compiler, vite, cli                                        the Rust compiler, the Vite plugin, `barq check`
+  compiler, vite, rsbuild, cli                               the Rust compiler, build plugins, `barq check`
   router, start                                              routing and the server
   css, aria, primitives, ui, ui-cli                          styling, accessibility and components
+  arc, arc-charts, arc-chat, arc-code, arc-editor,           the Arc design system and domain suites
+    arc-monaco, arc-terminal, arc-workbench
   query, db, form, table, virtual, lexical, diagram, lucide  libraries
   testing, diagnostics                                       test utilities and findings
   create-barq                                                the project scaffolder
-  site, kitchen-sink, three-demo                             the docs site and two example apps
+  site, arc-gallery, kitchen-sink, three-demo                the UI and Arc galleries and example apps
   benchmark                                                  the measurements behind the published numbers
 .github/                                                     CI, the release workflow and their scripts
 ```

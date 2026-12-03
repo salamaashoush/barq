@@ -65,14 +65,14 @@ export const Route = createFileRoute("/")({
 
 `vite dev` serves it and `vite build` writes `dist/server/serve.js`, which
 `bun dist/server/serve.js` runs. Server functions, sessions and the server
-itself are in [@barqjs/start](../start/README.md).
+itself are in [@barqjs/start](https://github.com/salamaashoush/barq/tree/main/packages/start#readme).
 
 ## The Vite plugin
 
 `@barqjs/vite` turns file routes on when `@barqjs/router` is installed and
 `src/routes` exists. It writes `src/routeTree.gen.ts`, splits each route's
 components into their own chunk, and hands the compiler the route set
-[`BARQ013`](../compiler/docs/BARQ013.md) checks links against.
+[`BARQ013`](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/BARQ013.md) checks links against.
 `barq({ router: { routesDir, routeTree, codeSplitting } })` moves or tunes it.
 
 `ssr: true` makes both halves hydratable, which server rendering requires: the
@@ -188,7 +188,7 @@ A leaf replaces the identities it names and inherits the rest, so a page's
 TanStack's shape, `{ meta, links, scripts, styles }`, with `title` inside
 `meta`. A route's own `scripts` option is the body half. Three deliberate
 divergences from TanStack, all invisible in the API, are recorded in
-[`src/head.ts`](src/head.ts):
+[`src/head.ts`](https://github.com/salamaashoush/barq/blob/main/packages/router/src/head.ts):
 
 - `meta` dedup keeps `name`, `property` and `http-equiv` in separate namespaces.
 - `rel="canonical"` is a singleton, so a child's replaces a parent's.
@@ -423,6 +423,11 @@ the browser like any other route, and that subpath reaches `node:async_hooks`.
 Route options, hooks, `head`, search validation and middlewares, `beforeLoad`,
 `loaderDeps`, `shouldReload`, `redirect` and `notFound` follow TanStack Router
 and Start, under their names. Where barq diverges, the reason is written beside
-the code: the `head` merge in [`src/head.ts`](src/head.ts), and the lifted
+the code: the `head` merge in [`src/head.ts`](https://github.com/salamaashoush/barq/blob/main/packages/router/src/head.ts), and the lifted
 `ssr` and `prerender` above. Hooks return barq cells rather than values, because
 a barq component runs once and reads them reactively.
+
+## Links
+
+- [Routing Guide](https://salamaashoush.github.io/barq/guide/routing)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/router)

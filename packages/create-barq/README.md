@@ -53,7 +53,7 @@ or a local directory.
 
 ## Add-ons
 
-- `ui`: sets up [`barq-ui`](../ui-cli#readme), copies a theme and a starter set
+- `ui`: sets up [`barq-ui`](https://github.com/salamaashoush/barq/tree/main/packages/ui-cli#readme), copies a theme and a starter set
   of components (`button`, `card`, `input`, `label`) into `src/components`,
   and imports the theme at the project's entry.
 
@@ -94,4 +94,10 @@ A route is a file under `src/routes`. `about.tsx` is `/about`. `posts/$id.tsx`
 is `/posts/:id`. `api/health.ts` is an API route, because it declares `server`
 handlers instead of a component. `__root.tsx` is the layout every page renders
 inside and, for a server-rendered app, the document. The
-[router README](../router/README.md) has the full set of conventions.
+[router README](https://github.com/salamaashoush/barq/tree/main/packages/router#readme) has the full set of conventions.
+
+## Links
+
+- [Getting Started Guide](https://salamaashoush.github.io/barq/guide/getting-started)
+- [CLI Reference](https://salamaashoush.github.io/barq/reference/cli)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/create-barq)

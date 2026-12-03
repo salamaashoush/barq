@@ -318,3 +318,8 @@ calls from here and the reactive ones, such as `props`, `cell` and `block`, from
 around. `html` brands a string as already safe, and `esc` passes such a value
 through untouched and escapes everything else, so a nested render composes
 without double escaping.
+
+## Links
+
+- [Full-Stack & Start Guide](https://salamaashoush.github.io/barq/guide/full-stack-and-start)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/server)

@@ -1,8 +1,8 @@
 # @barqjs/ui-cli
 
 Copy barq's components into your project, and keep them in sync with the
-registry they came from. The components are not a package: their source lives in
-[`packages/ui`](../ui#readme), and this CLI is the only way they reach an app.
+registry they came from. Their source lives in
+[`@barqjs/ui`](https://github.com/salamaashoush/barq/tree/main/packages/ui#readme) (which is also published as a package for `@barqjs/arc`); this CLI copies the component source directly into your repository so you own and edit every file.
 
 A component you add is your code: it lands in your repository, it goes through
 your review, and you edit it. That is shadcn/ui's idea, and the commands follow
@@ -194,3 +194,10 @@ than to the size of the files.
 ## License
 
 MIT
+
+## Links
+
+- [Design System Guide](https://salamaashoush.github.io/barq/guide/design-system)
+- [CLI Reference](https://salamaashoush.github.io/barq/reference/cli)
+- [UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/ui-cli)

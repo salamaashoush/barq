@@ -263,3 +263,8 @@ Every form and field option is TanStack's: see the
 The server helpers of the framework integrations (`createServerValidate`,
 `getFormData`, `initialFormState`) are not part of the Solid adapter and are not here.
 The `transform` and `mergeForm` pattern above is what they build on.
+
+## Links
+
+- [Data & Forms Guide](https://salamaashoush.github.io/barq/guide/data-and-forms)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/form)

@@ -336,3 +336,8 @@ TanStack's: see the [TanStack Query reference](https://tanstack.com/query/latest
   reach `Errored`. There is no `Suspense` or `ErrorBoundary`.
 - Server rendering and hydration go through barq's seed channel and need no
   dehydrate step.
+
+## Links
+
+- [Data & Forms Guide](https://salamaashoush.github.io/barq/guide/data-and-forms)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/query)

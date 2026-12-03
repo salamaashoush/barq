@@ -242,3 +242,8 @@ write is staged, and `table.atoms.sorting.get()` shows it after the flush.
 - `useCellContext()` and `useHeaderContext()` type their row as `RowData`,
   where upstream has `any`.
 - `AppTableComponent` takes no type parameter.
+
+## Links
+
+- [Data & Forms Guide](https://salamaashoush.github.io/barq/guide/data-and-forms)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/table)

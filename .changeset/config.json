@@ -33,6 +33,7 @@
       "@barqjs/primitives",
       "@barqjs/query",
       "@barqjs/router",
+      "@barqjs/rsbuild",
       "@barqjs/server",
       "@barqjs/start",
       "@barqjs/table",

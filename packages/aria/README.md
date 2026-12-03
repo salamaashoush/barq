@@ -42,7 +42,7 @@ Two layers ship, and either can be used on its own. `listBox()` and `option()`
 are hooks that return props for elements you write yourself; `<ListBox>` and
 `<Option>` are components that call them. Every component renders the minimum
 markup its role needs, and everything visual is yours.
-[`@barqjs/ui`](../ui#readme) is the styled layer built on top.
+[`@barqjs/ui`](https://github.com/salamaashoush/barq/tree/main/packages/ui#readme) is the styled layer built on top.
 
 Each module is an entry point as well as being re-exported from the root, so
 `@barqjs/aria/listbox` and a tree-shaken import from `@barqjs/aria` cost the
@@ -315,3 +315,9 @@ Deliberately absent:
 ## License
 
 MIT
+
+## Links
+
+- [Design System Guide](https://salamaashoush.github.io/barq/guide/design-system)
+- [UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/aria)

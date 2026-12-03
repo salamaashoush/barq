@@ -1,9 +1,119 @@
-# `@barqjs/arc-monaco`
+# @barqjs/arc-monaco
 
-Monaco editor, diff viewer, Arc theme sync, and LSP client bridge for `@barqjs/arc`.
+Monaco editor, side-by-side/inline diff viewer, live Arc theme synchronization with 16 built-in themes, and a reactive Language Server Protocol (LSP) client bridge for `@barqjs/arc`.
 
-## Usage
+`monaco-editor` is loaded lazily via `loadMonaco()` on the client, so server-side rendering never evaluates browser globals and pages that do not mount an editor pay zero upfront Monaco cost. Worker bootstrapping (`ensureMonacoWorkers`) configures a safe fallback `MonacoEnvironment` automatically without requiring a heavyweight bundler plugin.
+
+## Installation
+
+```bash
+bun add @barqjs/arc-monaco
+# or
+npm install @barqjs/arc-monaco
+```
+
+### Peer Dependencies
+
+```bash
+bun add @barqjs/arc @barqjs/core @barqjs/css @barqjs/ui @barqjs/web
+```
+
+`monaco-editor` and `vscode-languageserver-protocol` are installed as direct dependencies.
+
+## Quick Start
 
 ```tsx
-import { MonacoDiff, MonacoEditor, monacoLanguageClient } from "@barqjs/arc-monaco";
+import { createSignal } from "@barqjs/core";
+import { MonacoDiff, MonacoEditor } from "@barqjs/arc-monaco";
+
+export function EditorShowcase() {
+  const [source, setSource] = createSignal('export function greet(name: string) {\n  return `Hello, ${name}`;\n}\n');
+
+  return (
+    <div>
+      <MonacoEditor
+        label="Source file"
+        language="typescript"
+        uri="file:///workspace/greet.ts"
+        value={source()}
+        onChange={setSource}
+        marks={[{ line: 2, tone: "info", label: "Active expression" }]}
+        inlineAnnotations={[{ line: 2, text: "0.4 ms" }]}
+      />
+
+      <MonacoDiff
+        label="Changes"
+        language="typescript"
+        original={'const mode = "dev";'}
+        modified={'const mode = "prod";'}
+        sideBySide
+      />
+    </div>
+  );
+}
 ```
+
+### Connecting an LSP Server
+
+`monacoLanguageClient` bridges any JSON-RPC `Transport` (structurally compatible with `portTransport` from `@barqjs/arc-code`) to Monaco's completion, hover, signature help, diagnostics, semantic tokens, inlay hints, code lenses, code actions, formatting, go-to-definition, peek references, and workspace edits:
+
+```tsx
+import { loadMonaco, monacoLanguageClient, MonacoEditor } from "@barqjs/arc-monaco";
+import { portTransport } from "@barqjs/arc-code";
+
+async function startLsp(worker: Worker, onNavigate: (uri: string) => void) {
+  const monaco = await loadMonaco();
+  const client = monacoLanguageClient({
+    monaco,
+    transport: () => portTransport(worker),
+    rootUri: "file:///workspace/",
+    languageId: "typescript",
+    onNavigate: (uri) => onNavigate(uri),
+  });
+
+  client.open("file:///workspace/main.ts", "const x: number = 1;\n");
+  return client;
+}
+
+export function LspEditor(props: {
+  client: Awaited<ReturnType<typeof startLsp>>;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <MonacoEditor
+      uri="file:///workspace/main.ts"
+      language="typescript"
+      value={props.value}
+      onChange={props.onChange}
+      lsp={props.client}
+    />
+  );
+}
+```
+
+## Components & Capabilities
+
+- **`MonacoEditor`**: Full standalone Monaco editor integrated with Arc's CSS tokens (`codeSurface`, `codeFrame`, `codeFlush`, `codeVars`). Supports controlled `value` and uncontrolled `defaultValue`, reference-counted `uri` models for multi-file tab switching, live `lsp` attachment, line `marks` in Arc tones, per-line trailing `inlineAnnotations` with optional markdown hover, `onCursorChange` (`line`, `column`, `selected`), `Mod+Enter` `onSubmit`, `onEditor` escape hatch with cleanup return, `readOnly`, `lineNumbers`, `wrap`, `folding`, `minimap`, `tabSize`, `flush`, and arbitrary `options`.
+- **`MonacoDiff`**: Side-by-side or inline (`sideBySide={false}`) Monaco diff editor synced to Arc's live theme or any built-in/custom preset.
+- **Themes & Live Arc Token Sync**: Defaults to `"arc"`, which reads live Arc CSS variables (converting `oklch()`, `oklab()`, and `color-mix()` via `cssColorToHex`) and re-syncs automatically when dark mode or tokens change (`syncMonacoTheme`, `syncArcMonacoTheme`). Ships 16 built-in themes (`MONACO_THEMES`): `arc`, `arc-dark`, `arc-light`, `tokyo-night`, `tokyo-day`, `catppuccin-mocha`, `catppuccin-latte`, `github-dark`, `github-light`, `one-dark`, `one-light`, `vesper`, `rose-pine`, `rose-pine-dawn`, `nord`, and `kanagawa`, plus `registerMonacoTheme` for custom palettes.
+- **Reactive LSP Client (`monacoLanguageClient`)**: Exposes Barq signals for `diagnostics()`, `progress()`, `status()`, and `symbols(uri)`, alongside `open`, `update`, `close`, `attachEditor`, `navigate`, `format`, `findReferences`, `applyWorkspaceEdit`, `request`, `notify`, and `dispose`.
+
+## Exports & Subpaths
+
+Entry point: `@barqjs/arc-monaco`
+
+| Category | Exports |
+| --- | --- |
+| Components | `MonacoEditor`, `MonacoDiff` |
+| LSP Client & Converters | `monacoLanguageClient`, `applySemanticTokensDelta`, `applyTextEditsToString`, `flattenWorkspaceEdit`, `lspMarkupToMarkdown`, `lspToMonacoCompletionKind`, `lspToMonacoHighlightKind`, `lspToMonacoPosition`, `lspToMonacoRange`, `lspToMonacoSeverity`, `lspToMonacoSymbolKind`, `monacoToLspPosition`, `monacoToLspRange` |
+| Themes | `ARC_MONACO_THEME`, `MONACO_THEMES`, `applyArcMonacoTheme`, `applyMonacoTheme`, `buildMonacoThemeData`, `cssColorToHex`, `getMonacoThemeData`, `registerMonacoTheme`, `syncArcMonacoTheme`, `syncMonacoTheme` |
+| Loader & Workers | `loadMonaco`, `ensureMonacoWorkers` |
+| Slot Styles | `monacoEditorStyles`, `monacoDiffStyles` |
+| Types | `monaco` namespace, `MonacoCursor`, `MonacoEditorProps`, `MonacoInlineAnnotation`, `MonacoDiffProps`, `ClientStatus`, `LspCommandInvocation`, `MonacoLanguageClient`, `MonacoLanguageClientOptions`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `TransportSource`, `FlattenedFileEdits`, `MonacoMarkdownString`, `MonacoPositionLike`, `MonacoRangeLike`, `BuiltinMonacoThemeId`, `MonacoThemeAppearance`, `MonacoThemeMeta`, `MonacoThemeName`, `MonacoThemePalette`, `MonacoThemePreview` |
+
+## Documentation & Links
+
+- **Docs**: https://salamaashoush.github.io/barq/
+- **Arc Gallery**: https://salamaashoush.github.io/barq/arc/
+- **Repository**: https://github.com/salamaashoush/barq

@@ -18,7 +18,7 @@ bun add -d @barqjs/vite vite
 
 `bun create barq` installs it for you. This document is the reference for what
 that project uses. Routing, the document and API routes are in
-[@barqjs/router](../router/README.md).
+[@barqjs/router](https://github.com/salamaashoush/barq/tree/main/packages/router#readme).
 
 ## Example
 
@@ -995,3 +995,8 @@ export default createServerEntry(createStartHandler(), (request, next) =>
 The dev server, `serve.js` and a host's `index` entry apply it the same way,
 and on Node it is handed the runtime's own `Request`, so
 `new Request(request, init)` works inside it.
+
+## Links
+
+- [Full-Stack & Start Guide](https://salamaashoush.github.io/barq/guide/full-stack-and-start)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/start)

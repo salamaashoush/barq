@@ -329,3 +329,8 @@ renders: `mountBarqPluginHost(editor, container)` once, then
 ## License
 
 MIT
+
+## Links
+
+- [Package Reference](https://salamaashoush.github.io/barq/reference/packages)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/lexical)

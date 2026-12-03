@@ -95,3 +95,9 @@ It is not an entry point; the suite reads it to check the generated set.
 The package is MIT. The icon shapes are lucide's, which is
 [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE), and lucide is
 itself a fork of Feather Icons.
+
+## Links
+
+- [Design System Guide](https://salamaashoush.github.io/barq/guide/design-system)
+- [UI Gallery (`@barqjs/ui`)](https://salamaashoush.github.io/barq/ui/)
+- [Source on GitHub](https://github.com/salamaashoush/barq/tree/main/packages/lucide)
