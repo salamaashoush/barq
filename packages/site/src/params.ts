@@ -122,14 +122,37 @@ export const PREVIEW_SCOPE = '[data-slot="preview"]';
  */
 export const DEMO_SCOPE = '[data-slot="demo"]';
 
-/**
- * What the page around the preview wears, and never changes.
- *
- * shadcn's site is neutral and its customizer is `dark` over that. Keeping it
- * fixed is the point: chrome that changes colour with the thing it is
- * configuring stops being a fixed point to judge the change against.
- */
-const CHROME: ThemeSelection = { base: "neutral" };
+const DARK_STORAGE_KEY = "barq-ui-dark";
+
+function storedDark(): boolean {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    return localStorage.getItem(DARK_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function persistDark(dark: boolean): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(DARK_STORAGE_KEY, dark ? "1" : "0");
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function initialParams(search: string): Params {
+  const effectiveSearch =
+    search !== "" ? search : typeof location !== "undefined" ? location.search : "";
+  const parsed = read(effectiveSearch);
+  if (typeof window === "undefined") return parsed;
+  const rawDark = new URLSearchParams(effectiveSearch).get("dark");
+  if (rawDark === null && storedDark()) {
+    return { ...parsed, dark: true };
+  }
+  return parsed;
+}
 
 function oneOf(options: readonly Option[], value: string | null, fallback: string): string {
   if (value === null) return fallback;
@@ -285,7 +308,13 @@ export interface Design {
  * twice.
  */
 const SHEETS = import.meta.glob("../../ui/styles/*.css");
-const LOADED = new Set<string>();
+// `nova.css` is statically imported from `__root.tsx` so `/create` arrives
+// already styled on frame 1 without an async stylesheet jolt.
+const LOADED = new Set<string>(["nova"]);
+
+export function markLoadedStyle(name: string): void {
+  LOADED.add(name);
+}
 
 /** `style-<name>` on one element, and every other style's class off it. */
 function markStyle(element: HTMLElement, name: string): void {
@@ -335,7 +364,7 @@ export function useSite(): SiteParams {
 
 export function installSite(): SiteParams {
   const here = useLocation();
-  const [current, setCurrent] = createSignal<Params>(read(here().search));
+  const [current, setCurrent] = createSignal<Params>(initialParams(here().search));
 
   function isCustomized(now: Params): boolean {
     return (
@@ -349,28 +378,30 @@ export function installSite(): SiteParams {
     );
   }
 
+  let hadCustomRoot = false;
+
   function apply(now: Params): void {
     const onCreate = here().pathname === "/create";
-    // Outside `/create`, the whole gallery wears whatever theme, accent,
-    // chart ramp, radius, and fonts the user configured. On `/create`, keep
-    // the outer chrome neutral while `[data-slot="preview"]` wears the choice.
+    // Outside `/create`, the gallery wears whatever theme/colors the user
+    // configured. At defaults, `src/theme.ts` is already compiled into `<head>`
+    // so avoid rewriting `:root` during hydration.
     if (onCreate) {
-      installTheme(CHROME);
+      if (hadCustomRoot) {
+        installTheme({ base: "neutral", chart: "blue" });
+        hadCustomRoot = false;
+      }
     } else if (isCustomized(now)) {
       installTheme(selectionOf(now));
       installTheme({ ...selectionOf(now), scope: DEMO_SCOPE });
-    } else {
+      hadCustomRoot = true;
+    } else if (hadCustomRoot) {
       installTheme({ base: "neutral", chart: "blue" });
       installTheme({ base: "neutral", scope: DEMO_SCOPE });
+      hadCustomRoot = false;
     }
     if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    root.classList.toggle("dark", now.dark);
-    wearStyleOn(
-      root,
-      onCreate || now.style === DEFAULTS.style ? NONE : now.style,
-      () => current().style === now.style,
-    );
+    document.documentElement.classList.toggle("dark", now.dark);
+    document.documentElement.style.colorScheme = now.dark ? "dark" : "light";
   }
 
   function writeUrl(now: Params): void {
@@ -411,7 +442,7 @@ export function installSite(): SiteParams {
 
   if (typeof window !== "undefined") {
     function onPopState(): void {
-      setCurrent(read(location.search));
+      setCurrent(initialParams(location.search));
     }
     window.addEventListener("popstate", onPopState);
     onCleanup(() => window.removeEventListener("popstate", onPopState));
@@ -421,6 +452,7 @@ export function installSite(): SiteParams {
     params: current,
     set(next) {
       const now = setCurrent((prev) => ({ ...prev, ...next }));
+      if (next.dark !== undefined) persistDark(now.dark);
       writeUrl(now);
     },
     reset() {
@@ -434,7 +466,7 @@ export function design(): Design {
   const shared = useContext(SiteContext)();
   const local =
     shared === null
-      ? createSignal<Params>(read(typeof location === "undefined" ? "" : location.search))
+      ? createSignal<Params>(initialParams(typeof location === "undefined" ? "" : location.search))
       : null;
 
   function committed(): Params {
@@ -465,7 +497,6 @@ export function design(): Design {
     wearStyle(now.style);
   }
 
-  installTheme(CHROME);
   themePreview(previewed());
   createEffect(previewed, apply);
 

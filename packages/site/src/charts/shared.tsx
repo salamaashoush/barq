@@ -175,11 +175,13 @@ export function ChartCard(props: ChartCardProps) {
         )}
       </CardHeader>
       <CardContent>
-        <ChartContainer config={props.config}>
+        <ChartContainer config={props.config} style={{ "aspect-ratio": "auto" }}>
           <Chart
             definition={props.definition}
             ariaLabel={props.ariaLabel}
             height={props.height ?? 250}
+            initialWidth={380}
+            style={{ height: `${String(props.height ?? 250)}px`, flex: "none" }}
           />
           {props.children}
         </ChartContainer>

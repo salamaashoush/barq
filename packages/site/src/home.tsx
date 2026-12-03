@@ -2,9 +2,12 @@ import { css } from "@barqjs/css";
 import { Link } from "@barqjs/router";
 import { Button } from "@barqjs/ui";
 
+import "../../ui/styles/rhea.css";
 import { Showcase } from "./showcase.tsx";
-import { wearStyleOn } from "./params.ts";
+import { markLoadedStyle } from "./params.ts";
 import { Announcement, container, PageHeader, wrapper } from "./site.tsx";
+
+markLoadedStyle("rhea");
 
 /**
  * The front page, which is app/(app)/(root)/page.tsx and its PageHeader.
@@ -132,10 +135,6 @@ const hideBelowMd = css`
  * designer scopes its own: a style on `<html>` restyles the chrome that is
  * supposed to stay fixed.
  */
-function wearDemoStyle(element: HTMLElement | null): void {
-  wearStyleOn(element, "rhea", () => true);
-}
-
 export function Home() {
   return (
     <div
@@ -165,7 +164,7 @@ export function Home() {
       <div class={`${wrapper} ${belowFold}`}>
         <div class={`${container} ${belowFoldInner}`}>
           <section class={hideBelowMd}>
-            <div class={demo} data-slot="demo" ref={wearDemoStyle}>
+            <div class={`${demo} style-rhea`} data-slot="demo">
               <div class={cards}>
                 <Showcase />
               </div>

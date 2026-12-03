@@ -308,9 +308,11 @@ export function register(key: string, rules: string, tier = 0, keyed = false): s
   const mark = ++clock;
   if (held === undefined) {
     registered.set(key, { rules, tier, parts: null, mark, request: keyed && claimed });
+    if (keyed) retireShadowedLate(rules, tier, key);
   } else {
     held.request = keyed && claimed;
     if (served !== null) retire(held, rules, tier);
+    if (keyed) retireShadowedLate(rules, tier, key);
     held.rules = rules;
     held.tier = tier;
     held.parts = null;
@@ -585,6 +587,62 @@ function retire(entry: Entry, rules: string, tier: number): void {
   const layers = new Map<string, Part[]>();
   for (const [name, held] of adopted.layers) layers.set(name, held.filter(keep));
   adopted = { top: adopted.top.filter(keep), layers };
+}
+
+function selectorKey(part: Part): string | null {
+  if (part.tier !== PINNED || part.text === "") return null;
+  const brace = part.text.indexOf("{");
+  if (brace <= 0) return null;
+  const header = part.text.slice(0, brace).trim();
+  if (header === "" || header.startsWith("@")) return null;
+  return `${part.layer}\0${header}`;
+}
+
+/**
+ * Strip stale rules from `#barq-css-late` when a keyed runtime stylesheet
+ * (e.g. a theme hydrated from URL params on a statically prerendered page)
+ * registers different declarations for the same `(layer, selector)`.
+ *
+ * Without this, `#barq-css-late` at the end of `<body>` permanently shadows
+ * `#barq-css` in `<head>` whenever client hydration's first registration
+ * differs from the static build-time render.
+ */
+function retireShadowedLate(rules: string, tier: number, ignoreKey: string): void {
+  if (typeof document === "undefined") return;
+  const element = document.getElementById(LATE_ID);
+  if (element === null) return;
+  const incoming = partsOf({ rules, tier, parts: null, mark: 0 });
+  const incomingIds = new Set<string>();
+  const incomingSelectors = new Set<string>();
+  for (const part of incoming) {
+    incomingIds.add(part.id);
+    const key = selectorKey(part);
+    if (key !== null) incomingSelectors.add(key);
+  }
+  if (incomingSelectors.size === 0) return;
+  const held = partsOf({ rules: element.textContent ?? "", tier: 0, parts: null, mark: 0 });
+  const drop = new Set<string>();
+  for (const part of held) {
+    if (incomingIds.has(part.id)) continue;
+    const key = selectorKey(part);
+    if (key !== null && incomingSelectors.has(key)) drop.add(part.id);
+  }
+  if (drop.size === 0) return;
+  for (const [key, other] of registered) {
+    if (key === ignoreKey) continue;
+    for (const part of partsOf(other)) drop.delete(part.id);
+  }
+  if (drop.size === 0) return;
+  if (served !== null) {
+    for (const id of drop) served.delete(id);
+  }
+  element.textContent = print(
+    arrange(
+      held.filter((part) => !drop.has(part.id)),
+      null,
+      false,
+    ),
+  );
 }
 
 /**

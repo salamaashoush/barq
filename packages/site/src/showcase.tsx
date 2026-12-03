@@ -350,8 +350,15 @@ export function Showcase() {
           <CardDescription>Last 6 months of activity</CardDescription>
         </CardHeader>
         <CardContent>
-          <ChartContainer config={CHART_CONFIG}>
-            <ChartBars data={CHART_DATA} x="month" aria-label="Contributions by month" />
+          <ChartContainer config={CHART_CONFIG} style={{ "aspect-ratio": "auto" }}>
+            <ChartBars
+              data={CHART_DATA}
+              x="month"
+              aria-label="Contributions by month"
+              width={280}
+              height={160}
+              style={{ height: "160px", flex: "none" }}
+            />
             <ChartLegend />
           </ChartContainer>
           <div class={pair} style={{ "margin-top": "0.75rem" }}>

@@ -602,7 +602,17 @@ export function clientHeadAssets(
     get inlineCss() {
       return options.inlineCss ?? inlineFromDocument();
     },
-    lateCss: () => served.lateCss,
+    // Read live from the DOM (like `inlineCss`), not from import-time `served`,
+    // so rules retired out of `#barq-css-late` during hydration (e.g. a theme
+    // hydrated from URL params on a statically prerendered page) are never
+    // written back over the updated `#barq-css`.
+    lateCss: () => {
+      if (typeof document === "undefined") return served.lateCss;
+      const el = document.getElementById("barq-css-late");
+      if (el === null) return served.lateCss;
+      const text = el.textContent ?? "";
+      return text === "" && served.lateCss !== "" ? " " : text;
+    },
     preloads: options.preloads ?? served.preloads,
     raw: (markup: string) => {
       const host = document.createElement("template");

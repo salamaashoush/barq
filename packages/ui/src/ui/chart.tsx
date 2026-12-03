@@ -627,6 +627,10 @@ export function Chart(props: ChartProps) {
   onSettled(() => {
     const element = node();
     if (element === null || element === undefined) return;
+    if (props.height === undefined) {
+      const height = Math.round(element.getBoundingClientRect().height);
+      if (height > 0 && height !== measured()) setMeasured(height);
+    }
     adapter.mount(element);
     mounted = true;
     if (stale) {
@@ -811,6 +815,7 @@ export function ChartBars(props: ChartPlotProps) {
       definition={definition()}
       ariaLabel={props["aria-label"] ?? "Chart"}
       height={props.height}
+      initialWidth={props.width ?? 320}
       onFocusGroupChange={(points, origin) => scope.setFocus(focusOf(points, origin))}
     />
   );
@@ -852,6 +857,7 @@ export function ChartLines(props: ChartPlotProps & ChartLinesProps) {
       definition={definition()}
       ariaLabel={props["aria-label"] ?? "Chart"}
       height={props.height}
+      initialWidth={props.width ?? 320}
       onFocusGroupChange={(points, origin) => scope.setFocus(focusOf(points, origin))}
     />
   );

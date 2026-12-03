@@ -326,6 +326,20 @@ describe("the sheet > hydration", () => {
     expect(painted()).toContain("--spacing: 0.2rem");
   });
 
+  test("hydrating a different keyed theme than the static prerendered late sheet retires the stale late rules", () => {
+    serve(application, () => {
+      registerCss("barq-arc:theme", THEME("0.25rem"));
+    });
+    expect(document.getElementById("barq-css-late")?.textContent).toContain("--spacing: 0.25rem");
+    // Static page was prerendered with 0.25rem, but client hydrates with URL-selected 0.2rem
+    // on its very first registration (no prior client entry for this key).
+    registerCss("barq-arc:theme", THEME("0.2rem"));
+    expect(document.getElementById("barq-css-late")?.textContent).not.toContain(
+      "--spacing: 0.25rem",
+    );
+    expect(painted()).toContain("--spacing: 0.2rem");
+  });
+
   test("replacing #barq-css across navigations does not freeze old themes into the adopted sheet", () => {
     serve(application, () => {
       registerCss("barq-arc:theme", THEME("0.25rem"));

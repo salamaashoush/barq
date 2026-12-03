@@ -6,11 +6,8 @@
  * question no headless DOM can answer.
  */
 
-import "@fontsource-variable/geist/index.css";
-import "@fontsource-variable/geist-mono/index.css";
-
 import { For, createSignal, type Child } from "@barqjs/core";
-import { css, globalCss, layer } from "@barqjs/css";
+import { css, layer } from "@barqjs/css";
 
 const ui = layer("barq.ui");
 import {
@@ -263,34 +260,6 @@ import { FileText } from "@barqjs/lucide/icons/file-text";
 import { Search } from "@barqjs/lucide/icons/search";
 import { Inbox } from "@barqjs/lucide/icons/inbox";
 import { TriangleAlert } from "@barqjs/lucide/icons/triangle-alert";
-
-globalCss`
-  html,
-  body {
-    height: 100%;
-  }
-
-  body {
-    margin: 0;
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-  }
-
-  /*
-   * A DEFINITE height, not a minimum. A min-height leaves the create root's
-   * flex-grow with nothing to resolve against, so it grew to its own content
-   * instead of being capped by the viewport: the document scrolled, the preview
-   * did not, and the page opened somewhere in the middle of itself. Only the
-   * preview's own scroller is meant to move.
-   */
-  #app {
-    display: flex;
-    height: 100%;
-    flex-direction: column;
-    overflow: hidden;
-  }
-`;
 
 /**
  * The two variables shadcn's `/create` is built on, and the page they scope.
@@ -1695,7 +1664,7 @@ export function Designer() {
           controls, and the controls land on the left where shadcn puts them. */}
       <div class={designer} data-slot="designer">
         <div
-          class={panel}
+          class={ui(panel, "style-nova")}
           data-slot="preview"
           dir={system.params().rtl ? "rtl" : "ltr"}
           ref={(node: HTMLDivElement) => {
