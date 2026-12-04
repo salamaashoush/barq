@@ -94,7 +94,7 @@ export const catalog: GroupCatalog = {
       id: "console-log",
       title: "Console log",
       description:
-        "Levelled lines filtered by level and text, JSON opened in place, colour codes, a live stream that follows, and the loading and error states.",
+        "Levelled lines filtered by level and text, JSON opened in place, colour codes, a page's objects read as they open, long lines that wrap with their source in view, a live stream that follows, and the loading and error states.",
       covers: ["ConsoleLogView"],
     },
     {

@@ -31,7 +31,7 @@ export const catalog: GroupCatalog = {
       id: "tree-view",
       title: "Tree view",
       description:
-        "Expand, select one or several, drag to reorder or into a folder, and a folder that loads its files.",
+        "Expand, select one or several, drag to reorder or into a folder, a folder that loads its files, and an explorer where a press previews and Enter or a double press opens.",
       covers: ["TreeView"],
     },
     {
@@ -85,8 +85,8 @@ export const catalog: GroupCatalog = {
       id: "value-inspector",
       title: "Value inspector",
       description:
-        "A structured value as a tree that folds: bytes as hex, plain JSON with exact numbers, and a change of state with what was added, removed and changed.",
-      covers: ["ValueInspector", "inspectJson", "inspectJsonText"],
+        "A structured value as a tree that folds: bytes as hex, plain JSON with exact numbers, a change of state with what was added, removed and changed, JavaScript's maps, sets, errors and functions, the one-line form, and a value read as each row opens.",
+      covers: ["ValueInspector", "inspectJson", "inspectJsonText", "inspectedSummary"],
     },
     {
       id: "reactions",

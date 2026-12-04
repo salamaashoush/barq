@@ -86,6 +86,7 @@ export default function TreeViewExample() {
   const [files, setFiles] = createSignal<TreeNode[]>(START);
   const [loading, setLoading] = createSignal<string[]>([]);
   const [selected, setSelected] = createSignal<"all" | Set<string | number>>(new Set(["app"]));
+  const [opened, setOpened] = createSignal("Nothing yet");
 
   const { dragAndDropHooks } = dragAndDrop<TreeNode>({
     getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
@@ -168,6 +169,22 @@ export default function TreeViewExample() {
             },
           ]}
         />
+      </Stack>
+      <Stack gap={2}>
+        <Text size="sm" weight="medium">
+          An explorer: a press previews, Enter or a double press opens
+        </Text>
+        <TreeView
+          aria-label="Explorer"
+          items={START}
+          defaultExpandedKeys={["src"]}
+          openOn="enter"
+          onPreview={(key) => setOpened(`Previewing ${String(key)}`)}
+          onAction={(key) => setOpened(`Opened ${String(key)}`)}
+        />
+        <Text size="sm" color="muted">
+          {opened()}
+        </Text>
       </Stack>
     </Grid>
   );
