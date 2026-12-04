@@ -216,12 +216,12 @@ function refusal(
  *
  * ```tsx
  * const fs = virtualFs({ src: { "main.txt": "print 1" }, "README.md": "# Notes" });
+ * const docs = openDocuments({ fs });
  * <FileExplorer
  *   fs={fs}
- *   activePath={open()}
- *   onOpen={setOpen}
+ *   activePath={docs.active()}
+ *   onOpen={docs.open}
  *   dirtyPaths={unsaved()}
- *   onMove={(from, to) => retarget(from, to)}
  * />
  * ```
  *
@@ -233,7 +233,8 @@ function refusal(
  * there, by pointer, touch or the keyboard's drag button. A name already in
  * the folder, or one with a slash, is refused with the reason, and a change
  * `fs` refuses is said under the tree. Every change is in `fs` before the
- * `onCreate`, `onMove` or `onDelete` that tells the app about it.
+ * `onCreate`, `onMove` or `onDelete` that tells the app about it, so the
+ * tabs of `openDocuments` follow a move or a delete by themselves.
  */
 export function FileExplorer(props: FileExplorerProps) {
   const messages = useArcMessages(WORDS);

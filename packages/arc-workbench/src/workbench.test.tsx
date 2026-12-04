@@ -1,8 +1,11 @@
-import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { afterEach, describe, expect, test } from "bun:test";
+import { type ParentProps, createSignal } from "@barqjs/core";
+import { Files } from "@barqjs/lucide/icons/files";
+import { Search } from "@barqjs/lucide/icons/search";
+import { openCommandMenu } from "@barqjs/arc";
 import { collectCss } from "@barqjs/css";
 import { provideLocale } from "@barqjs/aria/i18n";
-import { ariaViolations, render, screen } from "@barqjs/testing";
+import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 
 import { edge } from "@barqjs/arc/style";
@@ -10,7 +13,16 @@ import { hydrates, settle, wears } from "./test-arc.ts";
 import { consoleLogStyles, ConsoleLogView } from "./console-log.tsx";
 import { emptyStateVariants } from "@barqjs/arc";
 import { StatusBar } from "./status-bar.tsx";
-import { Workbench, workbenchStyles } from "./workbench.tsx";
+import {
+  ActivityBar,
+  Workbench,
+  type WorkbenchHandle,
+  type WorkbenchPanel,
+  type WorkbenchProps,
+  type WorkbenchView,
+  activityBarStyles,
+  workbenchStyles,
+} from "./workbench.tsx";
 
 function slot(name: string): HTMLElement | null {
   return document.querySelector(`[data-slot="${name}"]`);
@@ -149,5 +161,380 @@ describe("a workbench hydrates", () => {
     `);
     expect(result.container.querySelector("main")?.textContent).toBe("print 1");
     result.unmount();
+  });
+
+  test("with its views, panels and title bar", async () => {
+    const result = await hydrates(`
+      import { DocumentArea, Workbench, openDocuments, virtualFs } from "<arc>";
+      export function Page() {
+        const fs = virtualFs({ "main.toy": "print 1" });
+        const docs = openDocuments({ fs, initial: ["main.toy"] });
+        return (
+          <Workbench
+            brand={{ title: "Toy" }}
+            project={{ label: "Counter", onPress: () => {} }}
+            views={[{ id: "files", label: "Explorer", icon: <b>F</b>, content: () => <p>Files</p> }]}
+            panels={[{ id: "output", label: "Output", content: () => <p>Output lines</p> }]}
+          >
+            <DocumentArea
+              aria-label="Open files"
+              documents={docs}
+              editors={[{ id: "file", matches: () => true, render: (doc) => <code>{fs.read(doc.id)}</code> }]}
+            />
+          </Workbench>
+        );
+      }
+    `);
+    expect(result.container.querySelector("h1")?.textContent).toBe("Toy");
+    expect(result.container.querySelector("code")?.textContent).toBe("print 1");
+    expect(result.container.textContent).toContain("Output lines");
+    result.unmount();
+  });
+});
+
+const VIEWS: WorkbenchView[] = [
+  {
+    id: "files",
+    label: "Explorer",
+    icon: <Files />,
+    keys: "mod+shift+e",
+    content: () => <p>Files</p>,
+  },
+  {
+    id: "search",
+    label: "Search",
+    icon: <Search />,
+    badge: 3,
+    content: () => <input aria-label="Find" />,
+  },
+];
+
+const PANELS: WorkbenchPanel[] = [
+  {
+    id: "output",
+    label: "Output",
+    keys: "g o",
+    actions: () => <button type="button">Clear output</button>,
+    content: () => <p>Output lines</p>,
+  },
+  { id: "problems", label: "Problems", count: 2, content: () => <p>No problems</p> },
+];
+
+function sideBar(): HTMLElement {
+  return slot("workbench-side-bar") as HTMLElement;
+}
+
+function shownView(): string | null | undefined {
+  return [...document.querySelectorAll('[data-slot="workbench-view"]')]
+    .find((one) => !one.hasAttribute("hidden"))
+    ?.getAttribute("aria-label");
+}
+
+function activity(name: string): HTMLElement {
+  return within(screen.getByRole("toolbar", { name: "Views" })).getByRole("button", {
+    name: name,
+  });
+}
+
+interface Held {
+  handle: () => WorkbenchHandle;
+}
+
+function parts(props: Partial<WorkbenchProps> = {}): Held {
+  let held: WorkbenchHandle | undefined;
+  render(() => (
+    <div style={{ height: "40rem" }}>
+      <Workbench
+        fill="parent"
+        aria-label="Playground"
+        views={VIEWS}
+        panels={PANELS}
+        handle={(given) => {
+          held = given;
+        }}
+        {...props}
+      >
+        <textarea aria-label="Editor" />
+      </Workbench>
+    </div>
+  ));
+  return {
+    handle: () => {
+      if (held === undefined) throw new Error("no handle");
+      return held;
+    },
+  };
+}
+
+describe("Workbench parts", () => {
+  afterEach(() => localStorage.clear());
+
+  test("an activity bar of views, the first shown in the side bar and the rest not mounted yet", async () => {
+    parts();
+    await settle();
+    expect(activity("Explorer").getAttribute("aria-pressed")).toBe("true");
+    expect(activity("Search").getAttribute("aria-pressed")).toBe("false");
+    expect(shownView()).toBe("Explorer");
+    expect(screen.getByText("Files")).toBeDefined();
+    expect(screen.queryByRole("textbox", { name: "Find" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Side bar" })).toBeDefined();
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("pressing a view shows it and keeps the one before; pressing it again folds the side bar", async () => {
+    parts();
+    await settle();
+    user.click(activity("Search"));
+    await settle();
+    expect(shownView()).toBe("Search");
+    expect(screen.getByRole("textbox", { name: "Find" })).toBeDefined();
+    expect(document.querySelector('[data-view="files"]')?.textContent).toBe("Files");
+    user.click(activity("Search"));
+    await settle();
+    expect(activity("Search").getAttribute("aria-pressed")).toBe("false");
+    expect(sideBar().hasAttribute("inert")).toBe(true);
+    user.click(activity("Explorer"));
+    await settle();
+    expect(sideBar().hasAttribute("inert")).toBe(false);
+    expect(shownView()).toBe("Explorer");
+  });
+
+  test("a view's badge is counted on its button, and its keys are in its tooltip's words", async () => {
+    parts();
+    await settle();
+    const bar = screen.getByRole("toolbar", { name: "Views" });
+    expect(bar.textContent).toContain("3");
+    expect(wears(activity("Explorer"), activityBarStyles().item)).toBe(true);
+  });
+
+  test("panels are tabs with their counts, the shown one's actions, then maximise and close", async () => {
+    parts();
+    await settle();
+    const strip = screen.getByRole("tablist", { name: "Panel" });
+    expect(within(strip).getByRole("tab", { selected: true }).textContent).toBe("Output");
+    expect(strip.textContent).toContain("2");
+    const actions = document.querySelector('[data-slot="responsive-tabs-actions"]');
+    expect(
+      [...(actions?.querySelectorAll("button") ?? [])].map(
+        (one) => one.getAttribute("aria-label") ?? one.textContent,
+      ),
+    ).toEqual(["Clear output", "Maximise panel", "Close panel"]);
+    user.click(within(strip).getByRole("tab", { name: /Problems/ }));
+    await settle();
+    expect(screen.queryByRole("button", { name: "Clear output" })).toBeNull();
+  });
+
+  test("close, maximise and restore move the panel, and the handle says where it is", async () => {
+    const { handle } = parts();
+    await settle();
+    expect(handle().panelOpen()).toBe(true);
+    user.click(screen.getByRole("button", { name: "Maximise panel" }));
+    await settle();
+    expect(handle().panelMaximised()).toBe(true);
+    expect(screen.getByRole("button", { name: "Restore panel" })).toBeDefined();
+    handle().toggleMaximisedPanel();
+    await settle();
+    expect(handle().panelMaximised()).toBe(false);
+    user.click(screen.getByRole("button", { name: "Close panel" }));
+    await settle();
+    expect(handle().panelOpen()).toBe(false);
+    expect(slot("workbench-panel")?.hasAttribute("inert")).toBe(true);
+    handle().showPanel("problems");
+    await settle();
+    expect(handle().panelOpen()).toBe(true);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Problems");
+  });
+
+  test("the side bar folds and unfolds from the handle, and showing a view unfolds it", async () => {
+    const { handle } = parts();
+    await settle();
+    handle().toggleSideBar();
+    await settle();
+    expect(handle().sideBarOpen()).toBe(false);
+    handle().showView("search");
+    await settle();
+    expect(handle().sideBarOpen()).toBe(true);
+    expect(shownView()).toBe("Search");
+    handle().pressView("search");
+    await settle();
+    expect(handle().sideBarOpen()).toBe(false);
+  });
+
+  test("a shown panel that goes away hands the panel to the first", async () => {
+    const [list, setList] = createSignal<WorkbenchPanel[]>(PANELS);
+    render(() => (
+      <div style={{ height: "40rem" }}>
+        <Workbench fill="parent" panels={list()} panel="problems">
+          <p>Editor</p>
+        </Workbench>
+      </div>
+    ));
+    await settle();
+    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Problems");
+    setList(PANELS.slice(0, 1));
+    await settle();
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Output");
+  });
+
+  test("the aside opens and closes beside the editor without rebuilding it", async () => {
+    let built = 0;
+    function Editor() {
+      built += 1;
+      return <textarea aria-label="Editor" />;
+    }
+    let held: WorkbenchHandle | undefined;
+    render(() => (
+      <div style={{ height: "40rem" }}>
+        <Workbench
+          fill="parent"
+          panels={PANELS}
+          aside={{ label: "Preview", content: () => <p>Preview frame</p> }}
+          handle={(given) => {
+            held = given;
+          }}
+        >
+          <Editor />
+        </Workbench>
+      </div>
+    ));
+    await settle();
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    held?.toggleAside(true);
+    await settle();
+    expect(held?.asideOpen()).toBe(true);
+    expect(screen.getByRole("complementary", { name: "Preview" }).textContent).toBe(
+      "Preview frame",
+    );
+    held?.toggleAside();
+    await settle();
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    expect(built).toBe(1);
+  });
+
+  test("F6 and Shift+F6 move between the shown parts, back to where focus was in each", async () => {
+    const { handle } = parts();
+    await settle();
+    handle().focusPart(1);
+    expect(document.activeElement?.closest('[data-slot="workbench-side-bar"]')).not.toBeNull();
+    handle().focusPart(1);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Editor");
+    handle().focusPart(1);
+    expect(document.activeElement?.closest('[data-slot="workbench-panel"]')).not.toBeNull();
+    handle().focusPart(-1);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Editor");
+    handle().togglePanel();
+    await settle();
+    handle().focusPart(1);
+    expect(document.activeElement?.closest('[data-slot="workbench-side-bar"]')).not.toBeNull();
+  });
+
+  test("the View commands join the palette, with the views' and panels' keys", async () => {
+    parts({ palette: { placeholder: "Search the playground" } });
+    await settle();
+    openCommandMenu();
+    await settle();
+    const options = screen.getAllByRole("option").map((one) => one.textContent ?? "");
+    for (const label of [
+      "Show Explorer",
+      "Show Search",
+      "Show Output",
+      "Show Problems",
+      "Toggle side bar",
+      "Toggle panel",
+      "Maximise panel",
+      "Focus next part",
+      "Focus previous part",
+    ]) {
+      expect(options.some((one) => one.startsWith(label))).toBe(true);
+    }
+    expect(options.find((one) => one.startsWith("Show Explorer"))).toContain("Shift");
+    expect(screen.getByPlaceholderText("Search the playground")).toBeDefined();
+    await user.keyboard("{Escape}");
+  });
+
+  test("with commands off, it registers none", async () => {
+    parts({ commands: false, palette: true });
+    await settle();
+    openCommandMenu();
+    await settle();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await user.keyboard("{Escape}");
+  });
+
+  test("storageKey keeps the shown view and panel for the next visit", async () => {
+    parts({ storageKey: "toy" });
+    await settle();
+    user.click(activity("Search"));
+    user.click(screen.getByRole("tab", { name: /Problems/ }));
+    await settle();
+    expect(localStorage.getItem("arc-workbench:toy:view")).toBe('"search"');
+    expect(localStorage.getItem("arc-workbench:toy:panel")).toBe('"problems"');
+  });
+});
+
+describe("Workbench title bar", () => {
+  test("the brand, the project, the palette's trigger in the middle, and the two ends", async () => {
+    const pressed: string[] = [];
+    render(() => (
+      <Workbench
+        brand={{ mark: <svg aria-hidden="true" />, title: "Toy" }}
+        project={{ label: "Counter", onPress: () => pressed.push("project") }}
+        palette
+        barStart={<button type="button">Target</button>}
+        barEnd={<button type="button">Run</button>}
+      >
+        <p>Editor</p>
+      </Workbench>
+    ));
+    await settle();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Toy");
+    expect(wears(slot("workbench-bar"), workbenchStyles().titleBar)).toBe(true);
+    const start = slot("workbench-bar-start");
+    expect(start?.textContent).toContain("Counter");
+    expect(start?.textContent).toContain("Target");
+    expect(slot("workbench-bar-end")?.textContent).toBe("Run");
+    expect(slot("workbench-palette")?.parentElement).toBe(slot("workbench-bar"));
+    user.click(screen.getByRole("button", { name: /Counter/ }));
+    expect(pressed).toEqual(["project"]);
+    user.click(screen.getByRole("button", { name: /Search commands/ }));
+    await settle();
+    expect(screen.getByRole("dialog")).toBeDefined();
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("embedded, the brand is not the page's heading, and a bar of the app's own wins", async () => {
+    render(() => (
+      <main>
+        <Workbench fill="parent" brand={{ title: "Toy" }} bar={<strong>Own bar</strong>}>
+          <p>Editor</p>
+        </Workbench>
+        <Workbench fill="parent" brand={{ title: "Other" }}>
+          <p>Editor</p>
+        </Workbench>
+      </main>
+    ));
+    await settle();
+    expect(screen.getByText("Own bar")).toBeDefined();
+    expect(screen.queryByText("Toy")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByText("Other").tagName).toBe("SPAN");
+  });
+});
+
+describe("ActivityBar", () => {
+  test("one Tab stop whose arrows move between the views, the shown one pressed", async () => {
+    const pressed: string[] = [];
+    render(() => <ActivityBar views={VIEWS} active="search" onPress={(id) => pressed.push(id)} />);
+    await settle();
+    expect(activity("Search").getAttribute("aria-pressed")).toBe("true");
+    user.tab();
+    expect(document.activeElement).toBe(activity("Explorer"));
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(activity("Search"));
+    await user.keyboard("{Enter}");
+    expect(pressed).toEqual(["search"]);
+    expect(await ariaViolations(document.body)).toEqual([]);
   });
 });

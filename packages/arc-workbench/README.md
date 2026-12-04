@@ -1,6 +1,6 @@
 # @barqjs/arc-workbench
 
-IDE, playground, and developer-tool chrome for `@barqjs/arc`: `Workbench`, `Pane`, `FileExplorer`, `virtualFs`, `Repl`, `ProblemsPanel`, `TestResults`, `CheckResults`, `AssertionList`, `PipelineSteps`, `StackTrace`, `ConsoleLogView`, `OutlineView`, and `StatusBar`.
+IDE, playground, and developer-tool chrome for `@barqjs/arc`: `Workbench`, `ActivityBar`, `DocumentArea`, `Pane`, `FileExplorer`, `virtualFs`, `Repl`, `ProblemsPanel`, `TestResults`, `CheckResults`, `AssertionList`, `PipelineSteps`, `StackTrace`, `ConsoleLogView`, `OutlineView`, and `StatusBar`.
 
 Every panel is language- and tool-agnostic. Source locations use `@barqjs/arc`'s 1-based `SourceLocation` (`uri`, `line`, `column`), so clicking a diagnostic, failed test, or check calls `onSelect` and lets your app switch tabs or scroll whichever editor you choose (`@barqjs/arc-code` or `@barqjs/arc-monaco`). Pass `flush` on panels placed inside splits or tabs to remove outer borders and keep the workbench reading as one surface.
 
@@ -29,52 +29,50 @@ bun add @barqjs/arc-code
 ```tsx
 import { createSignal } from "@barqjs/core";
 import {
+  ConsoleLogView,
+  DocumentArea,
   FileExplorer,
-  ProblemsPanel,
   StatusBar,
   Workbench,
-  problemCounts,
+  openDocuments,
   virtualFs,
-  type Problem,
+  type LogEntry,
 } from "@barqjs/arc-workbench";
+import { CodeEditor } from "@barqjs/arc-code";
+import { Files } from "@barqjs/lucide/icons/files";
 
-const fs = virtualFs({
-  src: {
-    "main.ts": 'export const greeting = "hello";\n',
-  },
-});
+const fs = virtualFs({ src: { "main.ts": 'export const greeting = "hello";\n' } });
 
 export function MiniPlayground() {
-  const [activePath, setActivePath] = createSignal("src/main.ts");
-  const [problems] = createSignal<Problem[]>([
-    {
-      severity: "warning",
-      message: "Unused export `greeting`",
-      location: { uri: "src/main.ts", line: 1, column: 14 },
-      source: "tsc",
-      code: "TS6133",
-    },
-  ]);
-
+  const docs = openDocuments({ fs, initial: ["src/main.ts"] });
+  const [log] = createSignal<LogEntry[]>([]);
   return (
     <Workbench
-      fill="viewport"
-      status={
-        <StatusBar
-          problems={problemCounts(problems())}
-          cursor={{ line: 1, column: 14 }}
-          language="TypeScript"
-        />
-      }
+      brand={{ title: "Mini" }}
+      palette
+      storageKey="mini-playground"
+      views={[
+        {
+          id: "files",
+          label: "Explorer",
+          icon: <Files />,
+          keys: "mod+shift+e",
+          content: () => <FileExplorer fs={fs} activePath={docs.active()} onOpen={docs.open} />,
+        },
+      ]}
+      panels={[{ id: "output", label: "Output", content: () => <ConsoleLogView entries={log()} height="100%" /> }]}
+      status={<StatusBar language="TypeScript" />}
     >
-      <FileExplorer
-        fs={fs}
-        activePath={activePath()}
-        onOpen={setActivePath}
-      />
-      <ProblemsPanel
-        problems={problems()}
-        onSelect={(loc) => setActivePath(loc.uri)}
+      <DocumentArea
+        aria-label="Open files"
+        documents={docs}
+        editors={[
+          {
+            id: "file",
+            matches: (id) => docs.isFile(id),
+            render: (doc) => <CodeEditor label={doc.id} value={fs.read(doc.id) ?? ""} onChange={(text) => fs.write(doc.id, text)} />,
+          },
+        ]}
       />
     </Workbench>
   );
@@ -85,8 +83,10 @@ export function MiniPlayground() {
 
 ### Layout & Chrome
 
-- **`Workbench`**: Full-screen (`fill="viewport"`) or embedded (`fill="parent"`) application shell with a top `bar` (`<header>`), bottom `status` (`<footer>` holding a `StatusBar`), and a zero-minimum-size content grid cell designed for `@barqjs/ui`'s `ResizablePanelGroup`.
-- **`Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, & `PaneSummary`**: Composable IDE sidebar and drawer building blocks with uppercase sticky headers, hover-reveal header actions, collapsible sections, and compact summary strips.
+- **`Workbench`**: Full-screen (`fill="viewport"`) or embedded (`fill="parent"`) application shell with a top bar (`<header>`), bottom `status` (`<footer>` holding a `StatusBar`), and the editor area between. Its parts are data: `views` (an activity bar and a side bar whose views mount when first shown), `panels` (tabs under the editor with counts, each panel's `actions`, maximise and close), and an `aside` beside the editor (a preview). Every part folds by its divider, Mod+B, Mod+J and the View commands it registers through `useCommands`; F6 and Shift+F6 move between the parts. `storageKey` keeps sizes, the shown view and panel and what is folded; `handle` gives a `WorkbenchHandle` to move the layout from outside. `brand`, `project`, `palette` (a command menu and its trigger in the middle), `barStart` and `barEnd` compose the standard title bar; `bar` replaces it. Without parts it renders its children as before.
+- **`ActivityBar`**: The column of view buttons, one Tab stop with arrows, the shown view marked along its edge, a view's `badge` counted; for a layout that places it outside `Workbench`.
+- **`DocumentArea` & `openDocuments`**: Open documents as editor tabs (`ResponsiveTabs` `variant="editor"`), each shown by the first `DocumentEditor` whose `matches` takes its id: files to a code editor, a page of a module to that page. Editors stay mounted while their tab is open; the shown editor's `actions` sit at the row's end. `openDocuments({ fs })` follows the workspace: a move carries tabs, a removal or a `load` closes them, and `onClose` hears what closed.
+- **`Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, & `PaneSummary`**: Composable IDE side bar and drawer building blocks: headers as tall as an editor's tab row on the side bar's own surface, hover-reveal header actions, collapsible sections, and compact summary strips.
 - **`StatusBar` & `StatusBarItem`**: Bottom status strip showing clickable problem counts, background `tasks` (progress bar or spinner), active `cursor`, `language`, and custom `start`/`end` items. Container queries automatically tuck low-priority items aside on narrow viewports without announcing noisy caret changes to screen readers.
 
 ### Files & Workspace State
@@ -112,11 +112,11 @@ Entry point: `@barqjs/arc-workbench`
 
 | Category | Exports |
 | --- | --- |
-| Shell & Panes | `Workbench`, `Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, `PaneSummary`, `StatusBar`, `StatusBarItem` |
+| Shell & Panes | `Workbench`, `WorkbenchHandle`, `WorkbenchView`, `WorkbenchPanel`, `WorkbenchAside`, `ActivityBar`, `DocumentArea`, `DocumentEditor`, `openDocuments`, `Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, `PaneSummary`, `StatusBar`, `StatusBarItem` |
 | Files & Virtual FS | `FileExplorer`, `virtualFs`, `VirtualFsError`, `isValidName`, `joinPath`, `nameOf`, `parentOf` |
 | Execution & Logs | `Repl`, `bracketsBalanced`, `ConsoleLogView`, `AnsiText`, `ansiColours`, `ansiSegments`, `stripAnsi`, `LOG_LEVELS`, `PipelineSteps`, `StackTrace` |
 | Diagnostics & Verification | `ProblemsPanel`, `SeverityIcon`, `problemCounts`, `severityName`, `PROBLEM_SEVERITIES`, `TestResults`, `testCounts`, `testDurationText`, `testStatus`, `TEST_STATUSES`, `CheckResults`, `counterexampleText`, `CHECK_VERDICTS`, `AssertionList`, `OutlineView` |
-| Slot Styles | `assertionListStyles`, `checkResultsStyles`, `consoleLogStyles`, `fileExplorerStyles`, `outlineViewStyles`, `paneRowStyles`, `paneSectionStyles`, `paneStyles`, `paneSummaryStyles`, `pipelineStepsStyles`, `problemsPanelStyles`, `replStyles`, `stackTraceStyles`, `statusBarStyles`, `testResultsStyles`, `workbenchStyles` |
+| Slot Styles | `activityBarStyles`, `assertionListStyles`, `documentAreaStyles`, `checkResultsStyles`, `consoleLogStyles`, `fileExplorerStyles`, `outlineViewStyles`, `paneRowStyles`, `paneSectionStyles`, `paneStyles`, `paneSummaryStyles`, `pipelineStepsStyles`, `problemsPanelStyles`, `replStyles`, `stackTraceStyles`, `statusBarStyles`, `testResultsStyles`, `workbenchStyles` |
 
 ## Documentation & Links
 

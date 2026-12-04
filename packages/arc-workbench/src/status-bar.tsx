@@ -56,7 +56,7 @@ const hiddenWhenCompact = { display: { default: "none", [on.cqMd]: "inline" } };
 
 export const statusBarStyles = variants({
   slots: {
-    root: arc(layout.container, layout.minZero, bg.muted, edge.top, type.xs, fg.muted),
+    root: arc(layout.container, layout.minZero, bg.sunken, edge.top, type.xs, fg.muted),
     bar: arc(layout.row, layout.between, gap[1], layout.minZero, {
       paddingInline: space.x1,
       // As tall as its items' pointer target and no taller, at every density.

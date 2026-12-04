@@ -12,12 +12,15 @@ import statusBar from "./status-bar.tsx?raw";
 import TestResults from "./test-results.tsx";
 import testResults from "./test-results.tsx?raw";
 import WorkbenchFrame from "./workbench-frame.tsx";
+import WorkbenchParts from "./workbench-parts.tsx";
+import workbenchParts from "./workbench-parts.tsx?raw";
 import workbenchFrame from "./workbench-frame.tsx?raw";
 import WorkbenchStates from "./workbench-states.tsx";
 import workbenchStates from "./workbench-states.tsx?raw";
 
 export const demos: Demos = {
   "workbench-frame": { component: WorkbenchFrame, code: workbenchFrame },
+  "workbench-parts": { component: WorkbenchParts, code: workbenchParts },
   problems: { component: Problems, code: problems },
   "test-results": { component: TestResults, code: testResults },
   "check-results": { component: CheckResults, code: checkResults },

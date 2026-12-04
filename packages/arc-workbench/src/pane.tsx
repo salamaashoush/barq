@@ -30,10 +30,10 @@ export const paneStyles = variants({
       minBlockSize: "0px",
     }),
     header: arc(layout.row, layout.noShrink, gap[1], edge.bottom, {
-      blockSize: "2rem",
+      boxSizing: "border-box",
+      blockSize: space.x9,
       paddingInlineStart: space.x3,
       paddingInlineEnd: space.x2,
-      backgroundColor: "var(--background)",
     }),
     title: arc(fg.muted, layout.grow, layout.minZero, truncate, {
       fontSize: "0.6875rem",
@@ -72,8 +72,9 @@ export interface PaneHeaderProps extends Customisable<
 }
 
 /**
- * Fixed 32px IDE sidebar header shared by Explorer, Modules, Search, Tests,
- * Deploy, Wallet, and Faucet views.
+ * A side bar view's header, as tall as an editor's tab row: the view's name
+ * and its actions. It draws no surface of its own, so it sits on whatever the
+ * side bar is.
  */
 export function PaneHeader(props: PaneHeaderProps) {
   function cls() {
@@ -175,7 +176,6 @@ export const paneSectionStyles = variants({
     bar: arc(layout.row, layout.noShrink, gap[1], motion.colours, {
       minBlockSize: "1.625rem",
       paddingInline: space.x2,
-      backgroundColor: "var(--background)",
       "&:hover": {
         backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)",
       },

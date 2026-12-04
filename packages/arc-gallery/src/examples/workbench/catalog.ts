@@ -4,7 +4,7 @@ export const catalog: GroupCatalog = {
   slug: "workbench",
   title: "Workbench panels",
   description:
-    "The frame of a one-screen app and the panels around its editor: problems by file, test results with their diffs, a prover's verdicts, the status bar, a link that carries the workspace, and commands bound to their keys.",
+    "The frame of a one-screen app, its views, panels and open documents, and the panels around its editor: problems by file, test results with their diffs, a prover's verdicts, the status bar, a link that carries the workspace, and commands bound to their keys.",
   examples: [
     {
       id: "workbench-frame",
@@ -12,6 +12,20 @@ export const catalog: GroupCatalog = {
       description:
         "A bar, an editor and an output panel split by a handle, and the status bar, each panel scrolling inside itself rather than growing the page.",
       covers: ["Workbench", "StatusBar"],
+    },
+    {
+      id: "workbench-parts",
+      title: "Views, panels and documents",
+      description:
+        "An activity bar of views, a panel of tabs with maximise and close, an aside that opens beside the editor, the title bar's brand and project, and open documents as editor tabs, at the IDE's type scale. F6 moves between the parts.",
+      covers: [
+        "Workbench",
+        "ActivityBar",
+        "DocumentArea",
+        "openDocuments",
+        "ResponsiveTabs",
+        "ArcThemeSelection",
+      ],
     },
     {
       id: "problems",

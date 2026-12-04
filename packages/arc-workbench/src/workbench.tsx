@@ -1,11 +1,138 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, For, Show, createSignal, onSettled, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
+import { isFocusable } from "@barqjs/aria/dom";
+import { focusableWalker } from "@barqjs/aria/focus";
+import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
+import { Maximize2 } from "@barqjs/lucide/icons/maximize-2";
+import { Minimize2 } from "@barqjs/lucide/icons/minimize-2";
+import { Search } from "@barqjs/lucide/icons/search";
+import { X } from "@barqjs/lucide/icons/x";
+import { persisted } from "@barqjs/primitives/storage";
+import { Button } from "@barqjs/ui/button";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  type ResizablePanelHandle,
+} from "@barqjs/ui/resizable";
 
-import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
-import { bg, edge, layout, place } from "@barqjs/arc/style";
+import {
+  type CommandMenuAction,
+  CommandMenu,
+  type Customisable,
+  IconButton,
+  Indicator,
+  ResponsiveTabs,
+  Shortcut,
+  Toolbar,
+  keysText,
+  openCommandMenu,
+  parts,
+  useArcMessages,
+  useCommands,
+} from "@barqjs/arc";
+import {
+  arcLayer as arc,
+  bg,
+  edge,
+  fg,
+  gap,
+  layout,
+  place,
+  rounded,
+  space,
+  truncate,
+  type,
+} from "@barqjs/arc/style";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  views: english.views,
+  sideBar: english.sideBar,
+  workbenchPanel: english.workbenchPanel,
+  workbenchCommands: english.workbenchCommands,
+  showPart: english.showPart,
+  toggleSideBar: english.toggleSideBar,
+  togglePanel: english.togglePanel,
+  togglePart: english.togglePart,
+  maximisePanel: english.maximisePanel,
+  restorePanel: english.restorePanel,
+  hidePanel: english.hidePanel,
+  focusNextPart: english.focusNextPart,
+  focusPreviousPart: english.focusPreviousPart,
+  commandPalette: english.commandPalette,
+};
 
 export type WorkbenchFill = "viewport" | "parent";
+
+/** One view of the side bar, chosen from the activity bar. */
+export interface WorkbenchView {
+  id: string;
+  label: string;
+  icon: Child;
+  /** Runs "Show <label>" from anywhere, as `@barqjs/primitives`' `shortcut` writes keys. */
+  keys?: string;
+  /** A count on its activity bar button. */
+  badge?: number;
+  /** Mounted the first time the view is shown, and kept while another is. */
+  content: () => Child;
+}
+
+/** One tab of the panel under the editor. */
+export interface WorkbenchPanel {
+  id: string;
+  label: string;
+  count?: number;
+  keys?: string;
+  /** At the tab strip's end while the panel is shown, before maximise and close. */
+  actions?: () => Child;
+  content: () => Child;
+}
+
+/** The part beside the editor area on its other side: a preview. */
+export interface WorkbenchAside {
+  label: string;
+  /** Mounted while the aside is open. */
+  content: () => Child;
+}
+
+export interface WorkbenchBrand {
+  /** A small square beside the title: the product's glyph. */
+  mark?: Child;
+  title: string;
+}
+
+export interface WorkbenchProject {
+  label: string;
+  /** Opens what chooses a project: a dialog, a picker. */
+  onPress: () => void;
+}
+
+export interface WorkbenchPalette {
+  /** @default the command menu's own */
+  placeholder?: string;
+}
+
+/** What a caller holding the workbench can do to its layout. */
+export interface WorkbenchHandle {
+  /** Shows the view, unfolding the side bar when it is folded. */
+  showView(id: string): void;
+  /** The activity bar's press: the shown view again folds the side bar. */
+  pressView(id: string): void;
+  toggleSideBar(): void;
+  /** Shows the panel, opening the panel area when it is closed. */
+  showPanel(id: string): void;
+  togglePanel(): void;
+  toggleMaximisedPanel(): void;
+  /** Opens or closes the aside; left out, the other of what it is. */
+  toggleAside(open?: boolean): void;
+  /** Moves focus to the next shown part, or the previous one, as F6 and Shift+F6 do. */
+  focusPart(step: 1 | -1): void;
+  sideBarOpen(): boolean;
+  panelOpen(): boolean;
+  panelMaximised(): boolean;
+  asideOpen(): boolean;
+}
 
 export const workbenchStyles = variants({
   slots: {
@@ -19,6 +146,69 @@ export const workbenchStyles = variants({
       gridRow: "2",
     }),
     status: arc(layout.minZero, { gridRow: "3" }),
+    frame: arc(layout.row, layout.minZero, gap[0], place.fill, { alignItems: "stretch" }),
+    parts: arc(layout.grow, layout.minZero, edge.start),
+    part: arc(layout.column, layout.minZero, place.fill),
+    sideBar: arc(bg.sunken),
+    // The divider between parts: a hairline that, held under the pointer a
+    // moment or dragged, shows the width it can be grabbed by in the accent.
+    sash: arc({
+      "&::after": {
+        transitionProperty: "background-color",
+        transitionDuration: "var(--duration-fast, 150ms)",
+      },
+      '&[data-resize-handle-state="hover"]::after': {
+        backgroundColor: "var(--primary)",
+        transitionDelay: "300ms",
+      },
+      '&[data-resize-handle-state="drag"]::after': { backgroundColor: "var(--primary)" },
+    }),
+    panelBar: arc(layout.noShrink, {
+      boxSizing: "border-box",
+      blockSize: space.x9,
+      paddingInlineStart: space.x2,
+      paddingInlineEnd: space.x1,
+    }),
+    view: arc({
+      // A kept view is `hidden`; the column layout applies to the shown one only.
+      "&:not([hidden])": {
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: "0px",
+      },
+    }),
+    // Three columns, so the palette's trigger stays in the middle whatever
+    // either end holds, as an editor's command centre does.
+    titleBar: arc(layout.minZero, bg.sunken, {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+      alignItems: "center",
+      columnGap: space.x2,
+      minBlockSize: "2.25rem",
+      paddingInline: space.x2,
+      paddingBlock: space.x1,
+    }),
+    barGroup: arc(layout.row, layout.minZero, gap[1.5]),
+    barEnd: arc({ justifyContent: "flex-end" }),
+    brand: arc(layout.row, layout.noShrink, gap[1.5]),
+    brandMark: arc(layout.inlineCentre, layout.noShrink, rounded.sm, bg.primary, fg.onPrimary, {
+      inlineSize: "1.375rem",
+      blockSize: "1.375rem",
+      "& svg": { inlineSize: "0.875rem", blockSize: "0.875rem" },
+    }),
+    brandTitle: arc(type.sm, type.strong, layout.flush, layout.nowrap, {
+      letterSpacing: "-0.01em",
+    }),
+    slash: arc(fg.faint, { userSelect: "none" }),
+    project: arc(layout.minZero, { maxInlineSize: "14rem" }),
+    projectLabel: arc(truncate),
+    palette: arc(fg.muted, layout.between, bg.page, {
+      inlineSize: "clamp(14rem, 34vw, 34rem)",
+      blockSize: space.x7,
+      fontWeight: "var(--font-weight-normal)",
+    }),
+    paletteLabel: arc(layout.row, gap[1.5], layout.minZero, truncate),
   },
   variants: {
     fill: {
@@ -31,12 +221,98 @@ export const workbenchStyles = variants({
 
 type Slots = ReturnType<typeof workbenchStyles>;
 
+export const activityBarStyles = variants({
+  slots: {
+    root: arc(layout.noShrink, bg.sunken, {
+      alignSelf: "stretch",
+      alignItems: "center",
+      justifyContent: "flex-start",
+      inlineSize: "3rem",
+      paddingBlock: space.x1,
+      gap: space.x0_5,
+    }),
+    item: arc(fg.muted, {
+      position: "relative",
+      inlineSize: "2.25rem",
+      blockSize: "2.25rem",
+      "& svg": { inlineSize: "1.25rem", blockSize: "1.25rem" },
+      "&:hover": { color: "var(--foreground)", backgroundColor: "transparent" },
+      '&[aria-pressed="true"]': { color: "var(--foreground)", backgroundColor: "transparent" },
+      // The pressed view's mark, along the bar's edge on the side bar's side.
+      '&[aria-pressed="true"]::before': {
+        content: '""',
+        position: "absolute",
+        insetInlineStart: "-0.375rem",
+        insetBlock: space.x1,
+        inlineSize: "2px",
+        borderRadius: "9999px",
+        backgroundColor: "var(--primary)",
+      },
+    }),
+    badge: arc({}),
+  },
+});
+
+type ActivitySlots = ReturnType<typeof activityBarStyles>;
+
+export interface ActivityBarProps extends Customisable<ActivitySlots> {
+  views: readonly Pick<WorkbenchView, "id" | "label" | "icon" | "keys" | "badge">[];
+  /** The view shown in the side bar, pressed; `undefined` while the side bar is folded. */
+  active?: string;
+  onPress: (id: string) => void;
+  /** @default "Views" */
+  "aria-label"?: string;
+  id?: string;
+}
+
+/**
+ * The column of view buttons at the reading start of a workbench: one Tab
+ * stop, the arrows moving between its buttons, the shown view pressed and
+ * marked along its edge. `Workbench` draws one for its `views`; this is for a
+ * layout that places it elsewhere.
+ *
+ * ```tsx
+ * <ActivityBar views={VIEWS} active={view()} onPress={pressView} />
+ * ```
+ */
+export function ActivityBar(props: ActivityBarProps) {
+  const messages = useArcMessages(WORDS);
+  function cls(): ActivitySlots {
+    return parts(activityBarStyles(), props.classes);
+  }
+  return (
+    <Toolbar
+      aria-label={props["aria-label"] ?? messages().views}
+      orientation="vertical"
+      class={arc(cls().root, props.class, props.className)}
+    >
+      <For each={props.views} keyed={(view: ActivityBarProps["views"][number]) => view.id}>
+        {(view: () => ActivityBarProps["views"][number]) => (
+          <Indicator count={view().badge ?? 0} size="sm" tone="info" label="" class={cls().badge}>
+            <IconButton
+              class={cls().item}
+              slot="activity-bar-item"
+              label={view().label}
+              shortcut={view().keys === undefined ? undefined : keysText(view().keys ?? "")}
+              tooltipSide="right"
+              isPressed={props.active === view().id}
+              onPress={() => props.onPress(view().id)}
+            >
+              {view().icon}
+            </IconButton>
+          </Indicator>
+        )}
+      </For>
+    </Toolbar>
+  );
+}
+
 export interface WorkbenchProps extends Customisable<Slots> {
-  /** The row along the top: a title, a toolbar, a menu. */
+  /** The row along the top, when it is the app's own: a title, a toolbar, a menu. */
   bar?: Child;
   /** The row along the foot: a `StatusBar`. */
   status?: Child;
-  /** What fills the rest: a `ResizablePanelGroup`, an editor, a console. */
+  /** The editor area: a `DocumentArea`, an editor, a `ResizablePanelGroup`. */
   children?: Child;
   /**
    * `viewport` is the whole screen's height, for an app that is the
@@ -52,6 +328,47 @@ export interface WorkbenchProps extends Customisable<Slots> {
   /** Names the middle region. */
   "aria-label"?: string;
   id?: string;
+  /** The side bar's views, each a button of the activity bar. */
+  views?: readonly WorkbenchView[];
+  /** The shown view. Left out, the workbench keeps its own. */
+  view?: string;
+  onViewChange?: (id: string) => void;
+  /** The tabs of the panel under the editor area. */
+  panels?: readonly WorkbenchPanel[];
+  /** The shown panel. Left out, the workbench keeps its own. */
+  panel?: string;
+  onPanelChange?: (id: string) => void;
+  /** Beside the editor area on its other side, opened with the handle's `toggleAside`: a preview. */
+  aside?: WorkbenchAside;
+  /** Remember the sizes, the shown view and panel, and which parts are folded, under this name. */
+  storageKey?: string;
+  /** Register the View commands with `useCommands`. @default true */
+  commands?: boolean;
+  /** Called once with what moves the layout from outside: a status bar item, an app's own command. */
+  handle?: (handle: WorkbenchHandle) => void;
+  /** The standard title bar's start: the product's mark and name. Ignored with `bar`. */
+  brand?: WorkbenchBrand;
+  /** The open project, after the brand, as a button that chooses another. Ignored with `bar`. */
+  project?: WorkbenchProject;
+  /**
+   * A command palette on the page, bound to Mod+K and every command's keys,
+   * with its trigger in the title bar. The trigger is left out with `bar`.
+   */
+  palette?: boolean | WorkbenchPalette;
+  /** The title bar after the project and before the palette's trigger: a target, a mode. */
+  barStart?: Child;
+  /** The title bar's end: run, share, the theme. */
+  barEnd?: Child;
+}
+
+/** Whether `element` can take focus now, and is still in `part`. */
+function canFocus(element: Element | undefined, part: Element): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    part.contains(element) &&
+    isFocusable(element)
+  );
 }
 
 /**
@@ -61,25 +378,530 @@ export interface WorkbenchProps extends Customisable<Slots> {
  * themselves rather than growing the page.
  *
  * ```tsx
- * <Workbench bar={<Toolbar>…</Toolbar>} status={<StatusBar language="Toy" />}>
- *   <ResizablePanelGroup direction="horizontal">…</ResizablePanelGroup>
+ * <Workbench
+ *   brand={{ mark: <Logo />, title: "Toy" }}
+ *   palette
+ *   storageKey="toy-playground"
+ *   views={[{ id: "files", label: "Explorer", icon: <Files />, keys: "mod+shift+e", content: () => <FileExplorer fs={fs} /> }]}
+ *   panels={[{ id: "output", label: "Output", content: () => <ConsoleLogView entries={log()} /> }]}
+ *   status={<StatusBar language="Toy" />}
+ * >
+ *   <DocumentArea documents={docs} editors={EDITORS} aria-label="Open files" />
  * </Workbench>
  * ```
  *
  * A grid of three rows: the bar and the status as tall as they are, the
- * middle the rest, with no minimum, so a `CodeEditor`, a `ConsoleLogView` or
- * a scroll area in it fills its panel and scrolls there. The bar is a
- * `<header>` and the status a `<footer>`. `AppShell` is the other frame, for
- * an app of pages beside a navigation; this one has no navigation and never
- * scrolls the page.
+ * middle the rest, with no minimum, so an editor, a log or a scroll area in
+ * it fills its part and scrolls there. The bar is a `<header>` and the status
+ * a `<footer>`. `AppShell` is the other frame, for an app of pages beside a
+ * navigation; this one has no navigation and never scrolls the page.
+ *
+ * With `views`, an activity bar and a side bar of views stand before the
+ * editor area; with `panels`, a panel of tabs under it ends with maximise and
+ * close; with `aside`, a part beside it opens and closes. Each part folds by
+ * its handle (Enter on a focused handle, or a drag past its least size), and
+ * the View commands (show each view and panel, Mod+B, Mod+J, F6 and Shift+F6)
+ * join the command menu. F6 returns to where focus last was in a part, or to
+ * its first control. `brand`, `project`, `palette`, `barStart` and `barEnd`
+ * compose the standard title bar; `bar` replaces it.
  */
 export function Workbench(props: WorkbenchProps) {
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(workbenchStyles({ fill: props.fill }), props.classes);
   }
   function landmark(): boolean {
     return props.landmark ?? (props.fill ?? "viewport") === "viewport";
   }
+  const key = untrack(() => props.storageKey);
+  function storedId(name: string) {
+    return key === undefined
+      ? createSignal<string | undefined>(undefined, { ownedWrite: true })
+      : persisted<string | undefined>(`arc-workbench:${key}:${name}`, undefined);
+  }
+  function saveId(name: string): string | undefined {
+    return key === undefined ? undefined : `arc-workbench:${key}:${name}`;
+  }
+
+  const [ownView, setOwnView] = storedId("view");
+  const [ownPanel, setOwnPanel] = storedId("panel");
+  const [asideShown, setAsideShown] =
+    key === undefined
+      ? createSignal<boolean>(false, { ownedWrite: true })
+      : persisted<boolean>(`arc-workbench:${key}:aside`, false);
+
+  function views(): readonly WorkbenchView[] {
+    return props.views ?? [];
+  }
+  function panels(): readonly WorkbenchPanel[] {
+    return props.panels ?? [];
+  }
+  function hasViews(): boolean {
+    return views().length > 0;
+  }
+  function hasPanels(): boolean {
+    return panels().length > 0;
+  }
+  function hasAside(): boolean {
+    return props.aside !== undefined;
+  }
+  function activeView(): string | undefined {
+    const id = props.view ?? ownView();
+    return views().some((one) => one.id === id) ? id : views()[0]?.id;
+  }
+  function activePanel(): string | undefined {
+    const id = props.panel ?? ownPanel();
+    return panels().some((one) => one.id === id) ? id : panels()[0]?.id;
+  }
+  function panelOf(id: string): WorkbenchPanel | undefined {
+    return panels().find((one) => one.id === id);
+  }
+
+  // The parts' sizes as percentages, read once the groups have settled their
+  // first layout (a saved one included), then followed through every change.
+  const [sideSize, setSideSize] = createSignal<number | undefined>(undefined, { ownedWrite: true });
+  const [editorSize, setEditorSize] = createSignal<number | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  const [panelSize, setPanelSize] = createSignal<number | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  let side: ResizablePanelHandle | null = null;
+  let editor: ResizablePanelHandle | null = null;
+  let bottom: ResizablePanelHandle | null = null;
+  onSettled(() => {
+    if (side !== null) setSideSize(side.getSize().asPercentage);
+    if (editor !== null) setEditorSize(editor.getSize().asPercentage);
+    if (bottom !== null) setPanelSize(bottom.getSize().asPercentage);
+  });
+
+  function sideBarOpen(): boolean {
+    return hasViews() && (sideSize() ?? 1) > 0;
+  }
+  function panelOpen(): boolean {
+    return hasPanels() && (panelSize() ?? 1) > 0;
+  }
+  function panelMaximised(): boolean {
+    return panelOpen() && (editorSize() ?? 1) === 0;
+  }
+  function asideOpen(): boolean {
+    return hasAside() && asideShown();
+  }
+
+  // A view is mounted the first time it is shown, and kept from then on.
+  const seen = new Set<string>();
+  function wasShown(id: string): boolean {
+    const shown = activeView();
+    if (shown !== undefined) seen.add(shown);
+    return seen.has(id);
+  }
+
+  function showView(id: string): void {
+    if (props.view === undefined) setOwnView(id);
+    props.onViewChange?.(id);
+    if (side?.isCollapsed() === true) side.expand();
+  }
+  function pressView(id: string): void {
+    if (side?.isCollapsed() !== true && activeView() === id) side?.collapse();
+    else showView(id);
+  }
+  function toggleSideBar(): void {
+    if (side?.isCollapsed() === true) side.expand();
+    else side?.collapse();
+  }
+  function showPanel(id: string): void {
+    if (props.panel === undefined) setOwnPanel(id);
+    props.onPanelChange?.(id);
+    if (bottom?.isCollapsed() === true) bottom.expand();
+  }
+  function togglePanel(): void {
+    if (bottom?.isCollapsed() === true) bottom.expand();
+    else bottom?.collapse();
+  }
+  function toggleMaximisedPanel(): void {
+    if (editor?.isCollapsed() === true) {
+      editor.expand();
+      return;
+    }
+    if (bottom?.isCollapsed() === true) bottom.expand();
+    editor?.collapse();
+  }
+  function toggleAside(open?: boolean): void {
+    setAsideShown(open ?? !untrack(asideShown));
+  }
+
+  const elements: Record<"side" | "editor" | "aside" | "panel", HTMLElement | null> = {
+    side: null,
+    editor: null,
+    aside: null,
+    panel: null,
+  };
+  const last = new WeakMap<HTMLElement, HTMLElement>();
+  function remember(event: FocusEvent): void {
+    const part = event.currentTarget as HTMLElement;
+    if (event.target instanceof HTMLElement) last.set(part, event.target);
+  }
+  function shownParts(): HTMLElement[] {
+    const order: [HTMLElement | null, boolean][] = [
+      [elements.side, sideBarOpen()],
+      [elements.editor, !panelMaximised()],
+      [elements.aside, asideOpen()],
+      [elements.panel, panelOpen()],
+    ];
+    return order.flatMap(([element, shown]) => (element !== null && shown ? [element] : []));
+  }
+  function focusPart(step: 1 | -1): void {
+    const shown = shownParts();
+    if (shown.length === 0) return;
+    const at = shown.findIndex((part) => part.contains(document.activeElement));
+    const next = shown[(at + step + shown.length) % shown.length];
+    if (next === undefined) return;
+    const before = last.get(next);
+    if (canFocus(before, next)) {
+      before.focus();
+      return;
+    }
+    // A part of tabs is entered at its open tab's content, as an editor's text
+    // is rather than its tab.
+    const content = next.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])');
+    function first(root: HTMLElement | null): HTMLElement | null {
+      return root === null
+        ? null
+        : (focusableWalker(root, { tabbable: true }).nextNode() as HTMLElement | null);
+    }
+    (first(content) ?? first(next) ?? next).focus();
+  }
+
+  props.handle?.({
+    showView,
+    pressView,
+    toggleSideBar,
+    showPanel,
+    togglePanel,
+    toggleMaximisedPanel,
+    toggleAside,
+    focusPart,
+    sideBarOpen,
+    panelOpen,
+    panelMaximised,
+    asideOpen,
+  });
+
+  if (untrack(() => props.commands) !== false) {
+    useCommands(() => {
+      const words = messages();
+      const actions: CommandMenuAction[] = [
+        ...views().map((one) => ({
+          label: words.showPart(one.label),
+          keys: one.keys,
+          onSelect: () => showView(one.id),
+        })),
+        ...panels().map((one) => ({
+          label: words.showPart(one.label),
+          keys: one.keys,
+          onSelect: () => showPanel(one.id),
+        })),
+      ];
+      if (hasViews())
+        actions.push({ label: words.toggleSideBar, keys: "mod+b", onSelect: toggleSideBar });
+      if (hasPanels()) {
+        actions.push(
+          { label: words.togglePanel, keys: "mod+j", onSelect: togglePanel },
+          {
+            label: panelMaximised() ? words.restorePanel : words.maximisePanel,
+            onSelect: toggleMaximisedPanel,
+          },
+        );
+      }
+      const aside = props.aside;
+      if (aside !== undefined) {
+        actions.push({ label: words.togglePart(aside.label), onSelect: () => toggleAside() });
+      }
+      actions.push(
+        { label: words.focusNextPart, keys: "f6", onSelect: () => focusPart(1) },
+        { label: words.focusPreviousPart, keys: "shift+f6", onSelect: () => focusPart(-1) },
+      );
+      return [{ heading: words.workbenchCommands, actions }];
+    });
+  }
+
+  function palette(): WorkbenchPalette | undefined {
+    const given = props.palette;
+    if (given === undefined || given === false) return undefined;
+    return given === true ? {} : given;
+  }
+  function standardBar(): boolean {
+    return (
+      props.bar === undefined &&
+      (props.brand !== undefined ||
+        props.project !== undefined ||
+        palette() !== undefined ||
+        props.barStart !== undefined ||
+        props.barEnd !== undefined)
+    );
+  }
+
+  function titleBar() {
+    return (
+      <>
+        <div class={cls().barGroup} data-slot="workbench-bar-start">
+          <Show when={props.brand}>
+            {(brand: () => WorkbenchBrand) => (
+              <div class={cls().brand} data-slot="workbench-brand">
+                <Show when={brand().mark !== undefined}>
+                  <span class={cls().brandMark} data-slot="workbench-brand-mark" aria-hidden="true">
+                    {brand().mark}
+                  </span>
+                </Show>
+                <Show
+                  when={landmark()}
+                  fallback={<span class={cls().brandTitle}>{brand().title}</span>}
+                >
+                  <h1 class={cls().brandTitle} data-slot="workbench-brand-title">
+                    {brand().title}
+                  </h1>
+                </Show>
+              </div>
+            )}
+          </Show>
+          <Show when={props.project}>
+            {(project: () => WorkbenchProject) => (
+              <>
+                <Show when={props.brand !== undefined}>
+                  <span class={cls().slash} aria-hidden="true">
+                    /
+                  </span>
+                </Show>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class={cls().project}
+                  data-slot="workbench-project"
+                  onPress={() => project().onPress()}
+                >
+                  <span class={cls().projectLabel}>{project().label}</span>
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </>
+            )}
+          </Show>
+          {props.barStart}
+        </div>
+        <Show when={palette() !== undefined} fallback={<span />}>
+          <Button
+            variant="outline"
+            size="sm"
+            class={cls().palette}
+            data-slot="workbench-palette"
+            onPress={() => openCommandMenu()}
+          >
+            <span class={cls().paletteLabel}>
+              <Search aria-hidden="true" />
+              {palette()?.placeholder ?? messages().commandPalette}
+            </span>
+            <Shortcut keys="Mod+K" size="sm" />
+          </Button>
+        </Show>
+        <div class={arc(cls().barGroup, cls().barEnd)} data-slot="workbench-bar-end">
+          {props.barEnd}
+        </div>
+      </>
+    );
+  }
+
+  // The aside opens and closes beside the editor area without rebuilding it,
+  // so the editors in it keep their state.
+  function editorArea() {
+    return (
+      <ResizablePanelGroup orientation="horizontal" autoSaveId={saveId("aside")}>
+        <ResizablePanel defaultSize={52} minSize={25}>
+          <div
+            ref={(element: HTMLElement) => {
+              elements.editor = element;
+            }}
+            class={cls().part}
+            data-slot="workbench-editor"
+            tabIndex={-1}
+            onFocusIn={remember}
+          >
+            {props.children}
+          </div>
+        </ResizablePanel>
+        <Show when={asideOpen()}>
+          <ResizableHandle class={cls().sash} />
+          <ResizablePanel defaultSize={48} minSize={25}>
+            <aside
+              ref={(element: HTMLElement) => {
+                elements.aside = element;
+              }}
+              class={cls().part}
+              data-slot="workbench-aside"
+              tabIndex={-1}
+              aria-label={props.aside?.label}
+              onFocusIn={remember}
+            >
+              {props.aside?.content()}
+            </aside>
+          </ResizablePanel>
+        </Show>
+      </ResizablePanelGroup>
+    );
+  }
+
+  function panelArea() {
+    return (
+      <div
+        ref={(element: HTMLElement) => {
+          elements.panel = element;
+        }}
+        class={cls().part}
+        data-slot="workbench-panel"
+        tabIndex={-1}
+        inert={panelOpen() ? undefined : true}
+        onFocusIn={remember}
+      >
+        <ResponsiveTabs
+          aria-label={messages().workbenchPanel}
+          keepMounted
+          fill
+          classes={{ bar: cls().panelBar }}
+          selectedKey={activePanel()}
+          onSelectionChange={showPanel}
+          items={panels().map((one) => ({ id: one.id, label: one.label, count: one.count }))}
+          actions={
+            <>
+              {activePanel() === undefined ? undefined : panelOf(activePanel() ?? "")?.actions?.()}
+              <IconButton
+                label={panelMaximised() ? messages().restorePanel : messages().maximisePanel}
+                size="sm"
+                tooltipSide="bottom"
+                onPress={toggleMaximisedPanel}
+              >
+                {panelMaximised() ? <Minimize2 /> : <Maximize2 />}
+              </IconButton>
+              <IconButton
+                label={messages().hidePanel}
+                shortcut={keysText("mod+j")}
+                size="sm"
+                tooltipSide="bottom"
+                onPress={togglePanel}
+              >
+                <X />
+              </IconButton>
+            </>
+          }
+        >
+          {(tab) => panelOf(tab.id)?.content()}
+        </ResponsiveTabs>
+      </div>
+    );
+  }
+
+  function centre() {
+    return (
+      <Show when={hasPanels()} fallback={editorArea()}>
+        <ResizablePanelGroup orientation="vertical" autoSaveId={saveId("panel")}>
+          <ResizablePanel
+            defaultSize={62}
+            minSize={20}
+            collapsible
+            panelRef={(handle: ResizablePanelHandle | null) => {
+              editor = handle;
+            }}
+            onResize={(size) => setEditorSize(size.asPercentage)}
+          >
+            <div class={cls().part} inert={panelMaximised() ? true : undefined}>
+              {editorArea()}
+            </div>
+          </ResizablePanel>
+          <ResizableHandle class={cls().sash} />
+          <ResizablePanel
+            defaultSize={38}
+            minSize={15}
+            collapsible
+            panelRef={(handle: ResizablePanelHandle | null) => {
+              bottom = handle;
+            }}
+            onResize={(size) => setPanelSize(size.asPercentage)}
+          >
+            {panelArea()}
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      </Show>
+    );
+  }
+
+  function sideBar() {
+    return (
+      <div
+        ref={(element: HTMLElement) => {
+          elements.side = element;
+        }}
+        class={arc(cls().part, cls().sideBar)}
+        data-slot="workbench-side-bar"
+        tabIndex={-1}
+        role="complementary"
+        aria-label={messages().sideBar}
+        inert={sideBarOpen() ? undefined : true}
+        onFocusIn={remember}
+      >
+        <For each={views()} keyed={(view: WorkbenchView) => view.id}>
+          {(view: () => WorkbenchView) => (
+            <div
+              class={cls().view}
+              data-slot="workbench-view"
+              data-view={view().id}
+              role="region"
+              aria-label={view().label}
+              hidden={activeView() !== view().id}
+            >
+              <Show when={wasShown(view().id)}>{view().content()}</Show>
+            </div>
+          )}
+        </For>
+      </div>
+    );
+  }
+
+  function layoutParts() {
+    return (
+      <div class={cls().frame} data-slot="workbench-frame">
+        <Show when={hasViews()}>
+          <ActivityBar
+            views={views()}
+            active={sideBarOpen() ? activeView() : undefined}
+            onPress={pressView}
+          />
+        </Show>
+        <ResizablePanelGroup
+          orientation="horizontal"
+          autoSaveId={saveId("side")}
+          class={cls().parts}
+        >
+          <Show when={hasViews()}>
+            <ResizablePanel
+              defaultSize={20}
+              minSize="12rem"
+              collapsible
+              panelRef={(handle: ResizablePanelHandle | null) => {
+                side = handle;
+              }}
+              onResize={(size) => setSideSize(size.asPercentage)}
+            >
+              {sideBar()}
+            </ResizablePanel>
+            <ResizableHandle class={cls().sash} />
+          </Show>
+          <ResizablePanel defaultSize={80}>{centre()}</ResizablePanel>
+        </ResizablePanelGroup>
+      </div>
+    );
+  }
+
+  function middle(): Child {
+    return hasViews() || hasPanels() || hasAside() ? layoutParts() : props.children;
+  }
+
   return (
     <div
       class={arc(cls().root, props.class, props.className)}
@@ -87,9 +909,14 @@ export function Workbench(props: WorkbenchProps) {
       data-slot="workbench"
       data-fill={props.fill ?? "viewport"}
     >
-      <Show when={props.bar !== undefined}>
-        <header class={cls().bar} data-slot="workbench-bar">
-          {props.bar}
+      <Show when={props.bar !== undefined || standardBar()}>
+        <header
+          class={arc(cls().bar, props.bar === undefined ? cls().titleBar : undefined)}
+          data-slot="workbench-bar"
+        >
+          <Show when={props.bar === undefined} fallback={props.bar}>
+            {titleBar()}
+          </Show>
         </header>
       </Show>
       <Show
@@ -101,18 +928,23 @@ export function Workbench(props: WorkbenchProps) {
             role={props["aria-label"] === undefined ? undefined : "region"}
             aria-label={props["aria-label"]}
           >
-            {props.children}
+            {middle()}
           </div>
         }
       >
         <main class={cls().main} data-slot="workbench-main" aria-label={props["aria-label"]}>
-          {props.children}
+          {middle()}
         </main>
       </Show>
       <Show when={props.status !== undefined}>
         <footer class={cls().status} data-slot="workbench-status">
           {props.status}
         </footer>
+      </Show>
+      <Show when={palette()}>
+        {(given: () => WorkbenchPalette) => (
+          <CommandMenu bindKeys placeholder={given().placeholder} />
+        )}
       </Show>
     </div>
   );

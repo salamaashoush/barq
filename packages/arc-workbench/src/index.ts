@@ -136,8 +136,29 @@ export {
   virtualFs,
 } from "./virtual-fs.ts";
 export {
+  ActivityBar,
+  type ActivityBarProps,
   Workbench,
+  type WorkbenchAside,
+  type WorkbenchBrand,
   type WorkbenchFill,
+  type WorkbenchHandle,
+  type WorkbenchPalette,
+  type WorkbenchPanel,
+  type WorkbenchProject,
   type WorkbenchProps,
+  type WorkbenchView,
+  activityBarStyles,
   workbenchStyles,
 } from "./workbench.tsx";
+export {
+  DocumentArea,
+  type DocumentAreaProps,
+  type DocumentEditor,
+  type DocumentLabel,
+  type Documents,
+  type OpenDocument,
+  type OpenDocumentsOptions,
+  documentAreaStyles,
+  openDocuments,
+} from "./document-area.tsx";
