@@ -11,9 +11,13 @@ import { Dialog, DialogContent, DialogTitle } from "@barqjs/ui/dialog";
 import { toast } from "@barqjs/ui/sonner";
 import { neutralTheme } from "@barqjs/ui/theme";
 
+import { render as mount } from "@barqjs/web";
+
 import { confirm } from "./confirm.tsx";
+import { quickPick } from "./context-picker.tsx";
 import { type ModalOwnProps, defineModal, openModal } from "./modals.tsx";
 import { ArcProvider } from "./provider.tsx";
+import { settle } from "../test-arc.ts";
 
 describe("ArcProvider", () => {
   test("installs the theme and provides the scheme and the locale's direction", () => {
@@ -154,5 +158,119 @@ describe("ArcProvider", () => {
     flush();
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await answer).toBe(true);
+  });
+});
+
+describe("a page with a second provider in a shadow root", () => {
+  // A widget that brings its own ArcProvider into a shadow root, as an
+  // embeddable wallet button does.
+  function widget(): () => void {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const into = document.createElement("div");
+    root.append(into);
+    const dispose = mount(
+      () => (
+        <ArcProvider colorScheme={false} toaster={false}>
+          <span>widget</span>
+        </ArcProvider>
+      ),
+      into,
+    );
+    return () => {
+      dispose();
+      host.remove();
+    };
+  }
+
+  function page(): HTMLElement {
+    render(() => (
+      <ArcProvider colorScheme={false} toaster={false}>
+        <button type="button">Ask</button>
+      </ArcProvider>
+    ));
+    const ask = screen.getByRole("button", { name: "Ask" });
+    ask.focus();
+    return ask;
+  }
+
+  function frame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  function locked(dialog: Element): boolean {
+    return document.body.inert || dialog.closest("[inert]") !== null;
+  }
+
+  test("quickPick asks once, keeps the page live, and Escape closes it and returns focus", async () => {
+    const ask = page();
+    const remove = widget();
+    const answer = quickPick({
+      title: "Choose network",
+      groups: [{ id: "all", label: "Networks", options: [{ id: "dev", label: "development" }] }],
+    });
+    flush();
+    await tick();
+    flush();
+    const dialogs = screen.getAllByRole("dialog", { name: "Choose network" });
+    expect(dialogs).toHaveLength(1);
+    expect(locked(dialogs[0] as Element)).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(await answer).toBeUndefined();
+    await settle();
+    await frame();
+    await frame();
+    expect(document.activeElement).toBe(ask);
+    expect(document.body.inert).toBe(false);
+    remove();
+  });
+
+  test("confirm asks once, keeps the page live, and Escape closes it and returns focus", async () => {
+    const ask = page();
+    const remove = widget();
+    const answer = confirm({ title: "Discard the changes?" });
+    flush();
+    await tick();
+    flush();
+    const dialogs = screen.getAllByRole("alertdialog", { name: "Discard the changes?" });
+    expect(dialogs).toHaveLength(1);
+    expect(locked(dialogs[0] as Element)).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(await answer).toBe(false);
+    await settle();
+    await frame();
+    await frame();
+    expect(document.activeElement).toBe(ask);
+    expect(document.body.inert).toBe(false);
+    remove();
+  });
+
+  test("openModal opens once and keeps the page live", async () => {
+    function Pick(props: ModalOwnProps<string>) {
+      return (
+        <Dialog isOpen={props.modal.isOpen()} onOpenChange={props.modal.onOpenChange}>
+          <DialogContent>
+            <DialogTitle>Pick a colour</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+    const ask = page();
+    const remove = widget();
+    const answer = openModal(
+      defineModal("shadow-pick", async () => Pick),
+      {},
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Pick a colour" });
+    expect(screen.getAllByRole("dialog", { name: "Pick a colour" })).toHaveLength(1);
+    expect(locked(dialog)).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(await answer).toBeUndefined();
+    await settle();
+    await frame();
+    await frame();
+    expect(document.activeElement).toBe(ask);
+    remove();
   });
 });
