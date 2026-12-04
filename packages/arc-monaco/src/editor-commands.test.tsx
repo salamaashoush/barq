@@ -21,13 +21,14 @@ function editor(known: readonly string[], ran: string[]): monaco.editor.ICodeEdi
   } as unknown as monaco.editor.ICodeEditor;
 }
 
-function pressModS(): void {
-  const apple = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+/** Shift+Option+F as macOS reports it: Option turns the key into another letter. */
+function pressFormat(): void {
   window.dispatchEvent(
     new KeyboardEvent("keydown", {
-      key: "s",
-      ctrlKey: !apple,
-      metaKey: apple,
+      key: "Ï",
+      code: "KeyF",
+      shiftKey: true,
+      altKey: true,
       bubbles: true,
       cancelable: true,
     }),
@@ -56,7 +57,7 @@ describe("editorCommands", () => {
     expect(ran).toEqual(["focus", "editor.action.rename"]);
   });
 
-  test("Mod+S formats the editor in front, and does nothing with none", async () => {
+  test("Shift+Alt+F formats the editor in front, as VS Code's key does, and does nothing with none", async () => {
     const ran: string[] = [];
     const [front, setFront] = createSignal<monaco.editor.ICodeEditor | undefined>(undefined);
     function Host() {
@@ -65,12 +66,12 @@ describe("editorCommands", () => {
     }
     render(() => <Host />);
     await settle();
-    pressModS();
+    pressFormat();
     await settle();
     expect(ran).toEqual([]);
     setFront(editor(["editor.action.formatDocument"], ran));
     await settle();
-    pressModS();
+    pressFormat();
     await settle();
     expect(ran).toEqual(["focus", "editor.action.formatDocument"]);
   });

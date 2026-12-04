@@ -21,7 +21,7 @@ interface EditorAction {
 }
 
 const ACTIONS: readonly EditorAction[] = [
-  { action: "editor.action.formatDocument", label: "formatDocument", keys: "mod+s" },
+  { action: "editor.action.formatDocument", label: "formatDocument", keys: "shift+alt+f" },
   { action: "editor.action.rename", label: "renameSymbol", keys: "f2" },
   { action: "editor.action.revealDefinition", label: "goToDefinition", keys: "f12" },
   { action: "editor.action.referenceSearch.trigger", label: "peekReferences", keys: "shift+f12" },
@@ -30,9 +30,10 @@ const ACTIONS: readonly EditorAction[] = [
 
 /**
  * The code editor in front's commands in the palette, under Editor, with
- * their keys: Format document (Mod+S), Rename symbol (F2), Go to definition
- * (F12), Peek references (Shift+F12) and Go to symbol in file
- * (Mod+Shift+O), for as long as the calling component lives.
+ * their keys, VS Code's: Format document (Shift+Alt+F), Rename symbol (F2),
+ * Go to definition (F12), Peek references (Shift+F12) and Go to symbol in
+ * file (Mod+Shift+O), for as long as the calling component lives. Mod+S is
+ * left to the app's own save.
  *
  * ```tsx
  * editorCommands(() => editors.get(docs.active() ?? ""));
@@ -42,7 +43,9 @@ const ACTIONS: readonly EditorAction[] = [
  * does what the editor's keys and context menu do; with no editor in front
  * they are shown disabled. Whether the language can answer is the
  * editor's to say once focused, as its own keys would find.
- * Inside the editor its keys are Monaco's, which take them first.
+ * Inside the editor Monaco answers Shift+Alt+F, F2, F12 and Shift+F12
+ * itself. Mod+Shift+O, once a palette with `bindKeys` binds it, is the
+ * page's there too (`commandKeys`) and runs the same action.
  */
 export function editorCommands(editor: () => monaco.editor.ICodeEditor | undefined): void {
   const messages = useArcMessages(WORDS);

@@ -96,7 +96,7 @@ export function LspEditor(props: {
 
 ### A language of your own, and TOML
 
-`defineMonacoLanguage` takes the same `LanguageDefinition` arc-code's `defineLanguage` takes (keywords, types, constants, builtins, operators, strings, comments, brackets) and registers its Monarch grammar, its comments, brackets and the pairs that close themselves, and the files that are in it. Called again for the same name it replaces the grammar, so a list known only later (the builtins a server reports) joins the highlighting then. TOML, which Monaco does not ship, is registered when `loadMonaco` loads it.
+`defineMonacoLanguage` takes the same `LanguageDefinition` arc-code's `defineLanguage` takes (keywords, types, constants, builtins, macros, operators, strings, comments with doc comments, brackets, calls before or after their bracket, members, the names declaring keywords introduce, type names by their shape) and registers its Monarch grammar, its comments, brackets and the pairs that close themselves, and the files that are in it. Called again for the same name it replaces the grammar, so a list known only later (the builtins a server reports) joins the highlighting then. TOML, which Monaco does not ship, is registered when `loadMonaco` loads it.
 
 ```ts
 const monaco = await loadMonaco();
@@ -111,9 +111,13 @@ defineMonacoLanguage(monaco, {
 
 `MonacoEditor` with a `uri` and no `language` takes the language Monaco knows that file's ending by, and `languageOfPath` and `languageLabel` from `@barqjs/arc-code/language` name it in a status bar.
 
+### The page's keys inside the editor
+
+`loadMonaco` leaves the keys the page's command menus answer (`commandKeys()` from `@barqjs/arc`, those with Control or Command) to the page inside every editor: Monaco takes Mod+K as the start of its chords, so without this the palette's key never left the editor. One binding works everywhere, as vscode.dev's palette keys do.
+
 ### The editor's commands in the palette
 
-`editorCommands(editor)` puts Format document (Mod+S), Rename symbol (F2), Go to definition (F12), Peek references (Shift+F12) and Go to symbol in file (Mod+Shift+O) in the command menu for the editor in front, for as long as the calling component lives.
+`editorCommands(editor)` puts Format document (Shift+Alt+F, as VS Code binds it; Mod+S stays the app's save), Rename symbol (F2), Go to definition (F12), Peek references (Shift+F12) and Go to symbol in file (Mod+Shift+O) in the command menu for the editor in front, for as long as the calling component lives.
 
 ### Revealing a place
 
