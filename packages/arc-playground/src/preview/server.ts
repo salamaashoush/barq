@@ -14,7 +14,12 @@ import {
   styleModule,
 } from "./compile.ts";
 import { codeLoader, contentType, extensionOf, isCssModule, splitUrl, urlOf } from "./files.ts";
-import { PREVIEW_CLIENT, type PreviewRequest, type PreviewResponse } from "./protocol.ts";
+import {
+  PREVIEW_CLIENT,
+  PREVIEW_WORKER_CLIENT,
+  type PreviewRequest,
+  type PreviewResponse,
+} from "./protocol.ts";
 
 export interface PreviewServerOptions {
   /** The workspace. Its `index.html` is the page, as on a dev server. */
@@ -59,12 +64,20 @@ export interface PreviewStatus {
 }
 
 export interface PreviewServer {
+  /** The workspace it serves. */
+  readonly fs: VirtualFs;
   /** Reactive. */
   status(): PreviewStatus;
   /** Answers a request the preview made to its own origin, from the build being served. */
   respond(request: PreviewRequest): Promise<PreviewResponse>;
   /** Builds now rather than after the pause. Resolves when this build has finished. */
   build(): Promise<PreviewStatus>;
+  /**
+   * The JavaScript the build being served answers a module request for `url`
+   * with, its inline source map included: how a stack frame of the preview
+   * is traced back to the workspace.
+   */
+  source(url: string): string | undefined;
   dispose(): void;
 }
 
@@ -173,6 +186,21 @@ function packageFile(path: string, bytes: Uint8Array): Served {
   const text = decoder.decode(bytes);
   if (extension === "json") return { bytes, text, module: `export default ${text};` };
   return CODE_TYPES.has(extension) ? { bytes, text, module: text } : { bytes, text };
+}
+
+const HOOK_URL = JSON.stringify(PREVIEW_WORKER_CLIENT);
+
+/**
+ * A worker's script with the console hook loaded before any code of its own.
+ * It goes on the first line, which holds esbuild's file comment and no
+ * mapping, so the source map still holds. A module with imports loads it as
+ * its first import, since imports run before a module's own lines; one
+ * without may be a classic worker, so it reads the hook synchronously, which
+ * both kinds allow, and runs without it when the origin does not serve it.
+ */
+export function withWorkerHook(code: string): string {
+  if (/^(import|export)[\s{*"']/m.test(code)) return `import ${HOOK_URL};${code}`;
+  return `if(!globalThis[Symbol.for("barq-preview:hook")])try{const r=new XMLHttpRequest();r.open("GET",${HOOK_URL},false);r.send();if(/javascript/.test(r.getResponseHeader("content-type")||""))(0,eval)(r.responseText+"\\n//# sourceURL="+new URL(${HOOK_URL},location.href).href)}catch{}${code}`;
 }
 
 function isError(problem: Problem): boolean {
@@ -403,7 +431,8 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       if (query.has("url") || (file.module === undefined && extensionOf(path) !== "css")) {
         return moduleResponse(`export default ${JSON.stringify(urlOf(path))};`);
       }
-      return moduleResponse(file.module ?? styleModule(path, file.text ?? ""));
+      const code = file.module ?? styleModule(path, file.text ?? "");
+      return moduleResponse(request.destination === "worker" ? withWorkerHook(code) : code);
     }
     const type = contentType(path);
     if (page && extensionOf(path) === "html") {
@@ -423,6 +452,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   const first = build();
 
   return {
+    fs,
     status,
     async respond(request) {
       if (snapshot === undefined) await first;
@@ -443,6 +473,9 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       return answer(snapshot, request);
     },
     build,
+    source(url) {
+      return snapshot?.files.get(splitUrl(url).path)?.module;
+    },
     dispose() {
       disposed = true;
       stop();

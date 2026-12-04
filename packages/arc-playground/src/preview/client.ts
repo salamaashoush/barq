@@ -1,6 +1,9 @@
+import { drawOverlay } from "./page-overlay.ts";
+import { installHook, isConsolePort } from "./hook.ts";
 import {
   PREVIEW_WORKER,
   type ConnectMessage,
+  type HelloMessage,
   type LocationMessage,
   type NavigateMessage,
   type PortMessage,
@@ -11,10 +14,10 @@ import {
 /**
  * The first script of every page on the preview origin. It connects the
  * page's service worker to the playground that framed or opened the page,
- * tells that playground where the page is, and follows its back, forward,
- * reload and address commands. On the boot page, which the origin answers
- * while its worker has no playground to ask, it registers the worker,
- * connects it, and reloads into the app.
+ * tells that playground where the page is, sends it the page's console, and
+ * follows its back, forward, reload and address commands. On the boot page,
+ * which the origin answers while its worker has no playground to ask, it
+ * registers the worker, connects it, and reloads into the app.
  */
 
 const host: Window | null =
@@ -25,7 +28,7 @@ const BOOTS_KEY = "barq-preview:boots";
 
 let connecting: Promise<void> | undefined;
 
-function tell(message: ConnectMessage | LocationMessage): void {
+function tell(message: ConnectMessage | HelloMessage | LocationMessage): void {
   host?.postMessage(message, "*");
 }
 
@@ -143,8 +146,22 @@ function boot(): void {
     .catch((error: unknown) => say(error instanceof Error ? error.message : String(error)));
 }
 
+/** Asks the playground for a port to send this page's console over. */
+function sendConsole(): void {
+  const hook = installHook({ overlay: drawOverlay });
+  if (hook === undefined || host === null) return;
+  window.addEventListener("message", (event: MessageEvent<unknown>) => {
+    const port = event.ports[0];
+    if (event.source === host && port !== undefined && isConsolePort(event.data)) {
+      hook.connect(port);
+    }
+  });
+  tell({ type: "barq-preview:hello", url: where() });
+}
+
 if (booting) boot();
 else {
+  sendConsole();
   try {
     sessionStorage.removeItem(BOOTS_KEY);
   } catch {

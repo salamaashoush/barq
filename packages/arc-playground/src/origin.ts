@@ -8,6 +8,7 @@ import {
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
   PREVIEW_WORKER,
+  PREVIEW_WORKER_CLIENT,
 } from "./preview/protocol.ts";
 
 export interface PreviewOriginFile {
@@ -38,13 +39,23 @@ const BOOT_PAGE = `<!doctype html>
 </html>
 `;
 
+interface SourceMap {
+  sources: string[];
+  /** The sources Chrome's devtools leave out of stacks and the console's links. */
+  x_google_ignoreList?: number[];
+}
+
 /**
  * The page script and the worker, bundled from their sources when the origin
  * starts. The path climbs to `src` from this file, so it holds both from
- * `src/origin.ts` and from the build's `dist/origin.js`.
+ * `src/origin.ts` and from the build's `dist/origin.js`. Each carries a source
+ * map that puts every one of its sources on Chrome's ignore list, so the
+ * browser's own console names the app's line that logged rather than the
+ * hook's wrapper.
  */
 async function bundle(entry: string): Promise<string> {
   const esbuild = await import("esbuild-wasm");
+  const name = entry.replace(/\.ts$/, ".js");
   const result = await esbuild.build({
     entryPoints: [fileURLToPath(new URL(`../src/preview/${entry}`, import.meta.url))],
     bundle: true,
@@ -52,14 +63,23 @@ async function bundle(entry: string): Promise<string> {
     format: "iife",
     platform: "browser",
     target: "es2022",
+    sourcemap: "external",
+    outfile: `/${name}`,
     logLevel: "silent",
   });
-  return result.outputFiles[0]?.text ?? "";
+  const code = result.outputFiles.find((file) => file.path.endsWith(".js"))?.text ?? "";
+  const mapText = result.outputFiles.find((file) => file.path.endsWith(".map"))?.text;
+  if (mapText === undefined) return code;
+  const map = JSON.parse(mapText) as SourceMap;
+  map.x_google_ignoreList = map.sources.map((_, index) => index);
+  const inline = Buffer.from(JSON.stringify(map)).toString("base64");
+  return `${code.replace(/\/\/# sourceMappingURL=.*\s*$/, "")}//# sourceMappingURL=data:application/json;base64,${inline}\n`;
 }
 
 /**
- * The whole of a preview origin: its service worker, the script every page
- * loads first, the boot page, and the compiler the playground loads from it.
+ * The whole of a preview origin: its service worker, the scripts every page
+ * and every worker load first, the boot page, and the compiler the playground
+ * loads from it.
  * Deploy them at the root of their own origin (a subdomain), answering
  * `preview.html` for every path that is not a file, as a single-page app is
  * served (a preview opened in a new tab boots from it), and `esbuild.wasm`
@@ -67,15 +87,17 @@ async function bundle(entry: string): Promise<string> {
  */
 export async function previewOriginFiles(): Promise<PreviewOriginFiles> {
   const require = createRequire(import.meta.url);
-  const [worker, client, compiler] = await Promise.all([
+  const [worker, client, workerClient, compiler] = await Promise.all([
     bundle("sw.ts"),
     bundle("client.ts"),
+    bundle("worker-client.ts"),
     readFile(require.resolve("esbuild-wasm/esbuild.wasm")),
   ]);
   const script = "text/javascript; charset=utf-8";
   return {
     [PREVIEW_WORKER]: { type: script, body: worker },
     [PREVIEW_CLIENT]: { type: script, body: client },
+    [PREVIEW_WORKER_CLIENT]: { type: script, body: workerClient },
     [PREVIEW_BOOT]: { type: "text/html; charset=utf-8", body: BOOT_PAGE },
     [PREVIEW_COMPILER]: { type: "application/wasm", body: new Uint8Array(compiler), shared: true },
   };

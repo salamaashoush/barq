@@ -148,6 +148,15 @@
       }
     },
     {
+      // The preview console's prompt runs what is typed in the page's or a
+      // worker's global scope, as a browser's console does; an indirect
+      // `eval` is that operation, and this one function is all the file holds.
+      "files": ["packages/arc-playground/src/preview/global-eval.ts"],
+      "rules": {
+        "no-eval": "off"
+      }
+    },
+    {
       // `no-thenable` stops an object becoming awaitable by accident. Here the
       // `then` is the subject under test: A7 claims the runtime asks for the
       // Promises/A+ shape rather than `instanceof Promise`, and only an object

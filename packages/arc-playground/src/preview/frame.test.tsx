@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSignal, flush } from "@barqjs/core";
+import { virtualFs } from "@barqjs/arc-workbench";
 import { ariaViolations, render, screen, tick, user } from "@barqjs/testing";
 
 import { PreviewFrame } from "./frame.tsx";
@@ -22,7 +23,9 @@ function fakeServer() {
     problems: [],
   });
   const server: PreviewServer = {
+    fs: virtualFs({ "a.ts": "const a = ;\n" }),
     status,
+    source: () => undefined,
     respond: () => Promise.resolve({ status: 404, headers: {}, body: "" }),
     build: () => Promise.resolve(status()),
     dispose: () => {},
@@ -116,11 +119,24 @@ describe("PreviewFrame", () => {
     setStatus({
       state: "failed",
       revision: 1,
-      problems: [{ severity: "error", message: "x", location: { uri: "a.ts", line: 1 } }],
+      problems: [
+        { severity: "error", message: "x", location: { uri: "a.ts", line: 1 } },
+        {
+          severity: "warning",
+          message: "a peer is pinned elsewhere",
+          location: { uri: "a.ts", line: 1 },
+        },
+      ],
     });
     await settle();
     expect(sent).toEqual([]);
-    expect(screen.getByRole("status").textContent).toContain("1 problem");
+    const status = document.querySelector('[data-slot="preview-status"]');
+    expect(status?.textContent).toContain("1 error");
+    expect(status?.textContent).toContain("1 warning");
+    const overlay = screen.getByRole("alertdialog", { name: "The build failed" });
+    expect(overlay.textContent).toContain("x");
+    expect(overlay.textContent).toContain("const a = ;");
+    expect(overlay.textContent).not.toContain("a peer is pinned elsewhere");
     setStatus({ state: "ready", revision: 2, problems: [] });
     await settle();
     expect(sent).toEqual([{ type: "barq-preview:navigate", action: "reload" }]);

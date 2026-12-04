@@ -54,6 +54,24 @@ Deployed, write `previewOriginFiles()` to the root of a subdomain that answers `
 
 A change rebuilds once typing pauses (`idleMs`, 300 by default). A build in which a file does not compile is not served: the page keeps the last one that did, and `server.status().problems` says why.
 
+## Console and errors
+
+The page script, and the script every worker loads first, hook the console of the page and of each worker it starts. Module, classic, nested and blob workers are all covered, and each sends to the playground over a port of its own:
+
+- Every `console` method, with the browser's semantics: format specifiers (`%c` drawn in arc's tones), groups, `count`, `time`, `table`, `assert`, `trace`, `dir`. The browser's own devtools still get every call.
+- Uncaught errors, import-time errors of a dependency, unhandled rejections and failed loads.
+- Objects as handles, previewed one level deep and read when a line is opened, so what is opened is the value as it is now; handles are let go when the console is cleared.
+- Stacks traced through each module's inline source map to the workspace's file and line; frames in npm packages are library frames, folded.
+
+```tsx
+const log = previewConsole({ server, origin });
+
+<PreviewFrame server={server} origin={origin} console={log} onOpenLocation={reveal} />
+<PreviewConsoleView console={log} onOpenLocation={reveal} height="100%" flush />
+```
+
+`PreviewConsoleView` is a `ConsoleLogView` with levels, a text filter (`-word`, `/regex/`), a context picker (the page, each worker, the build, the network), repeat counts, timestamps, preserve log (lines are cleared on reload otherwise), Ctrl+L, links that open the editor, and a prompt that runs in the page or the worker picked. `PreviewFrame` draws the build's errors and the page's uncaught errors over the page; a preview opened in its own tab draws its own. `log.network()` lists every request the preview made, `/@deps/` and `/@npm/` ones marked.
+
 ## npm packages
 
 With `npm`, a bare import is installed from the registry the way `npm install` would, in the browser:

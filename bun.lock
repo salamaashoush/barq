@@ -326,6 +326,7 @@
       "name": "@barqjs/arc-playground",
       "version": "0.2.0-next.4",
       "dependencies": {
+        "@jridgewell/trace-mapping": "^0.3.31",
         "cjs-module-lexer": "^2.3.0",
         "esbuild-wasm": "0.28.2",
         "resolve.exports": "^2.0.4",
@@ -346,7 +347,6 @@
         "@barqjs/vite": "workspace:*",
         "@barqjs/web": "workspace:*",
         "@happy-dom/global-registrator": "^21.0.4",
-        "@jridgewell/trace-mapping": "^0.3.31",
         "@types/bun": "^1.4.4",
         "@types/semver": "^7.8.0",
         "typescript": "^7.0.2",

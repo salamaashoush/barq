@@ -2,6 +2,8 @@
 export const PREVIEW_WORKER = "/preview-sw.js";
 /** The page script every served HTML document loads first. */
 export const PREVIEW_CLIENT = "/preview-client.js";
+/** The script every worker the preview serves loads first: its console, for the host. */
+export const PREVIEW_WORKER_CLIENT = "/preview-worker-client.js";
 /** What the preview origin answers for any page while its worker has no host to ask. */
 export const PREVIEW_BOOT = "/preview.html";
 /**
@@ -15,6 +17,7 @@ export const PREVIEW_COMPILER = "/esbuild.wasm";
 export const PREVIEW_RESERVED: readonly string[] = [
   PREVIEW_WORKER,
   PREVIEW_CLIENT,
+  PREVIEW_WORKER_CLIENT,
   PREVIEW_BOOT,
   PREVIEW_COMPILER,
 ];
@@ -74,6 +77,212 @@ export type NavigateMessage =
 export interface ReconnectMessage {
   type: "barq-preview:reconnect";
 }
+
+/** A preview page asks the window that framed or opened it for a port to send its console over. */
+export interface HelloMessage {
+  type: "barq-preview:hello";
+  /** Where the page is: `/about?tab=1`. */
+  url: string;
+}
+/** The host's answer to `HelloMessage`, carrying the page's console port. */
+export interface ConsolePortMessage {
+  type: "barq-preview:console";
+}
+/** A worker's hook asks the page or worker that started it for a console port. */
+export interface WorkerHelloMessage {
+  type: "barq-preview:worker-hello";
+}
+
+/** One frame of a stack as the preview's realm wrote it, before source maps. */
+export interface RawFrame {
+  fn?: string;
+  /** The script's URL as the browser has it: `http://127.0.0.1:4701/src/App.tsx`. */
+  url: string;
+  line: number;
+  column: number;
+}
+
+export type RemoteSubtype =
+  | "array"
+  | "map"
+  | "set"
+  | "error"
+  | "date"
+  | "regexp"
+  | "promise"
+  | "function"
+  | "node"
+  | "typedarray"
+  | "arraybuffer";
+
+/** A run of a `%c` format, from `at` in its string: the CSS the page gave it. */
+export interface RemoteStyle {
+  at: number;
+  css: string;
+}
+
+export interface RemoteString {
+  kind: "string";
+  text: string;
+  /** A `%c` format's runs. */
+  styles?: readonly RemoteStyle[];
+}
+
+export interface RemotePrimitive {
+  kind: "number" | "boolean" | "bigint" | "undefined" | "null" | "symbol" | "accessor";
+  text: string;
+}
+
+export interface RemoteObject {
+  kind: "object";
+  ref: number;
+  className: string;
+  subtype?: RemoteSubtype;
+  /** `Array(3)`, `Map(2)`, `TypeError: x is undefined`, `<div id="root">`, `ƒ add(a, b)`. */
+  description: string;
+  preview?: RemotePreview;
+  size?: number;
+  /** An error's own stack. */
+  stack?: readonly RawFrame[];
+}
+
+/**
+ * A value of the preview's realm as the host sees it. An object is a handle
+ * (`ref`) into a table the page keeps, with a preview one level deep; its
+ * properties are read when the host asks, so what is opened is the value as
+ * it is then, as in a browser's devtools. `ref` is 0 for an object seen only
+ * inside another's preview.
+ */
+export type RemoteValue = RemoteString | RemotePrimitive | RemoteObject;
+
+export interface RemotePreview {
+  entries: readonly RemoteEntry[];
+  /** More entries than the preview holds. */
+  overflow: boolean;
+}
+
+export interface RemoteEntry {
+  key: string;
+  value: RemoteValue;
+}
+
+export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
+
+export interface GroupAction {
+  action: "start" | "startCollapsed" | "end";
+}
+
+export interface ConsoleEvent {
+  type: "console";
+  time: number;
+  level: ConsoleLevel;
+  /** The console method: `log`, `table`, `assert`, `trace`, `group`, `count`, ... */
+  method: string;
+  args: readonly RemoteValue[];
+  /** How many leading `args` a format string made: drawn together, with no space between. */
+  joined?: number;
+  group?: GroupAction;
+  /** The caller's frames, the hook's own left out. */
+  stack?: readonly RawFrame[];
+  table?: RemoteTable;
+}
+
+export interface ExceptionEvent {
+  type: "exception";
+  time: number;
+  kind: "error" | "unhandledrejection" | "resource";
+  value: RemoteValue;
+  stack?: readonly RawFrame[];
+}
+
+/** A worker this realm started, whose console comes over the port sent with it. */
+export interface WorkerContextEvent {
+  type: "context";
+  kind: "worker";
+  url: string;
+  name?: string;
+}
+
+export interface ReplyEvent {
+  type: "reply";
+  id: number;
+  value?: unknown;
+  error?: string;
+}
+
+export interface ClearEvent {
+  type: "clear";
+}
+
+/** What a page or worker's realm sends the host, over its console port. */
+export type ContextEvent =
+  | ConsoleEvent
+  | ExceptionEvent
+  | ClearEvent
+  | WorkerContextEvent
+  | ReplyEvent;
+
+export interface RemoteTableRow {
+  key: string;
+  cells: Readonly<Record<string, RemoteValue>>;
+}
+
+export interface RemoteTable {
+  columns: readonly string[];
+  rows: readonly RemoteTableRow[];
+}
+
+/** Own properties of a handle, the most `PROPERTY_LIMIT` of them. */
+export interface RemoteProperties {
+  entries: readonly RemoteEntry[];
+  /** How many more there were. */
+  overflow: number;
+}
+
+export interface EvaluatedValue {
+  value: RemoteValue;
+  thrown?: undefined;
+}
+
+export interface EvaluateThrew {
+  thrown: RemoteValue;
+  stack?: readonly RawFrame[];
+}
+
+export type EvaluateResult = EvaluatedValue | EvaluateThrew;
+
+/** A minimal overlay a preview in a tab of its own draws, as no playground is drawn over it. */
+export interface OverlayContent {
+  title: string;
+  message: string;
+  frames: readonly string[];
+}
+
+/** What the host asks of a page or worker's realm over its console port. */
+export interface PropertiesCommand {
+  type: "properties";
+  id: number;
+  ref: number;
+}
+
+export interface EvaluateCommand {
+  type: "evaluate";
+  id: number;
+  expression: string;
+}
+
+/** Forget handles; every one when `refs` is absent. */
+export interface ReleaseCommand {
+  type: "release";
+  refs?: readonly number[];
+}
+
+export interface OverlayCommand {
+  type: "overlay";
+  content: OverlayContent | undefined;
+}
+
+export type ContextCommand = PropertiesCommand | EvaluateCommand | ReleaseCommand | OverlayCommand;
 
 export interface Typed {
   type: string;

@@ -1,9 +1,42 @@
-export { PREVIEW_SANDBOX, type PreviewHostOptions, hostPreview } from "./preview/host.ts";
+export {
+  PREVIEW_SANDBOX,
+  type PreviewHostOptions,
+  type PreviewNetworkEvent,
+  hostPreview,
+} from "./preview/host.ts";
+export {
+  PREVIEW_CONSOLE_ENGLISH,
+  type PreviewConsole,
+  type PreviewConsoleMessages,
+  type PreviewConsoleOptions,
+  type PreviewException,
+  cssToAnsi,
+  previewConsole,
+} from "./preview/console.ts";
+export { PreviewConsoleView, type PreviewConsoleViewProps } from "./preview/console-view.tsx";
+export {
+  PREVIEW_OVERLAY_ENGLISH,
+  PreviewOverlay,
+  type PreviewOverlayMessages,
+  type PreviewOverlayProps,
+  previewOverlayStyles,
+} from "./preview/overlay.tsx";
+export {
+  type PreviewContext,
+  type PreviewSession,
+  type PreviewSessionListener,
+} from "./preview/session.ts";
 export {
   PREVIEW_BOOT,
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
   PREVIEW_WORKER,
+  PREVIEW_WORKER_CLIENT,
+  type ContextEvent,
+  type EvaluateResult,
+  type RawFrame,
+  type RemoteProperties,
+  type RemoteValue,
   type PreviewRequest,
   type PreviewResponse,
 } from "./preview/protocol.ts";

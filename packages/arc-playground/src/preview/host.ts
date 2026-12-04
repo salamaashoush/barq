@@ -1,6 +1,8 @@
 import {
   type ClosedMessage,
   type ConnectMessage,
+  type ConsolePortMessage,
+  type HelloMessage,
   type LocationMessage,
   type PortMessage,
   type PreviewResponse,
@@ -9,6 +11,34 @@ import {
   isMessage,
 } from "./protocol.ts";
 import type { PreviewServer } from "./server.ts";
+import { type PreviewSession, previewSession } from "./session.ts";
+
+/** One request a preview made to its own origin, and how the host answered it. */
+export interface PreviewNetworkEvent {
+  id: number;
+  method: string;
+  /** Path and query: `/@deps/react@19.2.0/index.js`. */
+  url: string;
+  /** `Request.destination`: `script`, `worker`, `style`, `image`, `document`, or `""` for `fetch`. */
+  destination: string;
+  status: number;
+  /** When it was asked, in milliseconds since the epoch. */
+  start: number;
+  /** How long the host took to answer, in milliseconds. */
+  duration: number;
+  /** The body's length in bytes. */
+  size: number;
+  /** `deps` for a prebundled npm module, `npm` for a package's file as published, `workspace` for the rest. */
+  source: "deps" | "npm" | "workspace";
+}
+
+const encoder = new TextEncoder();
+
+function sourceOf(url: string): PreviewNetworkEvent["source"] {
+  if (url.startsWith("/@deps/")) return "deps";
+  if (url.startsWith("/@npm/")) return "npm";
+  return "workspace";
+}
 
 /**
  * A preview frame's `sandbox`. The frame is on its own origin, so
@@ -31,29 +61,57 @@ export interface PreviewHostOptions {
   origin: string;
   /** A preview page's address changed: loaded, `pushState`, `replaceState`, back or forward. */
   onLocation?: (url: string, kind: "load" | "push" | "replace" | "pop", page: Window) => void;
+  /**
+   * A preview page loaded and asked for a console port: its console, its
+   * workers' and its uncaught errors come over the session. Without it, the
+   * page's console reaches only the browser's own devtools.
+   */
+  onSession?: (session: PreviewSession) => void;
+  /** A request the preview made was answered. */
+  onNetwork?: (event: PreviewNetworkEvent) => void;
 }
 
 /**
  * Lets preview pages framed or opened by this window reach `server`. A page of
  * the preview origin asks its parent, or the window that opened it, for a
  * port; it hands the port to its service worker, which sends every request
- * the page makes to its own origin through it. Only messages from `origin`
+ * the page makes to its own origin through it. Each page load also asks for a
+ * console port, which becomes a `PreviewSession`. Only messages from `origin`
  * are heard. Returns the way to stop, which closes every port.
  */
 export function hostPreview(options: PreviewHostOptions): () => void {
   const origin = new URL(options.origin).origin;
   const ports = new Map<Window, MessagePort>();
+  const sessions = new Map<Window, PreviewSession>();
+  let requests = 0;
 
   function serve(port: MessagePort): void {
     port.addEventListener("message", (event: MessageEvent<unknown>) => {
       const data = event.data;
       if (!isMessage<RequestMessage>(data, "request")) return;
       const id = data.id;
+      const request = data.request;
+      const start = Date.now();
       function send(response: PreviewResponse): void {
+        const size =
+          typeof response.body === "string"
+            ? encoder.encode(response.body).byteLength
+            : response.body.byteLength;
         const message: ResponseMessage = { type: "response", id, response };
         port.postMessage(message, typeof response.body === "string" ? [] : [response.body]);
+        options.onNetwork?.({
+          id: ++requests,
+          method: request.method,
+          url: request.url,
+          destination: request.destination,
+          status: response.status,
+          start,
+          duration: Date.now() - start,
+          size,
+          source: sourceOf(request.url),
+        });
       }
-      options.server.respond(data.request).then(send, (error: unknown) =>
+      options.server.respond(request).then(send, (error: unknown) =>
         send({
           status: 500,
           headers: { "content-type": "text/plain; charset=utf-8" },
@@ -83,6 +141,21 @@ export function hostPreview(options: PreviewHostOptions): () => void {
       return;
     }
     const data = event.data;
+    if (isMessage<HelloMessage>(data, "barq-preview:hello")) {
+      for (const [one, session] of sessions) {
+        if (one === page || one.closed) {
+          session.close();
+          sessions.delete(one);
+        }
+      }
+      const channel = new MessageChannel();
+      const session = previewSession(channel.port1, page, data.url);
+      sessions.set(page, session);
+      options.onSession?.(session);
+      const reply: ConsolePortMessage = { type: "barq-preview:console" };
+      page.postMessage(reply, origin, [channel.port2]);
+      return;
+    }
     if (isMessage<LocationMessage>(data, "barq-preview:location")) {
       options.onLocation?.(data.url, data.kind, page);
     }
@@ -96,6 +169,8 @@ export function hostPreview(options: PreviewHostOptions): () => void {
       port.close();
     }
     ports.clear();
+    for (const session of sessions.values()) session.close();
+    sessions.clear();
   }
 
   window.addEventListener("message", onMessage);

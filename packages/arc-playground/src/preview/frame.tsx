@@ -1,6 +1,6 @@
 import { Show, createEffect, createSignal, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
-import { type Customisable, IconButton, Status, parts } from "@barqjs/arc";
+import { type Customisable, IconButton, type SourceLocation, Status, parts } from "@barqjs/arc";
 import {
   arcLayer as arc,
   bg,
@@ -19,8 +19,11 @@ import { RotateCw } from "@barqjs/lucide/icons/rotate-cw";
 import { NativeSelect, NativeSelectOption } from "@barqjs/ui/native-select";
 import { Spinner } from "@barqjs/ui/spinner";
 import { isServer } from "@barqjs/web";
+import type { Problem } from "@barqjs/arc-workbench";
 
+import { type PreviewConsole, previewConsole } from "./console.ts";
 import { PREVIEW_SANDBOX, hostPreview } from "./host.ts";
+import { PreviewOverlay, type PreviewOverlayMessages } from "./overlay.tsx";
 import type { NavigateMessage } from "./protocol.ts";
 import type { PreviewServer } from "./server.ts";
 
@@ -36,7 +39,8 @@ export interface PreviewMessages {
   width: (pixels: number) => string;
   building: string;
   running: string;
-  problems: (count: number) => string;
+  errors: (count: number) => string;
+  warnings: (count: number) => string;
 }
 
 export const PREVIEW_ENGLISH: PreviewMessages = {
@@ -51,7 +55,8 @@ export const PREVIEW_ENGLISH: PreviewMessages = {
   width: (pixels) => `${String(pixels)} px`,
   building: "Building",
   running: "Running",
-  problems: (count) => (count === 1 ? "1 problem" : `${String(count)} problems`),
+  errors: (count) => (count === 1 ? "1 error" : `${String(count)} errors`),
+  warnings: (count) => (count === 1 ? "1 warning" : `${String(count)} warnings`),
 };
 
 /** The widths the preview can be drawn at besides the room it has. */
@@ -68,9 +73,14 @@ export const previewFrameStyles = variants({
     address: arc(control.filter, type.sm, { height: space.x6 }),
     device: arc(layout.noShrink),
     status: arc(layout.row, gap[1], layout.noShrink, type.sm, { paddingInline: space.x2 }),
-    stage: arc(layout.grow, layout.minZeroBlock, layout.rowStretch, layout.scrollBlock, {
-      justifyContent: "center",
-    }),
+    stage: arc(
+      layout.grow,
+      layout.minZeroBlock,
+      layout.rowStretch,
+      layout.scrollBlock,
+      layout.relative,
+      { justifyContent: "center" },
+    ),
     frame: arc(edge.none, {
       display: "block",
       width: "var(--preview-width, 100%)",
@@ -90,7 +100,18 @@ export interface PreviewFrameProps extends Customisable<Slots> {
   path?: string;
   /** The preview's address changed. */
   onLocation?: (path: string) => void;
+  /**
+   * Where the page's console, its workers' and its errors go: a
+   * `previewConsole` shown by a `PreviewConsoleView`. Without one the frame
+   * keeps its own, for the overlay alone.
+   */
+  console?: PreviewConsole;
+  /** Draws the build's errors and the page's uncaught errors over the page. @default true */
+  overlay?: boolean;
+  /** A file and line the overlay names was chosen: show it in the editor. */
+  onOpenLocation?: (location: SourceLocation) => void;
   messages?: Partial<PreviewMessages>;
+  overlayMessages?: Partial<PreviewOverlayMessages>;
 }
 
 /**
@@ -106,7 +127,11 @@ export interface PreviewFrameProps extends Customisable<Slots> {
  * `history.pushState`, `import.meta.url`, workers, wasm and assets behave as
  * on a dev server, and nothing in it can reach this page. It reloads, at the
  * address it is on, each time the build being served changes; a build that
- * does not compile leaves it as it is.
+ * does not compile leaves it as it is, with its errors drawn over it.
+ *
+ * The page's console, its workers' and its uncaught errors go to `console`,
+ * and an uncaught error is drawn over the page, its stack traced to the
+ * workspace. A preview opened in a tab of its own draws its errors itself.
  */
 export function PreviewFrame(props: PreviewFrameProps) {
   function messages(): PreviewMessages {
@@ -117,6 +142,9 @@ export function PreviewFrame(props: PreviewFrameProps) {
   const [address, setAddress] = createSignal(start);
   const [draft, setDraft] = createSignal<string | undefined>(undefined);
   const [width, setWidth] = createSignal<number | undefined>(undefined);
+  const [hiddenProblems, setHiddenProblems] = createSignal<readonly Problem[] | undefined>(
+    undefined,
+  );
   let frame: HTMLIFrameElement | undefined;
   let loadedRevision = 0;
 
@@ -128,11 +156,26 @@ export function PreviewFrame(props: PreviewFrameProps) {
     frame?.contentWindow?.postMessage(message, origin);
   }
 
+  const own =
+    untrack(() => props.console) === undefined && !isServer
+      ? previewConsole({ server: untrack(() => props.server), origin })
+      : undefined;
+  if (own !== undefined) onCleanup(() => own.dispose());
+  function sink(): PreviewConsole | undefined {
+    return props.console ?? own;
+  }
+
   if (!isServer) {
     onCleanup(
       hostPreview({
         server: untrack(() => props.server),
         origin,
+        onSession(session) {
+          untrack(sink)?.attach(session, session.page === frame?.contentWindow ? "frame" : "tab");
+        },
+        onNetwork(event) {
+          untrack(sink)?.record(event);
+        },
         onLocation(url, kind, page) {
           if (page !== frame?.contentWindow) return;
           if (kind === "load") loadedRevision = untrack(() => props.server.status().revision);
@@ -169,10 +212,21 @@ export function PreviewFrame(props: PreviewFrameProps) {
         </>
       );
     }
-    if (now.state === "failed") {
-      return <Status tone="danger">{messages().problems(now.problems.length)}</Status>;
-    }
-    return <Status tone="success">{messages().running}</Status>;
+    const errors = now.problems.filter((problem) => problem.severity === "error").length;
+    const warnings = now.problems.filter((problem) => problem.severity === "warning").length;
+    return (
+      <>
+        <Show
+          when={now.state === "failed"}
+          fallback={<Status tone="success">{messages().running}</Status>}
+        >
+          <Status tone="danger">{messages().errors(errors)}</Status>
+        </Show>
+        <Show when={warnings > 0}>
+          <Status tone="warning">{messages().warnings(warnings)}</Status>
+        </Show>
+      </>
+    );
   }
 
   return (
@@ -261,6 +315,24 @@ export function PreviewFrame(props: PreviewFrameProps) {
             style={
               width() === undefined ? undefined : { "--preview-width": `${String(width())}px` }
             }
+          />
+        </Show>
+        <Show when={props.overlay !== false && sink() !== undefined}>
+          <PreviewOverlay
+            problems={
+              props.server.status().state === "failed" &&
+              props.server.status().problems !== hiddenProblems()
+                ? props.server.status().problems
+                : []
+            }
+            exceptions={sink()?.exceptions() ?? []}
+            source={(uri) => props.server.fs.read(uri)}
+            onOpenLocation={props.onOpenLocation}
+            onDismiss={() => {
+              setHiddenProblems(props.server.status().problems);
+              sink()?.dismiss();
+            }}
+            messages={props.overlayMessages}
           />
         </Show>
       </div>

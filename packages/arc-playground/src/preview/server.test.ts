@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { type VirtualFs, virtualFs } from "@barqjs/arc-workbench";
 import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 
-import { PREVIEW_CLIENT, type PreviewRequest } from "./protocol.ts";
+import { PREVIEW_CLIENT, PREVIEW_WORKER_CLIENT, type PreviewRequest } from "./protocol.ts";
 import { type PreviewServer, injectHead, previewServer } from "./server.ts";
 
 const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
@@ -152,6 +152,27 @@ describe("previewServer", () => {
     expect(worker).toContain('from "/src/math.ts"');
     expect(worker).toContain("self.postMessage");
     expect(await text(server, "/src/math.ts", "worker")).toContain("a + b");
+  });
+
+  test("loads the console hook before a worker's own code, its source map untouched", async () => {
+    const fs = project();
+    fs.write("src/classic.js", 'console.log("classic");\n');
+    const server = serve(fs);
+    await server.build();
+    const module = await text(server, "/src/worker.ts", "worker");
+    expect(
+      module.startsWith(`import ${JSON.stringify(PREVIEW_WORKER_CLIENT)};// src/worker.ts`),
+    ).toBe(true);
+    const map = inlineMap(module);
+    const call = module.split("\n").findIndex((line) => line.includes("self.postMessage"));
+    expect(originalPositionFor(map, { line: call + 1, column: 0 }).line).toBe(2);
+    expect(await text(server, "/src/worker.ts", "script")).not.toContain(PREVIEW_WORKER_CLIENT);
+
+    const classic = await text(server, "/src/classic.js", "worker");
+    expect(classic).toContain(`r.open("GET",${JSON.stringify(PREVIEW_WORKER_CLIENT)},false)`);
+    expect(classic).not.toMatch(/^import /m);
+    expect(server.source("/src/worker.ts")).toBe(await text(server, "/src/worker.ts", "script"));
+    expect(server.source("/src/nothing.ts")).toBeUndefined();
   });
 
   test("an asset is its URL to an import and itself to everything else", async () => {
