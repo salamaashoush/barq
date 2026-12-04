@@ -1660,3 +1660,64 @@ export const counterexampleOf: ArcMessages["counterexampleOf"] = (name) =>
   `Counterexample to ${name}`;
 
 export { continue_ as continue, delete_ as delete };
+
+export const replSuggestions: ArcMessages["replSuggestions"] = "Suggestions";
+export const replCommands: ArcMessages["replCommands"] = "Commands";
+export const replHelpSummary: ArcMessages["replHelpSummary"] =
+  "List the commands, or show how to use one";
+export const replClearSummary: ArcMessages["replClearSummary"] = "Clear the transcript";
+export const replUnknownCommand: ArcMessages["replUnknownCommand"] = (name) =>
+  `Unknown command ${name}. :help lists the commands.`;
+export const replUsage: ArcMessages["replUsage"] = (usage) => `Usage: ${usage}`;
+export const replStarters: ArcMessages["replStarters"] = "Try one";
+export const runLog: ArcMessages["runLog"] = "Runs";
+export const runLogEmpty: ArcMessages["runLogEmpty"] = "Nothing has run yet.";
+export const runLogNoMatches: ArcMessages["runLogNoMatches"] = "No run matches the filter.";
+export const runLogFilter: ArcMessages["runLogFilter"] = "Filter runs";
+export const runLogRerun: ArcMessages["runLogRerun"] = "Run again";
+export const runLogClear: ArcMessages["runLogClear"] = "Clear runs";
+export const runLogTime: ArcMessages["runLogTime"] = "Time";
+export const runLogStatus: ArcMessages["runLogStatus"] = "Status";
+export const runLogKind: ArcMessages["runLogKind"] = "Kind";
+export const runLogTitle: ArcMessages["runLogTitle"] = "Ran";
+export const runLogScope: ArcMessages["runLogScope"] = "Where";
+export const runLogReference: ArcMessages["runLogReference"] = "Reference";
+export const runLogDetail: ArcMessages["runLogDetail"] = "Run detail";
+export const runLogPick: ArcMessages["runLogPick"] = "Choose a run to see what it did.";
+export const runPassed: ArcMessages["runPassed"] = "Succeeded";
+export const runFailed: ArcMessages["runFailed"] = "Failed";
+export const runRunning: ArcMessages["runRunning"] = "Running";
+export const runPending: ArcMessages["runPending"] = "Pending";
+export const runLogCount: ArcMessages["runLogCount"] = (shown, all) =>
+  shown === all ? `${String(all)} runs` : `${String(shown)} of ${String(all)} runs`;
+export const trace: ArcMessages["trace"] = "Trace";
+export const traceEmpty: ArcMessages["traceEmpty"] = "No steps.";
+export const inspectorBytes: ArcMessages["inspectorBytes"] = (count) =>
+  count === 1 ? "1 byte" : `${String(count)} bytes`;
+export const inspectorDecoded: ArcMessages["inspectorDecoded"] = "decoded";
+export const inspectorAdded: ArcMessages["inspectorAdded"] = "Added";
+export const inspectorRemoved: ArcMessages["inspectorRemoved"] = "Removed";
+export const inspectorChanged: ArcMessages["inspectorChanged"] = "Changed";
+export const inspectorWas: ArcMessages["inspectorWas"] = (value) => `was ${value}`;
+export const searchFiles: ArcMessages["searchFiles"] = "Search";
+export const replaceFiles: ArcMessages["replaceFiles"] = "Replace";
+export const toggleReplace: ArcMessages["toggleReplace"] = "Toggle replace";
+export const matchWholeWord: ArcMessages["matchWholeWord"] = "Match whole word";
+export const useRegularExpression: ArcMessages["useRegularExpression"] = "Use regular expression";
+export const replaceInFile: ArcMessages["replaceInFile"] = "Replace all in this file";
+export const dismissMatch: ArcMessages["dismissMatch"] = "Dismiss";
+export const searchSummary: ArcMessages["searchSummary"] = (results, fileCount) =>
+  `${results === 1 ? "1 result" : `${String(results)} results`} in ${fileCount === 1 ? "1 file" : `${String(fileCount)} files`}`;
+export const searchCapped: ArcMessages["searchCapped"] = (limit) =>
+  `The first ${String(limit)} results. Narrow the search to see the rest.`;
+export const searchNothing: ArcMessages["searchNothing"] = "No results found.";
+export const searchStart: ArcMessages["searchStart"] = "Type to search every file.";
+export const searchInvalid: ArcMessages["searchInvalid"] = "Not a valid regular expression";
+export const collapseAll: ArcMessages["collapseAll"] = "Collapse all";
+export const expandAll: ArcMessages["expandAll"] = "Expand all";
+export const clearSearch: ArcMessages["clearSearch"] = "Clear search results";
+export const replacedCount: ArcMessages["replacedCount"] = (results, fileCount) =>
+  `Replaced ${results === 1 ? "1 result" : `${String(results)} results`} in ${fileCount === 1 ? "1 file" : `${String(fileCount)} files`}`;
+export const pickerFilter: ArcMessages["pickerFilter"] = "Filter";
+export const pickerNothing: ArcMessages["pickerNothing"] = "Nothing matches.";
+export const pickerCurrent: ArcMessages["pickerCurrent"] = "Current";

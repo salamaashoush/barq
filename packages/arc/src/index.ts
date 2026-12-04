@@ -370,6 +370,18 @@ export {
   useTourProgress,
 } from "./components/tour.tsx";
 export {
+  type ContextGroup,
+  type ContextOption,
+  ContextPicker,
+  type ContextPickerProps,
+  type ContextPickerTrigger,
+  type ContextValue,
+  QuickPickHost,
+  type QuickPickOptions,
+  contextPickerStyles,
+  quickPick,
+} from "./components/context-picker.tsx";
+export {
   CommandMenu,
   commandMenuStyles,
   type CommandMenuAction,
@@ -379,6 +391,7 @@ export {
   type CommandResultPage,
   type CommandSearchContext,
   type CommandSource,
+  commandKeys,
   openCommandMenu,
   registerCommands,
   useCommands,
@@ -1361,11 +1374,14 @@ export {
   treeViewStyles,
 } from "./components/tree-view.tsx";
 export {
+  type InspectedChange,
   type InspectedEntry,
   type InspectedStep,
   type InspectedValue,
   ValueInspector,
   type ValueInspectorProps,
+  inspectJson,
+  inspectJsonText,
   inspectedJson,
   inspectedPath,
   valueInspectorStyles,

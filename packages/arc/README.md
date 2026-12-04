@@ -597,7 +597,17 @@ if (await confirm({ title: "Delete the check?", tone: "danger", confirmLabel: "D
   An action's `keys` (`"mod+s"`, or `"g p"` for G then P) are shown as the
   reader's keyboard writes them, and with `bindKeys` they run the action from
   anywhere on the page through `@barqjs/primitives`' `shortcut`, registered
-  actions included, for as long as the menu is mounted.
+  actions included, for as long as the menu is mounted. `commandKeys()` lists
+  the keys the mounted menus answer, which `@barqjs/arc-monaco` leaves to the
+  page inside its editors, so Mod+K opens the palette from an editor too.
+- `ContextPicker`: a context chosen in a title bar or toolbar (a network and
+  its chain, an account, a compile target): a button showing the choice, and
+  its options grouped, each with a tone dot or an icon, a description, tags
+  and an end value, the chosen one ticked (`value` takes one per group), a
+  disabled one saying why, under a filter the arrows walk. `layout: "grid"`
+  lays short options out in a grid; `header` and `footer` hold a summary and
+  the actions around them. `quickPick({ title, groups })` asks for one of the
+  same groups from the palette's dialog and resolves the chosen id.
 
   ```tsx
   <CommandMenu
@@ -1824,6 +1834,11 @@ import {
   null) as a foldable tree, one Tab stop, each leaf coloured in the code
   palette. Long strings truncate at `truncateAt`; `Mod+C` copies the focused
   value (`inspectedJson`) and `Mod+Shift+C` copies its path (`inspectedPath`).
+  `bytes` show as shortened hex with their length and open to what they
+  decode to; `inspectJson(value)` reads a JavaScript or parsed JSON value and
+  `inspectJsonText(text)` JSON text with its integers and decimals exact;
+  `compare={before}` marks what was added, removed and changed, says what a
+  changed leaf was and opens what holds a change.
 - `SchemaValueField`: edits a value from a JSON Schema field by field (objects,
   optional properties, reorderable lists, enum segments, boolean switches,
   per-path `partErrors`), standalone or as `field.SchemaValueField` in an arc

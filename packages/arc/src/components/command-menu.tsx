@@ -152,6 +152,31 @@ function registered(): readonly CommandMenuGroup[] {
   return sources.flatMap((source) => source());
 }
 
+let claimed: readonly (readonly string[])[] = [];
+const [claims, announceClaims] = createSignal(0, { equals: false, ownedWrite: true });
+
+function claim(combos: readonly string[]): () => void {
+  claimed = [...claimed, combos];
+  announceClaims(0);
+  return () => {
+    claimed = claimed.filter((each) => each !== combos);
+    announceClaims(0);
+  };
+}
+
+/**
+ * Every key the mounted command menus answer, their own opening combo and,
+ * with `bindKeys`, each bound action's keys, as `shortcut` writes them.
+ *
+ * An editor that keeps keys of its own (Monaco takes Mod+K as the start of
+ * a chord) reads this to leave the page's keys to the page, so a command's
+ * key does the same thing inside the editor as outside it.
+ */
+export function commandKeys(): readonly string[] {
+  claims();
+  return [...new Set(claimed.flat())];
+}
+
 /**
  * Add groups to every `<CommandMenu>` until the returned function is called.
  *
@@ -361,7 +386,10 @@ export function CommandMenu(props: CommandMenuProps) {
   }
 
   const combo = untrack(() => props.shortcut);
-  if (combo !== false) shortcut(combo ?? "mod+k", () => setOpen(!isOpen()));
+  if (combo !== false) {
+    shortcut(combo ?? "mod+k", () => setOpen(!isOpen()));
+    if (!isServer) onCleanup(claim([combo ?? "mod+k"]));
+  }
 
   function groups(): CommandMenuGroup[] {
     const all = merged(props.groups ?? [], props.registered === false ? [] : registered());
@@ -389,14 +417,19 @@ export function CommandMenu(props: CommandMenuProps) {
       // `shortcut` removes its listener with the owner in scope, and an
       // effect's apply has none: the bindings get a root of their own,
       // released when the actions change.
-      return runWithOwner(owner, () =>
-        createRoot((release) => {
+      const unclaim = claim(actions.map((action) => action.keys as string));
+      const release = runWithOwner(owner, () =>
+        createRoot((done) => {
           for (const action of actions) {
             shortcut(action.keys as string, () => perform(action));
           }
-          return release;
+          return done;
         }),
       );
+      return () => {
+        unclaim();
+        release?.();
+      };
     });
   }
 
