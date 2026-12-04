@@ -1,6 +1,6 @@
 # Playground preview, console and design quality
 
-A design, accepted; phases 1 to 3 are built (3.3, 3.6a). It refines section 13
+A design, accepted; phases 1 to 4 are built (3.3, 3.6a, 3.6b). It refines section 13
 ("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
 so that the shared playground runs real apps the way StackBlitz does,
 shows their console the way a browser's devtools do, and holds one
@@ -593,6 +593,92 @@ port beside `ContextCommand` (a `call` command and a `reply`), and
 `providers` scripts load after the hook, so their logs are captured.
 Route handlers' requests already appear in `network()`.
 
+### 3.6b Built in phase 4: live reload
+
+- Updates: `previewServer` diffs each build it serves against the one
+  before and tells `onUpdate` listeners which files changed, every module
+  importing one (directly or not) with its importers, and which modules
+  nothing imports any more. `hostPreview` hands that `PreviewUpdate` to every
+  session as an `update` command on the session's port, to the page and to
+  each of its workers. HTML, the import map, the prebundle (a lock or
+  `package.json` change that moves a version) and the first build that
+  compiles carry `reload` instead.
+- Versions: each module above a changed one moves to the build's revision,
+  and every import of it is served as `/src/Counter.tsx?v=7` (Vite's `?t=`).
+  A module imported again for an update therefore imports the changed
+  modules below it rather than the instances the page holds, and an asset's
+  URL changes with it. `source(url)` answers each URL with the text it was
+  last served, so a frame of an old or a new version traces through its own
+  map; `stack.ts` passes the query through.
+- `import.meta.hot`: the server puts `import.meta.hot=...` on the first line
+  of every workspace module (where esbuild's file comment is, so maps hold),
+  except a classic script (`Request.mode` `no-cors`, now forwarded by the
+  service worker) or a worker script without module syntax. The runtime
+  (`hot.ts`, in the page and worker hooks) is Vite's: `accept()` with none,
+  one or many dependencies (relative specifiers matched with or without an
+  extension), `dispose`, `prune`, `data`, `invalidate`, and `on`/`off` for
+  `vite:beforeUpdate`, `vite:afterUpdate`, `vite:beforeFullReload`,
+  `vite:beforePrune`, `vite:invalidate` and `vite:error`. `send`, `decline`
+  and `acceptExports` are not built. Propagation runs in the realm, over the
+  importers the host sent and the callbacks registered at run time, with
+  Vite's rules; a module nothing loaded imports is a dead end.
+- CSS: a style module accepts itself and removes its `<style>` when pruned; a
+  CSS module leaves the update to its importers (its exports are class
+  names), as Vite does; a `<link rel=stylesheet>` swaps for `?v=` and drops
+  the old one when the new one loads. A changed file the page fetched but did
+  not import (an image in the HTML, a font) reloads.
+- Reloads: a realm that cannot take an update sends `hot` `reload`; the host
+  reloads that page and marks its next session `reloaded`, and
+  `PreviewConsole` keeps the log across such a load, with its "Navigated to"
+  line. A page whose `data-revision` is older than the server's when it says
+  hello is reloaded too, which closes the race between serving its HTML and a
+  build. A worker that loaded a changed module asks for a reload. A hot update
+  starts no session, so the log stays; one that took sends `hot` `updated`,
+  on which `PreviewFrame` calls `dismiss()` and a tab's page clears its own
+  overlay. A failed re-import is reported as an uncaught error and sends
+  `hot` `failed`. `PreviewFrame` no longer reloads on a revision.
+- React Fast Refresh: on for a project that depends on `react` when
+  `previewServer` has `npm` and `refreshURL`. The runtime is
+  `react-refresh/runtime` from the npm pipeline (`^0.19.0` implied when
+  `package.json` names no version; it lands in the lock), installed by a
+  preamble module the server puts after the import map, before React DOM
+  loads. The registration is React's own Babel plugin on esbuild's output
+  for each module that renders JSX, with Babel's input map composed, then
+  wrapped as `@vitejs/plugin-react` does: `$RefreshReg$` and `$RefreshSig$`
+  are module bindings rather than globals swapped around the body, and the
+  module accepts itself while its exports are components or unchanged, else
+  invalidates. Signatures are full rather than hashed (the hash needs Node's
+  `crypto`). The transform runs in a worker the host starts from a blob that
+  imports `PREVIEW_REFRESH` from the preview origin; when it cannot load,
+  components reload their modules instead.
+- The transform's download, measured from `previewOriginFiles()`:
+  Babel 8's standalone build plus React's plugin is 2.26 MB, 545 KB gzip,
+  372 KB brotli, against esbuild's wasm at 13.98 MB, 3.72 MB gzip. The
+  alternatives measured: `@swc/wasm-web` 18.26 MB, 5.39 MB gzip; Babel 7's
+  standalone build 666 KB gzip; oxc's transform 4 MB, 1.34 MB gzip, but its
+  wasm build needs shared memory, so a cross-origin isolated host.
+- Against Vite on the same app (the gallery's Pulse, `@vitejs/plugin-react`
+  5): the same results for a component edit (state kept), a stylesheet, a
+  syntax error mid-edit (page and state kept, errors drawn) and an edit
+  nothing accepts (reload). Vite applies an edit about 85 ms after the save;
+  the preview about 330 ms after the last keystroke, 300 ms of which is the
+  idle wait. Vite's reload clears the browser's console; the preview keeps
+  its log.
+- Not built: two previews on one page or one preview origin at once. The
+  service worker answers through the latest port, and every `hostPreview` in
+  a window answers every page, so the gallery's Live reload demo has a
+  route of its own. Routing the worker by client and `hostPreview` by frame
+  would lift it.
+
+What the app bridges (phase 5) need from phase 4: `services` and
+`providers` ride the same session port as `update`, so a reload marks the
+next session `reloaded` and a service call in flight during a hot update
+completes on the same port. A `packages` module the host provides is a
+dependency, so changing one is a `reload`; a provider script loads after the
+hook, so its modules get `import.meta.hot` like any other. An adapter's
+`env` (virtual modules) should be served as workspace modules, so an edit to
+what they read is a hot update rather than a reload.
+
 ### 3.7 Network, node and wallet bridging
 
 The current bridge shares JavaScript objects with the preview through
@@ -775,7 +861,7 @@ error of about a fifth.
    values and lazy properties, mapped stacks, `LogEntry` and
    `ConsoleLogView` additions, `ValueInspector` kinds and inline mode,
    console prompt, error overlay, Problems from builds, network events.
-4. HMR (barq 3, plus 2 for React Fast Refresh). CSS hot swap,
+4. HMR (barq 3, plus 2 for React Fast Refresh; built, see 3.6b). CSS hot swap,
    `import.meta.hot` (accept, dispose, data, invalidate) over the module
    graph, reload as the fallback with the console preserved; Fast Refresh
    with `react-refresh` and a refresh transform loaded only for React
@@ -812,6 +898,9 @@ moonproof 3). It leaves full reloads on edit and CDN-resolved packages.
   `imports` in the page's import map; `status().problems` carries
   warnings when `state` is `ready`; and `LOCK_FILE`,
   `indexedDbPackageCache` and `memoryPackageCache`.
+  Built in phase 4: `previewServer`'s `refreshURL` and `onUpdate`,
+  `PREVIEW_REFRESH`, `PreviewUpdate` and `HotEvent`, and
+  `PreviewSession.reloaded`.
   `PreviewFrame`'s `inject={(window) => ...}` goes (it requires a
   same-origin frame) in favour of `adapter: PreviewAdapter` (3.7);
   `onLog` keeps its name with the extended `LogEntry`; `onProblems`
@@ -853,7 +942,9 @@ moonproof 3). It leaves full reloads on edit and CDN-resolved packages.
 6. HMR depth. CSS swap, `import.meta.hot` and a preserved console first
    (recommended), then React Fast Refresh after measuring the refresh
    transform's download (`@swc/wasm-web` is 18 MB unpacked; an oxc wasm
-   build is smaller but its thread requirement needs checking).
+   build is smaller but its thread requirement needs checking). Built with
+   Babel's standalone build and React's own plugin, 545 KB gzip; oxc's wasm
+   needs shared memory, so a cross-origin isolated host (3.6b).
 7. One log view or two. Extend `ConsoleLogView` and `LogEntry`
    (recommended), so Output and Console share one component and one set
    of filters; or a new devtools-only console component.
