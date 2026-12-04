@@ -10,6 +10,8 @@ import shareDialog from "./share-dialog.tsx?raw";
 import StatusBar from "./status-bar.tsx";
 import statusBar from "./status-bar.tsx?raw";
 import TestResults from "./test-results.tsx";
+import TitleBarFit from "./title-bar-fit.tsx";
+import titleBarFit from "./title-bar-fit.tsx?raw";
 import testResults from "./test-results.tsx?raw";
 import WorkbenchFrame from "./workbench-frame.tsx";
 import WorkbenchParts from "./workbench-parts.tsx";
@@ -21,6 +23,7 @@ import workbenchStates from "./workbench-states.tsx?raw";
 export const demos: Demos = {
   "workbench-frame": { component: WorkbenchFrame, code: workbenchFrame },
   "workbench-parts": { component: WorkbenchParts, code: workbenchParts },
+  "title-bar-fit": { component: TitleBarFit, code: titleBarFit },
   problems: { component: Problems, code: problems },
   "test-results": { component: TestResults, code: testResults },
   "check-results": { component: CheckResults, code: checkResults },

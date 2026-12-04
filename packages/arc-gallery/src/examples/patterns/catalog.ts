@@ -83,5 +83,12 @@ export const catalog: GroupCatalog = {
         "Interactive Monaco theme switcher across 16 built-in themes with subtle inlay hints and no yellow horizontal bracket underline.",
       covers: ["MonacoEditor", "MONACO_THEMES"],
     },
+    {
+      id: "monaco-language",
+      title: "A language for Monaco",
+      description:
+        "A language described by its words and punctuation, the same description CodeMirror takes, beside the TOML Monaco does not ship: each file's language and its name come from its ending, and the editor's commands are in the palette with their keys.",
+      covers: ["defineMonacoLanguage", "editorCommands", "languageOfPath", "languageLabel"],
+    },
   ],
 };

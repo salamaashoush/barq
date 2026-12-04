@@ -17,7 +17,7 @@ export const catalog: GroupCatalog = {
       id: "workbench-parts",
       title: "Views, panels and documents",
       description:
-        "An activity bar of views, a panel of tabs with maximise and close, an aside that opens beside the editor, the title bar's brand and project, and open documents as editor tabs, at the IDE's type scale. F6 moves between the parts.",
+        "An activity bar of views, a panel of tabs with maximise and close, an aside that opens beside the editor, the title bar's brand and project, and open documents as editor tabs, a file pressed once in the explorer opening as a preview until it is edited or its tab pressed twice, at the IDE's type scale. F6 moves between the parts.",
       covers: [
         "Workbench",
         "ActivityBar",
@@ -26,6 +26,13 @@ export const catalog: GroupCatalog = {
         "ResponsiveTabs",
         "ArcThemeSelection",
       ],
+    },
+    {
+      id: "title-bar-fit",
+      title: "A title bar that fits",
+      description:
+        "Many items at both ends of the title bar: as the width shrinks, the command search narrows to its icon, then the items at the end and then at the start go behind a More button, and nothing draws over anything else.",
+      covers: ["Workbench"],
     },
     {
       id: "problems",
@@ -52,8 +59,8 @@ export const catalog: GroupCatalog = {
       id: "status-bar",
       title: "Status bar",
       description:
-        "Problem counts that open the problems, background tasks with and without an end, the caret, the language, and the caller's own items.",
-      covers: ["StatusBar", "StatusBarItem"],
+        "Problem counts that open the problems, background tasks with and without an end, a language server starting, stopped, and its work as a task, the caret, the language, and the caller's own items.",
+      covers: ["StatusBar", "StatusBarItem", "LanguageServerState"],
     },
     {
       id: "share-dialog",

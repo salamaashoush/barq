@@ -21,6 +21,13 @@ export const catalog: GroupCatalog = {
       covers: ["SettingRow", "FeatureToggles", "PlanGate", "SettingsSection"],
     },
     {
+      id: "editor-settings",
+      title: "Settings of an editor",
+      description:
+        "Switches and a choice defined as data, kept in the browser for the next visit and the same in every tab, drawn as rows for a side bar, and each one a command in the palette.",
+      covers: ["defineSettings", "SettingsView"],
+    },
+    {
       id: "notification-preferences",
       title: "Notification preferences",
       description:

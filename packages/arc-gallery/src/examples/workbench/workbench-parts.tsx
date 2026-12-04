@@ -68,7 +68,7 @@ export default function WorkbenchParts() {
           fs={fs}
           title="Explorer"
           activePath={docs.active()}
-          onOpen={(path) => docs.open(path)}
+          onOpen={(path) => docs.open(path, { preview: true })}
           fill
         />
       ),

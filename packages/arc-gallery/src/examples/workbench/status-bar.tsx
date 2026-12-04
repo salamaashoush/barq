@@ -1,6 +1,7 @@
 import { createSignal, onCleanup } from "@barqjs/core";
 import { Button, Inline, Stack, Text } from "@barqjs/arc";
 import { layout, surface } from "@barqjs/arc/style";
+import type { ClientStatus, ProgressTask } from "@barqjs/arc-code/language";
 import { StatusBar, StatusBarItem, type StatusTask, problemCounts } from "@barqjs/arc-workbench";
 import { layer } from "@barqjs/css";
 import { GitBranch } from "@barqjs/lucide/icons/git-branch";
@@ -16,6 +17,19 @@ export default function StatusBarExample() {
   const [progress, setProgress] = createSignal(0.15);
   const [indexing, setIndexing] = createSignal(true);
   const [said, setSaid] = createSignal("");
+  const [server, setServer] = createSignal<ClientStatus>("connecting");
+  const [serverWork, setServerWork] = createSignal<readonly ProgressTask[]>([]);
+  function nextServerState(): void {
+    if (server() === "connecting") {
+      setServer("ready");
+      setServerWork([{ token: 1, title: "Checking", message: "rates.calc", cancellable: false }]);
+    } else if (server() === "ready") {
+      setServer("failed");
+      setServerWork([]);
+    } else {
+      setServer("connecting");
+    }
+  }
   const timer = setInterval(() => setProgress((now) => (now >= 1 ? 0 : now + 0.05)), 400);
   onCleanup(() => clearInterval(timer));
   function tasks(): StatusTask[] {
@@ -45,6 +59,9 @@ export default function StatusBarExample() {
           }
           problems={problemCounts(PROBLEMS)}
           onProblemsClick={() => setSaid("Opened the problems panel")}
+          server={{ status: server, progress: serverWork }}
+          serverName="Calc language server"
+          onServerClick={() => setSaid("Asked the language server how it is")}
           tasks={tasks()}
           cursor={{ line: 12, column: 5, selected: 14 }}
           language="Toy"
@@ -54,6 +71,13 @@ export default function StatusBarExample() {
       <Inline gap={2}>
         <Button size="sm" variant="outline" onPress={() => setIndexing(!indexing())}>
           {indexing() ? "Finish indexing" : "Index again"}
+        </Button>
+        <Button size="sm" variant="outline" onPress={nextServerState}>
+          {server() === "connecting"
+            ? "Server ready"
+            : server() === "ready"
+              ? "Stop the server"
+              : "Start the server"}
         </Button>
         <div role="status">
           <Text size="sm" color="muted">

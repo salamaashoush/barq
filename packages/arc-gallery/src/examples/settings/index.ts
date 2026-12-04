@@ -8,6 +8,8 @@ import pendingInvites from "./pending-invites.tsx?raw";
 import AccountTheme from "./account-theme.tsx";
 import accountTheme from "./account-theme.tsx?raw";
 import CalendarFeed from "./calendar-feed.tsx";
+import EditorSettings from "./editor-settings.tsx";
+import editorSettings from "./editor-settings.tsx?raw";
 import calendarFeed from "./calendar-feed.tsx?raw";
 import NotificationPreferences from "./notification-preferences.tsx";
 import notificationPreferences from "./notification-preferences.tsx?raw";
@@ -19,6 +21,7 @@ import settingsLayout from "./settings-layout.tsx?raw";
 export const demos: Demos = {
   "settings-layout": { component: SettingsLayout, code: settingsLayout },
   "setting-rows": { component: SettingRows, code: settingRows },
+  "editor-settings": { component: EditorSettings, code: editorSettings },
   "notification-preferences": { component: NotificationPreferences, code: notificationPreferences },
   "calendar-feed": { component: CalendarFeed, code: calendarFeed },
   "account-theme": { component: AccountTheme, code: accountTheme },
