@@ -91,6 +91,7 @@ export const closeAllTabs: ArcMessages["closeAllTabs"] = "Close all";
 export const pinTab: ArcMessages["pinTab"] = "Pin";
 export const unpinTab: ArcMessages["unpinTab"] = "Unpin";
 export const pinnedTab: ArcMessages["pinnedTab"] = "Pinned";
+export const previewTab: ArcMessages["previewTab"] = "Preview";
 export const moveTabEarlier: ArcMessages["moveTabEarlier"] = "Move earlier";
 export const moveTabLater: ArcMessages["moveTabLater"] = "Move later";
 export const tabActions: ArcMessages["tabActions"] = "Tab actions";
@@ -1586,6 +1587,17 @@ export const cursorSelected: ArcMessages["cursorSelected"] = (count) =>
   `(${String(count)} selected)`;
 export const changeLanguage: ArcMessages["changeLanguage"] = (language) =>
   `${language}. Change language`;
+export const languageServer: ArcMessages["languageServer"] = "Language server";
+export const editorCommands: ArcMessages["editorCommands"] = "Editor";
+export const formatDocument: ArcMessages["formatDocument"] = "Format document";
+export const renameSymbol: ArcMessages["renameSymbol"] = "Rename symbol";
+export const goToDefinition: ArcMessages["goToDefinition"] = "Go to definition";
+export const peekReferences: ArcMessages["peekReferences"] = "Peek references";
+export const goToSymbolInFile: ArcMessages["goToSymbolInFile"] = "Go to symbol in file";
+export const languageServerStarting: ArcMessages["languageServerStarting"] = (name) =>
+  `Starting ${name}`;
+export const languageServerStopped: ArcMessages["languageServerStopped"] = (name) =>
+  `${name} stopped`;
 export const sideBar: ArcMessages["sideBar"] = "Side bar";
 export const workbenchPanel: ArcMessages["workbenchPanel"] = "Panel";
 export const workbenchCommands: ArcMessages["workbenchCommands"] = "View";

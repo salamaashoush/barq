@@ -853,6 +853,24 @@ import { DangerZone, SettingsLayout, SettingsSection } from "@barqjs/arc";
   Calendar, Apple Calendar or Outlook, and `onReset` to make a new one,
   asking first while an old one exists. `shownOnce` names when the current
   feed was made and last read instead of its address.
+- `defineSettings` and `SettingsView`: a reader's own settings as data,
+  switches and choices, kept in `localStorage` under a namespace and the
+  same in every tab, only what differs from its default stored.
+  `settings.values()` follows them, `settings.commands()` is a palette action
+  per switch turning it the other way and per choice it is not on, and
+  `SettingsView` draws them as rows for a side bar.
+
+  ```ts
+  const settings = defineSettings("toy-playground", {
+    references: {
+      label: "Reference counts",
+      type: "boolean",
+      default: true,
+      commands: { on: "Show reference counts", off: "Hide reference counts" },
+    },
+  });
+  ```
+
 - `useThemeAccountSync`: keeps the `ThemeToggle` choice on the reader's
   account too. The cookie paints the first frame, the account's choice wins
   once it loads, and a choice made here is saved to it; a failed save keeps

@@ -450,6 +450,20 @@ export {
   settingRowStyles,
 } from "./components/setting-row.tsx";
 export {
+  type ChoiceSetting,
+  type SettingOption,
+  type SettingSpec,
+  type SettingSpecs,
+  type SettingValues,
+  type Settings,
+  SettingsView,
+  type SettingsViewProps,
+  type SwitchCommands,
+  type SwitchSetting,
+  defineSettings,
+  settingsViewStyles,
+} from "./components/define-settings.tsx";
+export {
   type Autosave,
   type AutosaveOptions,
   type SaveState,

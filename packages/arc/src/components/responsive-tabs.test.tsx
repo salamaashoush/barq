@@ -479,6 +479,73 @@ describe("ResponsiveTabs as an editor's tabs", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("a preview tab is in italics, says so, and is kept by a double press", async () => {
+    const kept: string[] = [];
+    render(() => (
+      <ResponsiveTabs
+        aria-label="Open files"
+        variant="editor"
+        items={[
+          { id: "main.toy", label: "main.toy" },
+          { id: "util.toy", label: "util.toy", preview: true },
+        ]}
+        selectedKey="util.toy"
+        onClose={() => {}}
+        onKeep={(id) => kept.push(id)}
+      >
+        {(tab) => <p>{tab.label}</p>}
+      </ResponsiveTabs>
+    ));
+    await settle();
+    const preview = screen.getByRole("tab", { name: "util.toy, Preview" });
+    expect(preview.hasAttribute("data-preview")).toBe(true);
+    expect(collectCss()).toContain("font-style:italic");
+    await user.dblClick(screen.getByRole("tab", { name: "main.toy" }));
+    expect(kept).toEqual([]);
+    await user.dblClick(preview);
+    expect(kept).toEqual(["util.toy"]);
+  });
+
+  test("a kept panel keeps its state when its tab's name or marks change", async () => {
+    const [items, setItems] = createSignal<TabItem[]>([
+      { id: "main.toy", label: "main.toy", preview: true },
+      { id: "util.toy", label: "util.toy" },
+    ]);
+    let built = 0;
+    render(() => (
+      <ResponsiveTabs
+        aria-label="Open files"
+        variant="editor"
+        keepMounted
+        items={items()}
+        selectedKey="main.toy"
+        onClose={() => {}}
+      >
+        {(tab) => {
+          built++;
+          const id = tab.id;
+          return <textarea aria-label={`Text of ${id}`} />;
+        }}
+      </ResponsiveTabs>
+    ));
+    await settle();
+    const before = built;
+    const text = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text of main.toy" });
+    text.value = "typed";
+    setItems([
+      { id: "main.toy", label: "main.toy", dirty: true },
+      { id: "util.toy", label: "util.toy (2)" },
+    ]);
+    await settle();
+    expect(built).toBe(before);
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text of main.toy" })).toBe(
+      text,
+    );
+    expect(text.value).toBe("typed");
+    expect(screen.getByRole("tab", { name: /util\.toy \(2\)/ })).toBeDefined();
+    expect(screen.getByRole("tab", { name: /main\.toy/ }).hasAttribute("data-preview")).toBe(false);
+  });
+
   test("the line variant draws none of it", async () => {
     render(() => (
       <ResponsiveTabs aria-label="Panel" items={ITEMS}>

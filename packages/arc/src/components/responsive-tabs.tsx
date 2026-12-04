@@ -1,4 +1,12 @@
-import { type Child, For, Show, createEffect, createSignal, untrack } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key } from "@barqjs/aria/collections";
 import { useDirection } from "@barqjs/aria/i18n";
@@ -64,6 +72,7 @@ const WORDS = {
   moveTabLater: english.moveTabLater,
   pinTab: english.pinTab,
   pinnedTab: english.pinnedTab,
+  previewTab: english.previewTab,
   unpinTab: english.unpinTab,
   unsavedChanges: english.unsavedChanges,
 };
@@ -84,6 +93,11 @@ export interface TabItem {
   dirty?: boolean;
   /** Kept out of the closes that take several tabs, with a pin where its close button would be. */
   pinned?: boolean;
+  /**
+   * Shown until the next document opened the same way takes its place: its
+   * name in italics, and kept by a double press (`onKeep`).
+   */
+  preview?: boolean;
   /** @default true while the tabs have `onClose` and it is not pinned */
   closable?: boolean;
   /** What a resting pointer shows: a file's whole path. */
@@ -141,6 +155,7 @@ export const responsiveTabsStyles = variants({
     dirty: arc(rounded.full, { width: "8px", height: "8px", backgroundColor: "currentColor" }),
     pin: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm),
     icon: arc(layout.inlineCentre),
+    label: arc({ "[data-preview] > &": { fontStyle: "italic" } }),
     count: arc({}),
     scroll: arc(layout.noShrink, motion.colours, {
       "[data-hidden]": { display: "none" },
@@ -268,6 +283,8 @@ export interface ResponsiveTabsProps extends Customisable<Slots> {
   onReorder?: (ids: string[]) => void;
   /** Pin and Unpin in a tab's menu. */
   onPinnedChange?: (id: string, pinned: boolean) => void;
+  /** A `preview` tab is kept: pressed twice. */
+  onKeep?: (id: string) => void;
 }
 
 type TabAction =
@@ -349,7 +366,8 @@ function pathOf(href: string): string {
  * a middle click or Delete, `onReorder` moves them by dragging or from the
  * keyboard, `onPinnedChange` pins them, and a right-click, a held touch or
  * Shift+F10 on a tab opens all of that as a menu. `dirty` marks a tab with
- * changes not saved, in a dot and in its name.
+ * changes not saved, in a dot and in its name, and `preview` a tab the next
+ * preview replaces, in italics, which a double press keeps (`onKeep`).
  */
 export function ResponsiveTabs(props: ResponsiveTabsProps) {
   const messages = useArcMessages(WORDS);
@@ -660,11 +678,14 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
     else stepTab(id, action === "later");
   }
   function tabName(item: TabItem): string | undefined {
-    if (!editable() || (item.dirty !== true && item.pinned !== true)) return undefined;
+    if (!editable() || (item.dirty !== true && item.pinned !== true && item.preview !== true)) {
+      return undefined;
+    }
     const words = messages();
     return [
       item.label,
       ...(item.count === undefined ? [] : [String(item.count)]),
+      ...(item.preview === true ? [words.previewTab] : []),
       ...(item.pinned === true ? [words.pinnedTab] : []),
       ...(item.dirty === true ? [words.unsavedChanges] : []),
     ].join(", ");
@@ -681,6 +702,35 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
   });
   function shown(): readonly TabItem[] {
     return items().filter((one) => !hidden().has(one.id) || one.id === selected());
+  }
+  // One object per tab for as long as it is open, reading the caller's
+  // latest item: a panel is drawn again when its item changes, and a tab's
+  // name or its preview or unsaved mark changing must not rebuild a kept
+  // panel (an editor, its undo history and caret).
+  const latest = createMemo(() => new Map(props.items.map((one) => [one.id, one] as const)));
+  const steady = new Map<string, TabItem>();
+  function steadyOf(item: TabItem): TabItem {
+    const found = steady.get(item.id);
+    if (found !== undefined) return found;
+    const id = item.id;
+    let last = item;
+    const made = new Proxy(item, {
+      get(_target, field) {
+        // The id is the tab: reading it follows nothing, so a panel drawn
+        // from its id alone is never drawn again.
+        if (field === "id") return id;
+        last = latest().get(id) ?? last;
+        return Reflect.get(last, field);
+      },
+    });
+    steady.set(id, made);
+    return made;
+  }
+  function steadyShown(): TabItem[] {
+    const now = shown();
+    const open = new Set(props.items.map((one) => one.id));
+    for (const id of steady.keys()) if (!open.has(id)) steady.delete(id);
+    return now.map(steadyOf);
   }
   function folded(): readonly TabItem[] {
     return items().filter((one) => hidden().has(one.id) && one.id !== selected());
@@ -791,6 +841,10 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
             data-drop={drop()?.id === item.id ? drop()?.side : undefined}
             data-dirty={item.dirty === true ? "" : undefined}
             data-pinned={item.pinned === true ? "" : undefined}
+            data-preview={item.preview === true ? "" : undefined}
+            onDblClick={() => {
+              if (item.preview === true) props.onKeep?.(item.id);
+            }}
             onAuxClick={(event: MouseEvent) => {
               if (event.button !== 1 || !closable(item)) return;
               event.preventDefault();
@@ -805,7 +859,9 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
                 {item.icon}
               </span>
             </Show>
-            {item.label}
+            <span class={cls().label} data-slot="responsive-tabs-label">
+              {item.label}
+            </span>
             <Show when={item.count !== undefined}>
               <Indicator class={cls().count} count={item.count} size="sm" variant="subtle" />
             </Show>
@@ -861,7 +917,7 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
       data-fill={props.fill === true ? "" : undefined}
       data-variant={props.variant ?? "line"}
       data-overflow={scrolls() ? "scroll" : "menu"}
-      items={shown()}
+      items={steadyShown()}
       getKey={(item: TabItem) => item.id}
       getTextValue={(item: TabItem) => item.label}
       getProps={(item: TabItem) => ({ isDisabled: item.isDisabled === true, href: linkOf(item) })}

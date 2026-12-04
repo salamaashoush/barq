@@ -97,6 +97,8 @@ export interface ArcMessages {
   pinTab: string;
   unpinTab: string;
   pinnedTab: string;
+  /** Said after a preview tab's name: the next preview takes its place. */
+  previewTab: string;
   moveTabEarlier: string;
   moveTabLater: string;
   tabActions: string;
@@ -1283,6 +1285,18 @@ export interface ArcMessages {
   cursorPosition: (line: number, column: number) => string;
   cursorSelected: (count: number) => string;
   changeLanguage: (language: string) => string;
+  /** A status bar's name for a language server that was given none. */
+  languageServer: string;
+  /** The palette's group of what the code editor in front does. */
+  editorCommands: string;
+  formatDocument: string;
+  renameSymbol: string;
+  goToDefinition: string;
+  peekReferences: string;
+  goToSymbolInFile: string;
+  languageServerStarting: (name: string) => string;
+  /** A language server that stopped and is not coming back by itself. */
+  languageServerStopped: (name: string) => string;
   /** A workbench's column of views, beside the editor. */
   sideBar: string;
   /** A workbench's tabs of panels, under the editor. */
