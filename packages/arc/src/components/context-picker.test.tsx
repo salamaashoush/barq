@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createSignal } from "@barqjs/core";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
 import { settle } from "../test-arc.ts";
@@ -73,6 +74,31 @@ describe("ContextPicker", () => {
     await settle();
     expect(chosen).toEqual(["testnet06"]);
     expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  test("a header or footer given only sometimes draws no strip while it is absent", async () => {
+    const [signer, setSigner] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ContextPicker
+        label="Network"
+        groups={NETWORKS}
+        trigger={{ label: "development" }}
+        header={signer() === undefined ? undefined : <p>Signing as {signer()}</p>}
+        footer={signer() === undefined ? undefined : <button type="button">Sign out</button>}
+        onSelect={() => {}}
+      />
+    ));
+    await user.click(screen.getByRole("button", { name: "Network: development" }));
+    await settle();
+    expect(document.querySelector("[data-slot=context-picker-header]")).toBeNull();
+    expect(document.querySelector("[data-slot=context-picker-footer]")).toBeNull();
+
+    setSigner("alice");
+    await settle();
+    expect(document.querySelector("[data-slot=context-picker-header]")?.textContent).toBe(
+      "Signing as alice",
+    );
+    expect(document.querySelector("[data-slot=context-picker-footer]")).not.toBeNull();
   });
 
   test("typing in the filter narrows the options", async () => {

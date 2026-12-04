@@ -1126,6 +1126,7 @@ export {
   useArcMessages,
 } from "./components/messages.ts";
 export { type Classes, type Customisable, parts, rendered } from "./lib/parts.ts";
+export { Given, type GivenProps } from "./lib/given.tsx";
 export { type GaugeThreshold, chartNumbers, gaugeTone, toneColour } from "./lib/metrics.ts";
 export {
   type CodeLine,

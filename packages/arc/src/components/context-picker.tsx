@@ -17,6 +17,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -327,11 +328,13 @@ export function ContextPicker(props: ContextPickerProps) {
         aria-label={props.label}
         data-slot="context-picker-content"
       >
-        <Show when={props.header !== undefined}>
-          <div class={cls().header} data-slot="context-picker-header">
-            {props.header}
-          </div>
-        </Show>
+        <Given part={props.header}>
+          {(header) => (
+            <div class={cls().header} data-slot="context-picker-header">
+              {header()}
+            </div>
+          )}
+        </Given>
         <Command label={props.label} class={cls().command}>
           <OptionList
             groups={props.groups}
@@ -344,11 +347,13 @@ export function ContextPicker(props: ContextPickerProps) {
             }}
           />
         </Command>
-        <Show when={props.footer !== undefined}>
-          <div class={cls().footer} data-slot="context-picker-footer">
-            {props.footer}
-          </div>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => (
+            <div class={cls().footer} data-slot="context-picker-footer">
+              {footer()}
+            </div>
+          )}
+        </Given>
       </PopoverContent>
     </Popover>
   );
