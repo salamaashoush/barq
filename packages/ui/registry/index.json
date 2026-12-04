@@ -95,6 +95,20 @@
       ]
     },
     {
+      "name": "hosts",
+      "type": "registry:lib",
+      "title": "Hosts",
+      "dependencies": [
+        "@barqjs/core"
+      ],
+      "registryDependencies": [
+        "sonner"
+      ],
+      "files": [
+        "lib/hosts.tsx"
+      ]
+    },
+    {
       "name": "overlay",
       "type": "registry:lib",
       "title": "Overlay",
@@ -2304,10 +2318,12 @@
         "@barqjs/core",
         "@barqjs/css",
         "@barqjs/lucide",
-        "@barqjs/primitives"
+        "@barqjs/primitives",
+        "@barqjs/web"
       ],
       "registryDependencies": [
         "button",
+        "hosts",
         "layers",
         "props",
         "slot",
