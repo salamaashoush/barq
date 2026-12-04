@@ -80,6 +80,40 @@ describe("virtualFs", () => {
     expect(again.files()).toEqual(["only.txt"]);
   });
 
+  test("holds binary files beside text ones", () => {
+    const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+    const fs = virtualFs({ src: { "add.wasm": wasm, "main.ts": "run()" } });
+    wasm[0] = 255;
+    expect(fs.readBytes("src/add.wasm")).toEqual(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    expect(fs.read("src/add.wasm")).toBeUndefined();
+    expect(fs.readBytes("src/main.ts")).toEqual(new TextEncoder().encode("run()"));
+    expect(fs.readBytes("src")).toBeUndefined();
+
+    const heard: string[] = [];
+    fs.onChange((change) => heard.push(`${change.kind}:${change.path}`));
+    const logo = new Uint8Array([60, 115, 118, 103]);
+    fs.write("logo.bin", logo);
+    logo[0] = 0;
+    fs.write("logo.bin", new Uint8Array([60, 115, 118, 103]));
+    fs.write("logo.bin", new Uint8Array([1]));
+    fs.write("src/main.ts", new Uint8Array([1, 2]));
+    expect(heard).toEqual(["create:logo.bin", "write:logo.bin", "write:src/main.ts"]);
+    expect(fs.read("src/main.ts")).toBeUndefined();
+    fs.write("src/main.ts", "again");
+    expect(fs.read("src/main.ts")).toBe("again");
+  });
+
+  test("tree keeps binary files and toJSON leaves them out", () => {
+    const fs = virtualFs({ assets: { "icon.png": new Uint8Array([137, 80]) }, "a.txt": "a" });
+    expect(fs.tree()).toEqual({ assets: { "icon.png": new Uint8Array([137, 80]) }, "a.txt": "a" });
+    expect(fs.toJSON()).toEqual({ assets: {}, "a.txt": "a" });
+    expect(JSON.parse(JSON.stringify(fs))).toEqual({ assets: {}, "a.txt": "a" });
+    const again = virtualFs(fs.tree());
+    expect(again.readBytes("assets/icon.png")).toEqual(new Uint8Array([137, 80]));
+    fs.tree().assets = {};
+    expect(fs.files()).toEqual(["assets/icon.png", "a.txt"]);
+  });
+
   test("reads in a memo follow changes", () => {
     const fs = virtualFs({ "a.txt": "1" });
     const seen: string[] = [];

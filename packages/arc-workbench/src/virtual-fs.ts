@@ -1,11 +1,11 @@
 import { type Signal, createSignal } from "@barqjs/core";
 
 /**
- * Files and folders as a plain object: a string is a file and its content, an
- * object is a folder. What `toJSON` gives and `virtualFs` takes, so a
- * workspace survives `JSON.stringify` and a link.
+ * Files and folders as a plain object: a string is a text file and its
+ * content, a `Uint8Array` a binary file, an object a folder. What `tree` and
+ * `toJSON` give and `virtualFs` takes.
  */
-export type VirtualFsTree = { [name: string]: string | VirtualFsTree };
+export type VirtualFsTree = { [name: string]: string | Uint8Array | VirtualFsTree };
 
 export type VirtualFsEntryKind = "file" | "folder";
 
@@ -52,12 +52,17 @@ export interface VirtualFs {
   list(folder?: string): VirtualFsEntry[];
   entry(path: string): VirtualFsEntry | undefined;
   exists(path: string): boolean;
-  /** A file's content; `undefined` for a folder or nothing. */
+  /** A text file's content; `undefined` for a binary file, a folder or nothing. */
   read(path: string): string | undefined;
+  /** A file's content as bytes, a text file's in UTF-8; `undefined` for a folder or nothing. Change a copy, not this. */
+  readBytes(path: string): Uint8Array | undefined;
   /** Every file's path, in the order `list` walks them. */
   files(): string[];
-  /** Writes a file, making it and the folders above it when they are missing. */
-  write(path: string, content: string): void;
+  /**
+   * Writes a file, making it and the folders above it when they are missing. A
+   * string makes a text file, bytes a binary one; the bytes are copied.
+   */
+  write(path: string, content: string | Uint8Array): void;
   /** Makes a folder and the folders above it. */
   mkdir(path: string): void;
   /** Moves a file or a folder, with what is in it, to a new path. */
@@ -66,7 +71,13 @@ export interface VirtualFs {
   rename(path: string, name: string): string;
   /** Removes a file, or a folder with what is in it. */
   remove(path: string): void;
-  /** Everything, as a plain object. */
+  /** Everything, binary files as `Uint8Array`: for IndexedDB or a ZIP, which keep bytes. */
+  tree(): VirtualFsTree;
+  /**
+   * The text files and every folder, as a plain object that survives
+   * `JSON.stringify` and a link. Binary files are left out, since a link
+   * cannot carry them at a useful size; `read` is `undefined` for each of them.
+   */
   toJSON(): VirtualFsTree;
   /** Replaces everything with `tree`. */
   load(tree: VirtualFsTree): void;
@@ -76,7 +87,7 @@ export interface VirtualFs {
 
 interface FileNode {
   kind: "file";
-  content: string;
+  content: string | Uint8Array;
   version: Signal<number>;
 }
 
@@ -85,6 +96,15 @@ interface FolderNode {
 }
 
 type FsNode = FileNode | FolderNode;
+
+const utf8 = new TextEncoder();
+
+function sameContent(a: string | Uint8Array, b: string | Uint8Array): boolean {
+  if (typeof a === "string" || typeof b === "string") return a === b;
+  if (a.length !== b.length) return false;
+  for (let at = 0; at < a.length; at++) if (a[at] !== b[at]) return false;
+  return true;
+}
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -195,7 +215,7 @@ export function virtualFs(tree?: VirtualFsTree): VirtualFs {
     for (const [name, child] of Object.entries(value)) {
       if (!isValidName(name)) throw new VirtualFsError("invalid-name", joinPath(at, name));
       const path = joinPath(at, name);
-      if (typeof child === "string") into.set(path, newFile(child));
+      if (typeof child === "string" || child instanceof Uint8Array) into.set(path, newFile(child));
       else {
         into.set(path, { kind: "folder" });
         addTree(into, path, child);
@@ -203,8 +223,23 @@ export function virtualFs(tree?: VirtualFsTree): VirtualFs {
     }
   }
 
-  function newFile(content: string): FileNode {
-    return { kind: "file", content, version: createSignal(0, { ownedWrite: true }) };
+  function newFile(content: string | Uint8Array): FileNode {
+    const own = typeof content === "string" ? content : content.slice();
+    return { kind: "file", content: own, version: createSignal(0, { ownedWrite: true }) };
+  }
+
+  function build(folder: string, binary: boolean): VirtualFsTree {
+    const out: VirtualFsTree = {};
+    for (const one of childrenOf(folder)) {
+      const node = nodes.get(one.path);
+      if (node?.kind === "file") {
+        node.version[0]();
+        if (binary || typeof node.content === "string") {
+          out[one.name] = typeof node.content === "string" ? node.content : node.content.slice();
+        }
+      } else out[one.name] = build(one.path, binary);
+    }
+    return out;
   }
 
   if (tree !== undefined) addTree(nodes, "", tree);
@@ -232,7 +267,14 @@ export function virtualFs(tree?: VirtualFsTree): VirtualFs {
       const node = nodes.get(normalise(path));
       if (node?.kind !== "file") return undefined;
       node.version[0]();
-      return node.content;
+      return typeof node.content === "string" ? node.content : undefined;
+    },
+    readBytes(path) {
+      structure();
+      const node = nodes.get(normalise(path));
+      if (node?.kind !== "file") return undefined;
+      node.version[0]();
+      return typeof node.content === "string" ? utf8.encode(node.content) : node.content;
     },
     files() {
       structure();
@@ -248,8 +290,8 @@ export function virtualFs(tree?: VirtualFsTree): VirtualFs {
       const node = nodes.get(at);
       if (node?.kind === "folder") throw new VirtualFsError("not-a-file", at);
       if (node !== undefined) {
-        if (node.content === content) return;
-        node.content = content;
+        if (sameContent(node.content, content)) return;
+        node.content = typeof content === "string" ? content : content.slice();
         node.version[1]((count) => count + 1);
         changed({ kind: "write", path: at }, false);
         return;
@@ -302,20 +344,13 @@ export function virtualFs(tree?: VirtualFsTree): VirtualFs {
       }
       changed({ kind: "remove", path: at }, true);
     },
+    tree() {
+      structure();
+      return build("", true);
+    },
     toJSON() {
       structure();
-      function build(folder: string): VirtualFsTree {
-        const out: VirtualFsTree = {};
-        for (const one of childrenOf(folder)) {
-          const node = nodes.get(one.path);
-          if (node?.kind === "file") {
-            node.version[0]();
-            out[one.name] = node.content;
-          } else out[one.name] = build(one.path);
-        }
-        return out;
-      }
-      return build("");
+      return build("", false);
     },
     load(next) {
       const fresh = new Map<string, FsNode>();
