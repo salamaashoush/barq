@@ -20,6 +20,7 @@ import { LockKeyhole } from "@barqjs/lucide/icons/lock-keyhole";
 import { MessageSquareMore } from "@barqjs/lucide/icons/message-square-more";
 import { MessagesSquare } from "@barqjs/lucide/icons/messages-square";
 import { MessageSquareWarning } from "@barqjs/lucide/icons/message-square-warning";
+import { MonitorPlay } from "@barqjs/lucide/icons/monitor-play";
 import { MousePointerClick } from "@barqjs/lucide/icons/mouse-pointer-click";
 import { PanelsTopLeft } from "@barqjs/lucide/icons/panels-top-left";
 import { PanelBottom } from "@barqjs/lucide/icons/panel-bottom";
@@ -53,6 +54,7 @@ import { catalog as navigation } from "../examples/navigation/catalog.ts";
 import { catalog as notifications } from "../examples/notifications/catalog.ts";
 import { catalog as overlays } from "../examples/overlays/catalog.ts";
 import { catalog as patterns } from "../examples/patterns/catalog.ts";
+import { catalog as playground } from "../examples/playground/catalog.ts";
 import { catalog as records } from "../examples/records/catalog.ts";
 import { catalog as secrets } from "../examples/secrets/catalog.ts";
 import { catalog as settings } from "../examples/settings/catalog.ts";
@@ -116,6 +118,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: code, icon: CodeXml },
       { catalog: files, icon: FolderTree },
       { catalog: workbench, icon: PanelBottom },
+      { catalog: playground, icon: MonitorPlay },
       { catalog: diagram, icon: Shapes },
       { catalog: exampleApp, icon: LayoutDashboard },
     ],

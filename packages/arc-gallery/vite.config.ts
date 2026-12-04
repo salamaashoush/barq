@@ -1,8 +1,9 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { type PreviewOrigin, servePreviewOrigin } from "@barqjs/arc-playground/origin";
 import barq from "@barqjs/vite";
-import { defineConfig } from "vite";
+import { type Plugin, defineConfig } from "vite";
 
 import { themeBootPlugin } from "./src/theme-boot-gen.ts";
 
@@ -27,6 +28,26 @@ function prerenderRoutes(): string[] {
 
 const isStatic = process.env.BARQ_STATIC === "1";
 
+/**
+ * The playground's preview origin beside the dev server, on a free port of
+ * `127.0.0.1` while the gallery is on `localhost`, so the two share neither
+ * origin nor cookies. A build has none, and its preview says so.
+ */
+function previewOrigin(): Plugin {
+  let origin: PreviewOrigin | undefined;
+  return {
+    name: "arc-gallery:preview-origin",
+    apply: "serve",
+    async config() {
+      origin = await servePreviewOrigin();
+      return { define: { "import.meta.env.VITE_PREVIEW_ORIGIN": JSON.stringify(origin.origin) } };
+    },
+    configureServer(server) {
+      server.httpServer?.once("close", () => void origin?.close());
+    },
+  };
+}
+
 export default defineConfig({
   base: process.env.BARQ_BASE || "/",
   define: {
@@ -34,6 +55,7 @@ export default defineConfig({
   },
   plugins: [
     themeBootPlugin(),
+    previewOrigin(),
     barq({
       ssr: true,
       // The `bun` condition takes every `@barqjs/*` package to its `src`, on

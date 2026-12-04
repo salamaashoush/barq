@@ -38,6 +38,7 @@ import { Route as NavigationRoute } from "./routes/navigation";
 import { Route as NotificationsRoute } from "./routes/notifications";
 import { Route as OverlaysRoute } from "./routes/overlays";
 import { Route as PatternsRoute } from "./routes/patterns";
+import { Route as PlaygroundRoute } from "./routes/playground";
 import { Route as RecordsRoute } from "./routes/records";
 import { Route as SecretsRoute } from "./routes/secrets";
 import { Route as SettingsRoute } from "./routes/settings";
@@ -131,6 +132,12 @@ export const routeTree: AnyRouteDefinition[] = [
         path: "patterns",
         src: "/src/routes/patterns.tsx",
       },
+      {
+        ...PlaygroundRoute.options,
+        id: "/playground",
+        path: "playground",
+        src: "/src/routes/playground.tsx",
+      },
       { ...RecordsRoute.options, id: "/records", path: "records", src: "/src/routes/records.tsx" },
       { ...SecretsRoute.options, id: "/secrets", path: "secrets", src: "/src/routes/secrets.tsx" },
       {
@@ -200,6 +207,7 @@ export interface FileRoutesById {
   "/notifications": typeof NotificationsRoute;
   "/overlays": typeof OverlaysRoute;
   "/patterns": typeof PatternsRoute;
+  "/playground": typeof PlaygroundRoute;
   "/records": typeof RecordsRoute;
   "/secrets": typeof SecretsRoute;
   "/settings": typeof SettingsRoute;
@@ -239,6 +247,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/overlays"
     | "/patterns"
+    | "/playground"
     | "/records"
     | "/secrets"
     | "/settings"
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/overlays"
     | "/patterns"
+    | "/playground"
     | "/records"
     | "/secrets"
     | "/settings"

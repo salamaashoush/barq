@@ -1,0 +1,17 @@
+import type { GroupCatalog } from "../../gallery/types.ts";
+
+export const catalog: GroupCatalog = {
+  slug: "playground",
+  title: "Playground",
+  description:
+    "A project's files run as an app on an origin of their own, each file built on its own as typing pauses, behind a browser's bar.",
+  examples: [
+    {
+      id: "preview",
+      title: "Preview",
+      description:
+        "A React app with routes, a worker, a .wasm file, an SVG and a stylesheet, served by a service worker from the files beside it. Edits rebuild when typing pauses; one that does not compile leaves the last good build running and lists its problems. The page cannot reach this one, and opens in a tab of its own.",
+      covers: ["previewServer", "PreviewFrame", "hostPreview", "VirtualFs"],
+    },
+  ],
+};

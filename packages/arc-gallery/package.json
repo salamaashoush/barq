@@ -23,6 +23,7 @@
     "@barqjs/arc-code": "workspace:*",
     "@barqjs/arc-editor": "workspace:*",
     "@barqjs/arc-monaco": "workspace:*",
+    "@barqjs/arc-playground": "workspace:*",
     "@barqjs/arc-terminal": "workspace:*",
     "@barqjs/arc-workbench": "workspace:*",
     "@barqjs/aria": "workspace:*",
