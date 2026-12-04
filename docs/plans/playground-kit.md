@@ -255,8 +255,7 @@ interface WorkbenchView {
   icon: Child;
   keys?: string;                  // runs "Show <label>" from anywhere
   badge?: number;
-  actions?: () => Child;          // the view's header actions
-  content: () => Child;           // mounted once, kept while hidden
+  content: () => Child;           // mounted when first shown, kept while hidden
 }
 
 interface WorkbenchPanel {
@@ -276,7 +275,7 @@ interface WorkbenchProps {
   panels?: readonly WorkbenchPanel[];
   panel?: string;
   onPanelChange?: (id: string) => void;
-  aside?: Child;                  // the secondary side: a preview
+  aside?: { label: string; content: () => Child };   // the secondary side: a preview
   storageKey?: string;            // sizes, active view and panel, collapsed parts
   commands?: boolean;             // registers the View group, default true
   handle?: (handle: WorkbenchHandle) => void;
@@ -294,6 +293,7 @@ interface WorkbenchHandle {
   sideBarOpen(): boolean;
   panelOpen(): boolean;
   panelMaximised(): boolean;
+  asideOpen(): boolean;
 }
 ```
 
@@ -306,22 +306,45 @@ interface WorkbenchHandle {
   `useCommands`.
 - The panel strip always ends with maximise or restore and close; a
   panel's own `actions` come before them.
-- Focus targets for F6 are each part's first focusable descendant, found by
-  the workbench, not by selectors the app writes.
+- Focus targets for F6 are found by the workbench, not by selectors the app
+  writes: where focus last was in the part, else the first control in its
+  open tab's content (an editor's text rather than its tab), else its first
+  control, else the part itself.
+- Built in phase 1, three changes from the sketch above. A view has no
+  `actions`: the views both apps have draw their own header (`PaneHeader`,
+  `FileExplorer`'s), whose actions read the view's own state, so a header
+  drawn by the workbench would be a second one. `aside` is data with a label
+  rather than a `Child`, since a child prop is always present to the
+  workbench whether or not it renders anything, and the label names the
+  region and its "Toggle <label>" command; the handle gained `asideOpen()`
+  for the app's own Preview button. A collapsed part is `inert`, so Tab does
+  not walk into a folded side bar or a closed panel.
+- The chrome follows vscode.dev's: title bar, activity bar (48px, 20px
+  icons, the shown view marked along its edge), side bar and status bar on
+  the sunken surface, the editor and the panel on the page, editor tab row
+  and side bar header the same height, and dividers that show their grab
+  width in the accent when held under the pointer or dragged. The divider's
+  grab area sits over the panel after it (ui's resize handle), which before
+  covered half of it.
 
 Title bar parts as props on the same component rather than a new one:
 
 ```ts
 interface WorkbenchProps {
   brand?: { mark?: Child; title: string };
-  project?: { label: string; onPress: () => void };   // the pill
-  palette?: boolean | { placeholder?: string };       // trigger with the key hint
-  barActions?: Child;                                 // end of the bar
+  project?: { label: string; onPress: () => void };   // after the brand
+  palette?: boolean | { placeholder?: string };       // the command menu, its trigger in the middle
+  barStart?: Child;                                   // after the project: a target, a mode
+  barEnd?: Child;                                     // end of the bar
 }
 ```
 
-`bar` stays for an app that wants its own; `brand`, `project`, `palette`
-and `barActions` compose the standard one.
+`bar` stays for an app that wants its own; `brand`, `project`, `palette`,
+`barStart` and `barEnd` compose the standard one. The bar is three columns
+so the palette's trigger stays in the middle, as an editor's command centre
+does, and `palette` renders the `CommandMenu` (bound keys, Mod+K) as well as
+its trigger, so an app has one palette. `barStart` replaces the sketch's
+single `barActions`: kadena-rs keeps its compile target beside the project.
 
 Replaces: kadena-rs `App.tsx:291-369`, 2182-2234 and the frame of
 3508-4383; `shell.ts:11-180` (about 180 lines). moonproof `App.tsx:171-196`,
@@ -344,22 +367,23 @@ interface DocumentEditor {
 
 interface OpenDocument {
   id: string;
-  readOnly: boolean;
-  focus?: SourceLocation;                   // where to reveal on open
+  readOnly: boolean;                        // not a file of the workspace
 }
 
 function openDocuments(options: {
   fs: VirtualFs;
+  initial?: readonly string[];              // open to start with, so a server render has them
   storageKey?: string;
+  onClose?: (ids: readonly string[]) => void;   // let go of what a closed document held
 }): Documents;
 
 interface Documents {
-  open(id: string, options?: { preview?: boolean; at?: SourceLocation }): void;
-  reveal(location: SourceLocation): void;   // open, then select the range
+  open(id: string): void;
   close(ids: readonly string[]): void;
   active(): string | undefined;
   list(): readonly string[];
   setOrder(ids: readonly string[]): void;
+  isFile(id: string): boolean;
 }
 
 <DocumentArea documents={docs} editors={EDITORS} empty={…} />
@@ -371,8 +395,19 @@ interface Documents {
 - Moves and deletes in the file system retarget and close tabs, which both
   apps do by hand (`retarget` and `forget` at `App.tsx:1267-1285`,
   `retargetMoved` at `App.tsx:1074-1087`).
-- `EditorTabs` gains `variant="editor"` in `ResponsiveTabs`: flat tabs, a
-  top accent on the active one, a separator, as UX-FINDINGS 5 asked.
+- `ResponsiveTabs` gains `variant="editor"`: flat tabs, a top accent on the
+  active one, a separator, close shown on the open and hovered tab only, as
+  UX-FINDINGS 5 asked. `EditorTabs` (arc-code) had this look as its own
+  classes and now passes the variant. `DocumentArea` renders
+  `ResponsiveTabs` with the variant rather than `EditorTabs`, since
+  arc-workbench cannot take arc-code's CodeMirror dependency for a Monaco
+  app.
+- Revealing a location is deferred to the phase that ships the default
+  Monaco `DocumentEditor` (`editorCommands`, phase 2): both apps reveal
+  through their language client's `navigate`, which opens the tab through
+  `onNavigate` and selects the range once the editor is up, so an `at` here
+  would be a second mechanism. `preview` tabs are deferred with it, having
+  no caller yet.
 
 Replaces: kadena-rs `tabs()` (2831-2850), `show`, `closeTabs`, `goTo`, the
 `withEditor` and `awaiting` dance (876-884); moonproof `openFile`,
@@ -907,7 +942,8 @@ composition does not fit.
 Also in this step, outside the new package:
 
 - arc's theme gains `scale: "ide"` (13px interface text, 12px secondary,
-  18px line height), replacing both `theme.ts` token overrides.
+  18px line height), replacing both `theme.ts` token overrides. Built in
+  phase 1, with `data-scale` for a region as `data-density` has.
 - `@barqjs/vite` gains a workbench boot (the pre-paint theme script barq
   already uses for its galleries, plus a skeleton of the workbench's parts
   from the same tokens), replacing both 300-line `index.html` files, and a
