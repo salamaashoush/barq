@@ -67,7 +67,7 @@ export function CodeExamples() {
 ### Languages & Highlighting
 
 - **Built-in languages**: `javascript`, `jsx`, `typescript`, `tsx`, `json`, `html`, `css`, `markdown`, `python`, `xml`, `yaml`, `sql`, `shell`, and `toml` (with aliases like `ts`, `yml`, `bash`). Register custom loaders with `registerLanguage` or pass a `LanguageSupport` instance directly.
-- **`defineLanguage`**: Declaratively define a custom language (keywords, types, constants, builtins, longest-first operators, strings, line/nested block comments, bracket folding/closing) with zero grammar boilerplate—works in both SSR and CodeMirror:
+- **`defineLanguage`**: Declaratively define a custom language (keywords, types, constants, builtins, macros, longest-first operators, strings, line/nested block and doc comments, calls before or after their bracket, members after `member`, names a declaring keyword introduces, type names by their shape, bracket folding/closing) with zero grammar boilerplate—works in both SSR and CodeMirror:
 
 ```ts
 import { defineLanguage, registerLanguage } from "@barqjs/arc-code";

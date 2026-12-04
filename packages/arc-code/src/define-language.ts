@@ -11,6 +11,8 @@ import type { EditorState } from "@codemirror/state";
 
 import {
   type BlockComment,
+  type DeclaredKind,
+  type DocComments,
   type LanguageDefinition,
   type StringRule,
   registerLanguageFiles,
@@ -34,7 +36,21 @@ interface ScanState {
   string: StringRule | null;
   /** How deep in block comments, 0 outside one. */
   comment: number;
+  /** In a doc comment rather than a plain one. */
+  doc: boolean;
+  /** What the next name is: declared by the keyword before it, a member, a call's head. */
+  next: DeclaredKind | "member" | "head" | null;
 }
+
+const DECLARED: Readonly<Record<DeclaredKind, string>> = {
+  function: "variableName.function.definition",
+  type: "typeName.definition",
+  variable: "variableName.definition",
+  property: "propertyName.definition",
+};
+
+/** A call's `(` right after its name, type arguments allowed between: `pad<32>(x)`. */
+const CALLED = /^(?:<[^<>()]*>)?\(/;
 
 const DEFAULT_STRINGS: readonly StringRule[] = [{ open: '"' }, { open: "'" }];
 const DEFAULT_NUMBERS =
@@ -54,6 +70,7 @@ function scannerOf(definition: LanguageDefinition): Scanner {
     }
   }
   add(definition.builtins, "variableName.function.standard");
+  add(definition.macros, "macroName");
   add(definition.constants, "atom");
   add(definition.types, "typeName");
   add(definition.keywords, "keyword");
@@ -99,6 +116,7 @@ function readString(stream: StringStream, state: ScanState): string {
 }
 
 function readComment(stream: StringStream, state: ScanState, block: BlockComment): string {
+  const token = state.doc ? "docComment" : "blockComment";
   while (!stream.eol()) {
     if (block.nested === true && stream.match(block.open)) {
       state.comment++;
@@ -106,21 +124,68 @@ function readComment(stream: StringStream, state: ScanState, block: BlockComment
     }
     if (stream.match(block.close)) {
       state.comment--;
-      if (state.comment === 0) return "blockComment";
+      if (state.comment === 0) return token;
       continue;
     }
     stream.next();
   }
-  return "blockComment";
+  return token;
+}
+
+function readName(scanner: Scanner, stream: StringStream, state: ScanState, word: string): string {
+  const definition = scanner.definition;
+  const text = definition.caseInsensitive === true ? word.toLowerCase() : word;
+  const next = state.next;
+  state.next = null;
+  const declares = definition.declarations?.[text];
+  if (declares !== undefined) {
+    state.next = declares;
+    return "keyword";
+  }
+  if (next === "member") {
+    return stream.match(CALLED, false) === null ? "propertyName" : "propertyName.function";
+  }
+  if (next !== null && next !== "head") return DECLARED[next];
+  const known = scanner.words.get(text);
+  if (known !== undefined) return known;
+  if (definition.typeNames?.test(word) === true) return "typeName";
+  const called =
+    definition.calls === "prefix" ? next === "head" : stream.match(CALLED, false) !== null;
+  return called ? "variableName.function" : "variableName";
 }
 
 function readToken(scanner: Scanner, stream: StringStream, state: ScanState): string | null {
   const block = scanner.definition.comments?.block;
+  const doc = scanner.definition.comments?.doc;
   if (state.string !== null) return readString(stream, state);
-  if (state.comment > 0 && block !== undefined) return readComment(stream, state, block);
+  const open = state.doc ? doc?.block : block;
+  if (state.comment > 0 && open !== undefined) return readComment(stream, state, open);
   if (stream.eatSpace()) return null;
+  const token = readWord(scanner, stream, state, block, doc);
+  return token;
+}
+
+function readWord(
+  scanner: Scanner,
+  stream: StringStream,
+  state: ScanState,
+  block: BlockComment | undefined,
+  doc: DocComments | undefined,
+): string | null {
+  const head = state.next === "head";
+  if (head) state.next = null;
+  if (doc?.block !== undefined && stream.match(doc.block.open)) {
+    state.comment = 1;
+    state.doc = true;
+    return readComment(stream, state, doc.block);
+  }
+  if (doc?.line !== undefined && stream.match(doc.line)) {
+    stream.skipToEnd();
+    return "docComment";
+  }
   if (block !== undefined && stream.match(block.open)) {
     state.comment = 1;
+    state.doc = false;
     return readComment(stream, state, block);
   }
   for (const prefix of scanner.lineComments) {
@@ -138,15 +203,20 @@ function readToken(scanner: Scanner, stream: StringStream, state: ScanState): st
   if (stream.match(scanner.numbers)) return "number";
   const word = stream.match(scanner.identifiers);
   if (word !== null && word !== true && word !== false) {
-    const text = scanner.definition.caseInsensitive === true ? word[0].toLowerCase() : word[0];
-    const known = scanner.words.get(text);
-    if (known !== undefined) return known;
-    return stream.match(/^\s*\(/, false) === null ? "variableName" : "variableName.function";
+    if (head) state.next = "head";
+    return readName(scanner, stream, state, word[0]);
   }
+  const member = scanner.definition.member;
+  if (member !== undefined && stream.match(member)) {
+    state.next = "member";
+    return "punctuation";
+  }
+  state.next = null;
   const next = stream.peek() ?? "";
   if (scanner.openers.includes(next)) {
     stream.next();
     state.open.push(next);
+    if (next === "(" && scanner.definition.calls === "prefix") state.next = "head";
     return "bracket";
   }
   if (scanner.closers.includes(next)) {
@@ -193,8 +263,8 @@ function parserOf(scanner: Scanner): StreamParser<ScanState> {
   const line = scanner.lineComments[0];
   return {
     name: scanner.definition.name,
-    startState: () => ({ open: [], string: null, comment: 0 }),
-    copyState: (state) => ({ open: [...state.open], string: state.string, comment: state.comment }),
+    startState: () => ({ open: [], string: null, comment: 0, doc: false, next: null }),
+    copyState: (state) => ({ ...state, open: [...state.open] }),
     token: (stream, state) => readToken(scanner, stream, state),
     indent: (state: ScanState, textAfter: string, context: IndentContext) => {
       if (state.string !== null || state.comment > 0) return null;

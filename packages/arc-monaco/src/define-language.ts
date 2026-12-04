@@ -1,4 +1,6 @@
 import {
+  type BlockComment,
+  type DeclaredKind,
   type LanguageDefinition,
   type StringRule,
   registerLanguageFiles,
@@ -53,15 +55,63 @@ function stringState(rule: StringRule): Rule[] {
   return rules;
 }
 
+const DECLARED: Readonly<Record<DeclaredKind, string>> = {
+  function: "function.declaration",
+  type: "type",
+  variable: "variable",
+  property: "property",
+};
+
+/** A call's `(` right after its name, type arguments allowed between: `pad<32>(x)`. */
+const CALLED = String.raw`(?=(?:<[^<>()]*>)?\()`;
+
+function commentState(block: BlockComment, token: string): Rule[] {
+  return [
+    ...(block.nested === true
+      ? [[new RegExp(escapePattern(block.open)), token, "@push"] as Rule]
+      : []),
+    [new RegExp(escapePattern(block.close)), token, "@pop"],
+    [/./, token],
+  ];
+}
+
+/** A Monarch action that picks a token by the word matched. */
+interface Cases {
+  cases: Record<string, string>;
+}
+
 /** The Monarch grammar a definition describes, with arc's token names. */
 export function monarchOf(definition: LanguageDefinition): monaco.languages.IMonarchLanguage {
   const strings = definition.strings ?? DEFAULT_STRINGS;
   const block = definition.comments?.block;
   const line = definition.comments?.line;
+  const doc = definition.comments?.doc;
   const lineComments = line === undefined ? [] : typeof line === "string" ? [line] : line;
   const pairs = pairsOf(definition.brackets ?? "()[]{}");
   const operators = (definition.operators ?? []).toSorted((a, b) => b.length - a.length);
+  const identifier = unanchored(definition.identifiers ?? DEFAULT_IDENTIFIERS).source;
+  function words(fallback: string): Cases {
+    return {
+      cases: {
+        "@keywords": "keyword",
+        "@macros": "macro",
+        "@types": "type",
+        "@constants": "constant",
+        "@builtins": "function.defaultLibrary",
+        ...(definition.typeNames === undefined
+          ? {}
+          : { [`~${unanchored(definition.typeNames).source}`]: "type" }),
+        "@default": fallback,
+      },
+    };
+  }
   const root: Rule[] = [[/\s+/, "white"]];
+  if (doc?.block !== undefined) {
+    root.push([new RegExp(escapePattern(doc.block.open)), "comment.doc", "@docComment"]);
+  }
+  if (doc?.line !== undefined) {
+    root.push([new RegExp(`${escapePattern(doc.line)}.*$`), "comment.doc"]);
+  }
   if (block !== undefined) {
     root.push([new RegExp(escapePattern(block.open)), "comment", "@comment"]);
   }
@@ -71,18 +121,26 @@ export function monarchOf(definition: LanguageDefinition): monaco.languages.IMon
     root.push([new RegExp(escapePattern(rule.open)), "string", `@string${String(at)}`]);
   });
   root.push([unanchored(definition.numbers ?? DEFAULT_NUMBERS), "number"]);
-  root.push([
-    unanchored(definition.identifiers ?? DEFAULT_IDENTIFIERS),
-    {
-      cases: {
-        "@keywords": "keyword",
-        "@types": "type",
-        "@constants": "constant",
-        "@builtins": "function.defaultLibrary",
-        "@default": "identifier",
-      },
-    },
-  ]);
+  if (definition.member !== undefined) {
+    const member = escapePattern(definition.member);
+    root.push([new RegExp(`(${member})(${identifier})${CALLED}`), ["delimiter", "method"]]);
+    root.push([new RegExp(`(${member})(${identifier})`), ["delimiter", "property"]]);
+  }
+  for (const [keyword, kind] of Object.entries(definition.declarations ?? {})) {
+    root.push([
+      new RegExp(`(${escapePattern(keyword)})(\\s+)(${identifier})`),
+      ["keyword", "white", DECLARED[kind]],
+    ]);
+  }
+  if (definition.calls === "prefix") {
+    root.push([
+      new RegExp(`(\\()(\\s*)(${identifier})`),
+      ["@brackets", "white", words("function")],
+    ]);
+  } else {
+    root.push([new RegExp(`${identifier}${CALLED}`), words("function")]);
+  }
+  root.push([new RegExp(identifier), words("identifier")]);
   if (pairs.length > 0) {
     root.push([new RegExp(`[${escapePattern(pairs.flat().join(""))}]`), "@brackets"]);
   }
@@ -92,15 +150,8 @@ export function monarchOf(definition: LanguageDefinition): monaco.languages.IMon
   root.push([/[,;.:]/, "delimiter"]);
 
   const tokenizer: Record<string, Rule[]> = { root };
-  if (block !== undefined) {
-    tokenizer.comment = [
-      ...(block.nested === true
-        ? [[new RegExp(escapePattern(block.open)), "comment", "@push"] as Rule]
-        : []),
-      [new RegExp(escapePattern(block.close)), "comment", "@pop"],
-      [/./, "comment"],
-    ];
-  }
+  if (block !== undefined) tokenizer.comment = commentState(block, "comment");
+  if (doc?.block !== undefined) tokenizer.docComment = commentState(doc.block, "comment.doc");
   strings.forEach((rule, at) => {
     tokenizer[`string${String(at)}`] = stringState(rule);
   });
@@ -112,6 +163,7 @@ export function monarchOf(definition: LanguageDefinition): monaco.languages.IMon
     types: [...(definition.types ?? [])],
     constants: [...(definition.constants ?? [])],
     builtins: [...(definition.builtins ?? [])],
+    macros: [...(definition.macros ?? [])],
     brackets: pairs.map(([open, close]) => ({ open, close, token: "delimiter.bracket" })),
     tokenizer,
   };

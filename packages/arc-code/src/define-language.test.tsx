@@ -160,3 +160,48 @@ describe("on a server and hydrated", () => {
     expect(container.querySelector(".tok-number")?.textContent).toBe("nil");
   });
 });
+
+describe("a language's calls, members and declarations", () => {
+  test("declared names, members, macros, type names and doc comments take their own classes", () => {
+    const compact = defineLanguage({
+      name: "toy-compact",
+      keywords: ["circuit", "ledger", "return"],
+      macros: ["assert"],
+      builtins: ["pad"],
+      declarations: { circuit: "function", ledger: "property" },
+      member: ".",
+      typeNames: /^[A-Z][A-Za-z0-9_]*$/,
+      comments: { line: "//", doc: { line: "///", block: { open: "/**", close: "*/" } } },
+    });
+    const [doc, ledger, body] = highlightLines(
+      "/// counts\nledger round: Counter\ncircuit add(n) { assert(n); return round.bump(pad(n)) + round.total }",
+      compact,
+    );
+    expect(classesOf(doc ?? "")).toEqual(["comment:/// counts"]);
+    expect(classesOf(ledger ?? "")).toEqual([
+      "keyword:ledger",
+      "property:round",
+      "punctuation::",
+      "type:Counter",
+    ]);
+    const shown = classesOf(body ?? "").filter((one) => !one.startsWith("punctuation:"));
+    expect(shown).toEqual([
+      "keyword:circuit",
+      "function:add",
+      "function:assert",
+      "keyword:return",
+      "function:bump",
+      "function:pad",
+      "property:total",
+    ]);
+  });
+
+  test("a Lisp's call is the name right after its opening bracket", () => {
+    const lisp = defineLanguage({ name: "toy-lisp-calls", keywords: ["defun"], calls: "prefix" });
+    const [line] = highlightLines("(defun f [x] (add x))", lisp);
+    expect(classesOf(line ?? "").filter((one) => !one.startsWith("punctuation:"))).toEqual([
+      "keyword:defun",
+      "function:add",
+    ]);
+  });
+});

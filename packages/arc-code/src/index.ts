@@ -25,6 +25,8 @@ export {
   type BlockComment,
   type ClientStatus,
   type CommentRules,
+  type DeclaredKind,
+  type DocComments,
   type LanguageDefinition,
   type LanguageFiles,
   type ProgressTask,

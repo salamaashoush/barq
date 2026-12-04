@@ -24,7 +24,18 @@ export interface CommentRules {
   /** What starts a comment that runs to the end of the line. */
   line?: string | readonly string[];
   block?: BlockComment;
+  /** Comments that document what follows them, drawn apart: `///`, `/** … *\/`. */
+  doc?: DocComments;
 }
+
+/** A language's doc comments: a line's prefix, a block's ends. */
+export interface DocComments {
+  line?: string;
+  block?: BlockComment;
+}
+
+/** What a name after a declaring keyword is: `circuit add` declares a function. */
+export type DeclaredKind = "function" | "type" | "variable" | "property";
 
 /**
  * A language described by its words and punctuation, which `defineLanguage`
@@ -48,6 +59,23 @@ export interface LanguageDefinition {
   constants?: readonly string[];
   /** Words drawn as functions: what the language provides. */
   builtins?: readonly string[];
+  /** Words drawn as macros: `assert`, `disclose`. */
+  macros?: readonly string[];
+  /**
+   * Keywords that declare the name after them, and what that name is:
+   * `{ circuit: "function", struct: "type", ledger: "property" }`.
+   */
+  declarations?: Readonly<Record<string, DeclaredKind>>;
+  /**
+   * Where a call's name stands: right before its `(` (`"suffix"`, `add(1)`,
+   * type arguments between allowed) or right after it (`"prefix"`, `(add 1)`,
+   * a Lisp's). @default "suffix"
+   */
+  calls?: "suffix" | "prefix";
+  /** What reads a member: with `"."`, `a.b` is a property and `a.b(1)` a method. */
+  member?: string;
+  /** Names drawn as types by their shape, beside `types`: `/^[A-Z][A-Za-z0-9_]*$/`. */
+  typeNames?: RegExp;
   /** Matched longest first, so `==` is one operator rather than two `=`. */
   operators?: readonly string[];
   /** @default double and single quotes, escaped with a backslash */

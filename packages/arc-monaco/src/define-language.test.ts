@@ -141,3 +141,88 @@ describe("TOML", () => {
     ]);
   });
 });
+
+describe("defineMonacoLanguage's calls, members and declarations", () => {
+  test("calls, members, declarations, macros, type names and doc comments take their own tokens", () => {
+    defineMonacoLanguage(monaco, {
+      name: "toy-calls",
+      keywords: ["circuit", "ledger", "return"],
+      macros: ["assert"],
+      builtins: ["pad"],
+      declarations: { circuit: "function", ledger: "property" },
+      member: ".",
+      typeNames: /^[A-Z][A-Za-z0-9_]*$/,
+      brackets: "()[]{}<>",
+      comments: {
+        line: "//",
+        block: { open: "/*", close: "*/" },
+        doc: { line: "///", block: { open: "/**", close: "*/" } },
+      },
+    });
+    expect(
+      tokens(
+        "/// counts\nledger round: Counter\ncircuit add(n) { assert(n); return round.increment(pad<32>(n)) + round.total }",
+        "toy-calls",
+      ),
+    ).toEqual([
+      ["comment.doc:/// counts"],
+      ["keyword:ledger", "property:round", "delimiter::", "type:Counter"],
+      [
+        "keyword:circuit",
+        "function.declaration:add",
+        "delimiter.bracket:(",
+        "identifier:n",
+        "delimiter.bracket:)",
+        "delimiter.bracket:{",
+        "macro:assert",
+        "delimiter.bracket:(",
+        "identifier:n",
+        "delimiter.bracket:)",
+        "delimiter:;",
+        "keyword:return",
+        "identifier:round",
+        "delimiter:.",
+        "method:increment",
+        "delimiter.bracket:(",
+        "function.defaultLibrary:pad",
+        "delimiter.bracket:<",
+        "number:32",
+        "delimiter.bracket:>(",
+        "identifier:n",
+        "delimiter.bracket:))",
+        ":+",
+        "identifier:round",
+        "delimiter:.",
+        "property:total",
+        "delimiter.bracket:}",
+      ],
+    ]);
+    expect(tokens("/** a\n b */ x", "toy-calls")).toEqual([
+      ["comment.doc:/** a"],
+      ["comment.doc: b */", "identifier:x"],
+    ]);
+  });
+
+  test("a Lisp's call is the name after its opening bracket", () => {
+    defineMonacoLanguage(monaco, {
+      name: "toy-lisp-calls",
+      keywords: ["defun"],
+      calls: "prefix",
+      identifiers: /[A-Za-z_][\w.-]*/,
+    });
+    expect(tokens("(defun f [x] ( coin.transfer x))", "toy-lisp-calls")).toEqual([
+      [
+        "delimiter.bracket:(",
+        "keyword:defun",
+        "identifier:f",
+        "delimiter.bracket:[",
+        "identifier:x",
+        "delimiter.bracket:]",
+        "delimiter.bracket:(",
+        "function:coin.transfer",
+        "identifier:x",
+        "delimiter.bracket:))",
+      ],
+    ]);
+  });
+});
