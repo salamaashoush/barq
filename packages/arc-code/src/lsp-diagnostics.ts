@@ -5,13 +5,8 @@ import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 
 import { openCodeActions } from "./lsp-actions.ts";
-import {
-  type ClientContext,
-  type PublishedDiagnostics,
-  capabilityOf,
-  clientContext,
-  connected,
-} from "./lsp-context.ts";
+import type { PublishedDiagnostics } from "./language.ts";
+import { type ClientContext, capabilityOf, clientContext, connected } from "./lsp-context.ts";
 
 const SEVERITIES: readonly Diagnostic["severity"][] = ["error", "warning", "info", "hint"];
 

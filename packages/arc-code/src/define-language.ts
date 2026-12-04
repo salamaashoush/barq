@@ -9,66 +9,12 @@ import {
 } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 
-/** A kind of string literal: where it opens and closes, and how a quote inside is escaped. */
-export interface StringRule {
-  open: string;
-  /** @default the same as `open` */
-  close?: string;
-  /** Takes the next character literally. `null` for none. @default "\\" */
-  escape?: string | null;
-  /** Runs on past the end of a line, as a template or a raw block does. @default false */
-  multiline?: boolean;
-}
-
-export interface BlockComment {
-  open: string;
-  close: string;
-  /** A comment opened inside one closes before the outer one does. @default false */
-  nested?: boolean;
-}
-
-export interface CommentRules {
-  /** What starts a comment that runs to the end of the line. */
-  line?: string | readonly string[];
-  block?: BlockComment;
-}
-
-/**
- * A language described by its words and punctuation, which `defineLanguage`
- * turns into an editor language: highlighting, indentation, comments,
- * brackets that close themselves and blocks that fold.
- */
-export interface LanguageDefinition {
-  /** Names the language to a language server, and in a fenced code block. */
-  name: string;
-  keywords?: readonly string[];
-  /** Words drawn as types: `int`, `List`. */
-  types?: readonly string[];
-  /** Words drawn as values: `true`, `false`, `nil`. */
-  constants?: readonly string[];
-  /** Words drawn as functions: what the language provides. */
-  builtins?: readonly string[];
-  /** Matched longest first, so `==` is one operator rather than two `=`. */
-  operators?: readonly string[];
-  /** @default double and single quotes, escaped with a backslash */
-  strings?: readonly StringRule[];
-  comments?: CommentRules;
-  /** Matched at the start of the rest of a line. @default decimals, exponents, hex and `_` separators */
-  numbers?: RegExp;
-  /** Matched at the start of the rest of a line. @default a letter or `_`, then letters, digits and `_` */
-  identifiers?: RegExp;
-  /** Pairs, opener then closer. They indent what they hold and fold. @default "()[]{}" */
-  brackets?: string;
-  /** Typed openers whose closer goes in with them. @default every bracket opener and string quote */
-  autoClose?: readonly string[];
-  /**
-   * A line that, once typed, is indented again: by default a line that is
-   * only a closing bracket.
-   */
-  indentOnInput?: RegExp;
-  /** Keywords match whatever their case. @default false */
-  caseInsensitive?: boolean;
-}
+import {
+  type BlockComment,
+  type LanguageDefinition,
+  type StringRule,
+  registerLanguageFiles,
+} from "./language.ts";
 
 interface Scanner {
   readonly definition: LanguageDefinition;
@@ -299,6 +245,7 @@ function bracketFolds(scanner: Scanner) {
  * tokens draw over it.
  */
 export function defineLanguage(definition: LanguageDefinition): LanguageSupport {
+  registerLanguageFiles(definition);
   const scanner = scannerOf(definition);
   const language = StreamLanguage.define(parserOf(scanner));
   return new LanguageSupport(language, scanner.openers === "" ? [] : [bracketFolds(scanner)]);

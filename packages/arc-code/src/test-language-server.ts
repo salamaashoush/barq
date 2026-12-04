@@ -16,7 +16,7 @@ import {
   positionAt,
   serveLanguageServer,
 } from "./lsp-server.ts";
-import type { Transport } from "./lsp-transport.ts";
+import type { Transport } from "./language.ts";
 
 export const MAIN = "file:///project/main.toy";
 export const LIB = "file:///project/lib.toy";

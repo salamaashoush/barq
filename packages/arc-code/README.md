@@ -116,6 +116,28 @@ serveLanguageServer(self, {
 
 `typescriptServer` in `@barqjs/arc-code/worker` wraps a TypeScript language service environment (such as `@typescript/vfs`) with completion, hover, and diagnostics out of the box.
 
+A language server compiled to WebAssembly that answers each message with the messages it has to send is served by `serveWasmLanguageServer`, the whole of its worker:
+
+```ts
+// lsp.worker.ts
+import { serveWasmLanguageServer } from "@barqjs/arc-code/worker";
+
+serveWasmLanguageServer({
+  name: "Toy language server",
+  load: async () => {
+    const { LanguageServer, takePanic } = await import("toy-wasm");
+    return { server: new LanguageServer(), panic: takePanic };
+  },
+  flushOn: ["workspace/didChangeConfiguration"],
+});
+```
+
+Messages that arrive while the module instantiates wait for it, in order; the server's held-back work (`idle`) runs once messages stop for `quietMs`, or at once after a method in `flushOn`. A call that traps leaves the instance unusable: the worker says why, sends `SERVER_STOPPED`, and closes; arc-monaco's client starts another, and `languageClient` shows itself failed.
+
+### Language types and file names (`./language`)
+
+`@barqjs/arc-code/language` is the CodeMirror-free half both language clients and arc-workbench share: `LanguageDefinition` (what `defineLanguage` and arc-monaco's `defineMonacoLanguage` take), the client types (`ClientStatus`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `TransportSource`), `SERVER_STOPPED`, and the names of languages by file: `languageOfPath("pact.toml")` is `"toml"` and `languageLabel("toml")` is `"TOML"`. A definition's `label`, `extensions` and `filenames` join them when it is defined, or through `registerLanguageFiles`. The root entry re-exports all of it.
+
 ## Exports & Subpaths
 
 ### `@barqjs/arc-code`
@@ -123,15 +145,24 @@ serveLanguageServer(self, {
 | Category | Exports |
 | --- | --- |
 | Components | `CodeEditor`, `CodeDiff`, `CodeBlock`, `Highlight`, `TerminalBlock`, `CodeTabs`, `EditorTabs` |
-| Languages & Highlighting | `defineLanguage`, `registerLanguage`, `loadLanguage`, `loadedLanguage`, `isKnownLanguage`, `languageNames`, `codeHighlighter`, `highlightHtml`, `highlightLines`, `isLightLanguage`, `lightHighlightLines`, `lightLanguageNames`, `lineMarks`, `codeTheme`, `diffChrome`, `lineCount`, `linesHtml`, `rangeAround`, `languageForContentType`, `prettyJson`, `shellQuote`, `terminalCommands`, `terminalLines`, `tokenCompletions` |
+| Languages & Highlighting | `defineLanguage`, `languageOfPath`, `languageLabel`, `registerLanguageFiles`, `registerLanguage`, `loadLanguage`, `loadedLanguage`, `isKnownLanguage`, `languageNames`, `codeHighlighter`, `highlightHtml`, `highlightLines`, `isLightLanguage`, `lightHighlightLines`, `lightLanguageNames`, `lineMarks`, `codeTheme`, `diffChrome`, `lineCount`, `linesHtml`, `rangeAround`, `languageForContentType`, `prettyJson`, `shellQuote`, `terminalCommands`, `terminalLines`, `tokenCompletions` |
 | LSP Client | `languageClient`, `portTransport`, `openCodeActions`, `showCodeActions`, `snippetTemplate`, `formatCode`, `goToDefinition`, `goToDeclaration`, `goToImplementation`, `goToTypeDefinition`, `findReferences`, `semanticTokenClasses`, `symbolNodes`, `type lsp` |
 | Slot Styles | `codeTabsStyles`, `editorTabsStyles` |
+
+### `@barqjs/arc-code/language`
+
+| Export | Description |
+| --- | --- |
+| `languageOfPath`, `languageLabel`, `registerLanguageFiles` | A file's language by its name and ending, and what a reader calls it |
+| `SERVER_STOPPED` | The notification a server sends when it has stopped for good |
+| Types | `LanguageDefinition`, `LanguageFiles`, `StringRule`, `CommentRules`, `BlockComment`, `ClientStatus`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `TransportSource`, `lsp` |
 
 ### `@barqjs/arc-code/worker`
 
 | Export | Description |
 | --- | --- |
 | `serveLanguageServer` | JSON-RPC LSP server runner over a `Worker` or `MessagePort` with document syncing and `$/cancelRequest` aborts |
+| `serveWasmLanguageServer` | A WebAssembly language server's worker: queued start, held-back work after a pause, a trap reported and the worker closed |
 | `typescriptServer` | TypeScript LSP definition adapter over a virtual language service environment |
 | `offsetAt`, `positionAt`, `fileOfUri` | LSP position/offset and URI conversion helpers |
 | `type lsp` | Re-exported `vscode-languageserver-protocol` namespace types |

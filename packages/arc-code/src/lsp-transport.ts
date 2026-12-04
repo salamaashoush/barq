@@ -1,6 +1,4 @@
-import type { Transport } from "@codemirror/lsp-client";
-
-export type { Transport } from "@codemirror/lsp-client";
+import type { Transport } from "./language.ts";
 
 /** What `portTransport` needs: a `Worker`, a `MessagePort`, a `BroadcastChannel`. */
 export interface MessagePortLike {

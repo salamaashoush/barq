@@ -41,6 +41,11 @@
       "barq": "./src/index.ts",
       "bun": "./src/index.ts"
     },
+    "./language": {
+      "types": "./src/language.ts",
+      "barq": "./src/language.ts",
+      "bun": "./src/language.ts"
+    },
     "./worker": {
       "types": "./src/worker.ts",
       "barq": "./src/worker.ts",

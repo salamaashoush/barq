@@ -10,12 +10,14 @@ import { type EditorView, ViewPlugin } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 
 import {
-  type ClientContext,
+  type ClientStatus,
+  type ProgressTask,
   type PublishedDiagnostics,
-  clampedOffset,
-  clientContext,
-  refreshEffect,
-} from "./lsp-context.ts";
+  SERVER_STOPPED,
+  type ServerMessage,
+  type TransportSource,
+} from "./language.ts";
+import { type ClientContext, clampedOffset, clientContext, refreshEffect } from "./lsp-context.ts";
 import { codeActions } from "./lsp-actions.ts";
 import { serverCompletion } from "./lsp-completion.ts";
 import { pushDiagnostics, serverDiagnostics } from "./lsp-diagnostics.ts";
@@ -28,24 +30,6 @@ import { serverNavigation } from "./lsp-navigation.ts";
 import { type SemanticTokenClasses, semanticTokens } from "./lsp-semantic.ts";
 import { errorOf } from "./lsp-server.ts";
 import { LanguageWorkspace } from "./lsp-workspace.ts";
-
-export type ClientStatus = "idle" | "connecting" | "ready" | "failed" | "closed";
-
-/** A message the server wants the user to see. */
-export interface ServerMessage {
-  type: "error" | "warning" | "info" | "log";
-  message: string;
-}
-
-/** Work the server reports while it runs: an index, a build. */
-export interface ProgressTask {
-  token: lsp.ProgressToken;
-  title: string;
-  message?: string;
-  /** From 0 to 100, when the server knows how far along it is. */
-  percentage?: number;
-  cancellable: boolean;
-}
 
 /** Which editor features a client turns on; each is on unless set to `false`. */
 export interface LanguageFeatures {
@@ -64,12 +48,6 @@ export interface LanguageFeatures {
 }
 
 export type ServerRequestHandler = (params: never) => unknown;
-
-/** Where a client's server is: connected now, once a promise settles, or on first use. */
-export type TransportSource =
-  | Transport
-  | Promise<Transport>
-  | (() => Transport | Promise<Transport>);
 
 export interface LanguageClientOptions {
   /**
@@ -487,6 +465,10 @@ export function languageClient(options: LanguageClientOptions): LanguageClient {
     },
     "$/progress": (_client, params) => {
       updateProgress(params as ProgressNotice);
+      return true;
+    },
+    [SERVER_STOPPED]: () => {
+      setStatus("failed");
       return true;
     },
   };

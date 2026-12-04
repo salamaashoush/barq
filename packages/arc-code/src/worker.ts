@@ -10,6 +10,14 @@ export {
   serveLanguageServer,
 } from "./lsp-server.ts";
 export {
+  type LoadedWasmLanguageServer,
+  type WasmLanguageServer,
+  type WasmLanguageServerOptions,
+  type WasmServerPort,
+  serveWasmLanguageServer,
+} from "./wasm-server.ts";
+export { SERVER_STOPPED } from "./language.ts";
+export {
   type TypeScriptEnvironment,
   type TypeScriptLanguageService,
   type TypeScriptServerOptions,

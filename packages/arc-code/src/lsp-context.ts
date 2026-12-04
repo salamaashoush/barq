@@ -10,14 +10,8 @@ import {
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 
+import type { PublishedDiagnostics } from "./language.ts";
 import type { LanguageWorkspace } from "./lsp-workspace.ts";
-
-/** Diagnostics a server published for one file, at the version they describe. */
-export interface PublishedDiagnostics {
-  uri: string;
-  version: number | null;
-  diagnostics: readonly lsp.Diagnostic[];
-}
 
 /** What the editor features share of their client. */
 export interface ClientContext {
