@@ -185,3 +185,86 @@ export function peekPersisted<T>(key: string, fallback: T, storage?: Storage): T
     return fallback;
   }
 }
+
+/**
+ * Structured values by key, which a `Storage` cannot hold: anything structured
+ * clone copies, of any size the origin's quota allows.
+ */
+export interface KeyValueStore {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+/** A {@link KeyValueStore} that lasts as long as the page. */
+export function memoryKeyValueStore(): KeyValueStore {
+  const entries = new Map<string, unknown>();
+  return {
+    get: async <T>(key: string) => entries.get(key) as T | undefined,
+    set: async (key, value) => {
+      entries.set(key, value);
+    },
+    delete: async (key) => {
+      entries.delete(key);
+    },
+  };
+}
+
+const ENTRIES = "entries";
+
+function idbRequest<T>(open: () => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const pending = open();
+    pending.addEventListener("success", () => resolve(pending.result));
+    pending.addEventListener("error", () =>
+      reject(pending.error ?? new Error("IndexedDB request failed")),
+    );
+  });
+}
+
+/**
+ * A {@link KeyValueStore} in the IndexedDB database `name` of the page's
+ * origin, which outlives the visit. Where IndexedDB cannot open (the server,
+ * a private window that refuses storage) it keeps values in memory instead.
+ *
+ * ```ts
+ * const store = indexedKeyValueStore("my-app");
+ * await store.set("log", entries);
+ * const log = (await store.get<Entry[]>("log")) ?? [];
+ * ```
+ */
+export function indexedKeyValueStore(name: string): KeyValueStore {
+  const fallback = memoryKeyValueStore();
+  const database: Promise<IDBDatabase | undefined> = new Promise((resolve) => {
+    if (isServer || typeof indexedDB === "undefined") {
+      resolve(undefined);
+      return;
+    }
+    const opening = indexedDB.open(name, 1);
+    opening.addEventListener("upgradeneeded", () => opening.result.createObjectStore(ENTRIES));
+    opening.addEventListener("success", () => resolve(opening.result));
+    opening.addEventListener("error", () => resolve(undefined));
+    opening.addEventListener("blocked", () => resolve(undefined));
+  });
+  async function store(mode: IDBTransactionMode): Promise<IDBObjectStore | undefined> {
+    const db = await database;
+    return db?.transaction(ENTRIES, mode).objectStore(ENTRIES);
+  }
+  return {
+    async get<T>(key: string) {
+      const entries = await store("readonly");
+      if (entries === undefined) return fallback.get<T>(key);
+      return (await idbRequest(() => entries.get(key))) as T | undefined;
+    },
+    async set(key, value) {
+      const entries = await store("readwrite");
+      if (entries === undefined) return fallback.set(key, value);
+      await idbRequest(() => entries.put(value, key));
+    },
+    async delete(key) {
+      const entries = await store("readwrite");
+      if (entries === undefined) return fallback.delete(key);
+      await idbRequest(() => entries.delete(key));
+    },
+  };
+}

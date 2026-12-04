@@ -158,8 +158,11 @@ export {
 export { type ScrollPosition, scrollPosition, windowScroll } from "./scroll.ts";
 
 export {
+  type KeyValueStore,
   type PersistOptions,
   clearPersisted,
+  indexedKeyValueStore,
+  memoryKeyValueStore,
   peekPersisted,
   persisted,
   persistedSession,

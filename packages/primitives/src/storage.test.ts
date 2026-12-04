@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush, createRoot } from "@barqjs/core";
-import { clearPersisted, peekPersisted, persisted, persistedSession } from "./storage.ts";
+import {
+  clearPersisted,
+  indexedKeyValueStore,
+  memoryKeyValueStore,
+  peekPersisted,
+  persisted,
+  persistedSession,
+} from "./storage.ts";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
@@ -239,6 +246,29 @@ describe("blocked web storage", () => {
         Object.defineProperty(globalThis, "localStorage", localDescriptor);
       if (sessionDescriptor !== undefined)
         Object.defineProperty(globalThis, "sessionStorage", sessionDescriptor);
+    }
+  });
+});
+
+describe("key-value stores", () => {
+  test("a memory store keeps structured values by key until deleted", async () => {
+    const store = memoryKeyValueStore();
+    const log = [{ id: "a", at: 1n }];
+    await store.set("log", log);
+    expect(await store.get<typeof log>("log")).toEqual(log);
+    await store.delete("log");
+    expect(await store.get("log")).toBeUndefined();
+  });
+
+  test("an indexed store with no IndexedDB to open keeps values in memory", async () => {
+    const held = globalThis.indexedDB;
+    Reflect.deleteProperty(globalThis, "indexedDB");
+    try {
+      const store = indexedKeyValueStore("arc-test");
+      await store.set("entries", [1, 2]);
+      expect(await store.get<number[]>("entries")).toEqual([1, 2]);
+    } finally {
+      if (held !== undefined) globalThis.indexedDB = held;
     }
   });
 });

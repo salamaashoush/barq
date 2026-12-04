@@ -175,6 +175,11 @@ const wide = mediaQuery("(min-width: 768px)");
 a key nobody has set stays unset. A quota failure reaches `onError` instead of
 taking the render down.
 
+`indexedKeyValueStore(name)` keeps structured values by key in an IndexedDB
+database (`get`, `set`, `delete`), for what a `Storage` cannot hold: a log of
+results, bytes, anything structured clone copies. Where IndexedDB cannot open
+it keeps them in memory, as `memoryKeyValueStore()` does.
+
 ### Light, dark and system
 
 ```tsx
