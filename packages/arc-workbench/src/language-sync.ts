@@ -137,7 +137,10 @@ export interface WorkspaceProblemsOptions {
 /**
  * Every diagnostic the server published for the workspace's files, as the
  * problems `ProblemsPanel` and `StatusBar` take: severities in arc's words,
- * hints included, and positions counted from 1.
+ * hints included, and positions counted from 1. A problem's `uri` is its
+ * file's path in the workspace (`contracts/token.pact`), as `VirtualFs` and
+ * the documents name it, so the panel shows `contracts` as its folder; a
+ * related location outside the root keeps its URI.
  *
  * ```ts
  * const problems = workspaceProblems(client, { root: "file:///workspace/" });
@@ -148,6 +151,9 @@ export function workspaceProblems(
   client: Pick<DocumentSync, "diagnostics">,
   options: WorkspaceProblemsOptions,
 ): () => Problem[] {
+  function pathOf(uri: string): string {
+    return uri.startsWith(options.root) ? uri.slice(options.root.length) : uri;
+  }
   return () =>
     client
       .diagnostics()
@@ -156,13 +162,13 @@ export function workspaceProblems(
         file.diagnostics.map((diagnostic, at): Problem => {
           const related = diagnostic.relatedInformation?.map((one): ProblemRelated => ({
             message: one.message,
-            location: located(one.location.uri, one.location.range),
+            location: located(pathOf(one.location.uri), one.location.range),
           }));
           return {
             id: `${file.uri}#${String(at)}`,
             severity: PROBLEM_SEVERITIES[(diagnostic.severity ?? 1) - 1] ?? "error",
             message: messageOf(diagnostic),
-            location: located(file.uri, diagnostic.range),
+            location: located(pathOf(file.uri), diagnostic.range),
             ...(diagnostic.source === undefined ? {} : { source: diagnostic.source }),
             ...(diagnostic.code === undefined ? {} : { code: String(diagnostic.code) }),
             ...(related === undefined || related.length === 0 ? {} : { related }),

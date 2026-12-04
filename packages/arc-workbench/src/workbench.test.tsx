@@ -312,6 +312,33 @@ describe("Workbench parts", () => {
     expect(wears(activity("Explorer"), activityBarStyles().item)).toBe(true);
   });
 
+  test("a panel's content is built once, though the panels are listed again with new counts", async () => {
+    const [count, setCount] = createSignal(0);
+    let built = 0;
+    function Console() {
+      built += 1;
+      return <input aria-label="Code" />;
+    }
+    render(() => (
+      <Workbench
+        panels={[
+          { id: "console", label: "Console", content: () => <Console /> },
+          { id: "problems", label: "Problems", count: count(), content: () => <p>None</p> },
+        ]}
+      >
+        <p>Editor</p>
+      </Workbench>
+    ));
+    await settle();
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Code" });
+    field.value = "(+ 1";
+    setCount(3);
+    await settle();
+    expect(built).toBe(1);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Code" })).toBe(field);
+    expect(field.value).toBe("(+ 1");
+  });
+
   test("panels are tabs with their counts, the shown one's actions, then maximise and close", async () => {
     parts();
     await settle();
@@ -578,7 +605,11 @@ interface Ends {
 }
 
 describe("Workbench title bar at narrow widths", () => {
-  /** Lays the bar out as a browser would: happy-dom measures nothing. */
+  /**
+   * Lays the bar out as a browser would: happy-dom measures nothing. A group
+   * stretches to its column, so its own `scrollWidth` is the column's, which
+   * the bar must not read back as what it needs.
+   */
   function lay(width: number, own: Ends, items: Ends) {
     const header = slot("workbench-bar") as HTMLElement;
     Object.defineProperty(header, "clientWidth", { configurable: true, get: () => width });
@@ -592,9 +623,13 @@ describe("Workbench title bar at narrow widths", () => {
         configurable: true,
         get: () => (collapsed() ? 0 : items[where]),
       });
-      Object.defineProperty(group, "scrollWidth", {
-        configurable: true,
-        get: () => own[where] + (collapsed() ? 28 : items[where]),
+      Object.defineProperty(group, "scrollWidth", { configurable: true, get: () => width });
+      const measured = [...group.children].filter(
+        (child) => child !== shown && child.getAttribute("data-slot") !== "workbench-bar-more",
+      );
+      measured.forEach((part, at) => {
+        const share = at === 0 ? own[where] : 0;
+        part.getBoundingClientRect = () => new DOMRect(0, 0, share, 28);
       });
     }
     window.dispatchEvent(new Event("resize"));
@@ -656,5 +691,36 @@ describe("Workbench title bar at narrow widths", () => {
     await settle();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     expect(palette.hasAttribute("data-compact")).toBe(false);
+    expect(slot("workbench-bar")?.getAttribute("style")).toContain("--bar-end: 716px");
+    expect(slot("workbench-bar")?.getAttribute("style")).toContain("--bar-start: 300px");
+  });
+
+  test("widening again after shrinking gives the columns back their own widths", async () => {
+    render(() => (
+      <Workbench
+        brand={{ title: "Toy" }}
+        palette
+        barEnd={
+          <>
+            <button type="button">Preview</button>
+            <button type="button">Deploy</button>
+            <button type="button">Share</button>
+          </>
+        }
+      >
+        <p>Editor</p>
+      </Workbench>
+    ));
+    await settle();
+    const own = { start: 120, end: 0 };
+    const items = { start: 0, end: 456 };
+    for (const width of [1440, 1100, 820, 640, 820, 1100, 1440]) {
+      lay(width, own, items);
+      await settle();
+    }
+    const style = slot("workbench-bar")?.getAttribute("style") ?? "";
+    expect(style).toContain("--bar-end: 456px");
+    expect(style).toContain("--bar-start: 120px");
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 });

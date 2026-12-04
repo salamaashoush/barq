@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createRoot } from "@barqjs/core";
+import { render, screen } from "@barqjs/testing";
+import { ProblemsPanel } from "./problems-panel.tsx";
 import type { PublishedDiagnostics } from "@barqjs/arc-code/language";
 
 import { type DocumentSync, syncDocuments, workspaceProblems } from "./language-sync.ts";
@@ -122,15 +124,34 @@ describe("workspaceProblems", () => {
       id: `${ROOT}main.toy#0`,
       severity: "error",
       message: "unknown name",
-      location: { uri: `${ROOT}main.toy`, line: 1, column: 5, endLine: 1, endColumn: 10 },
+      location: { uri: "main.toy", line: 1, column: 5, endLine: 1, endColumn: 10 },
       source: "toy",
       code: "12",
     });
     expect(problems[2]?.related).toEqual([
       {
         message: "first here",
-        location: { uri: `${ROOT}lib.toy`, line: 1, column: 5, endLine: 1, endColumn: 10 },
+        location: { uri: "lib.toy", line: 1, column: 5, endLine: 1, endColumn: 10 },
       },
     ]);
+  });
+
+  test("a file in a folder of the workspace is shown under that folder, not the root's URI", () => {
+    const server = client();
+    const range = { start: { line: 2, character: 0 }, end: { line: 2, character: 3 } };
+    server.published = [
+      {
+        uri: `${ROOT}contracts/counter.toy`,
+        version: 1,
+        diagnostics: [{ range, message: "oops" }],
+      },
+    ];
+    const problems = workspaceProblems(server, { root: ROOT })();
+    expect(problems[0]?.location.uri).toBe("contracts/counter.toy");
+    render(() => <ProblemsPanel problems={problems} />);
+    expect(document.querySelector("[data-slot=problems-panel-folder]")?.textContent).toBe(
+      "contracts",
+    );
+    expect(screen.getByText("counter.toy")).toBeDefined();
   });
 });

@@ -1,4 +1,13 @@
-import { type Child, For, Show, createSignal, onCleanup, onSettled, untrack } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { isFocusable } from "@barqjs/aria/dom";
 import { focusableWalker } from "@barqjs/aria/focus";
@@ -742,13 +751,24 @@ export function Workbench(props: WorkbenchProps) {
     const button = 1.75 * rem;
     const wanted = Math.min(34 * rem, Math.max(14 * rem, 0.34 * window.innerWidth));
     const least = 10 * rem;
-    // What an end takes now, less its items or its More button: the brand, the project.
-    function own(group: HTMLElement, collapsed: boolean, width: number): number {
-      const items = collapsed ? button : width;
-      return group.scrollWidth - (items === 0 ? 0 : items + gapWidth);
+    // What an end holds besides its items and its More button: the brand, the
+    // project. Each part is measured, since the group itself stretches to its
+    // column, whose width it would report back as its need and never let go
+    // of, and an end aligned to the end hides what overflows its start.
+    function own(group: HTMLElement, items: HTMLElement): number {
+      let width = 0;
+      let counted = 0;
+      for (const child of group.children) {
+        if (child === items || child.getAttribute("data-slot") === "workbench-bar-more") continue;
+        const part = child.getBoundingClientRect().width;
+        if (part === 0) continue;
+        width += part;
+        counted += 1;
+      }
+      return width + Math.max(0, counted - 1) * gapWidth;
     }
-    const startOwn = own(startGroup, now.start, natural.start);
-    const endOwn = own(endGroup, now.end, natural.end);
+    const startOwn = own(startGroup, start);
+    const endOwn = own(endGroup, end);
     function need(base: number, collapsed: boolean, width: number): number {
       if (width === 0) return Math.ceil(base);
       return Math.ceil(base + (base > 0 ? gapWidth : 0) + (collapsed ? button : width));
@@ -1020,7 +1040,13 @@ export function Workbench(props: WorkbenchProps) {
             </>
           }
         >
-          {(tab) => panelOf(tab.id)?.content()}
+          {(tab) => {
+            // Built once per tab: a panel list made again with a new count
+            // must not build the panel's content again, which would drop
+            // what is typed in it and everything it holds.
+            const id = tab.id;
+            return untrack(() => panelOf(id)?.content());
+          }}
         </ResponsiveTabs>
       </div>
     );
@@ -1084,7 +1110,7 @@ export function Workbench(props: WorkbenchProps) {
               aria-label={view().label}
               hidden={activeView() !== view().id}
             >
-              <Show when={wasShown(view().id)}>{view().content()}</Show>
+              <Show when={wasShown(view().id)}>{untrack(() => view().content())}</Show>
             </div>
           )}
         </For>
@@ -1127,8 +1153,11 @@ export function Workbench(props: WorkbenchProps) {
     );
   }
 
+  // Whether there are parts at all, not which: reading the lists here would
+  // build the layout, and every editor and panel in it, again on each change.
+  const parted = createMemo(() => hasViews() || hasPanels() || hasAside());
   function middle(): Child {
-    return hasViews() || hasPanels() || hasAside() ? layoutParts() : props.children;
+    return parted() ? layoutParts() : props.children;
   }
 
   return (
