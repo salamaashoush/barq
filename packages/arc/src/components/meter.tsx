@@ -31,7 +31,9 @@ const WORDS = {
 
 export const meterStyles = variants({
   slots: {
-    root: arc(layout.column, layout.minZero, gap[1.5]),
+    // The whole line, not its content's width: in a row, a table cell or a
+    // toolbar, the bar would otherwise shrink to nothing.
+    root: arc(layout.column, layout.minZero, layout.fill, gap[1.5]),
     header: arc(layout.row, layout.between, layout.wrap, gap.line),
     label: arc(type.label, layout.minZero),
     reading: arc(type.sm, type.numeric, fg.muted),

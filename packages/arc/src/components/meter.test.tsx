@@ -4,6 +4,7 @@ import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen } from "@barqjs/testing";
 
 import { hydrates, settle, wears } from "../test-arc.ts";
+import { layout } from "../style/index.ts";
 import { Meter, UsageList, meterStyles, usageState } from "./meter.tsx";
 
 function fillOf(meter: Element): string | undefined {
@@ -69,6 +70,16 @@ describe("Meter", () => {
     expect(screen.getByRole("meter", { name: "Storage" })).toBe(storage as HTMLElement);
     const header = document.querySelectorAll('[data-slot="meter-header"]')[1];
     expect(header?.getAttribute("class")).not.toContain(meterStyles().header.split(" ")[0] ?? "x");
+  });
+
+  test("takes the whole line it is given, as in a table cell that lays its content in a row", () => {
+    render(() => (
+      <div style={{ display: "flex" }}>
+        <Meter label="Utilisation" labelHidden size="sm" value={40} />
+      </div>
+    ));
+    const root = document.querySelector("[data-slot=meter]");
+    expect(wears(root, layout.fill)).toBe(true);
   });
 
   test("takes a class per part and a slot on every part", () => {
