@@ -9,6 +9,7 @@ import {
   defaultServerConditions,
 } from "vite";
 
+import { type BootOptions, bootPlugin } from "./boot.ts";
 import { boundaryModules } from "./boundary.ts";
 import {
   BARQ_CONDITION,
@@ -18,10 +19,12 @@ import {
   packageDir,
 } from "./compiler.ts";
 import { startEnv } from "./env.ts";
+import { linkedPlugin } from "./linked.ts";
 import type { Reachability } from "./reachability.ts";
 import { type BarqRouterOptions, barqRouter } from "./router.ts";
 import type { BarqStartOptions } from "./start.ts";
 
+export type { BootOptions } from "./boot.ts";
 export { CLIENT_ENV_ID, ENV_TYPES_FILE, SERVER_ENV_ID } from "./env.ts";
 export type { BarqBoundary, BarqIntrinsic, BarqRenderer } from "./compiler.ts";
 
@@ -112,6 +115,17 @@ export interface BarqOptions {
   readonly conditions?: readonly string[];
   /** Options for the barq compiler. */
   readonly compiler?: CompilerOptions;
+  /**
+   * A client-rendered app's first frame, before its code has loaded: the
+   * colour scheme on `<html>` and a skeleton of its workbench.
+   */
+  readonly boot?: BootOptions;
+  /**
+   * A barq checkout the app's `@barqjs/*` packages are linked from
+   * (`link:../barq/packages/arc`): its files are served, and each package
+   * the app shares with them loads once.
+   */
+  readonly linked?: string;
 }
 
 /**
@@ -321,6 +335,8 @@ export default async function barq(options: BarqOptions = {}): Promise<Plugin[]>
   const plugins: Plugin[] = [
     configPlugin(options, (resolved) => (root = resolved), routerOn),
     boundaryModules(),
+    ...(options.linked === undefined ? [] : [linkedPlugin(options.linked)]),
+    ...(options.boot === undefined ? [] : [bootPlugin(options.boot)]),
   ];
 
   if (routerInstalled && routerOptions !== null) {

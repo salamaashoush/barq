@@ -13,6 +13,7 @@ export default defineConfig({
       "@barqjs/compiler",
       /^@barqjs\/router(\/|$)/,
       /^@barqjs\/start(\/|$)/,
+      /^@barqjs\/primitives(\/|$)/,
       /^srvx(\/|$)/,
     ],
   },

@@ -53,6 +53,24 @@ the same here.
   `routesDir`, `routeTree` and `codeSplitting`. The route table is generated
   into `src/routeTree.gen.ts`, and its patterns are what `BARQ013` checks every
   `<Link to>` against.
+- `boot`: a client-rendered workbench's first frame, before its code has
+  loaded. The colour scheme the reader chose goes on `<html>` before
+  anything paints (`colorSchemeScript`, the cookie `ArcProvider` reads), and
+  a skeleton of an arc-workbench `Workbench` (title bar, activity bar, side
+  bar, editor, panel, status bar) goes into the empty `<div id="app">`,
+  drawn at the sizes and in the colours the reader left it at: the record
+  the workbench keeps under its `storageKey`. `render` replaces it.
+
+  ```ts
+  barq({ boot: { workbench: "toy-playground", label: "Loading the playground" } });
+  ```
+
+  `root` names another element, `page` another document of the build, and
+  `colorSchemeKey` another cookie.
+- `linked`: a barq checkout the app's `@barqjs/*` packages are linked from
+  (`link:../barq/packages/arc`). Its files are served, and every package
+  the app and those packages both depend on (the runtime, an editor) is
+  deduplicated, so the page loads one copy of each.
 - `dev`: resolve the development builds under `vite dev` and compile with
   the dev-only diagnostics. On by default; no effect on `vite build`.
 - `bundledDev`: bundle the client graph with Rolldown during `vite dev`
