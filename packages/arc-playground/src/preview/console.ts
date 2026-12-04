@@ -1,11 +1,11 @@
 import { createEffect, createRoot, createSignal, untrack } from "@barqjs/core";
-import type { InspectedEntry, InspectedValue, SourceLocation } from "@barqjs/arc";
+import type { SourceLocation } from "@barqjs/arc";
+import { type InspectedValue, inspectedSummary } from "@barqjs/arc/inspected";
 import type {
   LogContext,
   LogEntry,
   LogLevel,
   LogTable,
-  LogValue,
   Problem,
   StackFrame,
 } from "@barqjs/arc-workbench";
@@ -16,6 +16,7 @@ import type {
   ExceptionEvent,
   RawFrame,
   RemoteObject,
+  RemoteProperties,
   RemoteStyle,
   RemoteValue,
 } from "./protocol.ts";
@@ -107,15 +108,6 @@ export interface PreviewConsole {
   /** Records a request the preview made; a failed one is also a line. */
   record(event: PreviewNetworkEvent): void;
   dispose(): void;
-}
-
-/** How deep an opened value is read, and how many objects one opening reads at most. */
-const OPEN_DEPTH = 3;
-const OPEN_BUDGET = 100;
-
-/** How many more objects one opening may read. */
-interface Budget {
-  left: number;
 }
 
 interface Held {
@@ -251,12 +243,6 @@ function styled(text: string, styles: readonly RemoteStyle[] | undefined): strin
   return `${out + text.slice(last)}${ESC}[0m`;
 }
 
-/** An object inside another's preview: `{…}`, `Array(3)`, `Foo`, `ƒ add()`. */
-function nestedText(value: RemoteObject): string {
-  if (value.subtype === undefined) return value.className === "Object" ? "{…}" : value.className;
-  return value.description;
-}
-
 function primitiveValue(value: RemoteValue): InspectedValue | undefined {
   switch (value.kind) {
     case "string":
@@ -269,7 +255,9 @@ function primitiveValue(value: RemoteValue): InspectedValue | undefined {
     case "null":
       return { kind: "null" };
     case "undefined":
+      return { kind: "undefined" };
     case "symbol":
+      return { kind: "symbol", text: value.text };
     case "accessor":
       return { kind: "other", text: value.text };
     default:
@@ -277,33 +265,168 @@ function primitiveValue(value: RemoteValue): InspectedValue | undefined {
   }
 }
 
-function leaf(value: RemoteValue): InspectedValue {
-  return (
-    primitiveValue(value) ?? {
-      kind: "other",
-      text: nestedText(value as RemoteObject),
+/** A map's key as a preview writes it, `"a"` or `{…}`, read back as a value. */
+function keyValue(text: string): InspectedValue {
+  if (text.startsWith('"')) {
+    try {
+      return { kind: "string", value: JSON.parse(text) as string };
+    } catch {
+      return { kind: "other", text };
     }
+  }
+  if (/^-?\d+(\.\d+)?(e[+-]?\d+)?n?$/.test(text)) return { kind: "decimal", value: text };
+  return { kind: "other", text };
+}
+
+/** `ƒ add(a, b)` or `class Point`, as the page described a function. */
+function functionOf(description: string): InspectedValue {
+  const named = /^class (.*)$/.exec(description);
+  if (named !== null) return { kind: "function", name: named[1] ?? "", class: true };
+  const call = /^ƒ ([^(]*)\((.*)\)$/.exec(description);
+  return { kind: "function", name: call?.[1] ?? description, params: call?.[2] ?? "" };
+}
+
+/** An error as the page described it: `TypeError: x is undefined`. */
+interface ErrorValue {
+  kind: "error";
+  name: string;
+  message: string;
+}
+
+function errorOf(object: RemoteObject): ErrorValue {
+  const at = object.description.indexOf(": ");
+  return at === -1
+    ? { kind: "error", name: object.description, message: "" }
+    : {
+        kind: "error",
+        name: object.description.slice(0, at),
+        message: object.description.slice(at + 2),
+      };
+}
+
+function classTag(object: RemoteObject): string | undefined {
+  return object.className === "Object" || object.className === "Array"
+    ? undefined
+    : object.className;
+}
+
+/** A value inside another's preview: a primitive, or an object by its name alone. */
+function shallowValue(value: RemoteValue): InspectedValue {
+  const simple = primitiveValue(value);
+  if (simple !== undefined) return simple;
+  const object = value as RemoteObject;
+  const tag = classTag(object);
+  switch (object.subtype) {
+    case "array":
+    case "typedarray":
+      return {
+        kind: "list",
+        items: [],
+        size: object.size ?? 0,
+        ...(tag === undefined ? {} : { tag }),
+      };
+    case "map":
+      return { kind: "map", entries: [], size: object.size ?? 0 };
+    case "set":
+      return { kind: "set", items: [], size: object.size ?? 0 };
+    case "function":
+      return functionOf(object.description);
+    case "error":
+      return errorOf(object);
+    case "node":
+      return { kind: "node", text: object.description };
+    case undefined:
+      return { kind: "object", entries: [], more: true, ...(tag === undefined ? {} : { tag }) };
+    default:
+      return { kind: "other", text: object.description };
+  }
+}
+
+/** Whether a handle opens: what holds members does, a function or a date does not. */
+function opens(object: RemoteObject): boolean {
+  return (
+    object.ref > 0 &&
+    (object.subtype === undefined ||
+      object.subtype === "array" ||
+      object.subtype === "typedarray" ||
+      object.subtype === "map" ||
+      object.subtype === "set" ||
+      object.subtype === "error" ||
+      object.subtype === "node")
   );
 }
 
-function tagOf(value: RemoteObject): string | undefined {
-  if (value.subtype === undefined)
-    return value.className === "Object" ? undefined : value.className;
-  return value.description;
+/** An object as it was when logged: its preview's members, each by its name alone. */
+function previewOf(object: RemoteObject): InspectedValue {
+  const entries = object.preview?.entries ?? [];
+  const more = object.preview?.overflow === true;
+  return membersOf(
+    object,
+    entries.map((entry): Member => ({ key: entry.key, value: shallowValue(entry.value) })),
+    more || object.preview === undefined,
+  );
+}
+
+/** A property of a page's object, its value read for a line. */
+interface Member {
+  key: string;
+  value: InspectedValue;
+}
+
+/** An object holding `entries`, which are its properties or its preview's. */
+function membersOf(
+  object: RemoteObject,
+  entries: readonly Member[],
+  more: boolean,
+): InspectedValue {
+  const tag = classTag(object);
+  switch (object.subtype) {
+    case "array":
+    case "typedarray":
+      return {
+        kind: "list",
+        items: entries.filter((entry) => /^\d+$/.test(entry.key)).map((entry) => entry.value),
+        size: object.size ?? entries.length,
+        ...(tag === undefined ? {} : { tag }),
+      };
+    case "map":
+      return {
+        kind: "map",
+        entries: entries.map((entry) => ({ key: keyValue(entry.key), value: entry.value })),
+        size: object.size ?? entries.length,
+      };
+    case "set":
+      return {
+        kind: "set",
+        items: entries.map((entry) => entry.value),
+        size: object.size ?? entries.length,
+      };
+    case "error":
+      return { ...errorOf(object), entries };
+    case "node":
+      return {
+        kind: "node",
+        text: object.description,
+        children: entries.map((entry) => entry.value),
+      };
+    case undefined:
+      return {
+        kind: "object",
+        entries,
+        ...(more ? { more: true } : {}),
+        ...(tag === undefined ? {} : { tag }),
+      };
+    default:
+      return shallowValue(object);
+  }
 }
 
 /** What a value says in a line's text, for search and copy. */
 function plainText(value: RemoteValue): string {
   if (value.kind === "string") return value.text;
-  if (value.kind !== "object") return value.text;
-  if (value.subtype !== undefined || value.preview === undefined) return value.description;
-  const entries = value.preview.entries
-    .map(
-      (entry) =>
-        `${entry.key}: ${entry.value.kind === "object" ? nestedText(entry.value) : entry.value.kind === "string" ? JSON.stringify(entry.value.text) : entry.value.text}`,
-    )
-    .join(", ");
-  return `${value.className === "Object" ? "" : `${value.className} `}{${entries}${value.preview.overflow ? ", …" : ""}}`;
+  const simple = primitiveValue(value);
+  if (simple !== undefined) return inspectedSummary(simple);
+  return inspectedSummary(previewOf(value as RemoteObject));
 }
 
 function firstApp(frames: readonly StackFrame[]): SourceLocation | undefined {
@@ -405,49 +528,18 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
     setEntries(next);
   }
 
-  async function open(
-    session: PreviewSession,
-    context: string,
-    value: RemoteObject,
-    depth: number,
-    budget: Budget,
-  ): Promise<InspectedValue> {
-    budget.left--;
-    const properties = await session.properties(context, value.ref);
-    const members: InspectedEntry[] = await Promise.all(
-      properties.entries.map(async (entry) => {
-        const item = entry.value;
-        if (item.kind === "object" && item.ref > 0 && depth > 1 && budget.left > 0) {
-          return { key: entry.key, value: await open(session, context, item, depth - 1, budget) };
-        }
-        return { key: entry.key, value: leaf(item) };
-      }),
-    );
-    if (members.length === 0) {
-      return {
-        kind: "other",
-        text:
-          value.subtype === undefined && value.className === "Object" ? "{}" : value.description,
-      };
-    }
-    if (properties.overflow > 0) {
-      members.push({ key: "…", value: { kind: "other", text: `+${String(properties.overflow)}` } });
-    }
-    if (value.subtype === "array" && properties.overflow === 0) {
-      const items = members.filter((entry) => /^\d+$/.test(entry.key));
-      if (items.length === members.length - 1)
-        return { kind: "list", items: items.map((entry) => entry.value) };
-    }
-    const tag = tagOf(value);
-    return { kind: "object", entries: members, ...(tag === undefined ? {} : { tag }) };
-  }
-
+  /**
+   * A value of the page as a line holds it. An object that holds members is
+   * `remote`: its preview until it is opened, then its properties as they
+   * are, each object among them remote again, so opening goes as deep as
+   * the reader does. Every handle read is let go with the line.
+   */
   function logValue(
     value: RemoteValue,
     session: PreviewSession,
     context: string,
     refs: number[],
-  ): LogValue {
+  ): InspectedValue {
     const simple = primitiveValue(value);
     if (simple !== undefined) {
       return value.kind === "string"
@@ -455,25 +547,25 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
         : simple;
     }
     const object = value as RemoteObject;
-    if (object.ref === 0) return { kind: "other", text: nestedText(object) };
+    if (!opens(object)) return shallowValue(object);
     refs.push(object.ref);
-    const shown = object.preview?.entries ?? [];
-    const preview: InspectedValue | undefined =
-      object.preview === undefined
-        ? undefined
-        : object.subtype === "array" || object.subtype === "typedarray" || object.subtype === "set"
-          ? { kind: "list", items: shown.map((entry) => leaf(entry.value)) }
-          : {
-              kind: "object",
-              entries: shown.map((entry) => ({ key: entry.key, value: leaf(entry.value) })),
-            };
     return {
       kind: "remote",
-      description: object.description,
-      ...(object.subtype === undefined ? {} : { subtype: object.subtype }),
-      ...(preview === undefined ? {} : { preview }),
-      ...(object.preview?.overflow === true ? { overflow: true } : {}),
-      load: () => open(session, context, object, OPEN_DEPTH, { left: OPEN_BUDGET }),
+      preview: previewOf(object),
+      load: async () => {
+        const properties: RemoteProperties = await session.properties(context, object.ref);
+        const members: Member[] = properties.entries.map((entry) => ({
+          key: entry.key,
+          value: logValue(entry.value, session, context, refs),
+        }));
+        if (properties.overflow > 0) {
+          members.push({
+            key: "…",
+            value: { kind: "other", text: `+${String(properties.overflow)}` },
+          });
+        }
+        return membersOf(object, members, false);
+      },
     };
   }
 
@@ -483,7 +575,7 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
     session: PreviewSession,
     context: string,
     refs: number[],
-  ): LogValue[] {
+  ): InspectedValue[] {
     const head = values.slice(0, joined);
     if (joined > 1 && head.every((one) => one.kind === "string")) {
       const text = head

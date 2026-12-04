@@ -27,26 +27,26 @@ interface Frame {
   contextLine?: string;
 }
 
-interface Arg {
-  kind: string;
-  value?: string | boolean;
-  text?: string;
-  description?: string;
-  subtype?: string;
+interface Arg extends Inspected {
   preview?: Inspected;
 }
 
 interface Inspected {
   kind: string;
-  value?: string;
+  value?: string | boolean | Inspected;
   text?: string;
   tag?: string;
+  size?: number;
+  more?: boolean;
+  name?: string;
+  params?: string;
+  preview?: Inspected;
   items?: Inspected[];
   entries?: InspectedEntry[];
 }
 
 interface InspectedEntry {
-  key: string;
+  key: string | Inspected;
   value: Inspected;
 }
 
@@ -246,9 +246,9 @@ describe("preview console in Chrome", () => {
         "decimal",
         "boolean",
         "null",
-        "other",
+        "undefined",
         "decimal",
-        "other",
+        "symbol",
       ]);
       expect(plain.location).toEqual({ uri: "src/main.ts", line: 4, column: 9 });
 
@@ -304,19 +304,32 @@ describe("preview console in Chrome", () => {
         filename: "src/main.ts",
         lineno: 28,
       });
-      expect(line(page1, "{dir: 1}").args?.[0]).toMatchObject({
+      expect(line(page1, "{dir: 1}").args?.[0]).toEqual({
         kind: "remote",
-        description: "Object",
+        preview: {
+          kind: "object",
+          entries: [{ key: "dir", value: { kind: "decimal", value: "1" } }],
+        },
       });
       expect(line(page1, "again").repeat).toBe(3);
 
-      const values = line(page1, "Map(1) Set(2) Array(3) ƒ named(a, b) <body>").args ?? [];
-      expect(values.map((arg) => arg.subtype)).toEqual(["map", "set", "array", "function", "node"]);
+      const values =
+        line(page1, 'Map(1) {"k" => 1} Set(2) {1, 2} (3) [1, 2, 3] ƒ named(a, b) <body>').args ??
+        [];
+      expect(values.map((arg) => (arg.kind === "remote" ? arg.preview?.kind : arg.kind))).toEqual([
+        "map",
+        "set",
+        "list",
+        "function",
+        "node",
+      ]);
       expect(values[0]?.preview).toEqual({
-        kind: "object",
-        entries: [{ key: '"k"', value: { kind: "decimal", value: "1" } }],
+        kind: "map",
+        entries: [{ key: { kind: "string", value: "k" }, value: { kind: "decimal", value: "1" } }],
+        size: 1,
       });
       expect(values[2]?.preview?.items?.map((item) => item.value)).toEqual(["1", "2", "3"]);
+      expect(values[3]).toEqual({ kind: "function", name: "named", params: "a, b" });
 
       const contexts = await page.evaluate<Context[]>("preview.contexts()");
       const labels = contexts.map((context) => context.label);
@@ -385,18 +398,22 @@ describe("preview console in Chrome", () => {
       expect(opened.entries?.map((entry) => entry.key)).toEqual(["count", "nested", "list"]);
       expect(opened.entries?.[0]?.value).toEqual({ kind: "decimal", value: "2" });
       expect(opened.entries?.[1]?.value).toEqual({
-        kind: "object",
-        entries: [
-          {
-            key: "deep",
-            value: {
-              kind: "object",
-              entries: [{ key: "deeper", value: { kind: "other", text: "{…}" } }],
-            },
-          },
-        ],
+        kind: "remote",
+        preview: {
+          kind: "object",
+          entries: [{ key: "deep", value: { kind: "object", entries: [], more: true } }],
+        },
       });
-      expect(opened.entries?.[2]?.value.kind).toBe("list");
+      expect(opened.entries?.[2]?.value.preview?.kind).toBe("list");
+      // Each opening reads one level, so the reader goes as deep as the value does.
+      expect(
+        await page.evaluate<Inspected>(
+          `preview.open("{count: 1, nested", 0, ["nested", "deep", "deeper"])`,
+        ),
+      ).toEqual({
+        kind: "object",
+        entries: [{ key: "deepest", value: { kind: "decimal", value: "1" } }],
+      });
 
       await page.evaluate(`preview.evaluate("state.count + 40")`);
       await page.evaluate(`preview.evaluate("nope.x")`);
