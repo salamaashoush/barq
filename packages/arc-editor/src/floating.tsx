@@ -48,7 +48,7 @@ import {
 } from "lexical";
 
 import { IconButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { Toolbar, ToolbarSeparator } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -181,7 +181,7 @@ function inViewport(rect: AnchorRect, root: HTMLElement | null): boolean {
  */
 export function FloatingFormatToolbar(props: FloatingFormatToolbarProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const format = useSelectionFormat();
   const coarse = mediaQuery("(pointer: coarse)");
@@ -594,7 +594,7 @@ interface FloatingItemProps {
 /** An extension's button over selected text, offered where its `$shown` reads true. */
 function FloatingItem(props: FloatingItemProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const shown = useLexicalEditorState(() => props.item.$shown?.() ?? true);
   const pressed = useLexicalEditorState(() => props.item.$pressed?.() ?? false);
   const item = props.item;
@@ -638,7 +638,7 @@ export interface LinkEditorProps extends Customisable<Slots> {
  */
 export function LinkEditor(props: LinkEditorProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const format = useSelectionFormat();
   function cls(): Slots {

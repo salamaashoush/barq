@@ -93,6 +93,24 @@ import { EmptyState } from "./empty-state.tsx";
 import { linkRouter, maybeRouter } from "./link.ts";
 import { Pager } from "./pager.tsx";
 import { SelectionBar, type SelectionAction } from "./selection-bar.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  selectAll: english.selectAll,
+  selectRow: english.selectRow,
+  loadingMore: english.loadingMore,
+  previousPage: english.previousPage,
+  nextPage: english.nextPage,
+  page: english.page,
+  pagination: english.pagination,
+  resizeColumn: english.resizeColumn,
+  actions: english.actions,
+  nothingHere: english.nothingHere,
+  couldNotLoad: english.couldNotLoad,
+  requestId: english.requestId,
+  tryAgain: english.tryAgain,
+  totals: english.totals,
+};
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -514,7 +532,7 @@ type Slots = ReturnType<typeof dataTableStyles>;
  * or a `pageCount` says a server has already ordered or paged them.
  */
 export function DataTable<T extends RowData>(props: DataTableProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function labels(): Required<DataTableLabels> {
     return {
       selectAll: messages().selectAll,

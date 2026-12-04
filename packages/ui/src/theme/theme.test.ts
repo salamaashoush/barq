@@ -2,7 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { collectCss } from "@barqjs/css";
 
 import { installTheme, themeCss, themeValues } from "./install.ts";
-import { ACCENT_THEMES, BASE_THEMES, findTheme, THEMES } from "./themes.ts";
+import {
+  ACCENT_THEMES,
+  amberTheme,
+  BASE_THEMES,
+  blueTheme,
+  findTheme,
+  neutralTheme,
+  THEMES,
+  zincTheme,
+} from "./themes.ts";
 import { tokens } from "./tokens.ts";
 
 describe("themes", () => {
@@ -40,7 +49,7 @@ describe("themes", () => {
 
 describe("themeCss", () => {
   test("the light half is :root and the dark half is .dark", () => {
-    const css = themeCss({ base: "neutral" });
+    const css = themeCss({ base: neutralTheme });
     expect(css).toContain("@layer barq.theme {");
     expect(css).toContain(":root {");
     expect(css).toContain(".dark {");
@@ -50,14 +59,14 @@ describe("themeCss", () => {
   test("an accent overlays the base rather than replacing it", () => {
     const neutral = findTheme("neutral");
     const blue = findTheme("blue");
-    const css = themeCss({ base: "neutral", accent: "blue" });
+    const css = themeCss({ base: neutralTheme, accent: blueTheme });
     expect(css).toContain(`--primary: ${blue?.light["primary"]};`);
     expect(css).toContain(`--background: ${neutral?.light["background"]};`);
     expect(css).not.toContain(`--primary: ${neutral?.light["primary"]};`);
   });
 
   test("radius overrides the base's own rather than following it", () => {
-    const css = themeCss({ base: "neutral", radius: "0" });
+    const css = themeCss({ base: neutralTheme, radius: "0" });
     expect(css).toContain("--radius: 0;");
     // Every base declares `radius` among its tokens, so appending wrote it
     // twice. The cascade took the second and the page was right, but this is
@@ -69,7 +78,7 @@ describe("themeCss", () => {
     // A configurator shows the values and offers the CSS. Resolving the accent
     // overlay a second time in the caller is how those drift, which is the
     // shape shadcn's own customiser has.
-    const selection = { base: "zinc", accent: "blue", radius: "0.45rem" } as const;
+    const selection = { base: zincTheme, accent: blueTheme, radius: "0.45rem" } as const;
     const { light, dark } = themeValues(selection);
     const css = themeCss(selection);
 
@@ -82,7 +91,7 @@ describe("themeCss", () => {
   });
 
   test("an accent overlays its base rather than replacing the set", () => {
-    const { light } = themeValues({ base: "zinc", accent: "blue" });
+    const { light } = themeValues({ base: zincTheme, accent: blueTheme });
     const zinc = findTheme("zinc");
     const blue = findTheme("blue");
     expect(light["primary"]).toBe(blue?.light["primary"] as string);
@@ -92,15 +101,15 @@ describe("themeCss", () => {
   test("a chosen radius keeps the token's place rather than being appended", () => {
     // Spreading a key that already exists updates the value and leaves the
     // position, so `--radius` stays where the base declared it.
-    const base = Object.keys(themeValues({ base: "neutral" }).light);
-    const chosen = Object.keys(themeValues({ base: "neutral", radius: "0" }).light);
+    const base = Object.keys(themeValues({ base: neutralTheme }).light);
+    const chosen = Object.keys(themeValues({ base: neutralTheme, radius: "0" }).light);
     expect(chosen).toEqual(base);
   });
 
   test("a chart ramp comes from its own theme, over the accent's", () => {
     // A blue primary with a warm ramp is a combination someone reaches for, and
     // folding the two decisions into one loses it.
-    const { light } = themeValues({ base: "neutral", accent: "blue", chart: "amber" });
+    const { light } = themeValues({ base: neutralTheme, accent: blueTheme, chart: amberTheme });
     const blue = findTheme("blue");
     const amber = findTheme("amber");
     expect(light["primary"]).toBe(blue?.light["primary"] as string);
@@ -109,36 +118,32 @@ describe("themeCss", () => {
   });
 
   test("a font stack replaces the token every component reads", () => {
-    const css = themeCss({ base: "neutral", fonts: { sans: "Georgia, serif" } });
+    const css = themeCss({ base: neutralTheme, fonts: { sans: "Georgia, serif" } });
     expect(css).toContain("--font-sans: Georgia, serif;");
     // `--font-mono` was not asked for, so the base's own survives untouched.
     expect(css).not.toContain("--font-mono:");
   });
 
   test("a scoped theme is dark by an ancestor OR by itself", () => {
-    const css = themeCss({ base: "neutral", scope: ".panel" });
+    const css = themeCss({ base: neutralTheme, scope: ".panel" });
     expect(css).toContain(".panel {");
     expect(css).toContain(".dark .panel, .panel.dark {");
   });
 
   test("dark: media asks the operating system instead", () => {
-    const css = themeCss({ base: "neutral", dark: "media" });
+    const css = themeCss({ base: neutralTheme, dark: "media" });
     expect(css).toContain("@media (prefers-color-scheme: dark) {");
     expect(css).not.toContain(".dark {");
-  });
-
-  test("an unknown name is an error rather than an empty theme", () => {
-    expect(() => themeCss({ base: "chartreuse" })).toThrow('no theme named "chartreuse"');
   });
 });
 
 describe("installTheme", () => {
   test("a second install replaces the first", () => {
-    installTheme({ base: "neutral" });
+    installTheme({ base: neutralTheme });
     const first = collectCss();
     expect(first).toContain("--background: oklch(1 0 0);");
 
-    installTheme({ base: "zinc" });
+    installTheme({ base: zincTheme });
     const second = collectCss();
     const zinc = findTheme("zinc");
     expect(second).toContain(`--background: ${zinc?.light["background"]};`);
@@ -146,8 +151,8 @@ describe("installTheme", () => {
   });
 
   test("a scoped theme lives beside the root one", () => {
-    installTheme({ base: "neutral" });
-    installTheme({ base: "blue", scope: ".promo" });
+    installTheme({ base: neutralTheme });
+    installTheme({ base: blueTheme, scope: ".promo" });
     expect(collectCss()).toContain(".promo {");
     expect(collectCss()).toContain(":root {");
   });

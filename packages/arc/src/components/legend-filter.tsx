@@ -20,6 +20,12 @@ import type { Tone } from "../theme/tokens.ts";
 import { chartNumbers, toneColour } from "../lib/metrics.ts";
 import { Chip } from "./chip.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  legendShown: english.legendShown,
+  showEvery: english.showEvery,
+};
 
 /** One thing the legend shows or hides: a series, a kind of event. */
 export interface LegendFilterItem {
@@ -116,7 +122,7 @@ function Swatch(props: SwatchProps) {
  * button says how many of how many are shown.
  */
 export function LegendFilter(props: LegendFilterProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers();
   const [hidden, setHidden] = controllable<readonly string[]>(
     () => props.hidden,

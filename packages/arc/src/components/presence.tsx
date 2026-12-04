@@ -31,6 +31,15 @@ import {
 import type { Tone } from "../theme/tokens.ts";
 import type { Moment } from "./format.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  statusUntil: english.statusUntil,
+  away: english.away,
+  doNotDisturb: english.doNotDisturb,
+  offline: english.offline,
+  online: english.online,
+};
 
 /** Whether someone is there: online, away, not to be disturbed, or gone. */
 export type Presence = "online" | "away" | "dnd" | "offline";
@@ -51,7 +60,10 @@ export const PRESENCE_TONE: Record<Presence, Tone> = {
 };
 
 /** A presence in arc's words. */
-export function presenceLabel(messages: ArcMessages, presence: Presence): string {
+export function presenceLabel(
+  messages: Pick<ArcMessages, "away" | "doNotDisturb" | "offline" | "online" | "statusUntil">,
+  presence: Presence,
+): string {
   if (presence === "online") return messages.online;
   if (presence === "away") return messages.away;
   if (presence === "dnd") return messages.doNotDisturb;
@@ -128,7 +140,7 @@ export interface PresenceDotProps extends Customisable<Slots> {
  * ```
  */
 export function PresenceDot(props: PresenceDotProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(
       presenceStyles({ presence: props.presence, anchored: props.anchored === true }),
@@ -178,7 +190,7 @@ export interface PresenceStatusProps extends Customisable<Slots> {
  * ```
  */
 export function PresenceStatus(props: PresenceStatusProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const clock = dateFormatter({ timeStyle: "short", timeZone: untrack(() => props.timeZone) });
   const [tick, setTick] = createSignal(0, { ownedWrite: true });
   // The status goes away by itself at its expiry, with no prop changing.

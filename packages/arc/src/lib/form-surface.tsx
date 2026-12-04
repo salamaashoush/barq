@@ -18,7 +18,15 @@ export interface FormSurfaceState {
 export interface FormSurfaceOptions {
   setOpen: (open: boolean) => void;
   discard: () => DiscardLabels | undefined;
-  messages: () => ArcMessages;
+  messages: () => Pick<
+    ArcMessages,
+    | "discard"
+    | "discardDescription"
+    | "discardHeading"
+    | "keepEditing"
+    | "loading"
+    | "recordNotLoaded"
+  >;
   /** Whether a successful submission closes it. */
   closeOnSubmit: () => boolean;
 }
@@ -90,7 +98,7 @@ export interface FormLoadingProps {
   error?: Child;
   /** How many fields the skeleton draws. @default 3 */
   fields?: number;
-  messages: ArcMessages;
+  messages: Pick<ArcMessages, "loading" | "recordNotLoaded">;
 }
 
 /** A form's body while its record loads, or why it did not. */

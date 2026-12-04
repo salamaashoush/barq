@@ -25,6 +25,12 @@ import {
   toneColour,
 } from "./chart-frame.tsx";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  chartLess: english.chartLess,
+  chartMore: english.chartMore,
+};
 
 export const heatmapStyles = variants({
   slots: {
@@ -105,7 +111,7 @@ function isDrawn(datum: unknown): datum is Drawn {
  * numbers, a row per row and a column per column.
  */
 export function Heatmap(props: HeatmapProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   function cls(): HeatmapSlots {
     return parts(heatmapStyles(), props.classes);

@@ -13,6 +13,18 @@ import { fg, gap, glyph, layout, tone, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay, type responsiveOverlayStyles } from "./responsive-overlay.tsx";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  connectionTestFailed: english.connectionTestFailed,
+  done: english.done,
+  test: english.test,
+  testConnection: english.testConnection,
+  probeHint: english.probeHint,
+  testingConnection: english.testingConnection,
+  connectionWorked: english.connectionWorked,
+  connectionFailed: english.connectionFailed,
+};
 
 /** How a test went: whether it worked, and what happened in words, never the data it read. */
 export interface ConnectionTestResult {
@@ -77,7 +89,7 @@ export interface ConnectionTestDialogProps extends Customisable<Slots & Classes<
  * test that throws is a failure in the server's words.
  */
 export function ConnectionTestDialog(props: ConnectionTestDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const formId = createUniqueId();
   const wiring = fieldWiring(
     () => [],

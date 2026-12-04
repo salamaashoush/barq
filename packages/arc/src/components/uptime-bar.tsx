@@ -24,6 +24,15 @@ import {
 } from "../style/index.ts";
 import { chartNumbers } from "../lib/metrics.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  uptimeShare: english.uptimeShare,
+  uptimeDegraded: english.uptimeDegraded,
+  uptimeDown: english.uptimeDown,
+  uptimeNone: english.uptimeNone,
+  uptimeUp: english.uptimeUp,
+};
 
 /** How a day or a run went: up, partly down, down, or not measured. */
 export type UptimeState = "up" | "degraded" | "down" | "none";
@@ -59,7 +68,13 @@ export function uptimeState(
   return value >= thresholds.degraded ? "degraded" : "down";
 }
 
-function stateWords(messages: ArcMessages, state: UptimeState): string {
+function stateWords(
+  messages: Pick<
+    ArcMessages,
+    "uptimeDegraded" | "uptimeDown" | "uptimeNone" | "uptimeShare" | "uptimeUp"
+  >,
+  state: UptimeState,
+): string {
   if (state === "up") return messages.uptimeUp;
   if (state === "degraded") return messages.uptimeDegraded;
   if (state === "down") return messages.uptimeDown;
@@ -153,7 +168,7 @@ export interface UptimeBarProps extends Customisable<UptimeBarSlots> {
  * the tone is never the only key. The summary averages the cells with data.
  */
 export function UptimeBar(props: UptimeBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const direction = useDirection();
   const percent = chartNumbers({ style: "percent", maximumFractionDigits: 2 });
   const labelId = createUniqueId();

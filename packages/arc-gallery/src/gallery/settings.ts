@@ -1,4 +1,12 @@
-import type { ArcThemeSelection, Density } from "@barqjs/arc";
+import {
+  type ArcThemeSelection,
+  type Density,
+  type ThemeDefinition,
+  findTheme,
+  neutralTheme,
+  orangeTheme,
+  stoneTheme,
+} from "@barqjs/arc";
 import { useRouter, useSearchParams } from "@barqjs/router";
 
 export type Direction = "ltr" | "rtl";
@@ -10,16 +18,23 @@ export interface Preset {
   readonly theme: ArcThemeSelection;
 }
 
+/** A theme the gallery offers by name. It offers every one, so it bundles every one. */
+function named(id: string): ThemeDefinition {
+  const found = findTheme(id);
+  if (found === undefined) throw new Error(`no theme named "${id}"`);
+  return found;
+}
+
 function accent(id: string, label: string): Preset {
   return {
     id,
     label,
-    theme: { base: "neutral", accent: id },
+    theme: { base: neutralTheme, accent: named(id) },
   };
 }
 
 function base(id: string, label: string): Preset {
-  return { id, label, theme: { base: id } };
+  return { id, label, theme: { base: named(id) } };
 }
 
 /**
@@ -31,8 +46,8 @@ const ACME: Preset = {
   id: "acme",
   label: "Acme brand",
   theme: {
-    base: "stone",
-    chart: "orange",
+    base: stoneTheme,
+    chart: orangeTheme,
     radius: "0.875rem",
     tokens: {
       light: {

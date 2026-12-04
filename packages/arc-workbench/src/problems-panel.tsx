@@ -44,6 +44,22 @@ import { EmptyState } from "@barqjs/arc";
 import { type ArcMessages, useArcMessages } from "@barqjs/arc";
 import { treeViewStyles } from "@barqjs/arc";
 import { centeredEmptyState } from "./panel-empty.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  problems: english.problems,
+  problemSeverities: english.problemSeverities,
+  problemsSearch: english.problemsSearch,
+  problemsLoading: english.problemsLoading,
+  problemsEmpty: english.problemsEmpty,
+  problemsNoMatches: english.problemsNoMatches,
+  problemsMatch: english.problemsMatch,
+  problemCount: english.problemCount,
+  severityError: english.severityError,
+  severityHint: english.severityHint,
+  severityInfo: english.severityInfo,
+  severityWarning: english.severityWarning,
+};
 
 export type ProblemSeverity = "error" | "warning" | "info" | "hint";
 
@@ -79,7 +95,24 @@ export function problemCounts(problems: readonly Problem[]): ProblemCounts {
 }
 
 /** A severity in arc's words. */
-export function severityName(severity: ProblemSeverity, messages: ArcMessages): string {
+export function severityName(
+  severity: ProblemSeverity,
+  messages: Pick<
+    ArcMessages,
+    | "problemCount"
+    | "problemSeverities"
+    | "problems"
+    | "problemsEmpty"
+    | "problemsLoading"
+    | "problemsMatch"
+    | "problemsNoMatches"
+    | "problemsSearch"
+    | "severityError"
+    | "severityHint"
+    | "severityInfo"
+    | "severityWarning"
+  >,
+): string {
   switch (severity) {
     case "error":
       return messages.severityError;
@@ -266,7 +299,7 @@ function byPosition(left: Problem, right: Problem): number {
  * the order they appear in it.
  */
 export function ProblemsPanel(props: ProblemsPanelProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(problemsPanelStyles({ flush: props.flush === true }), props.classes);
   }
@@ -504,7 +537,21 @@ interface ProblemLineProps {
   row: Row;
   state: TreeItemRenderState;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "problemCount"
+    | "problemSeverities"
+    | "problems"
+    | "problemsEmpty"
+    | "problemsLoading"
+    | "problemsMatch"
+    | "problemsNoMatches"
+    | "problemsSearch"
+    | "severityError"
+    | "severityHint"
+    | "severityInfo"
+    | "severityWarning"
+  >;
 }
 
 function ProblemLine(props: ProblemLineProps) {

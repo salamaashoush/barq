@@ -31,6 +31,35 @@ import { fg, gap, glyph, layout, truncate, type } from "../style/index.ts";
 import { confirm } from "./confirm.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  copied: english.copied,
+  delete: english.delete,
+  deleteView: english.deleteView,
+  views: english.views,
+  viewEdited: english.viewEdited,
+  opensByDefault: english.opensByDefault,
+  yourViews: english.yourViews,
+  sharedViews: english.sharedViews,
+  saveAsView: english.saveAsView,
+  updateView: english.updateView,
+  renameView: english.renameView,
+  stopOpeningOnView: english.stopOpeningOnView,
+  openOnView: english.openOnView,
+  copyViewLink: english.copyViewLink,
+  somethingWentWrong: english.somethingWentWrong,
+  saveView: english.saveView,
+  changeView: english.changeView,
+  saveViewDescription: english.saveViewDescription,
+  changeViewDescription: english.changeViewDescription,
+  cancel: english.cancel,
+  viewName: english.viewName,
+  viewNamePlaceholder: english.viewNamePlaceholder,
+  shareView: english.shareView,
+  shareViewHint: english.shareViewHint,
+  openOnViewHint: english.openOnViewHint,
+};
 
 /** A list's state as a view keeps it: its search parameters, less any left at their default. */
 export type ViewState = Readonly<Record<string, string>>;
@@ -135,7 +164,7 @@ export function sameViewState(a: ViewState, b: ViewState): boolean {
  * "(edited)" once the list moves away from it.
  */
 export function SavedViews(props: SavedViewsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(savedViewsStyles(), props.classes);
   }
@@ -373,7 +402,7 @@ interface ViewDialogProps {
 }
 
 function ViewDialog(props: ViewDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const view = untrack(() => props.view);
   const [name, setName] = createSignal(view?.name ?? "");
   const [shared, setShared] = createSignal(view?.shared ?? false);

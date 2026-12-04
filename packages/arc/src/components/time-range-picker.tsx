@@ -16,6 +16,20 @@ import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
 import { type Segment, SegmentedControl } from "./segmented-control.tsx";
 import { statusVariants } from "./status.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  customRange: english.customRange,
+  timeRange: english.timeRange,
+  live: english.live,
+  cancel: english.cancel,
+  apply: english.apply,
+  rangeFrom: english.rangeFrom,
+  rangeTo: english.rangeTo,
+  rangeOrder: english.rangeOrder,
+  lastDays: english.lastDays,
+  lastHours: english.lastHours,
+};
 
 /** A window that ends now: the last hour, the last 24 hours. */
 export interface TimeRangePreset {
@@ -43,7 +57,21 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** The last hour, 24 hours, 7 days and 30 days. */
-export function commonTimeRangePresets(messages: ArcMessages): TimeRangePreset[] {
+export function commonTimeRangePresets(
+  messages: Pick<
+    ArcMessages,
+    | "apply"
+    | "cancel"
+    | "customRange"
+    | "lastDays"
+    | "lastHours"
+    | "live"
+    | "rangeFrom"
+    | "rangeOrder"
+    | "rangeTo"
+    | "timeRange"
+  >,
+): TimeRangePreset[] {
   return [
     { value: "1h", label: messages.lastHours(1), duration: HOUR },
     { value: "24h", label: messages.lastHours(24), duration: DAY },
@@ -151,7 +179,7 @@ export interface TimeRangePickerProps extends Customisable<Slots> {
  * phone, of two date and time fields that refuse an end before the start.
  */
 export function TimeRangePicker(props: TimeRangePickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(timeRangePickerStyles(), props.classes);
   }
@@ -281,7 +309,7 @@ interface CustomRangeDialogProps {
 }
 
 function CustomRangeDialog(props: CustomRangeDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const zone = untrack(() => props.timeZone) ?? getLocalTimeZone();
   const initial = untrack(() =>
     "preset" in props.range

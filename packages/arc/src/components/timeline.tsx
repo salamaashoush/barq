@@ -30,6 +30,16 @@ import { FormattedDate, type Moment, RelativeTime } from "./format.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { type ListSection, useDateSections } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  eventKinds: english.eventKinds,
+  noMatchingEvents: english.noMatchingEvents,
+  showMore: english.showMore,
+  keyEvent: english.keyEvent,
+  unmarkKeyEvent: english.unmarkKeyEvent,
+  markKeyEvent: english.markKeyEvent,
+};
 
 export interface TimelineEvent {
   id: string;
@@ -229,7 +239,7 @@ function humanised(kind: string): string {
  * and the hydrating page agree. The rail follows the reading direction.
  */
 export function Timeline(props: TimelineProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(timelineStyles({ density: props.density }), props.classes);
   }
@@ -399,7 +409,7 @@ interface TimelineRowProps {
 }
 
 function TimelineRow(props: TimelineRowProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const cls = props.shared.cls;
   const owner = props.shared.props;
   function kind(): TimelineKind | undefined {

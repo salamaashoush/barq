@@ -79,4 +79,16 @@ describe("tree shaking", () => {
     `);
     expect(out).not.toContain("-webkit-text-size-adjust");
   });
+
+  test("a theme named by its export brings no other theme", async () => {
+    const out = await bundle(`
+      import { installTheme, neutralTheme, blueTheme } from "<root>";
+      installTheme({ base: neutralTheme, accent: blueTheme });
+    `);
+    expect(out).toContain('name: "neutral"');
+    expect(out).toContain('name: "blue"');
+    for (const absent of ["mauve", "zinc", "amber", "violet"]) {
+      expect(out.includes(`name: "${absent}"`), `${absent} survived`).toBe(false);
+    }
+  });
 });

@@ -2,7 +2,7 @@ import { For, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -58,7 +58,7 @@ interface GridCell {
  * picks with a tap.
  */
 export function TableSizePicker(props: TableSizePickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   function cls(): Slots {
     return parts(tableSizeStyles(), props.classes);
@@ -159,7 +159,7 @@ export interface TableDialogProps {
 
 /** The table size picker in a popover, or a sheet under a finger, for the Insert menu and `/`. */
 export function TableDialog(props: TableDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <ResponsiveOverlay
       heading={messages().table}

@@ -1,7 +1,7 @@
 import { variants } from "@barqjs/css";
 import { SeparatorHorizontal } from "@barqjs/lucide/icons/separator-horizontal";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { edge, fg, gap, layout, rounded, space, type } from "@barqjs/arc/style";
 import { type Block, type BlockProps, defineBlock } from "./blocks.tsx";
@@ -20,7 +20,7 @@ export const pageBreakStyles = variants({
 });
 
 function PageBreakView(props: BlockProps<Record<string, never>>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const cls = pageBreakStyles();
   return (
     <div class={cls.root} data-slot="page-break" aria-hidden={props.editable ? undefined : "true"}>

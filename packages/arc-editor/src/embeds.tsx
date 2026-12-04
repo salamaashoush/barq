@@ -15,7 +15,7 @@ import {
 } from "lexical";
 
 import type { MediaChapter } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -557,7 +557,7 @@ export interface EmbedFigureProps {
  * from theirs.
  */
 export function EmbedFigure(props: EmbedFigureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const [loaded, setLoaded] = createSignal(
     untrack(() => props.editable),
     { ownedWrite: true },
@@ -939,7 +939,7 @@ export interface EmbedDialogProps {
 /** An address read into an embed from the providers the editor allows. */
 export function EmbedDialog(props: MediaDialogProps & EmbedDialogProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const inputId = createUniqueId();
   const errorId = createUniqueId();
   const [address, setAddress] = createSignal("", { ownedWrite: true });

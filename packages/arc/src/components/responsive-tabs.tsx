@@ -47,6 +47,23 @@ import {
 import { Indicator } from "./indicator.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  tabMoved: english.tabMoved,
+  tabActions: english.tabActions,
+  moreTabs: english.moreTabs,
+  close: english.close,
+  closeAllTabs: english.closeAllTabs,
+  closeOtherTabs: english.closeOtherTabs,
+  closeTabsAfter: english.closeTabsAfter,
+  moveTabEarlier: english.moveTabEarlier,
+  moveTabLater: english.moveTabLater,
+  pinTab: english.pinTab,
+  pinnedTab: english.pinnedTab,
+  unpinTab: english.unpinTab,
+  unsavedChanges: english.unsavedChanges,
+};
 
 export interface TabItem {
   id: string;
@@ -285,7 +302,7 @@ function pathOf(href: string): string {
  * changes not saved, in a dot and in its name.
  */
 export function ResponsiveTabs(props: ResponsiveTabsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const direction = useDirection();
   const bar = makeRef<HTMLDivElement>();
   const list = makeRef<HTMLDivElement>();

@@ -16,6 +16,19 @@ import { arcFormContext } from "./form.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { Stepper } from "./stepper.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  stepAnnounce: english.stepAnnounce,
+  notGiven: english.notGiven,
+  steps: english.steps,
+  editStep: english.editStep,
+  edit: english.edit,
+  back: english.back,
+  skip: english.skip,
+  finish: english.finish,
+  next: english.next,
+};
 
 /** One field a step holds: checked before the step is left, and listed in the summary. */
 export interface WizardField {
@@ -138,7 +151,7 @@ function valueAt(values: unknown, path: string): unknown {
  * heading and a screen reader hears "Step 2 of 3: Team".
  */
 export function Wizard(props: WizardProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(wizardStyles(), props.classes);
   }

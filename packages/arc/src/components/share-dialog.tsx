@@ -15,6 +15,18 @@ import { CopyButton } from "./copy-button.tsx";
 import { formatBytes } from "./file-upload.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  share: english.share,
+  shareDescription: english.shareDescription,
+  shareFailed: english.shareFailed,
+  sharePreparing: english.sharePreparing,
+  shareLink: english.shareLink,
+  copyLink: english.copyLink,
+  shareSize: english.shareSize,
+  shareTooLong: english.shareTooLong,
+};
 
 export const shareDialogStyles = variants({
   slots: {
@@ -76,7 +88,7 @@ interface Made {
  * on a wide screen, a sheet on a phone.
  */
 export function ShareDialog(props: ShareDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls(): Slots {
     return parts(shareDialogStyles(), props.classes);

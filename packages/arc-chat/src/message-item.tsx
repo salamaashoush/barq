@@ -74,6 +74,34 @@ import { EmojiButton } from "./emoji-button.tsx";
 import type { EmojiSource } from "./emoji-data.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
 import type { ChatAttachment, ChatMessage, MessageHandlers } from "./model.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  deleteMessage: english.deleteMessage,
+  delete: english.delete,
+  deleteMessageHeading: english.deleteMessageHeading,
+  deleteMessageDescription: english.deleteMessageDescription,
+  copied: english.copied,
+  moreActions: english.moreActions,
+  edited: english.edited,
+  pinned: english.pinned,
+  attachments: english.attachments,
+  addReaction: english.addReaction,
+  emojiPicker: english.emojiPicker,
+  replyCount: english.replyCount,
+  lastReply: english.lastReply,
+  sending: english.sending,
+  notSent: english.notSent,
+  retry: english.retry,
+  discard: english.discard,
+  messageActions: english.messageActions,
+  replyInThread: english.replyInThread,
+  editMessage: english.editMessage,
+  copyLink: english.copyLink,
+  unpinMessage: english.unpinMessage,
+  pinMessage: english.pinMessage,
+  downloadFile: english.downloadFile,
+};
 
 const singleImage = arc({ inlineSize: "100%", maxInlineSize: "18rem" });
 
@@ -241,7 +269,7 @@ export interface MessageItemProps extends MessageHandlers, Customisable<Slots> {
  * refused says why with Retry and Discard.
  */
 export function MessageItem(props: MessageItemProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const nameId = createUniqueId();
   const timeId = createUniqueId();
   function message(): ChatMessage {
@@ -777,7 +805,7 @@ export function MessageAttachments(props: MessageAttachmentsProps) {
   function own(): Slots {
     return props.classes ?? messageItemStyles();
   }
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function images() {
     return props.attachments.filter((one) => one.kind === "image");
   }

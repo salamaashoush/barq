@@ -4,7 +4,7 @@ import { Pencil } from "@barqjs/lucide/icons/pencil";
 import { on } from "@barqjs/ui/conditions";
 import { Button } from "@barqjs/ui/button";
 
-import { type Customisable, ResponsiveOverlay, parts, useArcMessages } from "@barqjs/arc";
+import { type Customisable, ENGLISH, parts, ResponsiveOverlay, useArcMessages } from "@barqjs/arc";
 import {
   arcLayer as arc,
   edge,
@@ -63,7 +63,7 @@ export interface BlockEditDialogProps extends Customisable<BlockEditSlots> {
  * fields with a live preview of how readers will see the block.
  */
 export function BlockEditDialog(props: BlockEditDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   function cls(): BlockEditSlots {
     return parts(blockEditStyles(), props.classes);
   }
@@ -116,7 +116,7 @@ export interface BlockEditActionsProps {
 
 /** Edit trigger bar rendered under structured editor blocks while editing, shared with SSR previews. */
 export function BlockEditActions(props: BlockEditActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <div class={props.class}>
       <Button type="button" size="sm" variant="ghost" onPress={props.onEdit}>

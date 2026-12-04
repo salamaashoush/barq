@@ -24,6 +24,11 @@ import {
 } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  dismiss: english.dismiss,
+};
 
 export const alertStyles = variants({
   slots: {
@@ -108,7 +113,7 @@ interface AlertBodyProps {
 }
 
 function AlertBody(props: AlertProps & AlertBodyProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [shown, setShown] = createSignal(true);
   function tone(): Tone {
     return props.tone ?? "info";

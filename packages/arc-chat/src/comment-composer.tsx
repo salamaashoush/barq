@@ -21,6 +21,11 @@ import {
   commentPreset,
 } from "@barqjs/arc-editor";
 import { ChatComposer } from "./chat-composer.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  comment: english.comment,
+};
 
 function candidate(person: CommentPerson): MentionCandidate {
   return { id: person.id, name: person.name, avatar: person.src };
@@ -99,7 +104,7 @@ function mentioned(editor: LexicalEditor, known: readonly CommentPerson[]): Comm
  * Escape cancels, and a comment being edited opens with its mentions whole.
  */
 export function RichCommentComposer(props: CommentComposerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   let editor: LexicalEditor | undefined;
   function known(): readonly CommentPerson[] {
     return [

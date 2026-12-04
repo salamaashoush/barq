@@ -17,6 +17,23 @@ import { FormattedDate, type Moment } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  couldNotReveal: english.couldNotReveal,
+  hiddenValue: english.hiddenValue,
+  hideNamed: english.hideNamed,
+  showNamed: english.showNamed,
+  copyOf: english.copyOf,
+  newSecretHeading: english.newSecretHeading,
+  shownOnce: english.shownOnce,
+  copySecret: english.copySecret,
+  worksUntil: english.worksUntil,
+  storedItSafely: english.storedItSafely,
+  done: english.done,
+  secretWord: english.secretWord,
+  redacted: english.redacted,
+};
 
 export const maskedValueStyles = variants({
   slots: {
@@ -72,7 +89,7 @@ const DOTS = "••••";
  * a toggle, pressed while the value shows.
  */
 export function MaskedValue(props: MaskedValueProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [fetched, setFetched] = createSignal<string | null>(null);
   const [shown, setShown] = createSignal(false);
   const [pending, setPending] = createSignal(false);
@@ -242,7 +259,7 @@ export interface OneTimeSecretProps extends Customisable<OneTimeSlots> {
  * `handOffSecret` carries one to the next page to show there.
  */
 export function OneTimeSecret(props: OneTimeSecretProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const checkId = createUniqueId();
   const [stored, setStored] = createSignal(false);
   function cls(): OneTimeSlots {
@@ -357,7 +374,7 @@ export interface RedactedSecretProps extends Customisable<RedactedSlots> {
  * ```
  */
 export function RedactedSecret(props: RedactedSecretProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): RedactedSlots {
     return parts(redactedSecretStyles(), props.classes);
   }

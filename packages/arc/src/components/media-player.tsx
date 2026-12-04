@@ -49,6 +49,30 @@ import {
 import { durationText } from "./format.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  mediaControls: english.mediaControls,
+  play: english.play,
+  pause: english.pause,
+  seek: english.seek,
+  timeOf: english.timeOf,
+  unmute: english.unmute,
+  mute: english.mute,
+  volume: english.volume,
+  chapters: english.chapters,
+  playbackSpeed: english.playbackSpeed,
+  normalSpeed: english.normalSpeed,
+  captions: english.captions,
+  captionsOff: english.captionsOff,
+  audioDescription: english.audioDescription,
+  transcript: english.transcript,
+  exitPictureInPicture: english.exitPictureInPicture,
+  pictureInPicture: english.pictureInPicture,
+  exitFullscreen: english.exitFullscreen,
+  fullscreen: english.fullscreen,
+  chapterNow: english.chapterNow,
+};
 
 /** A stretch of the media with its words: a caption line, a transcript line. */
 export interface MediaCue {
@@ -224,7 +248,7 @@ export interface MediaPlayerProps extends Customisable<Slots> {
  * A tap on the picture plays or pauses, and two taps on either side jump.
  */
 export function MediaPlayer(props: MediaPlayerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const digits = numberFormatter({ maximumFractionDigits: 2 });
   const root = makeRef<HTMLDivElement>();

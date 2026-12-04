@@ -25,6 +25,38 @@ import { Status } from "./status.tsx";
 import { OverflowList } from "./table-cells.tsx";
 import { freeSlug } from "./text-fields.tsx";
 import { Value } from "./value.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  never: english.never,
+  inDays: english.inDays,
+  defaultKeyName: english.defaultKeyName,
+  nameTheKey: english.nameTheKey,
+  pickAtLeastOne: english.pickAtLeastOne,
+  revokeKeyDescription: english.revokeKeyDescription,
+  revokeKey: english.revokeKey,
+  revokeKeyHeading: english.revokeKeyHeading,
+  expired: english.expired,
+  keyName: english.keyName,
+  keyColumn: english.keyColumn,
+  appAccess: english.appAccess,
+  everyScope: english.everyScope,
+  scopes: english.scopes,
+  scopesOf: english.scopesOf,
+  lastUsed: english.lastUsed,
+  expires: english.expires,
+  createKey: english.createKey,
+  keyCount: english.keyCount,
+  apiKeys: english.apiKeys,
+  noApiKeys: english.noApiKeys,
+  noApiKeysDescription: english.noApiKeysDescription,
+  createKeyHeading: english.createKeyHeading,
+  copyNewKey: english.copyNewKey,
+  createKeyDescription: english.createKeyDescription,
+  copyTheKey: english.copyTheKey,
+  neverExpiresHint: english.neverExpiresHint,
+  expiresHint: english.expiresHint,
+};
 
 /** A key as the server lists it: never the key itself, only what tells it apart. */
 export interface ApiKey {
@@ -137,7 +169,7 @@ export interface ApiKeyManagerProps extends Customisable<Slots> {
  * copy button until Done. An expired key is marked so in the danger tone.
  */
 export function ApiKeyManager(props: ApiKeyManagerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [made, setMade] = createSignal<CreatedApiKey | null>(null);
   const [creating, setCreating] = createSignal(false);
   function cls(): Slots {

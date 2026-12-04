@@ -76,6 +76,11 @@
       "barq": "./src/lib/conditions.ts",
       "bun": "./src/lib/conditions.ts"
     },
+    "./hosts": {
+      "types": "./src/lib/hosts.tsx",
+      "barq": "./src/lib/hosts.tsx",
+      "bun": "./src/lib/hosts.tsx"
+    },
     "./overlay": {
       "types": "./src/lib/overlay.tsx",
       "barq": "./src/lib/overlay.tsx",

@@ -30,7 +30,14 @@ import {
   type Accessor,
 } from "@barqjs/core";
 import { useLocation } from "@barqjs/router";
-import { installTheme, type ThemeSelection } from "@barqjs/ui";
+import {
+  findTheme,
+  installTheme,
+  neutralTheme,
+  blueTheme,
+  type ThemeDefinition,
+  type ThemeSelection,
+} from "@barqjs/ui";
 
 import {
   BASE_COLORS,
@@ -222,6 +229,14 @@ function radiusFor(params: Params): string {
 }
 
 /** The selection `installTheme` and the copy-out both read. */
+
+/** A theme the configurator offers, by the name its query parameter holds. It offers every one, so it bundles every one. */
+function named(name: string): ThemeDefinition {
+  const found = findTheme(name);
+  if (found === undefined) throw new Error(`no theme named "${name}"`);
+  return found;
+}
+
 export function selectionOf(params: Params): ThemeSelection {
   const sans = stackOf(FONTS, params.font);
   const mono = stackOf(MONO, params.mono);
@@ -240,13 +255,13 @@ export function selectionOf(params: Params): ThemeSelection {
   //   use the site's clean blue chart ramp.
   const chart =
     params.chartColor !== NONE
-      ? params.chartColor
+      ? named(params.chartColor)
       : params.theme === NONE && params.baseColor === DEFAULTS.baseColor
-        ? "blue"
+        ? blueTheme
         : undefined;
   return {
-    base: params.baseColor,
-    ...(params.theme === NONE ? {} : { accent: params.theme }),
+    base: named(params.baseColor),
+    ...(params.theme === NONE ? {} : { accent: named(params.theme) }),
     ...(chart === undefined ? {} : { chart }),
     ...(radiusFor(params) === NONE ? {} : { radius: radiusFor(params) }),
     ...(Object.keys(fonts).length === 0 ? {} : { fonts }),
@@ -401,8 +416,8 @@ export function installSite(): SiteParams {
     // so avoid rewriting `:root` during hydration.
     if (onCreate) {
       if (hadCustomRoot) {
-        installTheme({ base: "neutral", chart: "blue" });
-        installTheme({ base: "neutral", scope: DEMO_SCOPE });
+        installTheme({ base: neutralTheme, chart: blueTheme });
+        installTheme({ base: neutralTheme, scope: DEMO_SCOPE });
         hadCustomRoot = false;
       }
     } else if (isCustomized(now)) {
@@ -411,8 +426,8 @@ export function installSite(): SiteParams {
       clearBootTheme();
       hadCustomRoot = true;
     } else if (hadCustomRoot) {
-      installTheme({ base: "neutral", chart: "blue" });
-      installTheme({ base: "neutral", scope: DEMO_SCOPE });
+      installTheme({ base: neutralTheme, chart: blueTheme });
+      installTheme({ base: neutralTheme, scope: DEMO_SCOPE });
       clearBootTheme();
       hadCustomRoot = false;
     } else {

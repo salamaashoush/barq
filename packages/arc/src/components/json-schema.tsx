@@ -22,7 +22,25 @@ import {
   type,
 } from "../style/index.ts";
 import { expandChevron } from "./expand-chevron.ts";
-import { type ArcMessages, ENGLISH, useArcMessages } from "./messages.ts";
+import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  schemaAny: english.schemaAny,
+  schemaArrayOf: english.schemaArrayOf,
+  schemaDefault: english.schemaDefault,
+  schemaDeprecated: english.schemaDeprecated,
+  schemaEither: english.schemaEither,
+  schemaMapOf: english.schemaMapOf,
+  schemaOneOf: english.schemaOneOf,
+  schemaOneOfSeveral: english.schemaOneOfSeveral,
+  schemaOrNull: english.schemaOrNull,
+  schemaRequired: english.schemaRequired,
+  schemaShowProperties: english.schemaShowProperties,
+  schemaShowShapes: english.schemaShowShapes,
+  schemaVariant: english.schemaVariant,
+  schemaVariantsIntro: english.schemaVariantsIntro,
+};
 
 /** A JSON Schema, or an OpenAPI schema object: the keywords this reads, and any others. */
 export interface JsonSchema {
@@ -127,7 +145,23 @@ export function jsonSchemaDefs(root: JsonSchema): JsonSchemaDefs {
 export function jsonSchemaTypeLabel(
   schema: JsonSchema,
   defs: JsonSchemaDefs = jsonSchemaDefs(schema),
-  messages: ArcMessages = ENGLISH,
+  messages: Pick<
+    ArcMessages,
+    | "schemaAny"
+    | "schemaArrayOf"
+    | "schemaDefault"
+    | "schemaDeprecated"
+    | "schemaEither"
+    | "schemaMapOf"
+    | "schemaOneOf"
+    | "schemaOneOfSeveral"
+    | "schemaOrNull"
+    | "schemaRequired"
+    | "schemaShowProperties"
+    | "schemaShowShapes"
+    | "schemaVariant"
+    | "schemaVariantsIntro"
+  > = WORDS,
   seen: readonly string[] = [],
 ): string {
   const { schema: resolved, name } = resolve(schema, defs);
@@ -190,7 +224,27 @@ function nested(
 }
 
 /** A variant's name: its one-valued property (`kind = "http"`), or its title. */
-function variantLabel(variant: JsonSchema, defs: JsonSchemaDefs, messages: ArcMessages): string {
+function variantLabel(
+  variant: JsonSchema,
+  defs: JsonSchemaDefs,
+  messages: Pick<
+    ArcMessages,
+    | "schemaAny"
+    | "schemaArrayOf"
+    | "schemaDefault"
+    | "schemaDeprecated"
+    | "schemaEither"
+    | "schemaMapOf"
+    | "schemaOneOf"
+    | "schemaOneOfSeveral"
+    | "schemaOrNull"
+    | "schemaRequired"
+    | "schemaShowProperties"
+    | "schemaShowShapes"
+    | "schemaVariant"
+    | "schemaVariantsIntro"
+  >,
+): string {
   const { schema, name } = resolve(variant, defs);
   for (const [key, property] of shapeOf(schema, defs).properties) {
     const values = resolve(property, defs).schema;
@@ -336,7 +390,23 @@ export interface JsonSchemaFieldsProps extends Customisable<Slots> {
 interface Context {
   defs: JsonSchemaDefs;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "schemaAny"
+    | "schemaArrayOf"
+    | "schemaDefault"
+    | "schemaDeprecated"
+    | "schemaEither"
+    | "schemaMapOf"
+    | "schemaOneOf"
+    | "schemaOneOfSeveral"
+    | "schemaOrNull"
+    | "schemaRequired"
+    | "schemaShowProperties"
+    | "schemaShowShapes"
+    | "schemaVariant"
+    | "schemaVariantsIntro"
+  >;
   renderDescription: ((text: string) => Child) | undefined;
 }
 
@@ -583,7 +653,7 @@ function Fields(props: FieldsProps) {
  * named, so a cycle ends. `jsonSchemaExample` writes a value shaped like it.
  */
 export function JsonSchemaFields(props: JsonSchemaFieldsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(jsonSchemaFieldsStyles(), props.classes);
   }

@@ -50,6 +50,12 @@ import {
   type,
 } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  loadingMore: english.loadingMore,
+  renameItem: english.renameItem,
+};
 
 export interface TreeNode {
   id: string;
@@ -253,7 +259,7 @@ export interface TreeViewProps<T extends TreeNode> extends Customisable<Slots> {
  * just added.
  */
 export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(treeViewStyles(), props.classes);
   }
@@ -426,7 +432,7 @@ interface ContentProps {
   fieldLabel: string;
   validate: (label: string) => string | undefined;
   selection: ((label: string) => readonly [number, number]) | undefined;
-  messages: ArcMessages;
+  messages: Pick<ArcMessages, "loadingMore" | "renameItem">;
   /** `null` puts the label back; `refocus` sends focus back to the row. */
   onFinish: (label: string | null, refocus: boolean) => void;
 }

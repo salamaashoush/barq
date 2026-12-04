@@ -6,7 +6,7 @@ import { Card } from "@barqjs/ui/card";
 import { type RenderPart } from "@barqjs/ui/slot";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@barqjs/ui/tabs";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { Timeline, type TimelineEvent } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts, rendered } from "@barqjs/arc";
@@ -244,7 +244,7 @@ function PanelRail(props: RailProps) {
  * the side that shows.
  */
 function FlipCard(props: PartProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const [turned, setTurned] = createSignal(false);
   let front: HTMLButtonElement | undefined;
   let back: HTMLDivElement | undefined;
@@ -311,7 +311,7 @@ function PanelCards(props: SetProps) {
  * again. Focus follows, to what the choice shows and back to the choices.
  */
 function PanelChoices(props: SetProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const [chosen, setChosen] = createSignal<string | null>(null);
   let list: HTMLUListElement | undefined;
   const shown = new Map<string, HTMLElement>();

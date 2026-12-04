@@ -51,6 +51,13 @@ import {
 } from "./chart-frame.tsx";
 import { LegendFilter } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  pointStatus: english.pointStatus,
+  chartSeries: english.chartSeries,
+  chartNotes: english.chartNotes,
+};
 
 export const comboChartStyles = variants({
   slots: {
@@ -215,7 +222,7 @@ export interface ComboChartProps extends ChartBaseProps<ComboChartSlots> {
  * series.
  */
 export function ComboChart(props: ComboChartProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const stepNumber = chartNumbers();
   const [hidden, setHidden] = controllable<readonly string[]>(

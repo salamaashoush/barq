@@ -26,6 +26,11 @@ import {
   seriesConfig,
 } from "./chart-frame.tsx";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  chartCategory: english.chartCategory,
+};
 
 export const scatterChartStyles = variants({
   slots: { ...chartFrameParts, ...chartTableParts, plot: arc({}) },
@@ -158,7 +163,7 @@ interface Measure {
  * its radius, follows its value, so a value twice another looks twice as big.
  */
 export function ScatterChart(props: ScatterChartProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   function cls(): ScatterChartSlots {
     return parts(scatterChartStyles(), props.classes);

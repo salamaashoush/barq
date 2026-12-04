@@ -20,6 +20,18 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, glyph, layout, place, space, tone, type } from "../style/index.ts";
 import { arc as arcTokens } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  allDone: english.allDone,
+  restrictedHeading: english.restrictedHeading,
+  noMatchesHeading: english.noMatchesHeading,
+  nothingHere: english.nothingHere,
+  noMatchesDescription: english.noMatchesDescription,
+  askAnAdmin: english.askAnAdmin,
+  askForAccess: english.askForAccess,
+  clearFilters: english.clearFilters,
+};
 
 export type EmptyStateVariant = "plain" | "outline";
 
@@ -153,7 +165,7 @@ export interface EmptyStateProps extends Omit<UiProps, "class" | "className">, C
  * its icon.
  */
 export function EmptyState(props: EmptyStateProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function kind(): EmptyStateKind {
     return props.kind ?? "empty";

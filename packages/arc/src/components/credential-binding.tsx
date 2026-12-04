@@ -19,6 +19,26 @@ import {
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, glyph, layout, plainList, rounded, space, type } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  credentialsUnbound: english.credentialsUnbound,
+  credentialCapture: english.credentialCapture,
+  credentialExisting: english.credentialExisting,
+  credentialNew: english.credentialNew,
+  everywhere: english.everywhere,
+  onlyIn: english.onlyIn,
+  readsSecret: english.readsSecret,
+  credentialCaptured: english.credentialCaptured,
+  credentialTyped: english.credentialTyped,
+  credentialScopeOf: english.credentialScopeOf,
+  credentialSourceOf: english.credentialSourceOf,
+  chooseSecret: english.chooseSecret,
+  credentialSecretOf: english.credentialSecretOf,
+  credentialValueOf: english.credentialValueOf,
+  chooseSecretFor: english.chooseSecretFor,
+  typeValueOf: english.typeValueOf,
+};
 
 /** A secret something needs, by name, and where it was met. */
 export interface RequiredCredential {
@@ -86,7 +106,25 @@ export function credentialBindings(
 export function credentialBindingProblem(
   name: string,
   binding: CredentialBinding,
-  messages: ArcMessages,
+  messages: Pick<
+    ArcMessages,
+    | "chooseSecret"
+    | "chooseSecretFor"
+    | "credentialCapture"
+    | "credentialCaptured"
+    | "credentialExisting"
+    | "credentialNew"
+    | "credentialScopeOf"
+    | "credentialSecretOf"
+    | "credentialSourceOf"
+    | "credentialTyped"
+    | "credentialValueOf"
+    | "credentialsUnbound"
+    | "everywhere"
+    | "onlyIn"
+    | "readsSecret"
+    | "typeValueOf"
+  >,
 ): string | undefined {
   if (binding.source === "existing" && (binding.secret ?? "") === "") {
     return messages.chooseSecretFor(name);
@@ -158,7 +196,7 @@ export interface CredentialBindingListProps
  * still lacks one says so once the field is touched or the form submitted.
  */
 export function CredentialBindingList(props: CredentialBindingListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<CredentialBindings>(props, {});
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);

@@ -2,7 +2,15 @@ import { type Child, cells } from "@barqjs/core";
 import { useBlocker } from "@barqjs/router";
 
 import { confirm } from "./confirm.tsx";
-import { type ArcMessages, ENGLISH, useArcMessages } from "./messages.ts";
+import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  discard: english.discard,
+  discardDescription: english.discardDescription,
+  discardHeading: english.discardHeading,
+  keepEditing: english.keepEditing,
+};
 
 export interface DiscardLabels {
   /** @default "Discard unsaved changes?" */
@@ -18,7 +26,10 @@ export interface DiscardLabels {
 /** Whether the reader agrees to lose what they changed, in the words given or arc's. */
 export function confirmDiscard(
   labels: DiscardLabels = {},
-  messages: ArcMessages = ENGLISH,
+  messages: Pick<
+    ArcMessages,
+    "discard" | "discardDescription" | "discardHeading" | "keepEditing"
+  > = WORDS,
 ): Promise<boolean> {
   return confirm({
     title: labels.heading ?? messages.discardHeading,
@@ -43,7 +54,7 @@ export interface UnsavedChangesGuardProps extends DiscardLabels {
  * ```
  *
  * In the app it asks through `confirm()`, so it needs the `<ConfirmHost />`
- * that `<ArcProvider>` renders. Closing or reloading the tab gets the
+ * that `<ArcProvider>` mounts. Closing or reloading the tab gets the
  * browser's own question, the only one a page may ask there. It stops
  * guarding when it unmounts.
  */
@@ -51,7 +62,7 @@ export function UnsavedChangesGuard(props: UnsavedChangesGuardProps) {
   // It renders nothing, so the compiler does not see a component here and
   // leaves its props as the Cells they arrive as.
   const incoming = cells(props);
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function when(): boolean {
     return incoming.when();
   }

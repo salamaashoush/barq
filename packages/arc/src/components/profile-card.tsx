@@ -28,6 +28,15 @@ import { type Moment, hydrated, toDate } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { type CustomStatus, type Presence, PresenceDot, PresenceStatus } from "./presence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  personMissing: english.personMissing,
+  contactDetails: english.contactDetails,
+  localTime: english.localTime,
+  timeIn: english.timeIn,
+  about: english.about,
+};
 
 /** One way to reach someone, or one fact about them. */
 export interface ProfileContact {
@@ -190,7 +199,7 @@ export interface ProfileCardProps extends Customisable<ProfileCardSlots> {
  * has hydrated (or for `now`), so the server and the browser agree.
  */
 export function ProfileCard(props: ProfileCardProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const clock = dateFormatter({ timeStyle: "short", timeZone: untrack(() => props.timeZone) });
   const local = hydrated();
   const [tick, setTick] = createSignal(0, { ownedWrite: true });

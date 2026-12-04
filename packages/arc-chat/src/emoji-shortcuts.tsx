@@ -8,6 +8,13 @@ import { arcLayer as arc } from "@barqjs/arc/style";
 import { TypeaheadList, TypeaheadOption, editorSignal, typeaheadStyles } from "@barqjs/arc-editor";
 
 import { type EmojiDataset, type EmojiSource, loadEmoji, searchEmoji } from "./emoji-data.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  emojiSuggestions: english.emojiSuggestions,
+  loadingEmoji: english.loadingEmoji,
+  noEmojiFound: english.noEmojiFound,
+};
 
 type Slots = ReturnType<typeof typeaheadStyles>;
 
@@ -24,7 +31,7 @@ export interface EmojiShortcutsProps extends Customisable<Slots> {
  * `:`, from the same data `EmojiPicker` reads.
  */
 export function EmojiShortcuts(props: EmojiShortcutsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls(): Slots {
     return parts(typeaheadStyles(), props.classes);

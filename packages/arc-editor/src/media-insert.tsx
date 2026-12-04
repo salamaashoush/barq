@@ -3,7 +3,7 @@ import { DRAG_DROP_PASTE } from "@lexical/rich-text";
 import { COMMAND_PRIORITY_LOW } from "lexical";
 
 import { FileDropZone } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { $insertBlock } from "./commands.ts";
 import { useRegistration } from "./hooks.ts";
@@ -63,7 +63,7 @@ export interface ImageDialogProps {
 
 /** Images chosen or dropped through `FileDropZone`, a sheet on a phone. */
 export function ImageDialog(props: MediaDialogProps & ImageDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const insert = useInsertImages();
   return (
     <ResponsiveOverlay

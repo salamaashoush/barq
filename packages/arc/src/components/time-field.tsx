@@ -18,6 +18,11 @@ import {
 import { type Customisable, parts } from "../lib/parts.ts";
 import { control, layout, rounded, space } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  chooseTime: english.chooseTime,
+};
 
 /** Focus left the element for somewhere outside it: the field was blurred, not a segment. */
 function leaving(event: FocusEvent, blur: () => void): void {
@@ -134,7 +139,7 @@ export function timesBetween(step: number, min?: Time | null, max?: Time | null)
  * own clock, `2:30 PM` or `14:30`.
  */
 export function TimePicker(props: TimePickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<Time | null>(props, null);
   const locale = useLocale();
   const cycled = createMemo(

@@ -29,6 +29,20 @@ import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
 import { confirmDiscard } from "./unsaved-changes-guard.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  saveFailed: english.saveFailed,
+  saving: english.saving,
+  saved: english.saved,
+  savedWhenOnline: english.savedWhenOnline,
+  notSavedYet: english.notSavedYet,
+  retry: english.retry,
+  discard: english.discard,
+  discardDescription: english.discardDescription,
+  discardHeading: english.discardHeading,
+  keepEditing: english.keepEditing,
+};
 
 /**
  * Where a draft stands against the server: nothing to save, a change waiting
@@ -95,7 +109,7 @@ interface Waiting<T> {
  * the browser's own question. Unmounting saves what is waiting.
  */
 export function useAutosave<T>(options: AutosaveOptions<T>): Autosave<T> {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const connected = online();
   const keyOf = options.key ?? ((value: T) => JSON.stringify(value));
   const delay = options.delay ?? 1000;
@@ -338,7 +352,7 @@ export interface SaveStatusProps extends Customisable<Slots> {
  * place; it says nothing while there is nothing to save.
  */
 export function SaveStatus(props: SaveStatusProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function current(): SaveState {
     return props.autosave?.state() ?? props.state ?? "idle";
   }

@@ -18,7 +18,7 @@ import { $dfs } from "@lexical/utils";
 import type { ElementFormatType, LexicalEditor, LexicalNode, NodeKey } from "lexical";
 
 import { FocusPicker, IconButton, Image, ResponsiveOverlay } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import type { UploadItem } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts, rendered } from "@barqjs/arc";
@@ -268,7 +268,7 @@ interface PictureDetailsProps {
 
 /** A picture's words and where it came from: alt text or decorative, caption, credit, focus point and labels. */
 function PictureDetails(props: PictureDetailsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const formId = createUniqueId();
   const ids = {
     alt: createUniqueId(),
@@ -460,7 +460,7 @@ export function alignmentOf(format: ElementFormatType): BlockAlignment {
 
 /** A picture drawn as a document shows it: at its size and place, its labels, caption and credit. */
 export function PictureFigure(props: PictureFigureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   function cls(): PictureSlots {
     return parts(
@@ -544,7 +544,7 @@ export function PictureActions(props: PictureActionsProps) {
 }
 
 function PictureView(props: BlockProps<ImageData>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   // The renderer draws a picture with no editor, and so no queue, around it.
   const inEditor = untrack(() => props.nodeKey) !== "";
   const editor = inEditor ? useLexicalEditor() : null;

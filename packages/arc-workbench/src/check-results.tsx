@@ -39,6 +39,24 @@ import { EmptyState } from "@barqjs/arc";
 import { type ArcMessages, useArcMessages } from "@barqjs/arc";
 import { centeredEmptyState } from "./panel-empty.ts";
 import { testDurationText } from "./test-results.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  checks: english.checks,
+  checkVerdicts: english.checkVerdicts,
+  checksSearch: english.checksSearch,
+  checksLoading: english.checksLoading,
+  checksEmpty: english.checksEmpty,
+  checksNoMatches: english.checksNoMatches,
+  checksMatch: english.checksMatch,
+  counterexample: english.counterexample,
+  counterexampleOf: english.counterexampleOf,
+  verdictError: english.verdictError,
+  verdictFalsified: english.verdictFalsified,
+  verdictProved: english.verdictProved,
+  verdictTimeout: english.verdictTimeout,
+  verdictUnknown: english.verdictUnknown,
+};
 
 export type CheckVerdict = "proved" | "falsified" | "unknown" | "error" | "timeout";
 
@@ -74,7 +92,25 @@ export interface CheckResult {
   duration?: number;
 }
 
-function defaultLooks(messages: ArcMessages): Record<CheckVerdict, CheckVerdictLook> {
+function defaultLooks(
+  messages: Pick<
+    ArcMessages,
+    | "checkVerdicts"
+    | "checks"
+    | "checksEmpty"
+    | "checksLoading"
+    | "checksMatch"
+    | "checksNoMatches"
+    | "checksSearch"
+    | "counterexample"
+    | "counterexampleOf"
+    | "verdictError"
+    | "verdictFalsified"
+    | "verdictProved"
+    | "verdictTimeout"
+    | "verdictUnknown"
+  >,
+): Record<CheckVerdict, CheckVerdictLook> {
   return {
     proved: { label: messages.verdictProved, tone: "success", icon: ShieldCheck },
     falsified: { label: messages.verdictFalsified, tone: "danger", icon: ShieldX },
@@ -221,7 +257,7 @@ export interface CheckResultsProps extends Customisable<Slots> {
  * shown by its own name in a neutral tone.
  */
 export function CheckResults(props: CheckResultsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls(): Slots {
     return parts(checkResultsStyles(), props.classes);
@@ -386,7 +422,23 @@ interface CheckRowProps {
   check: CheckResult;
   look: CheckVerdictLook;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "checkVerdicts"
+    | "checks"
+    | "checksEmpty"
+    | "checksLoading"
+    | "checksMatch"
+    | "checksNoMatches"
+    | "checksSearch"
+    | "counterexample"
+    | "counterexampleOf"
+    | "verdictError"
+    | "verdictFalsified"
+    | "verdictProved"
+    | "verdictTimeout"
+    | "verdictUnknown"
+  >;
   locale: string;
   onSelect: ((location: SourceLocation, check: CheckResult) => void) | undefined;
 }

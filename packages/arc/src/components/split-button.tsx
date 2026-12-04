@@ -14,6 +14,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, glyph, layout } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  moreOptions: english.moreOptions,
+};
 
 export interface SplitAction {
   id: string;
@@ -79,7 +84,7 @@ const ICON_SIZES = { sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
  * arrows, Home, End and typing move through.
  */
 export function SplitButton(props: SplitButtonProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls() {
     return parts(splitButtonStyles(), props.classes);
   }

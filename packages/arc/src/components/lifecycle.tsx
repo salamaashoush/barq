@@ -12,6 +12,17 @@ import { Banner, InlineAlert, type alertStyles } from "./alert.tsx";
 import { FormattedDate, type Moment, RelativeTime } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  restore: english.restore,
+  restoreNamed: english.restoreNamed,
+  deletedOn: english.deletedOn,
+  archivedOn: english.archivedOn,
+  deletedHint: english.deletedHint,
+  archivedHint: english.archivedHint,
+  purgedIn: english.purgedIn,
+};
 
 export const restoreButtonStyles = variants({
   slots: { root: arc(gap[1.5]), icon: arc(layout.inlineCentre) },
@@ -41,7 +52,7 @@ export interface RestoreButtonProps extends Customisable<RestoreSlots> {
  * ```
  */
 export function RestoreButton(props: RestoreButtonProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal(false, { ownedWrite: true });
   function cls(): RestoreSlots {
     return parts(restoreButtonStyles(), props.classes);
@@ -158,7 +169,7 @@ function NoticeIcon(props: NoticeIconProps) {
 }
 
 function NoticeTitle(props: LifecycleNoticeProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <Sentence
       words={(date) =>
@@ -173,7 +184,7 @@ function NoticeTitle(props: LifecycleNoticeProps) {
 }
 
 function NoticeBody(props: LifecycleNoticeProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <>
       {props.description ??

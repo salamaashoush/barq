@@ -43,6 +43,21 @@ import { dayKey } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
 import { MessageItem } from "./message-item.tsx";
 import { type ChatMessage, type MessageHandlers, time } from "./model.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  today: english.today,
+  yesterday: english.yesterday,
+  messageWithAttachments: english.messageWithAttachments,
+  newMessageFrom: english.newMessageFrom,
+  messageList: english.messageList,
+  noMessages: english.noMessages,
+  conversationStart: english.conversationStart,
+  newMessagesMarker: english.newMessagesMarker,
+  loadingOlder: english.loadingOlder,
+  newMessagesCount: english.newMessagesCount,
+  jumpToLatest: english.jumpToLatest,
+};
 
 export const messageListStyles = variants({
   slots: {
@@ -244,7 +259,7 @@ interface ScrollAnchor {
  * politely; an older one loaded above, or one already there, is not.
  */
 export function MessageList(props: MessageListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const base = createUniqueId();
   const day = dateFormatter({ dateStyle: "full", timeZone: untrack(() => props.timeZone) });

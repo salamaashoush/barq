@@ -17,6 +17,17 @@ import { EmptyState } from "./empty-state.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { type ServerErrorKind, serverErrorKind, serverProblem } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  goHome: english.goHome,
+  goBack: english.goBack,
+  signIn: english.signIn,
+  tryAgain: english.tryAgain,
+  statusHeading: english.statusHeading,
+  statusDescription: english.statusDescription,
+  errorDetails: english.errorDetails,
+};
 
 export const statusPageStyles = variants({
   slots: {
@@ -91,7 +102,7 @@ interface StatusActionsProps extends StatusPageProps {
 }
 
 function StatusActions(props: StatusActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function Home(home: HomeProps) {
     return (
       <Button href={props.homeHref ?? "/"} variant={home.primary ? "default" : "outline"}>
@@ -183,7 +194,7 @@ export interface StatusPageProps extends Customisable<Slots> {
  * a route, `ErrorPage` and `NotFoundPage` fill all of this in.
  */
 export function StatusPage(props: StatusPageProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function kind(): ServerErrorKind {
     return props.kind ?? "failed";
   }

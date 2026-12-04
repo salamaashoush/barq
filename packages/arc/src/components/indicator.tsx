@@ -19,6 +19,12 @@ import {
 import type { Tone } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
 import { statusVariants } from "./status.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  newItem: english.newItem,
+  newCount: english.newCount,
+};
 
 export const indicatorStyles = variants({
   slots: {
@@ -145,7 +151,7 @@ export interface IndicatorProps extends Customisable<Slots> {
  * "3 new"; on its own beside a label, the number reads as it is.
  */
 export function Indicator(props: IndicatorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter();
   function anchored(): boolean {
     return props.children !== undefined;

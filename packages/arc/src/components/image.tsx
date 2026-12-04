@@ -8,6 +8,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, fg, gap, glyph, layout, motion, place, rounded, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  imageUnavailable: english.imageUnavailable,
+};
 
 export type ImageStatus = "loading" | "loaded" | "error";
 
@@ -101,7 +106,7 @@ export interface ImageProps extends Customisable<Slots> {
  * when the page hydrated is shown at once.
  */
 export function Image(props: ImageProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const node = makeRef<HTMLImageElement>();
   const [status, setStatus] = createSignal<ImageStatus>("loading", { ownedWrite: true });
   function settle(next: ImageStatus): void {

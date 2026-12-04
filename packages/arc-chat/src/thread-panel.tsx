@@ -10,6 +10,11 @@ import { MessageItem } from "./message-item.tsx";
 import { MessageList, messageListStyles } from "./message-list.tsx";
 import type { ChatMessage, MessageHandlers } from "./model.ts";
 import { TypingIndicator } from "./typing-indicator.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  replyCount: english.replyCount,
+};
 
 export const threadPanelStyles = variants({
   slots: {
@@ -69,7 +74,7 @@ export interface ThreadPanelProps extends MessageHandlers, Customisable<Slots> {
  * older ones load, the newest followed, the keyboard and the announcements.
  */
 export function ThreadPanel(props: ThreadPanelProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(threadPanelStyles(), props.classes);
   }

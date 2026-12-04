@@ -10,6 +10,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, focus, interaction, motion, rounded } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  opensInNewTab: english.opensInNewTab,
+};
 
 export const linkStyles = variants({
   slots: {
@@ -100,7 +105,7 @@ export interface LinkProps extends Customisable<Slots> {
  * arrow is the same on the server, so the page hydrates without a change.
  */
 export function Link(props: LinkProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function external(): boolean {
     return props.external ?? isExternalHref(props.href);
   }

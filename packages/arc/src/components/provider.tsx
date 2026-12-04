@@ -1,8 +1,9 @@
-import { type Child, Show, createEffect, provide, untrack } from "@barqjs/core";
+import { type Child, createEffect, provide, untrack } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { RouterContext } from "@barqjs/aria/interactions";
 import { type ColorSchemeOptions, colorScheme } from "@barqjs/primitives/color-scheme";
-import { Toaster, type ToasterProps } from "@barqjs/ui/sonner";
+import { Hosts, provideToasterDefaults } from "@barqjs/ui/hosts";
+import type { ToasterProps } from "@barqjs/ui/sonner";
 import "@barqjs/ui/theme/reset";
 
 import {
@@ -11,11 +12,12 @@ import {
   installArcDensity,
   installArcTheme,
 } from "../theme/index.ts";
-import { ConfirmHost, type ConfirmHostProps } from "./confirm.tsx";
+import type { ConfirmHostProps } from "./confirm.tsx";
+import { provideArcHostSettings } from "./host-settings.ts";
 import { type ReaderClock, provideReaderClock } from "../lib/reader-clock.ts";
 import { linkRouter, maybeRouter } from "./link.ts";
 import { type ArcMessages, provideArcMessages } from "./messages.ts";
-import { ModalHost, type ModalHostProps } from "./modals.tsx";
+import type { ModalHostProps } from "./modals.tsx";
 
 interface Look {
   readonly theme: ArcThemeSelection | undefined;
@@ -47,7 +49,7 @@ export interface ArcProviderProps {
    * the first day of a week. Every time and calendar arc draws follows it.
    */
   clock?: ReaderClock;
-  /** The toast stack's options, or `false` for none. */
+  /** The toast stack's options, or `false` for none. It mounts with the first toast. */
   toaster?: Omit<ToasterProps, "theme"> | false;
   /**
    * The room the page takes, over the theme's: `compact`, `comfortable` or
@@ -68,10 +70,11 @@ export interface ArcProviderProps {
 /**
  * What a page built on arc needs once, near its root: the theme, the colour
  * scheme, the locale, the toast stack, and the hosts `confirm()` and
- * `openModal()` draw in.
+ * `openModal()` draw in. Each host mounts the first time it is needed, so a
+ * page that never asks for one carries none of its code.
  *
  * ```tsx
- * <ArcProvider theme={{ base: "neutral", accent: "blue" }} locale="ar">
+ * <ArcProvider theme={{ base: neutralTheme, accent: blueTheme }} locale="ar">
  *   <App />
  * </ArcProvider>
  * ```
@@ -104,6 +107,10 @@ export function ArcProvider(props: ArcProviderProps) {
     if (scheme.choice() === "system") return "system";
     return scheme.resolved() === "dark" ? "dark" : "light";
   }
+  provideToasterDefaults(() =>
+    props.toaster === false ? false : { ...props.toaster, theme: toastTheme() },
+  );
+  provideArcHostSettings(() => ({ confirm: props.confirm, modals: props.modals }));
 
   // An `href` on any of ui's or arc's links goes through the app's router,
   // when there is one, instead of loading the page again.
@@ -121,11 +128,7 @@ export function ArcProvider(props: ArcProviderProps) {
   return (
     <>
       {children()}
-      <Show when={props.toaster !== false}>
-        <Toaster {...(props.toaster === false ? {} : props.toaster)} theme={toastTheme()} />
-      </Show>
-      <ConfirmHost {...props.confirm} />
-      <ModalHost {...props.modals} />
+      <Hosts />
     </>
   );
 }

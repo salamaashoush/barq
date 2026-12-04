@@ -81,6 +81,22 @@ import {
 import { EmojiButton } from "./emoji-button.tsx";
 import type { EmojiSource } from "./emoji-data.ts";
 import { EmojiShortcuts } from "./emoji-shortcuts.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  save: english.save,
+  saveChanges: english.saveChanges,
+  sendMessage: english.sendMessage,
+  send: english.send,
+  message: english.message,
+  formatting: english.formatting,
+  attachFiles: english.attachFiles,
+  charactersOver: english.charactersOver,
+  charactersLeft: english.charactersLeft,
+  cancel: english.cancel,
+  editingMessage: english.editingMessage,
+  newLineHint: english.newLineHint,
+};
 
 export const chatComposerStyles = variants({
   slots: {
@@ -311,7 +327,7 @@ interface ComposerProps {
 
 function Composer(props: ChatComposerProps & ComposerProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const counter = useCharacterCount(() => props.maxLength);
   const [toolbar, setToolbar] = createSignal(props.defaultToolbarOpen === true, {
     ownedWrite: true,
@@ -571,7 +587,7 @@ function WithUploads(props: ChatComposerProps & WithUploadsProps) {
  * send key on the keyboard reads Send.
  */
 export function ChatComposer(props: ChatComposerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(chatComposerStyles({ flush: props.flush === true }), props.classes);
   }

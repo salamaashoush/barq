@@ -32,7 +32,7 @@ import {
   MediaPlayer,
   type MediaTrack,
 } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -220,7 +220,7 @@ interface MarkerListProps {
  * recording reaches them.
  */
 export function MarkerList(props: MarkerListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   function change(index: number, next: Partial<Marker>): void {
     props.onChange(
       props.markers.map((one, other) => (other === index ? { ...one, ...next } : one)),
@@ -341,7 +341,7 @@ export interface RecordingFigureProps {
  * and its transcript under it.
  */
 export function RecordingFigure(props: RecordingFigureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const media = useEditorMedia();
   const host = makeRef<HTMLElement>();
@@ -437,7 +437,7 @@ interface TextTracksDialogProps {
 
 /** A recording's captions, audio description and transcript, written in a dialog beside it. */
 function TextTracksDialog(props: TextTracksDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const editor = maybeLexicalEditor();
   const media = useEditorMedia();
   const [open, setOpen] = createSignal(false, { ownedWrite: true });
@@ -749,7 +749,7 @@ export function takeRecording(editor: LexicalEditor, clip: RecordedClip): void {
 
 function RecorderHost() {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const [kind, setKind] = createSignal<RecordingKind | null>(null, { ownedWrite: true });
   useRegistration(() =>
     editor.registerCommand(

@@ -13,6 +13,18 @@ import { useArcMessages } from "./messages.ts";
 import { arcFormContext } from "./form.tsx";
 import { maybeRouter } from "./link.ts";
 import { type DiscardLabels, UnsavedChangesGuard } from "./unsaved-changes-guard.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  cancel: english.cancel,
+  save: english.save,
+  loading: english.loading,
+  recordNotLoaded: english.recordNotLoaded,
+  discard: english.discard,
+  discardDescription: english.discardDescription,
+  discardHeading: english.discardHeading,
+  keepEditing: english.keepEditing,
+};
 
 export interface FormSheetProps extends Customisable<Slots & DetailSheetClasses> {
   /** The form, from `useArcForm`. */
@@ -86,7 +98,7 @@ export function FormSheet(props: FormSheetProps) {
   const form = untrack(() => props.form);
   const formId = createUniqueId();
   const hasRouter = maybeRouter() !== undefined;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     open: () => props.open,

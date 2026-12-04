@@ -56,6 +56,29 @@ import { useArcMessages } from "@barqjs/arc";
 import { RichTextRenderer } from "@barqjs/arc-editor";
 import { MessageAttachments } from "./message-item.tsx";
 import type { ChatAttachment } from "./model.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  assistant: english.assistant,
+  suggestions: english.suggestions,
+  jumpToLatest: english.jumpToLatest,
+  you: english.you,
+  generating: english.generating,
+  replyFailed: english.replyFailed,
+  stoppedGenerating: english.stoppedGenerating,
+  sources: english.sources,
+  regenerate: english.regenerate,
+  toolState: english.toolState,
+  showLess: english.showLess,
+  showMore: english.showMore,
+  toolInput: english.toolInput,
+  toolOutput: english.toolOutput,
+  approve: english.approve,
+  reject: english.reject,
+  messageAssistant: english.messageAssistant,
+  send: english.send,
+  stopGenerating: english.stopGenerating,
+};
 
 /** Where a tool the assistant called is. */
 export type AIToolState =
@@ -224,7 +247,7 @@ export interface AIChatPanelProps extends Customisable<Slots> {
  * sends and Shift+Enter starts a new line.
  */
 export function AIChatPanel(props: AIChatPanelProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(aiChatStyles(), props.classes);
   }
@@ -633,7 +656,7 @@ interface TurnProps {
 }
 
 function Turn(props: TurnProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function message(): AIMessage {
     return props.message;
   }
@@ -781,7 +804,7 @@ interface ToolCallProps {
 }
 
 function ToolCall(props: ToolCallProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const detailsId = createUniqueId();
   const [open, setOpen] = createSignal(false);
   function call(): AIToolCall {
@@ -892,7 +915,7 @@ interface ComposerProps {
 }
 
 function Composer(props: ComposerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [text, setText] = createSignal("");
   function send(): void {
     const value = text().trim();

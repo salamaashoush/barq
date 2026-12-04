@@ -9,6 +9,11 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, place, plainList, space, truncate, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  moreCount: english.moreCount,
+};
 
 export const cellWithNoteStyles = variants({
   slots: {
@@ -122,7 +127,7 @@ export interface OverflowListProps<T> extends Customisable<OverflowSlots> {
  * ```
  */
 export function OverflowList<T>(props: OverflowListProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const list = listFormatter({ type: "conjunction" });
   const signed = numberFormatter({ signDisplay: "always" });
   function cls(): OverflowSlots {

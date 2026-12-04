@@ -29,7 +29,7 @@ import {
   type Spread,
 } from "lexical";
 
-import { ResponsiveOverlay, SegmentedControl, useArcMessages } from "@barqjs/arc";
+import { ENGLISH, ResponsiveOverlay, SegmentedControl, useArcMessages } from "@barqjs/arc";
 import {
   arcLayer as arc,
   bg,
@@ -664,7 +664,7 @@ interface MathChipProps {
 function MathChip(props: MathChipProps) {
   const editor = useLexicalEditor();
   const editable = useLexicalEditable();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const cls = mathStyles();
   const fieldId = createUniqueId();
   const [selected, setSelected] = useLexicalNodeSelection(props.nodeKey);

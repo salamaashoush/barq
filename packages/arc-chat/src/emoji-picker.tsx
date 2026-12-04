@@ -65,6 +65,19 @@ import {
   searchEmoji,
   withTone,
 } from "./emoji-data.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  recentlyUsed: english.recentlyUsed,
+  emojiGroup: english.emojiGroup,
+  searchEmoji: english.searchEmoji,
+  skinTone: english.skinTone,
+  skinToneName: english.skinToneName,
+  noEmojiFound: english.noEmojiFound,
+  loadingEmoji: english.loadingEmoji,
+  emojiCategories: english.emojiCategories,
+  emojiPicker: english.emojiPicker,
+};
 
 export const emojiPickerStyles = variants({
   slots: {
@@ -257,7 +270,7 @@ interface GridCell {
  * language's file.
  */
 export function EmojiPicker(props: EmojiPickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const listId = createUniqueId();
   function cls(): Slots {

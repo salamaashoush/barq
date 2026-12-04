@@ -28,6 +28,12 @@ import {
 } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  opensInNewTab: english.opensInNewTab,
+  removePreview: english.removePreview,
+};
 
 export const linkPreviewStyles = variants({
   slots: {
@@ -123,7 +129,7 @@ export function hostOf(url: string): string {
  * control of its own above the link.
  */
 export function LinkPreview(props: LinkPreviewProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): LinkPreviewSlots {
     return parts(
       linkPreviewStyles({

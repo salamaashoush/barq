@@ -53,6 +53,31 @@ import { type ArcMessages, useArcMessages } from "@barqjs/arc";
 import { treeViewStyles } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
 import { centeredEmptyState } from "./panel-empty.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  testResults: english.testResults,
+  testResult: english.testResult,
+  runAllTests: english.runAllTests,
+  rerunFailedTests: english.rerunFailedTests,
+  stopTests: english.stopTests,
+  testStatuses: english.testStatuses,
+  testsTook: english.testsTook,
+  testsLoading: english.testsLoading,
+  testsEmpty: english.testsEmpty,
+  testsNoMatches: english.testsNoMatches,
+  testChoose: english.testChoose,
+  goToSource: english.goToSource,
+  rerunTest: english.rerunTest,
+  runTest: english.runTest,
+  testActual: english.testActual,
+  testExpected: english.testExpected,
+  testFailed: english.testFailed,
+  testPassed: english.testPassed,
+  testQueued: english.testQueued,
+  testRunning: english.testRunning,
+  testSkipped: english.testSkipped,
+};
 
 export type TestStatus = "passed" | "failed" | "skipped" | "running" | "queued";
 
@@ -128,7 +153,33 @@ export function testDurationText(milliseconds: number, locale: string): string {
   }).format(seconds ? milliseconds / 1000 : milliseconds);
 }
 
-function statusName(status: TestStatus, messages: ArcMessages): string {
+function statusName(
+  status: TestStatus,
+  messages: Pick<
+    ArcMessages,
+    | "goToSource"
+    | "rerunFailedTests"
+    | "rerunTest"
+    | "runAllTests"
+    | "runTest"
+    | "stopTests"
+    | "testActual"
+    | "testChoose"
+    | "testExpected"
+    | "testFailed"
+    | "testPassed"
+    | "testQueued"
+    | "testResult"
+    | "testResults"
+    | "testRunning"
+    | "testSkipped"
+    | "testStatuses"
+    | "testsEmpty"
+    | "testsLoading"
+    | "testsNoMatches"
+    | "testsTook"
+  >,
+): string {
   switch (status) {
     case "passed":
       return messages.testPassed;
@@ -455,7 +506,7 @@ function findTest(nodes: readonly TestNode[], id: string | null): TestNode | und
  * shown as text.
  */
 export function TestResults(props: TestResultsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls(): Slots {
     return parts(testResultsStyles({ flush: props.flush === true }), props.classes);
@@ -721,7 +772,30 @@ interface TestLineProps {
   row: Shown;
   state: TreeItemRenderState;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "goToSource"
+    | "rerunFailedTests"
+    | "rerunTest"
+    | "runAllTests"
+    | "runTest"
+    | "stopTests"
+    | "testActual"
+    | "testChoose"
+    | "testExpected"
+    | "testFailed"
+    | "testPassed"
+    | "testQueued"
+    | "testResult"
+    | "testResults"
+    | "testRunning"
+    | "testSkipped"
+    | "testStatuses"
+    | "testsEmpty"
+    | "testsLoading"
+    | "testsNoMatches"
+    | "testsTook"
+  >;
   locale: string;
   running: boolean;
   onRun: ((id: string) => void) | undefined;
@@ -779,7 +853,30 @@ function TestLine(props: TestLineProps) {
 interface TestDetailProps {
   node: TestNode;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "goToSource"
+    | "rerunFailedTests"
+    | "rerunTest"
+    | "runAllTests"
+    | "runTest"
+    | "stopTests"
+    | "testActual"
+    | "testChoose"
+    | "testExpected"
+    | "testFailed"
+    | "testPassed"
+    | "testQueued"
+    | "testResult"
+    | "testResults"
+    | "testRunning"
+    | "testSkipped"
+    | "testStatuses"
+    | "testsEmpty"
+    | "testsLoading"
+    | "testsNoMatches"
+    | "testsTook"
+  >;
   locale: string;
   onSelect: (() => void) | undefined;
   renderDiff: ((props: TestFailureDiffProps) => Child) | undefined;
@@ -886,7 +983,30 @@ function TestDetail(props: TestDetailProps) {
 
 interface FailureDiffProps {
   failure: TestFailure;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "goToSource"
+    | "rerunFailedTests"
+    | "rerunTest"
+    | "runAllTests"
+    | "runTest"
+    | "stopTests"
+    | "testActual"
+    | "testChoose"
+    | "testExpected"
+    | "testFailed"
+    | "testPassed"
+    | "testQueued"
+    | "testResult"
+    | "testResults"
+    | "testRunning"
+    | "testSkipped"
+    | "testStatuses"
+    | "testsEmpty"
+    | "testsLoading"
+    | "testsNoMatches"
+    | "testsTook"
+  >;
 }
 
 function FailureDiff(props: FailureDiffProps) {

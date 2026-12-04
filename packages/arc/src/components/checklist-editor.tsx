@@ -13,8 +13,19 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, interaction, layout, space, type } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { InlineEdit } from "./inline-edit.tsx";
-import { List, type ListReorderEvent, reorderItems } from "./item-list.tsx";
+import { List, type ListReorderEvent, listReorder, reorderItems } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  checklistDone: english.checklistDone,
+  checklistItem: english.checklistItem,
+  emptyChecklistItem: english.emptyChecklistItem,
+  removeRowOf: english.removeRowOf,
+  addChecklistItem: english.addChecklistItem,
+  rowAdded: english.rowAdded,
+  rowRemoved: english.rowRemoved,
+};
 
 /** One line of a checklist: a subtask, a step to tick off. */
 export interface ChecklistItem {
@@ -88,7 +99,7 @@ function freshItem(label: string): ChecklistItem {
  * there. Over it, how many are done, in words and as a bar.
  */
 export function ChecklistEditor(props: ChecklistEditorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const headingId = createUniqueId();
   const [items, setItems] = controllable<readonly ChecklistItem[]>(
     () => props.value,
@@ -129,6 +140,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   function reorder(event: ListReorderEvent): void {
     setItems(reorderItems(untrack(items), event));
   }
+  const reordering = listReorder(reorder);
   return (
     <div
       class={arc(cls().root, props.class, props.className)}
@@ -165,7 +177,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
         divided={false}
         keyboardNavigationBehavior="tab"
         getTextValue={(item: ChecklistItem) => item.label}
-        onReorder={props.reorderable === false || props.isDisabled === true ? undefined : reorder}
+        reorder={props.reorderable === false || props.isDisabled === true ? undefined : reordering}
         empty={
           <Show when={props.emptyLabel !== undefined}>
             <p class={cls().empty} data-slot="checklist-editor-empty">

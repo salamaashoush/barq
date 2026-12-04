@@ -15,6 +15,12 @@ import {
 import { type Customisable, parts } from "../lib/parts.ts";
 import { interaction, layout, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  minimum: english.minimum,
+  maximum: english.maximum,
+};
 
 export type Range = readonly [number, number];
 
@@ -71,7 +77,7 @@ export interface RangeSliderProps
  * reading direction's start.
  */
 export function RangeSlider(props: RangeSliderProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function min(): number {
     return props.minValue ?? 0;

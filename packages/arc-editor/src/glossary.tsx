@@ -43,7 +43,7 @@ import {
   mergeRegister,
 } from "lexical";
 
-import { IconButton, Image, ResponsiveOverlay, useArcMessages } from "@barqjs/arc";
+import { ENGLISH, IconButton, Image, ResponsiveOverlay, useArcMessages } from "@barqjs/arc";
 import {
   arcLayer as arc,
   edge,
@@ -373,7 +373,7 @@ const OPEN_TERM_EDITOR_COMMAND: LexicalCommand<NodeKey | undefined> =
 function TermPanelPlugin() {
   const editor = useLexicalEditor();
   const editable = useLexicalEditable();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const cls = glossaryStyles();
   const defId = createUniqueId();
   const glossId = createUniqueId();

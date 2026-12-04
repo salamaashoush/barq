@@ -19,6 +19,11 @@ import { openState } from "../lib/search-state.ts";
 import { edge, focus, gap, layout, panel, space } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { RecordPager, type RecordSteps } from "./record-pager.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  close: english.close,
+};
 
 export type DetailSheetSize = "sm" | "md" | "lg" | "xl";
 
@@ -106,7 +111,7 @@ export interface DetailSheetProps
  */
 export function DetailSheet(props: DetailSheetProps) {
   const direction = useDirection();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     open: () => props.open,

@@ -15,6 +15,46 @@ import { type Moment, RelativeTime } from "./format.tsx";
 import { List, ListItem } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Status } from "./status.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  addAnEmail: english.addAnEmail,
+  invalidEmail: english.invalidEmail,
+  inviteMembers: english.inviteMembers,
+  emailAddresses: english.emailAddresses,
+  emailsHint: english.emailsHint,
+  role: english.role,
+  sendInvites: english.sendInvites,
+  revokeInviteHeading: english.revokeInviteHeading,
+  revoke: english.revoke,
+  revokeInviteDescription: english.revokeInviteDescription,
+  actionFailed: english.actionFailed,
+  pendingInvites: english.pendingInvites,
+  noPendingInvites: english.noPendingInvites,
+  invitedBy: english.invitedBy,
+  inviteExpired: english.inviteExpired,
+  sent: english.sent,
+  resendTo: english.resendTo,
+  resend: english.resend,
+  revokeFor: english.revokeFor,
+  deactivateLink: english.deactivateLink,
+  deactivateLinkHeading: english.deactivateLinkHeading,
+  deactivate: english.deactivate,
+  deactivateLinkDescription: english.deactivateLinkDescription,
+  never: english.never,
+  inDays: english.inDays,
+  createInviteLink: english.createInviteLink,
+  maxUses: english.maxUses,
+  noLimit: english.noLimit,
+  expires: english.expires,
+  inviteLinks: english.inviteLinks,
+  noInviteLinks: english.noInviteLinks,
+  usesCount: english.usesCount,
+  usesOf: english.usesOf,
+  neverExpires: english.neverExpires,
+  expiresLabel: english.expiresLabel,
+  copyLink: english.copyLink,
+};
 
 /** An answer now, or a promise the control shows as pending until it settles. */
 type Outcome = void | Promise<unknown>;
@@ -121,7 +161,7 @@ export interface MemberInviteProps extends Customisable<Slots> {
  * ```
  */
 export function MemberInvite(props: MemberInviteProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(memberInviteStyles({ align: "start" }), props.classes);
   }
@@ -253,7 +293,7 @@ export interface PendingInvitesProps extends Customisable<Slots> {
  * sent and when it expires, and Resend and Revoke, the second asked first.
  */
 export function PendingInvites(props: PendingInvitesProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(memberInviteStyles(), props.classes);
   }
@@ -361,7 +401,7 @@ const EXPIRY_DAYS = ["1", "7", "30", ""] as const;
  * adds a form for a new one.
  */
 export function InviteLinks(props: InviteLinksProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(memberInviteStyles(), props.classes);
   }

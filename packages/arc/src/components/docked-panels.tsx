@@ -23,6 +23,13 @@ import { IconButton } from "./icon-button.tsx";
 import { Indicator } from "./indicator.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay, useCompactOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  closePanel: english.closePanel,
+  resizePanel: english.resizePanel,
+  panelWithCount: english.panelWithCount,
+};
 
 /** One panel that docks beside the page: details, comments, an assistant. */
 export interface DockedPanel {
@@ -107,7 +114,7 @@ export interface DockedPanelsProps extends Customisable<Slots> {
  * `breakpoint` or under a finger it is a sheet over the page instead.
  */
 export function DockedPanels(props: DockedPanelsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(dockedPanelsStyles(), props.classes);
   }
@@ -259,7 +266,7 @@ export interface DockedPanelToggleProps extends Customisable<Slots> {
  * pressed while it is open, with the panel's count on it.
  */
 export function DockedPanelToggle(props: DockedPanelToggleProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const held = useContext(Context);
   function cls(): Slots {
     return parts(dockedPanelsStyles(), props.classes);

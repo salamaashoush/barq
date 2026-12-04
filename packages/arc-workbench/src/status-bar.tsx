@@ -27,6 +27,16 @@ import {
 import { useArcMessages } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
 import { type ProblemCounts, SeverityIcon } from "./problems-panel.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  problemsSummary: english.problemsSummary,
+  statusBar: english.statusBar,
+  showProblems: english.showProblems,
+  cursorPosition: english.cursorPosition,
+  cursorSelected: english.cursorSelected,
+  changeLanguage: english.changeLanguage,
+};
 
 /** Work going on in the background: a build, an index, a download. */
 export interface StatusTask {
@@ -211,7 +221,7 @@ function delayedTasks(
 }
 
 export function StatusBar(props: StatusBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const tasks = delayedTasks(
     () => props.tasks ?? [],

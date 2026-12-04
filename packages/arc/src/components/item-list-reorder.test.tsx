@@ -6,7 +6,7 @@ import { clearAnnouncer } from "@barqjs/aria/live";
 import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 
 import { hydrates, settle } from "../test-arc.ts";
-import { List, ListItem, type ListReorderEvent, reorderItems } from "./item-list.tsx";
+import { List, ListItem, type ListReorderEvent, listReorder, reorderItems } from "./item-list.tsx";
 
 interface Stop {
   id: string;
@@ -47,10 +47,10 @@ function Stops(props: StopsProps) {
       aria-label="Route"
       items={stops()}
       moveButtons={props.moveButtons}
-      onReorder={(event) => {
+      reorder={listReorder((event) => {
         props.moves?.push(event);
         setStops(reorderItems(stops(), event));
-      }}
+      })}
     >
       {(stop) => <ListItem title={stop.name} />}
     </List>
@@ -141,7 +141,7 @@ describe("List reordering", () => {
         aria-label="Route"
         items={STOPS}
         keyboardNavigationBehavior="tab"
-        onReorder={(event) => moves.push(event)}
+        reorder={listReorder((event) => moves.push(event))}
       >
         {(stop) => <input aria-label={`${stop.name} note`} />}
       </List>
@@ -171,11 +171,11 @@ describe("List reordering", () => {
 describe("a reorderable list hydrates", () => {
   test("what the server wrote", async () => {
     const result = await hydrates(`
-      import { List, ListItem } from "<arc>";
+      import { List, ListItem, listReorder } from "<arc>";
       const STOPS = [{ id: "a", name: "Cairo" }, { id: "b", name: "Giza" }];
       export function Page() {
         return (
-          <List aria-label="Route" items={STOPS} moveButtons onReorder={() => {}}>
+          <List aria-label="Route" items={STOPS} moveButtons reorder={listReorder(() => {})}>
             {(stop) => <ListItem title={stop.name} />}
           </List>
         );

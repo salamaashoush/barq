@@ -6,7 +6,7 @@ import { ariaViolations, render, screen, tick, user, waitFor, within } from "@ba
 import { renderRoute } from "@barqjs/testing/router";
 
 import { hydrates } from "../test-arc.ts";
-import { ConfirmHost } from "./confirm.tsx";
+import { ConfirmHost, confirm } from "./confirm.tsx";
 import { type DataTableColumn, DataTable } from "./data-table.tsx";
 
 async function settle(): Promise<void> {
@@ -212,7 +212,7 @@ describe("DataTable selection", () => {
             {
               label: "Archive",
               tone: "danger",
-              confirm: (rows) => ({ title: `Archive ${String(rows.length)} invoices?` }),
+              confirm: (rows) => confirm({ title: `Archive ${String(rows.length)} invoices?` }),
               onAction: (rows) => props.onArchive?.(rows),
             },
           ]}

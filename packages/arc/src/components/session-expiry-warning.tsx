@@ -8,6 +8,16 @@ import { Countdown, useClock } from "./countdown.tsx";
 import { type Moment, toDate } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  sessionEndsIn: english.sessionEndsIn,
+  keepAlive: english.keepAlive,
+  extendSession: english.extendSession,
+  sessionIdle: english.sessionIdle,
+  sessionLimit: english.sessionLimit,
+  sessionEnded: english.sessionEnded,
+};
 
 type AlertSlots = ReturnType<typeof alertStyles>;
 
@@ -49,7 +59,7 @@ export interface SessionExpiryWarningProps extends Customisable<AlertSlots> {
  * countdown announces once a minute rather than every second.
  */
 export function SessionExpiryWarning(props: SessionExpiryWarningProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal(false, { ownedWrite: true });
   const clock = useClock(
     () => props.now,

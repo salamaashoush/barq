@@ -15,6 +15,18 @@ import { type Moment, dayKey } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { Timeline, type TimelineEvent } from "./timeline.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  changedFrom: english.changedFrom,
+  notSet: english.notSet,
+  changedTo: english.changedTo,
+  changeActor: english.changeActor,
+  changeDate: english.changeDate,
+  changeLog: english.changeLog,
+  noChanges: english.noChanges,
+  system: english.system,
+};
 
 /** One field a change moved, its values written out for the reader. */
 export interface FieldChange {
@@ -105,7 +117,7 @@ export interface FieldChangesProps extends Customisable<FieldChangesSlots> {
  * right. A value that was not there reads as "Not set", not struck out.
  */
 export function FieldChanges(props: FieldChangesProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): FieldChangesSlots {
     return parts(fieldChangesStyles(), props.classes);
   }
@@ -262,7 +274,7 @@ const NO_FILTER: ChangeLogFilter = { actors: [], range: null };
  * keeps both in the address.
  */
 export function ChangeLog(props: ChangeLogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): ChangeLogSlots {
     return parts(changeLogStyles(), props.classes);
   }
@@ -351,7 +363,7 @@ interface ChangeActorNameProps extends ChangePartProps {
 }
 
 function ChangeActorName(props: ChangeActorNameProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function isSystem(): boolean {
     return props.actor === undefined || props.actor.system === true;
   }

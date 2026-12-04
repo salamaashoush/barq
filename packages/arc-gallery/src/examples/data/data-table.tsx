@@ -9,6 +9,7 @@ import {
   Stack,
   Status,
   Text,
+  confirm,
   toast,
 } from "@barqjs/arc";
 import { Archive } from "@barqjs/lucide/icons/archive";
@@ -142,11 +143,12 @@ export default function DataTableExample() {
             label: "Archive",
             icon: <Archive aria-hidden="true" />,
             tone: "danger",
-            confirm: (rows) => ({
-              title: `Archive ${rows.length} ${rows.length === 1 ? "invoice" : "invoices"}?`,
-              description: "Archived invoices leave this list and stop sending reminders.",
-              confirmLabel: "Archive",
-            }),
+            confirm: (rows) =>
+              confirm({
+                title: `Archive ${rows.length} ${rows.length === 1 ? "invoice" : "invoices"}?`,
+                description: "Archived invoices leave this list and stop sending reminders.",
+                confirmLabel: "Archive",
+              }),
             onAction: archive,
           },
         ]}

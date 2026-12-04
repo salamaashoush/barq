@@ -6,6 +6,17 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  notRecorded: english.notRecorded,
+  notApplicable: english.notApplicable,
+  never: english.never,
+  noLimit: english.noLimit,
+  nobody: english.nobody,
+  none: english.none,
+  notSet: english.notSet,
+};
 
 export const valueStyles = variants({
   slots: {
@@ -20,7 +31,15 @@ type Slots = ReturnType<typeof valueStyles>;
 /** The words arc has for a value that is legitimately not there. */
 export type Absence = "never" | "none" | "notSet" | "noLimit" | "nobody";
 
-const ABSENCES: Record<Absence, (messages: ArcMessages) => string> = {
+const ABSENCES: Record<
+  Absence,
+  (
+    messages: Pick<
+      ArcMessages,
+      "never" | "noLimit" | "nobody" | "none" | "notApplicable" | "notRecorded" | "notSet"
+    >,
+  ) => string
+> = {
   never: (messages) => messages.never,
   none: (messages) => messages.none,
   notSet: (messages) => messages.notSet,
@@ -72,7 +91,7 @@ function isAbsent(value: unknown): boolean {
  * reads "Not recorded" in italics.
  */
 export function Value<T>(props: ValueProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(valueStyles(), props.classes);
   }

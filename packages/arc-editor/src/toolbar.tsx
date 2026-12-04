@@ -49,7 +49,7 @@ import {
 } from "lexical";
 
 import { IconButton } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import { Toolbar, ToolbarSeparator } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -257,7 +257,7 @@ function alignmentOf(format: ElementFormatType, rtl: boolean): ElementFormatType
 export function EditorToolbar(props: EditorToolbarProps) {
   const editor = useLexicalEditor();
   const editable = useLexicalEditable();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const format = useSelectionFormat();
   const history = useHistoryState();
   function cls(): Slots {
@@ -525,7 +525,7 @@ interface TextStyleItemsProps {
 }
 
 function TextStyleItems(props: TextStyleItemsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <DropdownMenuRadioGroup
       value={props.current ?? ""}
@@ -548,7 +548,7 @@ interface AlignmentItemsProps {
 }
 
 function AlignmentItems(props: AlignmentItemsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <DropdownMenuRadioGroup
       value={props.current}
@@ -571,7 +571,7 @@ interface ExtensionToolProps {
 /** An extension's button, pressed as its `$pressed` reads the selection, or its own control. */
 function ExtensionTool(props: ExtensionToolProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const pressed = useLexicalEditorState(() => props.item.$pressed?.() ?? false);
   const item = props.item;
   if (item.control !== undefined) return <item.control />;
@@ -603,7 +603,7 @@ interface FoldedToolProps {
 /** A group that no longer fits, as menu items. */
 function FoldedTool(props: FoldedToolProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const tool = props.tool;
   const extra = props.item;
   if (extra?.control !== undefined) {

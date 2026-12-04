@@ -27,6 +27,11 @@ import {
   truncate,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  close: english.close,
+};
 
 export const tearsheetStyles = variants({
   slots: {
@@ -164,7 +169,7 @@ export interface TearsheetProps extends Customisable<Slots> {
  * is where focus starts.
  */
 export function Tearsheet(props: TearsheetProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     also: untrack(() => props.clearParams),

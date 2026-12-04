@@ -45,6 +45,21 @@ import {
 
 import type { NavIcon } from "./app-shell.tsx";
 import { type LinkTarget, maybeRouter } from "./link.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  commandMenu: english.commandMenu,
+  commandMenuDescription: english.commandMenuDescription,
+  commandPlaceholder: english.commandPlaceholder,
+  searching: english.searching,
+  resultCount: english.resultCount,
+  noResults: english.noResults,
+  recent: english.recent,
+  searchingIn: english.searchingIn,
+  noMatchesIn: english.noMatchesIn,
+  searchFailed: english.searchFailed,
+  showMoreIn: english.showMoreIn,
+};
 
 /** One entry of the palette: a place to go (`to`), a thing to do (`onSelect`), or both. */
 export interface CommandMenuAction extends Partial<LinkTarget> {
@@ -283,7 +298,7 @@ export interface CommandMenuProps extends Customisable<Slots> {
  */
 export function CommandMenu(props: CommandMenuProps) {
   const router = maybeRouter();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(commandMenuStyles(), props.classes);
   }
@@ -516,7 +531,7 @@ interface SourceGroupProps {
 }
 
 function SourceGroup(props: SourceGroupProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function status(): Found["status"] {
     return props.state?.status ?? "loading";
   }

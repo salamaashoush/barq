@@ -39,6 +39,18 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  duplicateTag: english.duplicateTag,
+  add: english.add,
+  added: english.added,
+  search: english.search,
+  resultCount: english.resultCount,
+  nothingHere: english.nothingHere,
+  noMatches: english.noMatches,
+  hiddenOptions: english.hiddenOptions,
+};
 
 /** One row of a `ChecklistField`. */
 export interface ChecklistOption {
@@ -143,7 +155,7 @@ function textOf(option: ChecklistOption): string {
  * after.
  */
 export function ChecklistField(props: ChecklistFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const match = filter({ sensitivity: "base" });
   const [query, setQuery] = createSignal("");

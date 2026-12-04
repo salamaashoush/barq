@@ -7,6 +7,16 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, gap, layout, rounded, space, tone as tones, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  connection: english.connection,
+  signalExcellent: english.signalExcellent,
+  signalFair: english.signalFair,
+  signalGood: english.signalGood,
+  signalPoor: english.signalPoor,
+  signalUnknown: english.signalUnknown,
+};
 
 /** How good a connection is, or that nobody knows yet. */
 export type SignalLevel = "excellent" | "good" | "fair" | "poor" | "unknown";
@@ -22,7 +32,13 @@ export const SIGNAL_TONE: Record<SignalLevel, Tone> = {
 };
 
 /** A signal level in arc's words. */
-export function signalLabel(messages: ArcMessages, level: SignalLevel): string {
+export function signalLabel(
+  messages: Pick<
+    ArcMessages,
+    "connection" | "signalExcellent" | "signalFair" | "signalGood" | "signalPoor" | "signalUnknown"
+  >,
+  level: SignalLevel,
+): string {
   if (level === "excellent") return messages.signalExcellent;
   if (level === "good") return messages.signalGood;
   if (level === "fair") return messages.signalFair;
@@ -78,7 +94,7 @@ export interface SignalMeterProps extends Customisable<SignalMeterSlots> {
  * so neither the number of bars lit nor their tone is the only way to tell.
  */
 export function SignalMeter(props: SignalMeterProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): SignalMeterSlots {
     return parts(signalMeterStyles({ size: props.size }), props.classes);
   }

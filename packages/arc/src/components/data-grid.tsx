@@ -56,6 +56,16 @@ import {
 } from "../style/index.ts";
 import { arc as arcTokens } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  notANumber: english.notANumber,
+  cellsCopied: english.cellsCopied,
+  cellsPasted: english.cellsPasted,
+  groupOf: english.groupOf,
+  total: english.total,
+  addRow: english.addRow,
+};
 
 const features = tableFeatures({
   cellSelectionFeature,
@@ -289,7 +299,7 @@ interface GroupingRow {
  * Mod+C copies it and a paste fills from the focused cell.
  */
 export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const direction = useDirection();
   const digits = numberFormatter({ maximumFractionDigits: 2 });
   function cls(): Slots {

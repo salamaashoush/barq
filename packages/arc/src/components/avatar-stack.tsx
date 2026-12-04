@@ -14,6 +14,16 @@ import { type Presence, PresenceDot, presenceLabel } from "./presence.tsx";
 export { initials } from "./person-avatar.tsx";
 
 export type { Presence } from "./presence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  moreCount: english.moreCount,
+  away: english.away,
+  doNotDisturb: english.doNotDisturb,
+  offline: english.offline,
+  online: english.online,
+  statusUntil: english.statusUntil,
+};
 
 export interface Person {
   id?: string;
@@ -64,7 +74,7 @@ export interface AvatarStackProps extends Customisable<Slots> {
  * joined as the locale joins a list.
  */
 export function AvatarStack(props: AvatarStackProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const list = listFormatter({ type: "conjunction" });
   const format = numberFormatter();
   function max(): number {

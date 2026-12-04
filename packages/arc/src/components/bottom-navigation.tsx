@@ -30,6 +30,13 @@ import type { NavIcon } from "./app-shell.tsx";
 import { Indicator } from "./indicator.tsx";
 import { type LinkTarget, routerLink } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  mainNavigation: english.mainNavigation,
+  newItem: english.newItem,
+  newCount: english.newCount,
+};
 
 export interface BottomNavItem extends Partial<LinkTarget> {
   /** Names the item for `selectedKey`, when it is not a route. @default its `to`, else its label */
@@ -144,7 +151,7 @@ function keyOf(item: BottomNavItem): string {
  * over. A count or a dot is an `Indicator` on the icon.
  */
 export function BottomNavigation(props: BottomNavigationProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(
       bottomNavigationStyles({ position: props.position, hideFrom: props.hideFrom }),
@@ -179,7 +186,7 @@ function Entry(props: EntryProps) {
     return link?.isActive() ?? props.parent.selectedKey === keyOf(item);
   }
   const Icon = item.icon;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter();
   function words(): string | undefined {
     if (item.dot === true) return messages().newItem;

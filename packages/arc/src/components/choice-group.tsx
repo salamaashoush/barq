@@ -21,6 +21,12 @@ import {
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, plainList, space, tone, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  noneChosen: english.noneChosen,
+  pickAtLeastOne: english.pickAtLeastOne,
+};
 
 /** One choice of a `CheckboxGroupField` or a `RadioGroupField`. */
 export interface GroupOption {
@@ -158,7 +164,7 @@ interface ReadOnlyProps {
 }
 
 function ReadOnly(props: ReadOnlyProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <Show
       when={props.chosen.length > 0}
@@ -197,7 +203,7 @@ export interface CheckboxGroupFieldProps extends GroupCommon, FieldValueProps<re
  * said under the group once it has been touched or the form submitted.
  */
 export function CheckboxGroupField(props: CheckboxGroupFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);

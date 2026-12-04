@@ -11,6 +11,13 @@ import { fg, gap, layout, type } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  recordPosition: english.recordPosition,
+  previousRecord: english.previousRecord,
+  nextRecord: english.nextRecord,
+};
 
 /**
  * Where the record being read sits among its neighbours, and how to reach
@@ -75,7 +82,7 @@ export interface RecordPagerProps extends RecordSteps, Customisable<Slots> {
  * reader hears "4 of 40" as K or J moves on.
  */
 export function RecordPager(props: RecordPagerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(recordPagerStyles(), props.classes);
   }

@@ -82,6 +82,11 @@ function tuneBaseCharts(
   return out;
 }
 
+/** The export a theme is imported by: `neutralTheme`, `blueTheme`. */
+function binding(item: UpstreamTheme): string {
+  return `${item.name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}Theme`;
+}
+
 function theme(item: UpstreamTheme, kind: "base" | "accent"): string {
   const light =
     kind === "base"
@@ -92,13 +97,14 @@ function theme(item: UpstreamTheme, kind: "base" | "accent"): string {
       ? tuneBaseCharts(item.cssVars.dark, DARK_BASE_CHART_LIGHTNESS)
       : item.cssVars.dark;
   return [
-    `  {`,
-    `    name: ${quote(item.name)},`,
-    `    title: ${quote(item.title)},`,
-    `    kind: ${quote(kind)},`,
-    `    light: ${tokens(light, "    ")},`,
-    `    dark: ${tokens(dark, "    ")},`,
-    `  },`,
+    `export const ${binding(item)}: ThemeDefinition = {`,
+    `  name: ${quote(item.name)},`,
+    `  title: ${quote(item.title)},`,
+    `  kind: ${quote(kind)},`,
+    `  light: ${tokens(light, "  ")},`,
+    `  dark: ${tokens(dark, "  ")},`,
+    `};`,
+    ``,
   ].join("\n");
 }
 
@@ -123,7 +129,9 @@ const HEADER = `/**
  * Data rather than CSS because an application uses one of these and should pay
  * for one: \`installTheme\` registers the chosen pair of rules, and the CLI's
  * \`init\` writes them into a \`globalCss\` block the compiler folds away. Both
- * read from here.
+ * read from here. Each theme is an export of its own, so a page that imports
+ * \`neutralTheme\` and \`blueTheme\` bundles those two; the lists below are for
+ * a picker that offers every one.
  *
  * A **base** declares the whole token set. An **accent** overlays a handful
  * onto whichever base is already there, which is why \`primary\` and the chart
@@ -158,15 +166,21 @@ async function main(): Promise<void> {
 
   const out = [
     HEADER,
-    `export const BASE_THEMES: readonly ThemeDefinition[] = [`,
     bases.map((item) => theme(item, "base")).join("\n"),
+    accents.map((item) => theme(item, "accent")).join("\n"),
+    `export const BASE_THEMES: readonly ThemeDefinition[] = [`,
+    bases.map((item) => `  ${binding(item)},`).join("\n"),
     `];`,
     ``,
     `export const ACCENT_THEMES: readonly ThemeDefinition[] = [`,
-    accents.map((item) => theme(item, "accent")).join("\n"),
+    accents.map((item) => `  ${binding(item)},`).join("\n"),
     `];`,
     ``,
-    `export const THEMES: readonly ThemeDefinition[] = [...BASE_THEMES, ...ACCENT_THEMES];`,
+    // Listed rather than spread: `src/theme` is side-effectful in the
+    // package, and a spread there would be kept, holding every theme.
+    `export const THEMES: readonly ThemeDefinition[] = [`,
+    [...bases, ...accents].map((item) => `  ${binding(item)},`).join("\n"),
+    `];`,
     ``,
     `export function findTheme(name: string): ThemeDefinition | undefined {`,
     `  return THEMES.find((entry) => entry.name === name);`,

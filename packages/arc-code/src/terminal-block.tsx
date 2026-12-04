@@ -1,6 +1,11 @@
 import { useArcMessages } from "@barqjs/arc";
 import { CodeBlock, type CodeBlockProps } from "./code-block.tsx";
 import { type CodeLine, type HighlightText, escapeHtml } from "./lines.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  terminal: english.terminal,
+};
 
 export type TerminalLineKind = "command" | "continued" | "output" | "blank";
 
@@ -89,7 +94,7 @@ export interface TerminalBlockProps extends Omit<
  * "Terminal" unless a `filename` or `label` names it.
  */
 export function TerminalBlock(props: TerminalBlockProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function prompt(): string {
     return props.prompt ?? "$";
   }

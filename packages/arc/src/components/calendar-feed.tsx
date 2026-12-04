@@ -14,6 +14,26 @@ import { DescriptionList } from "./description-list.tsx";
 import { FormattedDate, type Moment, RelativeTime } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  calendarResetTitle: english.calendarResetTitle,
+  calendarReset: english.calendarReset,
+  calendarResetDescription: english.calendarResetDescription,
+  actionFailed: english.actionFailed,
+  calendarFeedMade: english.calendarFeedMade,
+  calendarFeedLastRead: english.calendarFeedLastRead,
+  calendarFeedNeverRead: english.calendarFeedNeverRead,
+  calendarFeedLink: english.calendarFeedLink,
+  calendarFeedCopy: english.calendarFeedCopy,
+  calendarFeedOpenIn: english.calendarFeedOpenIn,
+  calendarGoogle: english.calendarGoogle,
+  calendarApple: english.calendarApple,
+  calendarOutlook: english.calendarOutlook,
+  calendarFeedOnce: english.calendarFeedOnce,
+  calendarFeedMake: english.calendarFeedMake,
+  calendarFeedDelay: english.calendarFeedDelay,
+};
 
 export const calendarFeedStyles = variants({
   slots: {
@@ -75,7 +95,7 @@ export function webcalUrl(url: string): string {
  * read, and a reset asks first, since the old address stops working.
  */
 export function CalendarFeed(props: CalendarFeedProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const id = createUniqueId();
   const [made, setMade] = createSignal<string | undefined>(undefined);
   const [pending, setPending] = createSignal(false);

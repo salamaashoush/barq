@@ -38,6 +38,13 @@ import {
   useUploadQueue,
 } from "./file-upload.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  uploadsPending: english.uploadsPending,
+  attachedFiles: english.attachedFiles,
+  removeFile: english.removeFile,
+};
 
 /** A file the server has, as the form holds it. */
 export interface StoredFile {
@@ -95,7 +102,7 @@ export interface FileFieldProps
  * listed with Retry.
  */
 export function FileField(props: FileFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<readonly StoredFile[]>(props, []);
   const field = "field" in of ? (of as Binding<Stored> & FieldBinding<Stored>).field : undefined;

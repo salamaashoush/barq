@@ -13,6 +13,24 @@ import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { bg, gap, layout, place, rounded, type } from "@barqjs/arc/style";
 import { EmojiButton } from "./emoji-button.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  statusNeedsSomething: english.statusNeedsSomething,
+  setStatus: english.setStatus,
+  clearStatus: english.clearStatus,
+  statusEmoji: english.statusEmoji,
+  statusText: english.statusText,
+  statusPlaceholder: english.statusPlaceholder,
+  statusSuggestions: english.statusSuggestions,
+  clearAfter: english.clearAfter,
+  clearIn1Hour: english.clearIn1Hour,
+  clearIn30Minutes: english.clearIn30Minutes,
+  clearIn4Hours: english.clearIn4Hours,
+  clearNever: english.clearNever,
+  clearThisWeek: english.clearThisWeek,
+  clearToday: english.clearToday,
+};
 
 /** When a status lapses by itself. */
 export type StatusClearAfter = "never" | "30m" | "1h" | "4h" | "today" | "week";
@@ -26,7 +44,26 @@ export interface StatusPreset {
 
 const CLEAR_AFTER: readonly StatusClearAfter[] = ["never", "30m", "1h", "4h", "today", "week"];
 
-function clearAfterLabel(messages: ArcMessages, choice: StatusClearAfter): string {
+function clearAfterLabel(
+  messages: Pick<
+    ArcMessages,
+    | "clearAfter"
+    | "clearIn1Hour"
+    | "clearIn30Minutes"
+    | "clearIn4Hours"
+    | "clearNever"
+    | "clearStatus"
+    | "clearThisWeek"
+    | "clearToday"
+    | "setStatus"
+    | "statusEmoji"
+    | "statusNeedsSomething"
+    | "statusPlaceholder"
+    | "statusSuggestions"
+    | "statusText"
+  >,
+  choice: StatusClearAfter,
+): string {
   if (choice === "30m") return messages.clearIn30Minutes;
   if (choice === "1h") return messages.clearIn1Hour;
   if (choice === "4h") return messages.clearIn4Hours;
@@ -106,7 +143,7 @@ interface StatusForm {
  * a button that clears it.
  */
 export function CustomStatusDialog(props: CustomStatusDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [open, setOpen] = controllable<boolean>(
     () => props.open,
     () => untrack(() => props.defaultOpen) ?? false,

@@ -54,6 +54,16 @@ import {
   parseInterval,
 } from "./data-toolbar-filters.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  filters: english.filters,
+  clearFilters: english.clearFilters,
+  view: english.view,
+  columns: english.columns,
+  selected: english.selected,
+  clearSelection: english.clearSelection,
+};
 
 export interface DataToolbarSearch {
   /** Names the field for a screen reader. */
@@ -239,7 +249,7 @@ function formatFor(filter: DataToolbarFilter): (value: FilterValue) => string {
  * into one Filters button that opens them in a sheet.
  */
 export function DataToolbar(props: DataToolbarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function labels(): Required<DataToolbarLabels> {
     return {
       toolbar: messages().filters,

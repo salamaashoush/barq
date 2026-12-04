@@ -33,6 +33,18 @@ import {
 } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { treeViewStyles } from "./tree-view.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  copied: english.copied,
+  copyFailed: english.copyFailed,
+  inspectorShowAll: english.inspectorShowAll,
+  inspectorShowLess: english.inspectorShowLess,
+  inspectorCopyValue: english.inspectorCopyValue,
+  inspectorCopyPath: english.inspectorCopyPath,
+  inspectorFields: english.inspectorFields,
+  inspectorItems: english.inspectorItems,
+};
 
 /**
  * A value to read: what a server answered, a record, an event's payload.
@@ -176,7 +188,20 @@ export function inspectedPath(name: string, path: readonly InspectedStep[]): str
   );
 }
 
-function summary(value: InspectedValue, messages: ArcMessages): string {
+function summary(
+  value: InspectedValue,
+  messages: Pick<
+    ArcMessages,
+    | "copied"
+    | "copyFailed"
+    | "inspectorCopyPath"
+    | "inspectorCopyValue"
+    | "inspectorFields"
+    | "inspectorItems"
+    | "inspectorShowAll"
+    | "inspectorShowLess"
+  >,
+): string {
   if (value.kind === "list") return messages.inspectorItems(value.items.length);
   if (value.kind === "object") return messages.inspectorFields(value.entries.length);
   return "";
@@ -198,7 +223,7 @@ function summary(value: InspectedValue, messages: ArcMessages): string {
  * buttons at a row's end are the pointer's way to the same.
  */
 export function ValueInspector(props: ValueInspectorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const copier = clipboard({ resetAfter: 2000 });
   const [whole, setWhole] = createSignal<ReadonlySet<string>>(new Set());
   function cls(): Slots {

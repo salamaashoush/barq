@@ -11,6 +11,11 @@ import { arcLayer as arc, radius, space } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import type { EmojiEntry, EmojiSource } from "./emoji-data.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  emojiPicker: english.emojiPicker,
+};
 
 export const emojiButtonStyles = variants({
   slots: {
@@ -76,7 +81,7 @@ export interface EmojiButtonProps extends Customisable<Slots> {
  * button as it closes.
  */
 export function EmojiButton(props: EmojiButtonProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(emojiButtonStyles(), props.classes);
   }

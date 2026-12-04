@@ -33,7 +33,7 @@ import {
   type Spread,
 } from "lexical";
 
-import { ResponsiveOverlay, SegmentedControl, useArcMessages } from "@barqjs/arc";
+import { ENGLISH, ResponsiveOverlay, SegmentedControl, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import {
   edge,
@@ -265,7 +265,7 @@ interface FootnoteMarkProps {
 function FootnoteMark(props: FootnoteMarkProps) {
   const editor = useLexicalEditor();
   const editable = useLexicalEditable();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const cls = footnoteStyles();
   const id = createUniqueId();

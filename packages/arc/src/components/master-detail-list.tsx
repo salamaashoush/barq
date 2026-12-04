@@ -12,6 +12,11 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, layout, place, space, surface } from "../style/index.ts";
 import { List, type ListProps } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  selectItemOf: english.selectItemOf,
+};
 
 export const masterDetailListStyles = variants({
   slots: {
@@ -96,7 +101,7 @@ interface TextFields {
  * arrows across it, and a press on one leaves the open row where it is.
  */
 export function MasterDetailList<T>(props: MasterDetailListProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const root = makeRef<HTMLDivElement>();
   const [current, setCurrent] = controllable<Key | undefined>(
     () => props.current,

@@ -4,7 +4,7 @@ import { Monitor } from "@barqjs/lucide/icons/monitor";
 import { Moon } from "@barqjs/lucide/icons/moon";
 import { Sun } from "@barqjs/lucide/icons/sun";
 import { type SchemeChoice, useColorScheme } from "@barqjs/primitives/color-scheme";
-import type { ThemeTokens } from "@barqjs/ui/theme";
+import { type ThemeTokens, neutralTheme } from "@barqjs/ui/theme";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
@@ -14,6 +14,14 @@ import { type ChoiceOption, RadioCards } from "./choice-cards.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { SegmentedControl } from "./segmented-control.tsx";
 import type { ThemeToggleLabels } from "./theme-toggle.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  dark: english.dark,
+  light: english.light,
+  system: english.system,
+  theme: english.theme,
+};
 
 export type ThemeChoice = SchemeChoice<"light" | "dark">;
 
@@ -80,7 +88,7 @@ export function ThemePreview(props: ThemePreviewProps) {
     return parts(themePickerStyles(), props.classes);
   }
   function values() {
-    return arcThemeValues(props.theme ?? { base: "neutral" });
+    return arcThemeValues(props.theme ?? { base: neutralTheme });
   }
   return (
     <span class={arc(cls().preview, props.class, props.className)} data-slot="theme-preview">
@@ -129,7 +137,7 @@ export interface ThemePickerProps extends Customisable<Slots> {
  */
 export function ThemePicker(props: ThemePickerProps) {
   const scheme = useColorScheme();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function text(name: keyof ThemeToggleLabels & keyof ArcMessages): string {
     return props.labels?.[name] ?? messages()[name];
   }

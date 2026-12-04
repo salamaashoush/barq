@@ -47,6 +47,47 @@ import { Indicator } from "./indicator.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { QUICK_REACTIONS, type Reaction, ReactionBar } from "./reactions.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  mentionSuggestions: english.mentionSuggestions,
+  cancel: english.cancel,
+  comment: english.comment,
+  edited: english.edited,
+  edit: english.edit,
+  newItem: english.newItem,
+  sending: english.sending,
+  commentActions: english.commentActions,
+  delete: english.delete,
+  editComment: english.editComment,
+  save: english.save,
+  retry: english.retry,
+  discard: english.discard,
+  editFailed: english.editFailed,
+  deleteCommentHeading: english.deleteCommentHeading,
+  deleteCommentDescription: english.deleteCommentDescription,
+  deleteFailed: english.deleteFailed,
+  you: english.you,
+  threadBy: english.threadBy,
+  threadOn: english.threadOn,
+  detachedAnchor: english.detachedAnchor,
+  showAnchor: english.showAnchor,
+  newCount: english.newCount,
+  reopen: english.reopen,
+  resolve: english.resolve,
+  resolved: english.resolved,
+  sendFailed: english.sendFailed,
+  reply: english.reply,
+  replyPlaceholder: english.replyPlaceholder,
+  openThreads: english.openThreads,
+  resolvedThreads: english.resolvedThreads,
+  allThreads: english.allThreads,
+  comments: english.comments,
+  filters: english.filters,
+  noComments: english.noComments,
+  newComment: english.newComment,
+  commentPlaceholder: english.commentPlaceholder,
+};
 
 /** Someone who writes or is mentioned in a comment. */
 export interface CommentPerson extends Person {
@@ -214,7 +255,7 @@ export interface CommentComposerProps extends Customisable<Slots> {
  * `mentionables` names, chosen with the arrows and Enter.
  */
 export function CommentComposer(props: CommentComposerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(commentsStyles(), props.classes);
   }
@@ -443,7 +484,7 @@ interface CommentItemProps {
 
 function CommentItem(props: CommentItemProps) {
   const Composer = props.handlers.composer ?? CommentComposer;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const nameId = createUniqueId();
   const [editing, setEditing] = createSignal(false);
   function comment(): CommentData {
@@ -647,7 +688,7 @@ function optimistic(outcome: Outcome, settle: (failed: boolean) => void): void {
  */
 export function CommentThread(props: CommentThreadProps) {
   const Composer = props.composer ?? CommentComposer;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(commentsStyles({ resolved: resolved() }), props.classes);
   }
@@ -979,7 +1020,7 @@ export interface CommentThreadListProps extends CommentHandlers, Customisable<Sl
  */
 export function CommentThreadList(props: CommentThreadListProps) {
   const Composer = props.composer ?? CommentComposer;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(commentsStyles(), props.classes);
   }

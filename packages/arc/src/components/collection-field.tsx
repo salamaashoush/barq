@@ -20,6 +20,19 @@ import { DataTable, type DataTableCard, type DataTableColumn } from "./data-tabl
 import { useArcForm } from "./form.tsx";
 import { FormSheet } from "./form-sheet.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  edit: english.edit,
+  editRecordOf: english.editRecordOf,
+  removeRowOf: english.removeRowOf,
+  addRecord: english.addRecord,
+  records: english.records,
+  addRow: english.addRow,
+  rowAdded: english.rowAdded,
+  rowRemoved: english.rowRemoved,
+  saved: english.saved,
+};
 
 export const collectionFieldStyles = variants({
   slots: {
@@ -97,7 +110,7 @@ export interface CollectionFieldProps<T extends object>
  * `field.*`, because its sheet is an arc form itself.
  */
 export function CollectionField<T extends object>(props: CollectionFieldProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly T[]>(props, []);
   const [editing, setEditing] = createSignal<number | null>(null);
   const [open, setOpen] = createSignal(false);

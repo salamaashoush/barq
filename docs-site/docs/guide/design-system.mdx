@@ -120,13 +120,13 @@ bun add @barqjs/arc @barqjs/ui @barqjs/aria @barqjs/core @barqjs/css @barqjs/web
 ```
 
 ```tsx
-import { AppShell, ArcProvider } from "@barqjs/arc";
+import { AppShell, ArcProvider, blueTheme, neutralTheme } from "@barqjs/arc";
 import { Folder, House } from "@barqjs/lucide";
 import { Outlet } from "@barqjs/router";
 
 export function Layout() {
   return (
-    <ArcProvider theme={{ base: "neutral", accent: "blue" }}>
+    <ArcProvider theme={{ base: neutralTheme, accent: blueTheme }}>
       <AppShell
         navigation={[
           { items: [{ label: "Overview", to: "/", exact: true, icon: House }] },

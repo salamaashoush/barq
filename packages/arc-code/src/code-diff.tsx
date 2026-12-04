@@ -24,6 +24,12 @@ import {
   fromCaller,
 } from "./options.ts";
 import { codeFrame, codeSurface, diffHost } from "./style.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  original: english.original,
+  modified: english.modified,
+};
 
 export const codeDiffStyles = variants({
   slots: {
@@ -115,7 +121,7 @@ export function CodeDiff(props: CodeDiffProps) {
   function cls(): Slots {
     return parts(codeDiffStyles(), props.classes);
   }
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   let element: HTMLDivElement | undefined;
   let built: Built | undefined;
   let disposed = false;

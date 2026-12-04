@@ -17,6 +17,12 @@ import {
 import { type Customisable, parts } from "../lib/parts.ts";
 import { control, edge, gap, place, rounded, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  invalidPhone: english.invalidPhone,
+  country: english.country,
+};
 
 /**
  * Every region's international calling code, ITU-T E.164, as region and code
@@ -144,7 +150,7 @@ interface RegionEntry {
  * number too short or too long to dial says so when the field is left.
  */
 export function PhoneField(props: PhoneFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<string | null>(props, null);
   const [picked, setPicked] = createSignal<string | null>(null);

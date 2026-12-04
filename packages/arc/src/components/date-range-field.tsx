@@ -7,6 +7,15 @@ import { arcLayer as arc } from "../layer.ts";
 import { type ArcFieldProps, type FieldValueProps, Frame, bindField } from "../lib/field.tsx";
 import { layout } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  presets: english.presets,
+  pickDates: english.pickDates,
+  chooseDates: english.chooseDates,
+  lastDays: english.lastDays,
+  today: english.today,
+};
 
 export type { DateRange, DateRangePreset };
 
@@ -26,7 +35,9 @@ export interface DateRangeFieldProps extends ArcFieldProps, FieldValueProps<Date
 }
 
 /** Today and the last 7, 30 and 90 days. */
-export function commonRangePresets(messages: ArcMessages): DateRangePreset[] {
+export function commonRangePresets(
+  messages: Pick<ArcMessages, "chooseDates" | "lastDays" | "pickDates" | "presets" | "today">,
+): DateRangePreset[] {
   return [
     { label: messages.today, value: 1 },
     { label: messages.lastDays(7), value: 7 },
@@ -49,7 +60,7 @@ export function commonRangePresets(messages: ArcMessages): DateRangePreset[] {
  * posts the range as an ISO interval, `2026-03-01/2026-03-07`.
  */
 export function DateRangeField(props: DateRangeFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<DateRange | null>(props, null);
   function presets(): readonly DateRangePreset[] | undefined {
     return props.presets === "common" ? commonRangePresets(messages()) : props.presets;

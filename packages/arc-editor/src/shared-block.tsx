@@ -36,7 +36,7 @@ import {
   type Spread,
 } from "lexical";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { edge, gap, glyph, layout, rounded, space, type } from "@barqjs/arc/style";
@@ -280,7 +280,7 @@ interface SharedLookProps {
 
 /** A shared block in a document being written: named as one, its actions beside the name, drawn as it now is. */
 function SharedLook(props: SharedLookProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const View = props.View;
   return (
     <div
@@ -311,7 +311,7 @@ interface SharedBlockActionsProps {
 }
 
 function SharedBlockActions(props: SharedBlockActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <>
       <Button

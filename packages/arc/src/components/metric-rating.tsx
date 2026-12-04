@@ -4,6 +4,13 @@ import type { Customisable } from "../lib/parts.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { Status, type StatusVariant, type statusVariants } from "./status.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  ratingFair: english.ratingFair,
+  ratingGood: english.ratingGood,
+  ratingPoor: english.ratingPoor,
+};
 
 /** How a measure reads against what is good for it. */
 export type MetricRatingLevel = "good" | "fair" | "poor";
@@ -37,7 +44,10 @@ export function rateMetric(
 }
 
 /** A rating in arc's words. */
-export function ratingLabel(messages: ArcMessages, rating: MetricRatingLevel): string {
+export function ratingLabel(
+  messages: Pick<ArcMessages, "ratingFair" | "ratingGood" | "ratingPoor">,
+  rating: MetricRatingLevel,
+): string {
   if (rating === "good") return messages.ratingGood;
   if (rating === "fair") return messages.ratingFair;
   return messages.ratingPoor;
@@ -66,7 +76,7 @@ export interface MetricRatingProps extends Customisable<Slots> {
  * better as the bounds run; `StatCard`'s `rating` draws one in its footer.
  */
 export function MetricRating(props: MetricRatingProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <Status
       tone={RATING_TONE[props.rating]}

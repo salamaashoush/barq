@@ -23,6 +23,18 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, plainList, type } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  rowOf: english.rowOf,
+  rowAdded: english.rowAdded,
+  rowMoved: english.rowMoved,
+  moveRowUpOf: english.moveRowUpOf,
+  moveRowDownOf: english.moveRowDownOf,
+  removeRowOf: english.removeRowOf,
+  addRow: english.addRow,
+  rowRemoved: english.rowRemoved,
+};
 
 /** One row of a `RepeaterField`, as its children read it. */
 export interface RepeaterRow<T> {
@@ -93,7 +105,7 @@ export interface RepeaterFieldProps<T>
  * took its place, or to Add.
  */
 export function RepeaterField<T>(props: RepeaterFieldProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly T[]>(props, []);
   const array = arrayFieldOf(of);
   let list: HTMLElement | undefined;

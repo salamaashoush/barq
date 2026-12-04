@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { List, ListItem, Stack, Text, reorderItems } from "@barqjs/arc";
+import { List, ListItem, Stack, Text, listReorder, reorderItems } from "@barqjs/arc";
 import { Flag } from "@barqjs/lucide/icons/flag";
 
 interface Component {
@@ -37,7 +37,7 @@ export default function SortableListExample() {
           getTextValue={(component) => component.name}
           moveButtons
           virtual={{ rowHeight: 56, height: "18rem" }}
-          onReorder={(event) => setComponents(reorderItems(components(), event))}
+          reorder={listReorder((event) => setComponents(reorderItems(components(), event)))}
         >
           {(component) => <ListItem title={component.name} description={component.detail} />}
         </List>
@@ -50,7 +50,7 @@ export default function SortableListExample() {
           aria-label="Quarter goals"
           items={goals()}
           divided={false}
-          onReorder={(event) => setGoals(reorderItems(goals(), event))}
+          reorder={listReorder((event) => setGoals(reorderItems(goals(), event)))}
         >
           {(goal) => <ListItem title={goal.name} media={<Flag />} />}
         </List>

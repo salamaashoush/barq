@@ -11,14 +11,25 @@ import {
 } from "@barqjs/ui/dialog";
 import { Skeleton } from "@barqjs/ui/skeleton";
 import { srOnly } from "@barqjs/ui/sr-only";
+import { mountHost } from "@barqjs/ui/hosts";
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, layout, space } from "../style/index.ts";
+import { useArcHostSettings } from "./host-settings.ts";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  close: english.close,
+  loading: english.loading,
+  modalFailed: english.modalFailed,
+  somethingWentWrong: english.somethingWentWrong,
+  retry: english.retry,
+};
 
 /** How a modal ends: with its result, or dismissed with none. */
 export interface ModalControl<Result> {
@@ -158,6 +169,7 @@ function finish(entry: Entry, result: unknown): void {
 }
 
 function push(definition: ModalDefinition<never>, props: object): Promise<unknown> {
+  mountHost(ProvidedModalHost);
   fetchModal(definition.load);
   const { promise, resolve } = Promise.withResolvers<unknown>();
   const [open, setOpen] = createSignal(true);
@@ -182,7 +194,8 @@ function push(definition: ModalDefinition<never>, props: object): Promise<unknow
  * Resolves with its result, or `undefined` when it is dismissed or the page
  * changes under it. Opening the modal already on top joins it rather than
  * stacking a second, so a double click opens one. On the server nothing
- * opens. Needs a `<ModalHost />`, which `<ArcProvider>` renders.
+ * opens. Drawn in a `<ModalHost />`, which `<ArcProvider>` mounts the first
+ * time a modal opens.
  *
  * ```ts
  * const invited = await openModal(inviteModal, { team: "Platform" });
@@ -241,7 +254,7 @@ function controlOf(entry: Entry): ModalControl<unknown> {
 }
 
 function ModalLoading(props: OpenEntryProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const control = controlOf(props.entry);
   const [shown, setShown] = createSignal(false, { ownedWrite: true });
   const timer = setTimeout(() => setShown(true), LOADING_DELAY_MS);
@@ -267,7 +280,7 @@ interface ModalFailedProps extends OpenEntryProps {
 }
 
 function ModalFailed(props: ModalFailedProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const control = controlOf(props.entry);
   return (
     <Dialog isOpen={control.isOpen()} onOpenChange={control.onOpenChange}>
@@ -333,7 +346,7 @@ function OpenEntry(props: OpenEntryProps) {
 /**
  * Draws the open modals, the latest on top, and dismisses them when the
  * page's path changes under them. One per app, inside the router and arc's
- * provider; `<ArcProvider>` renders it.
+ * provider; `<ArcProvider>` mounts it the first time a modal opens.
  */
 export function ModalHost(props: ModalHostProps) {
   function cls(): Slots {
@@ -352,4 +365,10 @@ export function ModalHost(props: ModalHostProps) {
     for (const entry of entries) entry.settle(undefined);
   });
   return <For each={stack()}>{(entry: Entry) => <OpenEntry entry={entry} cls={cls()} />}</For>;
+}
+
+/** The host `<ArcProvider>` mounts the first time a modal opens. */
+function ProvidedModalHost() {
+  const settings = useArcHostSettings();
+  return <ModalHost {...settings().modals} />;
 }

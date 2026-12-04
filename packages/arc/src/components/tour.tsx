@@ -31,6 +31,15 @@ import {
   zIndex,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  stepOf: english.stepOf,
+  skipTour: english.skipTour,
+  back: english.back,
+  done: english.done,
+  next: english.next,
+};
 
 /** What a step points at: a selector, or a function that finds the element. */
 export type TourTarget = string | (() => Element | null);
@@ -196,7 +205,7 @@ export interface CoachmarkProps extends Customisable<CoachSlots> {
  * a press elsewhere on the page does not.
  */
 export function Coachmark(props: CoachmarkProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const element = located(() => props.target);
   function cls() {

@@ -11,7 +11,7 @@ import { Textarea } from "@barqjs/ui/textarea";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { IconButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { cachedNumberFormat } from "./number-format.ts";
 import { type Classes, parts } from "@barqjs/arc";
@@ -120,7 +120,7 @@ export interface LabelledPictureProps {
  * numbers only mark where each place is.
  */
 export function LabelledPicture(props: LabelledPictureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const cardId = createUniqueId();
   const [open, setOpen] = createSignal<number | null>(null, { ownedWrite: true });
@@ -263,7 +263,7 @@ export interface PictureLabelsEditorProps {
  * the middle; at most twelve.
  */
 export function PictureLabelsEditor(props: PictureLabelsEditorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   let frame: HTMLDivElement | undefined;
   const [dragging, setDragging] = createSignal<Dragging | null>(null, { ownedWrite: true });

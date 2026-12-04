@@ -18,10 +18,11 @@ it: `@barqjs/vite` and `@barqjs/rsbuild` find it through the `barq` export condi
 
 ```ts
 import { installArcTheme } from "@barqjs/arc/theme";
+import { blueTheme, neutralTheme } from "@barqjs/ui/theme";
 
 installArcTheme({
-  base: "neutral",
-  accent: "blue",
+  base: neutralTheme,
+  accent: blueTheme,
   tokens: {
     light: { brand: "oklch(0.55 0.15 40)", "brand-ink": "white" },
     dark: { brand: "oklch(0.75 0.12 40)" },
@@ -51,7 +52,7 @@ something that arrives.
 ### Density
 
 ```ts
-installArcTheme({ base: "neutral", density: "compact" });
+installArcTheme({ base: neutralTheme, density: "compact" });
 ```
 
 ```html
@@ -80,7 +81,7 @@ states in the system's colours whatever the theme, through `@barqjs/ui`'s
 ```tsx
 import { ArcProvider } from "@barqjs/arc";
 
-<ArcProvider theme={{ base: "neutral", accent: "blue" }} locale="ar">
+<ArcProvider theme={{ base: neutralTheme, accent: blueTheme }} locale="ar">
   <App />
 </ArcProvider>;
 ```
@@ -88,8 +89,10 @@ import { ArcProvider } from "@barqjs/arc";
 It installs the theme and `@barqjs/ui`'s reset, which every component is drawn
 against (in `@layer barq.reset`, so an app's own unlayered reset still wins),
 sets up `colorScheme` (light, dark and system, right on the first paint),
-provides the locale the components lay out by, and renders the toast stack and
-the host `confirm()` draws in. Every base component of
+provides the locale the components lay out by, and mounts the toast stack, the
+host `confirm()` draws in and the one `openModal()` draws in, each the first
+time it is needed, so a page that never toasts carries none of the stack.
+Every base component of
 `@barqjs/ui` is exported from here too, so an app imports from one place.
 
 `density` and `contrast` go into the theme it installs (density alone is
@@ -486,8 +489,9 @@ if (await confirm({ title: "Delete the check?", tone: "danger", confirmLabel: "D
   ```
 
 - `SelectionBar`: how many rows are selected, in a live region, the actions
-  for them, and a button that lets go. An action may ask through `confirm()`
-  first, and holds the bar pending while it runs.
+  for them, and a button that lets go. An action may ask first, with its
+  `confirm` answering as `confirm()` does (`confirm: () => confirm({ ... })`),
+  and holds the bar pending while it runs.
 - Forms, on `@barqjs/form`: `useArcForm` is `createFormHook` bound to arc's
   fields, and `createArcForm` adds an app's own beside them. Each field is
   `ui`'s `Field` with its label naming the control, its description and its
@@ -990,8 +994,9 @@ with `value`, `defaultValue` and `onChange` outside one.
   `onLoadMore` asks for more as the end comes into view, with a loading row
   while `isLoadingMore`, and `empty` is what an empty list shows.
   `selectionBehavior="replace"` makes selection follow focus, and
-  `disallowEmptySelection` keeps one row chosen. With `onReorder` each row
-  gets a drag handle: a pointer or a finger drags from it, the list scrolling
+  `disallowEmptySelection` keeps one row chosen. With `reorder`, from
+  `listReorder(onReorder)`, each row gets a drag handle (drag and drop is
+  bundled only through `listReorder`): a pointer or a finger drags from it, the list scrolling
   near its edges, and the keyboard picks the row up with Enter on the handle;
   `moveButtons` adds buttons that move a row up and down, quiet at the ends,
   and `reorderItems` applies the event. `keyboardNavigationBehavior="tab"`
@@ -1639,7 +1644,7 @@ export const Route = createFileRoute("/checks/$id")({
   `modal.onOpenChange`. Opening the modal on top again joins it, a slow fetch
   shows a busy dialog and a failed one a Retry, a change of path dismisses
   all but `keepOnNavigation` ones, and the host lets one go after its exit.
-  `ArcProvider` renders the host.
+  `ArcProvider` mounts the host when the first modal opens.
 - `ResponsiveOverlay` and `Tearsheet` take `param`, so a link to `?create`
   opens them, their trigger still opens them, and closing takes the
   parameter and `clearParams` out of the URL with a replace. `useOpenParam`

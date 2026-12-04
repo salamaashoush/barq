@@ -15,6 +15,15 @@ import { InlineAlert } from "./alert.tsx";
 import { type SaveState, SaveStatus } from "./autosave.tsx";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  actionFailed: english.actionFailed,
+  settingNotChanged: english.settingNotChanged,
+  alsoTurnedOn: english.alsoTurnedOn,
+  alsoTurnedOff: english.alsoTurnedOff,
+  needsFeature: english.needsFeature,
+};
 
 export const settingRowStyles = variants({
   slots: {
@@ -103,7 +112,7 @@ export interface SettingRowProps extends Customisable<Slots> {
  * the row's label and description.
  */
 export function SettingRow(props: SettingRowProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const id = createUniqueId();
   const ids: SettingRowIds = { label: `${id}-label`, description: `${id}-description` };
   const [own, setOwn] = controllable<boolean>(
@@ -294,7 +303,7 @@ function dependentsOf(features: ReadonlyMap<string, FeatureToggle>, id: string):
  * It is a field: inside `form.AppField` it is the form's.
  */
 export function FeatureToggles(props: FeatureTogglesProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const list = listFormatter({ type: "conjunction" });
   const of = bindField<readonly string[]>(props, []);
   const byId = createMemo(

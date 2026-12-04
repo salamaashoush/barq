@@ -43,6 +43,29 @@ import {
   nameOf,
   parentOf,
 } from "./virtual-fs.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  files: english.files,
+  unsavedChanges: english.unsavedChanges,
+  nameInvalid: english.nameInvalid,
+  nameTaken: english.nameTaken,
+  deleteEntryHeading: english.deleteEntryHeading,
+  delete: english.delete,
+  deleteFolderDescription: english.deleteFolderDescription,
+  deleteFileDescription: english.deleteFileDescription,
+  newFile: english.newFile,
+  newFolder: english.newFolder,
+  rename: english.rename,
+  copyPath: english.copyPath,
+  collapseFolders: english.collapseFolders,
+  newFolderName: english.newFolderName,
+  newFileName: english.newFileName,
+  renameItem: english.renameItem,
+  noFiles: english.noFiles,
+  fileActions: english.fileActions,
+  moveIntoItself: english.moveIntoItself,
+};
 
 export const fileExplorerStyles = variants({
   slots: {
@@ -156,7 +179,31 @@ function draftFolderIcon(): Child {
   return <Folder />;
 }
 
-function refusal(error: unknown, messages: ArcMessages): string {
+function refusal(
+  error: unknown,
+  messages: Pick<
+    ArcMessages,
+    | "collapseFolders"
+    | "copyPath"
+    | "delete"
+    | "deleteEntryHeading"
+    | "deleteFileDescription"
+    | "deleteFolderDescription"
+    | "fileActions"
+    | "files"
+    | "moveIntoItself"
+    | "nameInvalid"
+    | "nameTaken"
+    | "newFile"
+    | "newFileName"
+    | "newFolder"
+    | "newFolderName"
+    | "noFiles"
+    | "rename"
+    | "renameItem"
+    | "unsavedChanges"
+  >,
+): string {
   if (!(error instanceof VirtualFsError)) return String(error);
   if (error.code === "exists") return messages.nameTaken(nameOf(error.path));
   if (error.code === "into-itself") return messages.moveIntoItself;
@@ -189,7 +236,7 @@ function refusal(error: unknown, messages: ArcMessages): string {
  * `onCreate`, `onMove` or `onDelete` that tells the app about it.
  */
 export function FileExplorer(props: FileExplorerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(fileExplorerStyles({ fill: props.fill }), props.classes);
   }

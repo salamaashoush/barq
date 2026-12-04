@@ -27,6 +27,14 @@ import {
   toneColour,
 } from "./chart-frame.tsx";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  chartStage: english.chartStage,
+  chartValue: english.chartValue,
+  chartShare: english.chartShare,
+  shareOfFirst: english.shareOfFirst,
+};
 
 /** One stage a total passes through, in order. */
 export interface FunnelStage {
@@ -85,7 +93,7 @@ function isDrawn(datum: unknown): datum is Drawn {
  * end, in the tooltip the arrow keys walk, and in the table.
  */
 export function FunnelChart(props: FunnelChartProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const percent = chartNumbers({ style: "percent", maximumFractionDigits: 1 });
   function cls(): FunnelChartSlots {

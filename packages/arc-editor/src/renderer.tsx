@@ -18,7 +18,7 @@ import {
 import { TableCellHeaderStates } from "@lexical/table";
 
 import { CodeBlock } from "@barqjs/arc-code";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import { Link } from "@barqjs/arc";
 import { proseStyles } from "@barqjs/arc";
 import { arcLayer as arc, layout, space } from "@barqjs/arc/style";
@@ -554,7 +554,7 @@ export interface EditorDocumentProps {
  * server writes in the editable root for the editor to take over.
  */
 export function EditorDocument(props: ExtensionOptions & EditorDocumentProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const id = createUniqueId();
   function options(): ExtensionOptions {
@@ -596,7 +596,7 @@ export function EditorDocument(props: ExtensionOptions & EditorDocumentProps) {
  * app's blocks draw with their own components, read-only.
  */
 export function RichTextRenderer(props: RichTextRendererProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const id = createUniqueId();
   function options(): ExtensionOptions {

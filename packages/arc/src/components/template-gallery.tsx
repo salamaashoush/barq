@@ -28,6 +28,26 @@ import { EmptyState } from "./empty-state.tsx";
 import { FormDialog } from "./form-dialog.tsx";
 import { type FieldOption, useArcForm } from "./form.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  blankTemplate: english.blankTemplate,
+  blankTemplateDescription: english.blankTemplateDescription,
+  templateCategories: english.templateCategories,
+  allTemplates: english.allTemplates,
+  noTemplates: english.noTemplates,
+  startFrom: english.startFrom,
+  templatePreview: english.templatePreview,
+  chooseTemplate: english.chooseTemplate,
+  useTemplate: english.useTemplate,
+  nameTheTemplate: english.nameTheTemplate,
+  saveAsTemplate: english.saveAsTemplate,
+  saveTemplate: english.saveTemplate,
+  templateName: english.templateName,
+  templateDescription: english.templateDescription,
+  templateCategory: english.templateCategory,
+  noCategory: english.noCategory,
+};
 
 /** Something to start from: a document's shape, a page, a list with its columns. */
 export interface TemplateItem {
@@ -144,7 +164,7 @@ export interface TemplateGalleryProps extends Customisable<TemplateGallerySlots>
  * `SaveTemplateDialog` keeps something as a template.
  */
 export function TemplateGallery(props: TemplateGalleryProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const paneId = createUniqueId();
   const [category, setCategory] = controllable<string | null>(
     () => props.category,
@@ -376,7 +396,7 @@ export interface SaveTemplateDialogProps {
  * dialog does.
  */
 export function SaveTemplateDialog(props: SaveTemplateDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const form = useArcForm(() => ({
     defaultValues: {
       name: untrack(() => props.defaultName) ?? "",

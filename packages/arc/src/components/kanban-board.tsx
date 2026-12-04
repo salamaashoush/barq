@@ -35,6 +35,18 @@ import {
 } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  noCards: english.noCards,
+  cardCount: english.cardCount,
+  cardCountOfLimit: english.cardCountOfLimit,
+  overLimit: english.overLimit,
+  expandColumn: english.expandColumn,
+  collapseColumn: english.collapseColumn,
+  addCard: english.addCard,
+  toColumn: english.toColumn,
+};
 
 export interface KanbanColumn<T> {
   id: string;
@@ -251,7 +263,7 @@ interface DraggedCard {
 }
 
 function Column<T>(props: ColumnProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter();
   const headingId = createUniqueId();
   function count(): number {

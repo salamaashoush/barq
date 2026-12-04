@@ -1,7 +1,12 @@
 import { type Child, Show, createMemo, flush, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key, Node } from "@barqjs/aria/collections";
-import { DragButton, DropIndicator, dragAndDrop } from "@barqjs/aria/drag-and-drop";
+import {
+  type DragAndDropHooks,
+  DragButton,
+  DropIndicator,
+  dragAndDrop,
+} from "@barqjs/aria/drag-and-drop";
 import {
   GridList,
   GridListHeader,
@@ -52,6 +57,17 @@ import {
 } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  rowMoved: english.rowMoved,
+  moveRowUpOf: english.moveRowUpOf,
+  moveRowDownOf: english.moveRowDownOf,
+  loadingMore: english.loadingMore,
+  showMore: english.showMore,
+  today: english.today,
+  yesterday: english.yesterday,
+};
 
 const alignWithTitle = arc({
   '[data-slot="list-item"]:has([data-slot="list-item-description"]) &': {
@@ -176,6 +192,24 @@ export interface ListReorderEvent {
   target: ListDropTarget;
 }
 
+/** What `List` takes as `reorder`, from `listReorder()`. */
+export interface ListReorder {
+  readonly onReorder: (event: ListReorderEvent) => void;
+  readonly dragAndDrop: typeof dragAndDrop;
+}
+
+/**
+ * Rows that reorder, for `List`'s `reorder`. Drag and drop reaches a page
+ * only through this, so a list that never reorders carries none of it.
+ *
+ * ```tsx
+ * <List items={steps()} reorder={listReorder((event) => setSteps(reorderItems(steps(), event)))}>…</List>
+ * ```
+ */
+export function listReorder(onReorder: (event: ListReorderEvent) => void): ListReorder {
+  return { onReorder, dragAndDrop };
+}
+
 export interface ListVirtual {
   rowHeight: number;
   height: string;
@@ -228,12 +262,12 @@ export interface ListProps<T> extends Customisable<Slots> {
   /** Shown when there are no items. */
   empty?: Child;
   /**
-   * Rows reorder: a drag by pointer or touch from the row's handle, which
-   * scrolls the list near its edges, or from the keyboard through the handle.
-   * `reorderItems` applies the event to the items.
+   * Rows reorder, from `listReorder()`: a drag by pointer or touch from the
+   * row's handle, which scrolls the list near its edges, or from the keyboard
+   * through the handle. `reorderItems` applies the event to the items.
    */
-  onReorder?: (event: ListReorderEvent) => void;
-  /** With `onReorder`, buttons at each row's end that move it up and down. @default false */
+  reorder?: ListReorder;
+  /** With `reorder`, buttons at each row's end that move it up and down. @default false */
   moveButtons?: boolean;
   /**
    * `tab` keeps every key typed into a control in a row for that control, and
@@ -277,7 +311,7 @@ interface TextFields {
  * comes into view and shows a loading row while `isLoadingMore`.
  */
 export function List<T>(props: ListProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(listStyles({ divided: props.divided !== false }), props.classes);
   }
@@ -314,29 +348,35 @@ export function List<T>(props: ListProps<T>) {
     return scrolls() ? [...shown, LOADER] : shown;
   }
 
-  const reorder = dragAndDrop<Row<T>>({
-    getItems: (keys) =>
-      [...keys].map((key) => {
-        const item = props.items.find((one) => keyOf(one) === key);
-        return { "text/plain": item === undefined ? String(key) : nameOf(item) };
-      }),
-    pointerDragSource: "handle",
-    renderDropIndicator: (where) => (
-      <DropIndicator target={where} class={cls().indicator} data-slot="list-drop-indicator" />
-    ),
-    onReorder: (event) => {
-      if (event.target.dropPosition === "on") return;
-      props.onReorder?.({
-        keys: [...event.keys],
-        target: {
-          key: event.target.key,
-          position: event.target.dropPosition === "after" ? "after" : "before",
-        },
-      });
-    },
-  });
+  let built: DragAndDropHooks | undefined;
+  function hooks(): DragAndDropHooks | undefined {
+    const reorder = props.reorder;
+    if (reorder === undefined) return undefined;
+    built ??= reorder.dragAndDrop<Row<T>>({
+      getItems: (keys) =>
+        [...keys].map((key) => {
+          const item = props.items.find((one) => keyOf(one) === key);
+          return { "text/plain": item === undefined ? String(key) : nameOf(item) };
+        }),
+      pointerDragSource: "handle",
+      renderDropIndicator: (where) => (
+        <DropIndicator target={where} class={cls().indicator} data-slot="list-drop-indicator" />
+      ),
+      onReorder: (event) => {
+        if (event.target.dropPosition === "on") return;
+        untrack(() => props.reorder)?.onReorder({
+          keys: [...event.keys],
+          target: {
+            key: event.target.key,
+            position: event.target.dropPosition === "after" ? "after" : "before",
+          },
+        });
+      },
+    }).dragAndDropHooks;
+    return built;
+  }
   function sortable(): boolean {
-    return props.onReorder !== undefined;
+    return props.reorder !== undefined;
   }
   let root: HTMLElement | undefined;
   function move(item: T, by: -1 | 1): void {
@@ -345,7 +385,7 @@ export function List<T>(props: ListProps<T>) {
     const beside = items[at + by];
     if (beside === undefined) return;
     const key = keyOf(item);
-    untrack(() => props.onReorder)?.({
+    untrack(() => props.reorder)?.onReorder({
       keys: [key],
       target: { key: keyOf(beside), position: by < 0 ? "before" : "after" },
     });
@@ -432,7 +472,7 @@ export function List<T>(props: ListProps<T>) {
         disabledKeys={props.disabledKeys}
         onAction={props.onAction === undefined ? undefined : (key: Key) => props.onAction?.(key)}
         renderEmptyState={() => props.empty}
-        dragAndDropHooks={sortable() ? reorder.dragAndDropHooks : undefined}
+        dragAndDropHooks={hooks()}
         keyboardNavigationBehavior={props.keyboardNavigationBehavior}
         ref={(element: HTMLElement) => {
           root = element;
@@ -592,7 +632,7 @@ export interface DateSectionOptions {
 export function useDateSections(
   options: DateSectionOptions = {},
 ): (value: Date | string | number) => ListSection {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const by = options.by ?? "day";
   const zone = options.timeZone;
   const month = dateFormatter({ month: "long", year: "numeric", timeZone: zone });
@@ -627,7 +667,7 @@ export function useDateSections(
  * the order they were, taken out and put back beside the target.
  *
  * ```tsx
- * <List items={steps()} onReorder={(event) => setSteps(reorderItems(steps(), event))}>…</List>
+ * <List items={steps()} reorder={listReorder((event) => setSteps(reorderItems(steps(), event)))}>…</List>
  * ```
  */
 export function reorderItems<T>(

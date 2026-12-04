@@ -17,7 +17,7 @@ import {
   type UploadQueueApi,
   useUploadQueue,
 } from "@barqjs/arc";
-import { type ArcMessages, provideArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, provideArcMessages, useArcMessages } from "@barqjs/arc";
 import { FileBlock } from "./file-block.tsx";
 import {
   type EditorMedia,
@@ -148,7 +148,7 @@ export interface EditorUploadsProviderProps {
  */
 export function EditorUploadsProvider(props: EditorUploadsProviderProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const fieldId = untrack(() => props.fieldId);
   const resuming = new Map<File, UnfinishedUpload>();

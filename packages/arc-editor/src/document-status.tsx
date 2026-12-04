@@ -26,7 +26,7 @@ import {
 } from "lexical";
 
 import { IconButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { fg, gap, layout, truncate, type } from "@barqjs/arc/style";
 import { shortcutLabel } from "./commands.ts";
@@ -91,7 +91,7 @@ export function readingStats(text: string): ReadingStats {
  */
 export function DocumentStatus() {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const cls = documentStatusStyles();
   function read() {
     return editor.getEditorState().read(() => readingStats($getRoot().getTextContent()));

@@ -46,7 +46,7 @@ import {
   mergeRegister,
 } from "lexical";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { gap, interaction, layout, place, rounded, space, target, zIndex } from "@barqjs/arc/style";
@@ -266,7 +266,7 @@ interface BlockPlaceholdersProps {
 /** Marks each empty block with what it is for, as `data-placeholder`, which the content's style draws. */
 function BlockPlaceholders(props: BlockPlaceholdersProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   let marked = new Set<HTMLElement>();
   const placeholders = editorExtensions(editor).flatMap((extension) =>
     extension.placeholder === undefined ? [] : [extension.placeholder],
@@ -353,7 +353,7 @@ interface BlockPlace {
 
 function BlockHandles(props: BlockHandlesProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const [active, setActive] = editorSignal<ActiveBlock | null>(null);
   const [menu, setMenuSignal] = createSignal(false, { ownedWrite: true });
   // Read where it is written, so kept beside the staged signal.

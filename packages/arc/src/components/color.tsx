@@ -47,6 +47,16 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  lowContrast: english.lowContrast,
+  colourArea: english.colourArea,
+  colourSwatches: english.colourSwatches,
+  hex: english.hex,
+  pickFromScreen: english.pickFromScreen,
+  pickColour: english.pickColour,
+};
 
 /** A colour as a caller holds it: `#7f00ff`, or `#7f00ff80` with alpha. */
 export function colorValue(color: Color): string {
@@ -135,7 +145,7 @@ interface ContrastWarningProps {
 
 /** What the chosen colour fails against, said under the field. */
 function ContrastWarning(props: ContrastWarningProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter({ maximumFractionDigits: 1 });
   const failures = createMemo((): string[] => {
     const color = props.color;
@@ -238,7 +248,7 @@ export interface ColorAreaProps extends Customisable<Pick<ColorSlots, "area" | "
  * by default, dragged by a pointer or a finger and stepped by the arrows.
  */
 export function ColorArea(props: ColorAreaProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls() {
     return parts(colorStyles(), props.classes);
   }
@@ -460,7 +470,7 @@ export interface ColorSwatchesProps
  * ringed as well as selected, so it never rests on colour alone.
  */
 export function ColorSwatches(props: ColorSwatchesProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string | null>(props, null);
   function cls() {
     return parts({ ...fieldStyles(), ...colorSwatchesStyles() }, props.classes);
@@ -562,7 +572,7 @@ export interface ColorEditorProps extends Customisable<EditorSlots> {
  * it moves and typing a hex moves the area.
  */
 export function ColorEditor(props: ColorEditorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function parseHsb(raw: string | undefined): Color {
     return (readColor(raw) ?? parseColor(BLACK)).toFormat("hsb");
   }
@@ -769,7 +779,7 @@ export interface ColorPickerProps
  * reader hears "Brand, #7F00FF".
  */
 export function ColorPicker(props: ColorPickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string | null>(props, null);
   const [open, setOpen] = createSignal(false);
   function cls() {

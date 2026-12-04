@@ -25,7 +25,7 @@ import { Textarea } from "@barqjs/ui/textarea";
 
 import { IconButton } from "@barqjs/arc";
 import { MediaPlayer } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { edge, fg, gap, layout, place, plainList, rounded, surface, type } from "@barqjs/arc/style";
@@ -143,7 +143,7 @@ interface Line {
  * description line goes in at the player's time, in time order.
  */
 export function TextTracksEditor(props: TextTracksEditorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   function cls(): Slots {
     return parts(textTracksStyles(), props.classes);

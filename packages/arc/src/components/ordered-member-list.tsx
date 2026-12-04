@@ -19,10 +19,20 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, glyph, layout, rounded, space, square, type } from "../style/index.ts";
 import { type EntityOption, EntityPicker } from "./entity-picker.tsx";
 import { IconButton } from "./icon-button.tsx";
-import { List, type ListReorderEvent, reorderItems } from "./item-list.tsx";
+import { List, type ListReorderEvent, listReorder, reorderItems } from "./item-list.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import type { RemotePage, RemoteSearchFn } from "./remote-search.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  memberLeft: english.memberLeft,
+  rowAdded: english.rowAdded,
+  rowRemoved: english.rowRemoved,
+  noMembers: english.noMembers,
+  removeRowOf: english.removeRowOf,
+  addMember: english.addMember,
+};
 
 const sortableRow = arc({ paddingInline: space.x2 });
 
@@ -100,7 +110,7 @@ export interface OrderedMemberListProps
  * `form.AppField` the list is the form's array, its errors under it.
  */
 export function OrderedMemberList(props: OrderedMemberListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly EntityOption[]>(props, []);
   const position = numberFormatter();
   let root: HTMLElement | undefined;
@@ -144,6 +154,7 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
   function reorder(event: ListReorderEvent): void {
     of.change(reorderItems(untrack(members), event));
   }
+  const reordering = listReorder(reorder);
   const search: RemoteSearchFn<EntityOption> = async (query, context) => {
     const found = await untrack(() => props.search)(query, context);
     const listed = new Set(untrack(members).map((one) => one.id));
@@ -177,7 +188,7 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
           items={members()}
           getTextValue={nameOf}
           moveButtons={props.isDisabled !== true}
-          onReorder={props.isDisabled === true || props.draggable === false ? undefined : reorder}
+          reorder={props.isDisabled === true || props.draggable === false ? undefined : reordering}
           empty={
             <p class={cls().empty} data-slot="ordered-member-list-empty">
               {props.emptyLabel ?? messages().noMembers}

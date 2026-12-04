@@ -11,6 +11,13 @@ import { textDirection } from "../lib/text-direction.ts";
 import { control, fg, gap, layout, rounded, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  notSet: english.notSet,
+  saving: english.saving,
+  couldNotSave: english.couldNotSave,
+};
 
 export const inlineEditStyles = variants({
   slots: {
@@ -56,7 +63,7 @@ export interface InlineEditProps extends Customisable<InlineEditSlots> {
  * reason, so nothing typed is lost.
  */
 export function InlineEdit(props: InlineEditProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const errorId = createUniqueId();
   const [editing, setEditing] = createSignal(false);
   const [draft, setDraft] = createSignal("");
@@ -281,7 +288,7 @@ export interface InlineSelectProps extends Customisable<InlineSelectSlots> {
  * A value that left the options stays one, so the row never reads blank.
  */
 export function InlineSelect(props: InlineSelectProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const errorId = createUniqueId();
   const [pendingValue, setPendingValue] = createSignal<string | null | undefined>(undefined);
   const [error, setError] = createSignal<string | undefined>(undefined);

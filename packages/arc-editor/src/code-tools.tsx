@@ -25,7 +25,7 @@ import {
 
 import { languageNames } from "@barqjs/arc-code";
 import { CopyButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { bg, elevation, gap, glyph, layout, rounded, type, zIndex } from "@barqjs/arc/style";
@@ -125,7 +125,7 @@ export interface CodeBlockToolsProps extends Customisable<Slots> {}
  */
 export function CodeBlockTools(props: CodeBlockToolsProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const portal = usePortalTarget();
   const [active, setActive] = editorSignal<ActiveCode | null>(null);
   const languages = languageNames().toSorted((a, b) =>

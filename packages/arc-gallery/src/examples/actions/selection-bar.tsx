@@ -1,5 +1,14 @@
 import { For, Show, createSignal } from "@barqjs/core";
-import { Checkbox, Field, FieldLabel, SelectionBar, Stack, Text, toast } from "@barqjs/arc";
+import {
+  Checkbox,
+  Field,
+  FieldLabel,
+  SelectionBar,
+  Stack,
+  Text,
+  confirm,
+  toast,
+} from "@barqjs/arc";
 import { Archive } from "@barqjs/lucide/icons/archive";
 import { Trash2 } from "@barqjs/lucide/icons/trash-2";
 
@@ -71,12 +80,13 @@ export default function SelectionBars() {
               label: "Delete",
               icon: <Trash2 />,
               tone: "danger",
-              confirm: (picked) => ({
-                title: `Delete ${String(picked.length)} invoice${picked.length === 1 ? "" : "s"}?`,
-                description: "Deleted invoices cannot be recovered.",
-                tone: "danger",
-                confirmLabel: "Delete",
-              }),
+              confirm: (picked) =>
+                confirm({
+                  title: `Delete ${String(picked.length)} invoice${picked.length === 1 ? "" : "s"}?`,
+                  description: "Deleted invoices cannot be recovered.",
+                  tone: "danger",
+                  confirmLabel: "Delete",
+                }),
               onAction: (picked) => remove(picked),
             },
           ]}

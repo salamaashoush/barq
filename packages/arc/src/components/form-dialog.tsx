@@ -14,6 +14,19 @@ import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay, type responsiveOverlayStyles } from "./responsive-overlay.tsx";
 import { type DiscardLabels, UnsavedChangesGuard } from "./unsaved-changes-guard.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  done: english.done,
+  cancel: english.cancel,
+  save: english.save,
+  loading: english.loading,
+  recordNotLoaded: english.recordNotLoaded,
+  discard: english.discard,
+  discardDescription: english.discardDescription,
+  discardHeading: english.discardHeading,
+  keepEditing: english.keepEditing,
+};
 
 export const formDialogStyles = variants({
   slots: {
@@ -102,7 +115,7 @@ export function FormDialog(props: FormDialogProps) {
   const form = untrack(() => props.form);
   const formId = createUniqueId();
   const hasRouter = maybeRouter() !== undefined;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [done, setDone] = createSignal(false, { ownedWrite: true });
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),

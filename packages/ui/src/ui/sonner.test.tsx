@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush } from "@barqjs/core";
 import { render, user } from "@barqjs/testing";
 
+import { Hosts } from "../lib/hosts.tsx";
 import { rulesFor } from "../test-rules.ts";
 
 import { Toaster, toast, type ToasterPosition } from "./sonner.tsx";
@@ -35,6 +36,19 @@ describe("Toaster", () => {
     expect(toaster?.getAttribute("aria-label")).toBe("Notifications");
     // `polite` and not `assertive`: "Saved" must not interrupt a sentence.
     expect(toaster?.getAttribute("aria-live")).not.toBe("assertive");
+  });
+
+  test("mounted by its first toast, it shows it once the region has been in the page", async () => {
+    // A live region inserted together with its content is not announced.
+    toast("Raised first");
+    flush();
+    render(() => <Hosts />);
+    flush();
+    expect(document.querySelector('[data-slot="toaster"]')).not.toBeNull();
+    expect(toasts()).toHaveLength(0);
+    await after(100);
+    flush();
+    expect(toasts().map((one) => one.textContent)).toEqual(["Raised first"]);
   });
 
   test("nothing is shown until something is raised", () => {

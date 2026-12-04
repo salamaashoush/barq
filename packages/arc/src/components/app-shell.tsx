@@ -55,6 +55,12 @@ import {
 import { Breadcrumbs } from "./breadcrumbs.tsx";
 import { useArcMessages } from "./messages.ts";
 import { type LinkTarget, isNavActive, routerLink } from "./link.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  skipToContent: english.skipToContent,
+  mainNavigation: english.mainNavigation,
+};
 
 /** The cookie ui's `SidebarProvider` writes the open state to. */
 const SIDEBAR_COOKIE = "sidebar_state";
@@ -208,7 +214,7 @@ function rememberedOpen(): boolean {
 export function AppShell(props: AppShellProps) {
   const mainId = createUniqueId();
   const initiallyOpen = untrack(() => props.defaultOpen) ?? rememberedOpen();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(appShellStyles(), props.classes);
   }

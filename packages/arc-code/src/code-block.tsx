@@ -22,6 +22,11 @@ import { type CodeLineMark, type CodeLineRenderer, type CodeRange, sliceLines } 
 import { codeVars } from "./options.ts";
 import { StaticCode } from "./static-code.tsx";
 import { codeSurface } from "./style.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  copyCode: english.copyCode,
+};
 
 export const codeBlockStyles = variants({
   slots: {
@@ -143,7 +148,7 @@ export function CodeBlock(props: CodeBlockProps) {
   function copied(): string {
     return props.copyValue ?? sliceLines(props.code, props.range);
   }
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(codeBlockStyles(), props.classes);
   }

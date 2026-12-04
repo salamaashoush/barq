@@ -1,10 +1,16 @@
 import {
   cells,
   For,
+  Show,
+  createContext,
   createSignal,
   createEffect,
+  getContext,
+  getOwner,
+  install,
   onCleanup,
   onSettled,
+  untrack,
   type Child,
 } from "@barqjs/core";
 import { useDirection } from "@barqjs/aria/i18n";
@@ -35,6 +41,8 @@ import { Spinner } from "./spinner.tsx";
 
 import type { UiProps } from "../lib/props.ts";
 import { mergeRefs } from "@barqjs/primitives/refs";
+import { isServer } from "@barqjs/web";
+import { mountHost, useToasterDefaults } from "../lib/hosts.tsx";
 
 const ui = layer("barq.ui");
 
@@ -500,6 +508,13 @@ const DEFAULT_OFFSET = "24px";
 const DEFAULT_MOBILE_OFFSET = "16px";
 const DEFAULT_WIDTH = "356px";
 const DEFAULT_HOTKEY: readonly string[] = ["altKey", "KeyT"];
+// How long a stack mounted by its first toast stays empty. A live region that
+// arrives with its content says nothing to a screen reader, so the region goes
+// in first and the toasts after it, as aria's announcer does with its own.
+const ANNOUNCE_AFTER_MS = 100;
+
+/** Set where `<Hosts />` mounts the stack because a toast was just raised. */
+const MountedByToast = createContext<boolean>(false, "MountedByToast");
 
 interface DefaultLifetime {
   duration: (() => number | undefined) | null;
@@ -591,12 +606,18 @@ function messageOf(message: ToastPromiseMessage): ToastMessage<Presentation> {
   return typeof message === "object" ? split(message) : message;
 }
 
+/** Puts the stack in a provider's `<Hosts />` the first time a toast is raised. */
+function mountStack(): void {
+  if (!isServer) mountHost(ToasterHost);
+}
+
 function raise<I extends ToastId = number>(
   kind: ToastKind | undefined,
   text: ToastContent | undefined,
   options: IdentifiedToast<I> | undefined,
   render?: (id: ToastId) => Child,
 ): I {
+  mountStack();
   const base = split(options, options?.id);
   const id = queue.add<I>(
     given({
@@ -700,6 +721,7 @@ export const toast: ToastApi = Object.assign(of(undefined), {
         ? (error as (reason: unknown) => ToastPromiseMessage)(reason)
         : (error as ToastPromiseMessage);
     }
+    mountStack();
     return queue.promise(work, {
       loading: messageOf(messages.loading),
       // Work that RESOLVES with a failure is one all the same: a `fetch` does
@@ -1153,6 +1175,14 @@ export function Toaster(props: ToasterProps) {
   const [heights, setHeights] = createSignal<ReadonlyMap<ToastId, number>>(new Map());
   const [prefersDark, setPrefersDark] = createSignal(false);
   const rows = new Map<ToastId, HTMLElement>();
+  const [announcing, setAnnouncing] = createSignal(
+    isServer || !getContext(MountedByToast) || untrack(() => queue.toasts().length === 0),
+    { ownedWrite: true },
+  );
+  if (!untrack(announcing)) {
+    const timer = setTimeout(() => setAnnouncing(true), ANNOUNCE_AFTER_MS);
+    onCleanup(() => clearTimeout(timer));
+  }
   let section: HTMLElement | null = null;
   let returnTo: HTMLElement | null = null;
   let byKeyboard = false;
@@ -1169,6 +1199,7 @@ export function Toaster(props: ToasterProps) {
     return placed(at).slice(-visible());
   }
   function positions(): readonly ToasterPosition[] {
+    if (!announcing()) return [];
     const seen = new Set<ToasterPosition>();
     for (const each of queue.toasts()) seen.add(positionOf(each));
     return [...seen];
@@ -1399,5 +1430,21 @@ export function Toaster(props: ToasterProps) {
         )}
       </For>
     </section>
+  );
+}
+
+/** The stack a provider's `<Hosts />` draws once the first toast is raised, as the provider set it. */
+function ToasterHost() {
+  const owner = getOwner();
+  if (owner !== null) install(owner, MountedByToast, () => true);
+  const defaults = useToasterDefaults();
+  function settings(): ToasterProps {
+    const own = defaults();
+    return own === false ? {} : own;
+  }
+  return (
+    <Show when={defaults() !== false}>
+      <Toaster {...settings()} />
+    </Show>
   );
 }

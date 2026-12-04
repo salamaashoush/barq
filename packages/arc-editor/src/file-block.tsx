@@ -27,7 +27,7 @@ import { COMMAND_PRIORITY_LOW, type LexicalEditor, type LexicalNode, type NodeKe
 import { CopyButton } from "@barqjs/arc";
 import { formatBytes } from "@barqjs/arc";
 import { MediaPlayer } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -243,7 +243,7 @@ export interface FileViewerProps {
  * its name.
  */
 export function FileViewer(props: FileViewerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const s = fileViewerStyles();
   function family(): FileFamily {
@@ -320,7 +320,7 @@ export interface FileCardProps {
  * reader opens it in the viewer, or downloads one a browser cannot show.
  */
 export function FileCard(props: FileCardProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const media = useEditorMedia();
   const [viewing, setViewing] = createSignal(false, { ownedWrite: true });
@@ -462,7 +462,7 @@ export interface CaptionPopoverProps {
 
 /** A block's caption, written in a popover from a button under it. */
 export function CaptionPopover(props: CaptionPopoverProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const id = createUniqueId();
   const [open, setOpen] = createSignal(false, { ownedWrite: true });
   const [text, setText] = createSignal("", { ownedWrite: true });
@@ -522,7 +522,7 @@ interface FileActionsProps {
 }
 
 function FileActions(props: FileActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   return (
     <div class={fileBlockStyles().actions} data-slot="editor-file-actions">
       <Show when={props.url !== "" && props.file.uploadId === undefined}>
@@ -551,7 +551,7 @@ function FileActions(props: FileActionsProps) {
 }
 
 function FileView(props: BlockProps<FileData>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const inEditor = untrack(() => props.nodeKey) !== "";
   const editor = inEditor ? useLexicalEditor() : null;

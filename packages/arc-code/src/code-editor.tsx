@@ -57,6 +57,11 @@ import {
 } from "./options.ts";
 import { StaticCode } from "./static-code.tsx";
 import { codeFlush, codeFrame, codeSurface } from "./style.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  codePhrases: english.codePhrases,
+};
 
 export const codeEditorStyles = variants({
   slots: {
@@ -153,7 +158,7 @@ export function CodeEditor(props: CodeEditorProps) {
     return parts(codeEditorStyles(), props.classes);
   }
   const owner = getOwner();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const descriptionId = createUniqueId();
   const [mounted, setMounted] = createSignal(false, { ownedWrite: true });
   let element: HTMLDivElement | undefined;

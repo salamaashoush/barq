@@ -7,6 +7,11 @@ import type { MentionSource } from "@barqjs/arc-editor";
 import { ChatComposer, type ChatComposerProps, type ComposedMessage } from "./chat-composer.tsx";
 import type { EmojiSource } from "./emoji-data.ts";
 import type { ChatMessage } from "./model.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  editingMessage: english.editingMessage,
+};
 
 export interface MessageEditorProps extends Pick<
   ChatComposerProps,
@@ -49,7 +54,7 @@ export interface MessageEditorProps extends Pick<
  * starts at the end, and focus goes back to the message once the edit ends.
  */
 export function MessageEditor(props: MessageEditorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const opening = untrack(() => props.message);
   const plain =
     opening.content === undefined

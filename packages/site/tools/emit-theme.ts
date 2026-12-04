@@ -20,6 +20,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { themeCss } from "../../ui/src/theme/install.ts";
+import { blueTheme, neutralTheme } from "../../ui/src/theme/themes.ts";
 
 /**
  * shadcn's `DEFAULT_CONFIG` for the base and the radius, and their SITE's own
@@ -28,8 +29,8 @@ import { themeCss } from "../../ui/src/theme/install.ts";
  * gives `neutral` is what a consumer's own app starts from.
  */
 const css = themeCss({
-  base: "neutral",
-  chart: "blue",
+  base: neutralTheme,
+  chart: blueTheme,
   fonts: {
     sans: '"Geist Variable", sans-serif',
     mono: '"Geist Mono Variable", monospace',

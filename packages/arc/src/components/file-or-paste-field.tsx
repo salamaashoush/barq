@@ -24,6 +24,26 @@ import { textDirection } from "../lib/text-direction.ts";
 import { edge, gap, layout, tone, truncate, type } from "../style/index.ts";
 import { checkFiles, formatBytes } from "./file-upload.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  readFromFile: english.readFromFile,
+  orPasteIt: english.orPasteIt,
+  chooseAFile: english.chooseAFile,
+  acceptedTypes: english.acceptedTypes,
+  cancelUpload: english.cancelUpload,
+  chooseFiles: english.chooseFiles,
+  dropFiles: english.dropFiles,
+  dropZone: english.dropZone,
+  fileTooLarge: english.fileTooLarge,
+  fileTypeNotAllowed: english.fileTypeNotAllowed,
+  maxFileSize: english.maxFileSize,
+  removeFile: english.removeFile,
+  retryUpload: english.retryUpload,
+  tooManyFiles: english.tooManyFiles,
+  uploadingFile: english.uploadingFile,
+  uploads: english.uploads,
+};
 
 export const fileOrPasteFieldStyles = variants({
   slots: {
@@ -74,7 +94,7 @@ export interface FileOrPasteFieldProps
  * `maxSize` refuses is not read, and the reason is said under the field.
  */
 export function FileOrPasteField(props: FileOrPasteFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<string>(props, "");
   const area = makeRef<HTMLTextAreaElement>();

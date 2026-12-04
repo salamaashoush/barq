@@ -15,10 +15,11 @@ import { $createTextNode, type LexicalEditor } from "lexical";
 import {
   type ArcMessages,
   type Customisable,
-  PersonAvatar,
-  type RemoteState,
+  ENGLISH,
   parts,
+  PersonAvatar,
   remoteSearch,
+  type RemoteState,
   useArcMessages,
 } from "@barqjs/arc";
 import {
@@ -211,7 +212,7 @@ export interface MentionTypeaheadProps extends Customisable<Slots> {
  * when it found nobody.
  */
 export function MentionTypeahead(props: MentionTypeaheadProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   function cls(): Slots {
     return parts(typeaheadStyles(), props.classes);
@@ -401,7 +402,7 @@ export interface SlashCommandMenuProps extends Customisable<Slots> {
  */
 export function SlashCommandMenu(props: SlashCommandMenuProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   function cls(): Slots {
     return parts(typeaheadStyles(), props.classes);
   }

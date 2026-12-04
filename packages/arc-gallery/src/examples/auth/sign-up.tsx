@@ -12,6 +12,13 @@ import {
   useArcMessages,
 } from "@barqjs/arc";
 import { layer } from "@barqjs/css";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  passwordDigit: english.passwordDigit,
+  passwordLength: english.passwordLength,
+  passwordLetter: english.passwordLetter,
+};
 
 const demo = layer("demo");
 const column = demo({ maxWidth: "28rem", marginInline: "auto", width: "100%" });
@@ -26,7 +33,7 @@ const notAcme = {
 };
 
 export default function SignUp() {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function rules() {
     return [...defaultPasswordRules(messages()), notAcme];
   }

@@ -22,6 +22,32 @@ import { durationText } from "./format.tsx";
 import { MediaPlayer } from "./media-player.tsx";
 import { Status } from "./status.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  recordedFor: english.recordedFor,
+  recordingStarted: english.recordingStarted,
+  camera: english.camera,
+  microphone: english.microphone,
+  recordVideo: english.recordVideo,
+  recordAudio: english.recordAudio,
+  recorderIntro: english.recorderIntro,
+  turnOn: english.turnOn,
+  permissionDenied: english.permissionDenied,
+  deviceMissing: english.deviceMissing,
+  recordingUnsupported: english.recordingUnsupported,
+  retry: english.retry,
+  permissionHelp: english.permissionHelp,
+  cameraPreview: english.cameraPreview,
+  chooseDevice: english.chooseDevice,
+  cancel: english.cancel,
+  stopRecording: english.stopRecording,
+  startRecording: english.startRecording,
+  recordingPreview: english.recordingPreview,
+  attachFailed: english.attachFailed,
+  recordAgain: english.recordAgain,
+  useRecording: english.useRecording,
+};
 
 /** What a recording made. */
 export interface RecordedClip {
@@ -112,7 +138,7 @@ interface MaybeNamed {
  * the recorder unmounts.
  */
 export function ClipRecorder(props: ClipRecorderProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls(): Slots {
     return parts(clipRecorderStyles(), props.classes);

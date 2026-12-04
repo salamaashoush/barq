@@ -18,6 +18,14 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, layout, rounded, space, type } from "../style/index.ts";
 import { CheckboxGroupField, type GroupOption } from "./choice-group.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  scopeOutsideRole: english.scopeOutsideRole,
+  pickAtLeastOne: english.pickAtLeastOne,
+  none: english.none,
+  noneChosen: english.noneChosen,
+};
 
 /** One permission a key, a token or an agent may be granted. */
 export interface PermissionScope {
@@ -97,7 +105,7 @@ export interface PermissionScopePickerProps
  * set briefly, for a table cell.
  */
 export function PermissionScopePicker(props: PermissionScopePickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);

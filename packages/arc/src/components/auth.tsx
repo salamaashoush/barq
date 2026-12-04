@@ -36,6 +36,78 @@ import { CopyButton } from "./copy-button.tsx";
 import { type ServerErrors, setServerErrors, useArcForm } from "./form.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Link } from "./text-link.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  or: english.or,
+  strengthNone: english.strengthNone,
+  strengthWeak: english.strengthWeak,
+  strengthFair: english.strengthFair,
+  strengthGood: english.strengthGood,
+  strengthStrong: english.strengthStrong,
+  passwordStrength: english.passwordStrength,
+  password: english.password,
+  passwordRules: english.passwordRules,
+  met: english.met,
+  notMet: english.notMet,
+  linkFailed: english.linkFailed,
+  passkeyFailed: english.passkeyFailed,
+  checkInbox: english.checkInbox,
+  linkSent: english.linkSent,
+  back: english.back,
+  signIn: english.signIn,
+  email: english.email,
+  emailInvalid: english.emailInvalid,
+  passwordRequired: english.passwordRequired,
+  rememberMe: english.rememberMe,
+  forgotPassword: english.forgotPassword,
+  sendLink: english.sendLink,
+  usePassword: english.usePassword,
+  emailMeLink: english.emailMeLink,
+  signInWithPasskey: english.signInWithPasskey,
+  confirmSent: english.confirmSent,
+  signUp: english.signUp,
+  nameRequired: english.nameRequired,
+  fullName: english.fullName,
+  passwordWeak: english.passwordWeak,
+  passwordsDiffer: english.passwordsDiffer,
+  confirmPassword: english.confirmPassword,
+  termsRequired: english.termsRequired,
+  resetSent: english.resetSent,
+  forgotPasswordHeading: english.forgotPasswordHeading,
+  forgotPasswordDescription: english.forgotPasswordDescription,
+  sendResetLink: english.sendResetLink,
+  passwordChanged: english.passwordChanged,
+  resetPassword: english.resetPassword,
+  newPassword: english.newPassword,
+  setPassword: english.setPassword,
+  somethingWentWrong: english.somethingWentWrong,
+  twoFactorHeading: english.twoFactorHeading,
+  recoveryDescription: english.recoveryDescription,
+  twoFactorDescription: english.twoFactorDescription,
+  recoveryCode: english.recoveryCode,
+  verificationCode: english.verificationCode,
+  verify: english.verify,
+  usePasskeyInstead: english.usePasskeyInstead,
+  usePasskey: english.usePasskey,
+  useCode: english.useCode,
+  useRecoveryCode: english.useRecoveryCode,
+  codeResent: english.codeResent,
+  resendCode: english.resendCode,
+  recoveryCodes: english.recoveryCodes,
+  recoveryCodesDescription: english.recoveryCodesDescription,
+  copyCodes: english.copyCodes,
+  download: english.download,
+  savedCodes: english.savedCodes,
+  continue: english.continue,
+  passkeyHeading: english.passkeyHeading,
+  passkeyDescription: english.passkeyDescription,
+  retry: english.retry,
+  useAnotherWay: english.useAnotherWay,
+  passwordDigit: english.passwordDigit,
+  passwordLength: english.passwordLength,
+  passwordLetter: english.passwordLetter,
+};
 
 const badgeCircle = arc(layout.centre, glyph.md, rounded.full, {
   width: space.x12,
@@ -200,7 +272,7 @@ interface ProvidersProps {
 }
 
 function Providers(props: ProvidersProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <Show when={props.children !== undefined}>
       <div class={props.classes.providers} data-slot="auth-providers">
@@ -272,7 +344,7 @@ export interface PasswordStrengthProps extends Customisable<Slots> {
 
 /** A new password's rules, each ticked as it is met, and a meter of how strong it is. */
 export function PasswordStrength(props: PasswordStrengthProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -362,7 +434,7 @@ interface TextValue {
  * link to reset the password.
  */
 export function SignInForm(props: SignInFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -559,7 +631,7 @@ interface CheckedValue {
 
 /** A new account: a name, an email, a password held to its rules with a confirmation, and terms. */
 export function SignUpForm(props: SignUpFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -713,7 +785,7 @@ export interface ForgotPasswordFormProps extends Customisable<Slots> {
 
 /** Ask for a reset link by email, answered the same whether or not the account exists. */
 export function ForgotPasswordForm(props: ForgotPasswordFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -791,7 +863,7 @@ export interface ResetPasswordFormProps extends Customisable<Slots> {
 
 /** Choose a new password from an emailed link, held to its rules and confirmed. */
 export function ResetPasswordForm(props: ResetPasswordFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -905,7 +977,7 @@ export interface TwoFactorFormProps extends Customisable<Slots> {
  * soon as it is whole, or a recovery code, or a passkey.
  */
 export function TwoFactorForm(props: TwoFactorFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -1053,7 +1125,7 @@ export interface RecoveryCodesProps extends Customisable<Slots> {
 
 /** One-time recovery codes to keep: copied together, downloaded as a file, acknowledged. */
 export function RecoveryCodes(props: RecoveryCodesProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -1117,7 +1189,7 @@ export interface PasskeyPromptProps extends Customisable<Slots> {
 
 /** Sign in or confirm with a passkey: what it is, one button, and another way. */
 export function PasskeyPrompt(props: PasskeyPromptProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }

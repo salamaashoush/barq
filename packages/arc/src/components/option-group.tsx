@@ -23,6 +23,11 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  holdsAnError: english.holdsAnError,
+};
 
 export const optionGroupStyles = variants({
   slots: {
@@ -90,7 +95,7 @@ export interface OptionGroupProps extends Customisable<Slots> {
  * folded out of sight.
  */
 export function OptionGroup(props: OptionGroupProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [own, setOwn] = createSignal(untrack(() => props.defaultOpen ?? props.open ?? false));
   const fieldErrors = hasContext(arcFormContext)
     ? useArcFormContext().useSelector((state) =>

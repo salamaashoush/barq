@@ -16,6 +16,19 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, plainList, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  pagination: english.pagination,
+  previousPage: english.previousPage,
+  nextPage: english.nextPage,
+  firstPage: english.firstPage,
+  lastPage: english.lastPage,
+  page: english.page,
+  goToPage: english.goToPage,
+  pageRange: english.pageRange,
+  pageSize: english.pageSize,
+};
 
 /** A page's place in a pager's list, from 0, or a gap standing for the pages left out. */
 export type PageSlot = number | "gap";
@@ -134,7 +147,7 @@ interface PlacedSlot {
  * page list folds to "Page 2 of 9". With `getHref` each page is a link.
  */
 export function Pager(props: PagerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter();
   const sizeId = createUniqueId();
   const [pageIndex, setPageIndex] = controllable<number>(

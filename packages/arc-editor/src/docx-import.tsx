@@ -18,7 +18,7 @@ import {
 } from "lexical";
 
 import { IconButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { fg, gap, layout, place, rounded, surface, truncate, type } from "@barqjs/arc/style";
 import {
@@ -334,7 +334,7 @@ type Reading =
 /** The file picker, the drop of a Word file on the editor, and the card that says how the reading went. */
 function WordImport() {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const cls = wordImportStyles();
   const [reading, setReading] = createSignal<Reading | null>(null, { ownedWrite: true });
   let input: HTMLInputElement | undefined;

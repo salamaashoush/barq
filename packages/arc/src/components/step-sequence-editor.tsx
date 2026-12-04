@@ -41,6 +41,20 @@ import { expandChevron } from "./expand-chevron.ts";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
 import type { RepeaterRow } from "./repeater-field.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  stepNumbered: english.stepNumbered,
+  rowAdded: english.rowAdded,
+  rowMoved: english.rowMoved,
+  moveRowUpOf: english.moveRowUpOf,
+  moveRowDownOf: english.moveRowDownOf,
+  duplicateRowOf: english.duplicateRowOf,
+  removeRowOf: english.removeRowOf,
+  addStep: english.addStep,
+  rowDuplicated: english.rowDuplicated,
+  rowRemoved: english.rowRemoved,
+};
 
 export const stepSequenceEditorStyles = variants({
   slots: {
@@ -133,7 +147,7 @@ export interface StepSequenceEditorProps<T>
  * errors go with it.
  */
 export function StepSequenceEditor<T>(props: StepSequenceEditorProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly T[]>(props, []);
   const array = arrayFieldOf(of);
   const number = numberFormatter();

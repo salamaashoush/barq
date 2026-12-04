@@ -41,6 +41,25 @@ import { AnsiText, ansiColours, stripAnsi } from "./console-log.tsx";
 import { CopyButton } from "@barqjs/arc";
 import { IconButton } from "@barqjs/arc";
 import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  repl: english.repl,
+  replInput: english.replInput,
+  replRun: english.replRun,
+  replStop: english.replStop,
+  replClear: english.replClear,
+  replCopy: english.replCopy,
+  replEmpty: english.replEmpty,
+  replEcho: english.replEcho,
+  replRunning: english.replRunning,
+  replStopped: english.replStopped,
+  replError: english.replError,
+  replInfo: english.replInfo,
+  replResult: english.replResult,
+  replStderr: english.replStderr,
+  replStdout: english.replStdout,
+};
 
 export type ReplOutputKind = "result" | "stdout" | "stderr" | "error" | "info";
 
@@ -387,7 +406,27 @@ function cssLength(value: string | number): string {
   return typeof value === "number" ? `${String(value)}px` : value;
 }
 
-function kindName(kind: ReplOutputKind, messages: ArcMessages): string {
+function kindName(
+  kind: ReplOutputKind,
+  messages: Pick<
+    ArcMessages,
+    | "repl"
+    | "replClear"
+    | "replCopy"
+    | "replEcho"
+    | "replEmpty"
+    | "replError"
+    | "replInfo"
+    | "replInput"
+    | "replResult"
+    | "replRun"
+    | "replRunning"
+    | "replStderr"
+    | "replStdout"
+    | "replStop"
+    | "replStopped"
+  >,
+): string {
   switch (kind) {
     case "result":
       return messages.replResult;
@@ -447,7 +486,7 @@ interface LiveEntry {
  * the app `run`, `print`, `clear`, `stop` and `focus`.
  */
 export function Repl(props: ReplProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(replStyles({ flush: props.flush === true }), props.classes);
   }

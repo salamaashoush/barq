@@ -32,7 +32,7 @@ import {
 } from "lexical";
 
 import { ColorSwatches, type SwatchColor } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { fg, gap, glyph, layout, place, type } from "@barqjs/arc/style";
@@ -166,7 +166,7 @@ export interface TextColourMenuProps extends Customisable<FormatMenuSlots> {}
  */
 export function TextColourMenu(props: TextColourMenuProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const style = useLexicalEditorState($selectionStyle);
   const [open, setOpen] = createSignal(false, { ownedWrite: true });
   function cls(): FormatMenuSlots {
@@ -247,7 +247,7 @@ export interface TextSizeMenuProps extends Customisable<FormatMenuSlots> {}
 /** The selected text's size, small to huge, against the text around it. */
 export function TextSizeMenu(props: TextSizeMenuProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const style = useLexicalEditorState($selectionStyle);
   function cls(): FormatMenuSlots {
     return parts(formatMenuStyles(), props.classes);

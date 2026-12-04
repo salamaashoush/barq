@@ -20,6 +20,11 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  onThisPage: english.onThisPage,
+};
 
 export interface TocItem {
   /** The `id` of the section's element, which the link points at. */
@@ -114,7 +119,7 @@ function flatten(items: readonly TocItem[], depth = 1): FlatTocItem[] {
  * server marks none.
  */
 export function TableOfContents(props: TableOfContentsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [active, setActive] = controllable<string | undefined>(
     () => props.activeId,
     () => undefined,

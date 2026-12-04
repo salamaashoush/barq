@@ -38,6 +38,24 @@ import { DateRangeField, commonRangePresets } from "./date-range-field.tsx";
 import type { NavIcon } from "./app-shell.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  searchOptions: english.searchOptions,
+  noMatches: english.noMatches,
+  selected: english.selected,
+  clearFilter: english.clearFilter,
+  anyTime: english.anyTime,
+  filters: english.filters,
+  filtersApplied: english.filtersApplied,
+  clearFilters: english.clearFilters,
+  done: english.done,
+  chooseDates: english.chooseDates,
+  lastDays: english.lastDays,
+  pickDates: english.pickDates,
+  presets: english.presets,
+  today: english.today,
+};
 
 export type { DateRange, DateRangePreset };
 
@@ -294,7 +312,7 @@ interface SearchableOptionsProps extends OptionsChipProps {
 
 /** Every IANA time zone, twelve months: a list to type into rather than scroll. */
 function SearchableOptions(props: SearchableOptionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [open, setOpen] = createSignal(false);
   const multiple = props.filter.multiple !== false;
   function pick(value: string): void {
@@ -397,7 +415,7 @@ function presetRange(preset: DateRangePreset): DateRange {
 
 /** A span of days: presets for the usual questions, two months for any other. */
 export function DateRangeChip(props: DateRangeChipProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = dateFormatter(DAY);
   const [open, setOpen] = createSignal(false);
   function presets(): readonly DateRangePreset[] {
@@ -484,7 +502,7 @@ export interface FilterSheetProps {
 
 /** The filters as a phone holds them: one button with how many are set, a sheet of every filter. */
 export function FilterSheet(props: FilterSheetProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [open, setOpen] = createSignal(false);
   function active(): number {
     return props.filters.filter((filter) => isActive(props.valueOf(filter))).length;

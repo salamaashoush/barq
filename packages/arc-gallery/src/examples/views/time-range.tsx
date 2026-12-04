@@ -10,9 +10,23 @@ import {
 } from "@barqjs/arc";
 
 import { NOW } from "../../data/operations.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  apply: english.apply,
+  cancel: english.cancel,
+  customRange: english.customRange,
+  lastDays: english.lastDays,
+  lastHours: english.lastHours,
+  live: english.live,
+  rangeFrom: english.rangeFrom,
+  rangeOrder: english.rangeOrder,
+  rangeTo: english.rangeTo,
+  timeRange: english.timeRange,
+};
 
 export default function TimeRangeExample() {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [range, setRange] = createSignal<TimeRange>({ preset: "24h" });
   const [live, setLive] = createSignal(true);
 

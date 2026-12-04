@@ -62,7 +62,7 @@ import {
   mergeRegister,
 } from "lexical";
 
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import {
@@ -499,7 +499,7 @@ export interface TableControlsProps extends Customisable<Slots> {}
  */
 export function TableControls(props: TableControlsProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   function cls(): Slots {
     return parts(tableControlsStyles(), props.classes);

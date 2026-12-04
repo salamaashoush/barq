@@ -91,6 +91,28 @@ function block(tokens: ThemeTokens): string {
  * cascade, so only the colours are written twice.
  */
 /**
+ * Applies `compose` to each selector of a list (`":host, .panel"`) and joins
+ * the results, so a descendant or a compound built from a scope reaches every
+ * selector in it, not only the first and the last.
+ */
+function eachSelector(list: string, compose: (selector: string) => string): string {
+  const selectors: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === "," && depth === 0) {
+      selectors.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  selectors.push(list.slice(start).trim());
+  return selectors.map(compose).join(", ");
+}
+
+/**
  * Density as CSS: the scope's own when one is chosen, and a rule per density
  * for a region marked `data-density`, in `@layer barq.theme`.
  */
@@ -98,7 +120,7 @@ export function arcDensityCss(density?: Density, scope = ":root"): string {
   const own = density === undefined ? "" : `${scope} {\n${block(DENSITY[density])}\n}\n`;
   const regions = DENSITIES.map(
     (name) =>
-      `${scope === ":root" ? "" : `${scope} `}[data-density="${name}"] {\n${block(DENSITY[name])}\n}`,
+      `${scope === ":root" ? `[data-density="${name}"]` : eachSelector(scope, (one) => `${one} [data-density="${name}"]`)} {\n${block(DENSITY[name])}\n}`,
   ).join("\n");
   return `${own}${regions}`;
 }
@@ -112,7 +134,7 @@ export function arcThemeCss(selection: ArcThemeSelection): string {
       ? undefined
       : scope === ":root"
         ? darkAsked
-        : `${darkAsked} ${scope}, ${scope}${darkAsked}`;
+        : eachSelector(scope, (one) => `${darkAsked} ${one}, ${one}${darkAsked}`);
   function inDark(tokens: ThemeTokens): string {
     return darkSelector === undefined
       ? `@media (prefers-color-scheme: dark) {\n  ${scope} {\n${block(tokens)}\n  }\n}`

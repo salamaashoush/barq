@@ -25,15 +25,37 @@ import { Label } from "@barqjs/ui/label";
 import { NativeSelect, NativeSelectOption } from "@barqjs/ui/native-select";
 import { Skeleton } from "@barqjs/ui/skeleton";
 import { Textarea } from "@barqjs/ui/textarea";
+import { mountHost } from "@barqjs/ui/hosts";
+import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, plainList, space, type } from "../style/index.ts";
 import { InlineAlert } from "./alert.tsx";
+import { useArcHostSettings } from "./host-settings.ts";
 import { useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
 import { serverMessage } from "./server-message.ts";
 import { Link } from "./text-link.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  andMore: english.andMore,
+  showAll: english.showAll,
+  dependentsFailed: english.dependentsFailed,
+  somethingWentWrong: english.somethingWentWrong,
+  blockedTitle: english.blockedTitle,
+  blockedDescription: english.blockedDescription,
+  checkingDependents: english.checkingDependents,
+  retry: english.retry,
+  dependsOnIt: english.dependsOnIt,
+  actionFailed: english.actionFailed,
+  typeToConfirm: english.typeToConfirm,
+  close: english.close,
+  cancel: english.cancel,
+  continue: english.continue,
+  selectPlaceholder: english.selectPlaceholder,
+};
 
 /** The parts of the dialog `confirm()` draws, for `classes` on the host. */
 export const confirmStyles = variants({
@@ -208,6 +230,7 @@ const [asked, setAsked] = createSignal<Asked | null>(null);
 const [isOpen, setOpen] = createSignal(false);
 
 function ask(options: ConfirmBase, field: ConfirmField | undefined, action: unknown) {
+  if (!isServer) mountHost(ProvidedConfirmHost);
   return new Promise<ConfirmAnswer<Value> | null>((resolve) => {
     let settled = false;
     function settle(answer: ConfirmAnswer<Value> | null): void {
@@ -244,7 +267,7 @@ function ask(options: ConfirmBase, field: ConfirmField | undefined, action: unkn
  * Resolves `true` when the reader confirms and `false` when they cancel. A
  * second question while one is open answers the first `false`: two stacked
  * confirmations are a bug in the flow that asked, not something to queue.
- * Needs a `<ConfirmHost />` on the page, which `<ArcProvider>` renders.
+ * Drawn in a `<ConfirmHost />`, which `<ArcProvider>` mounts the first time it is called.
  *
  * ```ts
  * if (await confirm({ title: "Delete the check?", tone: "danger", confirmLabel: "Delete" })) {
@@ -311,7 +334,7 @@ interface DependentListProps {
 }
 
 function DependentList(props: DependentListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function rest(): number {
     return Math.max(0, (props.total ?? props.items.length) - props.items.length);
   }
@@ -346,7 +369,7 @@ function DependentList(props: DependentListProps) {
 }
 
 function Question(props: QuestionProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const question = props.question;
   const fieldId = createUniqueId();
   const hintId = createUniqueId();
@@ -599,7 +622,7 @@ interface FieldForProps {
 }
 
 function FieldFor(props: FieldForProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function hint(): Child | undefined {
     const field = props.field;
     return field.kind === "checkbox" ? undefined : field.description;
@@ -715,4 +738,10 @@ export function ConfirmHost(props: ConfirmHostProps) {
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/** The host `<ArcProvider>` mounts the first time `confirm()` asks. */
+function ProvidedConfirmHost() {
+  const settings = useArcHostSettings();
+  return <ConfirmHost {...settings().confirm} />;
 }

@@ -80,6 +80,16 @@ export {
   useArcField,
   useArcFormContext,
 } from "../lib/field.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  hidePassword: english.hidePassword,
+  showPassword: english.showPassword,
+  selectPlaceholder: english.selectPlaceholder,
+  noMatches: english.noMatches,
+  searchTimeZones: english.searchTimeZones,
+  save: english.save,
+};
 
 type Control<T> = ReturnType<typeof control<T>>;
 
@@ -141,7 +151,7 @@ export interface PasswordFieldProps extends ArcFieldProps {
 
 /** A password, with a button that shows what was typed. */
 export function PasswordField(props: PasswordFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = control<string>();
   const [shown, setShown] = createSignal(false);
   return (
@@ -395,7 +405,7 @@ function entriesOf(options: readonly FieldOption[]): SelectEntry[] {
  * longer among the options stays one, so a saved choice never reads blank.
  */
 export function SelectField(props: SelectFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = control<string | null>();
   function options(): FieldOption[] {
     const held = of.field().state.value;
@@ -493,7 +503,7 @@ interface ComboboxOverProps {
 }
 
 function ComboboxOver(props: ComboboxOverProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = props.of;
   return (
     <Combobox
@@ -564,7 +574,7 @@ export interface TimeZoneFieldProps extends ArcFieldProps {
  * Held as its IANA name.
  */
 export function TimeZoneField(props: TimeZoneFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = control<string | null>();
   const base = timeZoneOptions();
   const options = createMemo((): FieldOption[] => {
@@ -678,7 +688,7 @@ export interface SubmitButtonProps extends Customisable<RootSlots> {
  * holds an error it already showed.
  */
 export function SubmitButton(props: SubmitButtonProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const form = useArcFormContext();
   const state = form.useSelector((current) => ({
     canSubmit: current.canSubmit,

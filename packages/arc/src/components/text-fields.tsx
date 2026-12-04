@@ -43,6 +43,22 @@ import { textDirection } from "../lib/text-direction.ts";
 import { fg, gap, layout, type } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  slugTaken: english.slugTaken,
+  slugChecking: english.slugChecking,
+  slugFree: english.slugFree,
+  slugCheckFailed: english.slugCheckFailed,
+  slugAt: english.slugAt,
+  change: english.change,
+  showSuggestions: english.showSuggestions,
+  noSuggestions: english.noSuggestions,
+  identifierFilename: english.identifierFilename,
+  identifierKebab: english.identifierKebab,
+  identifierSnake: english.identifierSnake,
+  identifierUpperSnake: english.identifierUpperSnake,
+};
 
 /** A naming rule an identifier is typed to. */
 export type IdentifierConvention = "upper-snake" | "snake" | "kebab" | "filename";
@@ -59,7 +75,24 @@ export function toIdentifier(text: string, convention: IdentifierConvention): st
   return REWRITES[convention](text);
 }
 
-function ruleOf(convention: IdentifierConvention, messages: ArcMessages): string {
+function ruleOf(
+  convention: IdentifierConvention,
+  messages: Pick<
+    ArcMessages,
+    | "change"
+    | "identifierFilename"
+    | "identifierKebab"
+    | "identifierSnake"
+    | "identifierUpperSnake"
+    | "noSuggestions"
+    | "showSuggestions"
+    | "slugAt"
+    | "slugCheckFailed"
+    | "slugChecking"
+    | "slugFree"
+    | "slugTaken"
+  >,
+): string {
   switch (convention) {
     case "upper-snake":
       return messages.identifierUpperSnake;
@@ -102,7 +135,7 @@ export interface IdentifierFieldProps
  * announced with the rule, so a screen reader hears why the text changed.
  */
 export function IdentifierField(props: IdentifierFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   let told = false;
   function cls() {
@@ -250,7 +283,7 @@ export interface SlugFieldProps
  * kept to slug characters, and its trailing dash goes when the field is left.
  */
 export function SlugField(props: SlugFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   const summaryId = createUniqueId();
   let input: HTMLInputElement | undefined;
@@ -455,7 +488,7 @@ export interface SuggestionFieldProps
  * `ComboboxField` holds only what its list has; this holds the text.
  */
 export function SuggestionField(props: SuggestionFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   function cls() {
     return parts({ ...fieldStyles(), ...suggestionFieldStyles() }, props.classes);

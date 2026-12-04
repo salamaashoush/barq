@@ -27,6 +27,39 @@ import { SettingRow } from "./setting-row.tsx";
 import { Status } from "./status.tsx";
 import { OverflowList } from "./table-cells.tsx";
 import { Value } from "./value.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  signedOut: english.signedOut,
+  signOutOthersHeading: english.signOutOthersHeading,
+  signOutOthers: english.signOutOthers,
+  signOut: english.signOut,
+  signOutOthersDescription: english.signOutOthersDescription,
+  unknownPlace: english.unknownPlace,
+  thisDevice: english.thisDevice,
+  sessionClient: english.sessionClient,
+  sessionWhere: english.sessionWhere,
+  sessionActive: english.sessionActive,
+  sessions: english.sessions,
+  noSessions: english.noSessions,
+  appConnected: english.appConnected,
+  appBlocked: english.appBlocked,
+  disconnect: english.disconnect,
+  disconnectHeading: english.disconnectHeading,
+  disconnectDescription: english.disconnectDescription,
+  appColumn: english.appColumn,
+  appState: english.appState,
+  connectedBy: english.connectedBy,
+  appAccess: english.appAccess,
+  scopesOf: english.scopesOf,
+  lastUsed: english.lastUsed,
+  connectedAt: english.connectedAt,
+  appsMayConnect: english.appsMayConnect,
+  connectAt: english.connectAt,
+  copyAddress: english.copyAddress,
+  connectedApps: english.connectedApps,
+  noConnectedApps: english.noConnectedApps,
+};
 
 /** What a session runs on, which picks its icon. */
 export type SessionDevice = "desktop" | "phone" | "tablet" | "terminal";
@@ -113,7 +146,7 @@ export interface ActiveSessionsListProps extends Customisable<Slots> {
  * signing out the rest is asked first and fails inside the question.
  */
 export function ActiveSessionsList(props: ActiveSessionsListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(accessListStyles(), props.classes);
   }
@@ -302,7 +335,7 @@ export interface ConnectedAppsListProps extends Customisable<Slots> {
  * the screen narrows, and on a phone each app is a card.
  */
 export function ConnectedAppsList(props: ConnectedAppsListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(accessListStyles(), props.classes);
   }

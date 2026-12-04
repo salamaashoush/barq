@@ -32,6 +32,12 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  hasErrors: english.hasErrors,
+  optional: english.optional,
+};
 
 export interface StepItem {
   id: string;
@@ -275,7 +281,7 @@ interface StepProps {
 function Step(props: StepProps) {
   const state = useStepList();
   if (state === null) throw new Error("A step must be rendered inside its Stepper.");
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = numberFormatter();
   const link = makeRef<HTMLAnchorElement>();
   const step = stepListItem({ key: props.item.id, ref: link }, state);

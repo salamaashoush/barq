@@ -17,6 +17,15 @@ import { useReaderClock } from "../lib/reader-clock.ts";
 import { control, fg, focus, gap, layout, rounded, type } from "../style/index.ts";
 import { formatBytes } from "./file-upload.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  daily: english.daily,
+  everyInterval: english.everyInterval,
+  everyMinute: english.everyMinute,
+  hourly: english.hourly,
+  weekly: english.weekly,
+};
 
 export const formattedStyles = variants({
   slots: {
@@ -554,7 +563,11 @@ export function Duration(props: DurationProps) {
  * A whole minute, hour, day or week has its own word; any other span is
  * "Every" and the span, as `Duration` writes it at length.
  */
-export function intervalText(milliseconds: number, locale: string, words: ArcMessages): string {
+export function intervalText(
+  milliseconds: number,
+  locale: string,
+  words: Pick<ArcMessages, "daily" | "everyInterval" | "everyMinute" | "hourly" | "weekly">,
+): string {
   switch (milliseconds) {
     case 60_000:
       return words.everyMinute;
@@ -584,7 +597,7 @@ export interface IntervalProps extends FormattedProps {
  */
 export function Interval(props: IntervalProps) {
   const locale = useLocale();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(formattedStyles({ numeric: props.numeric === true }), props.classes);
   }

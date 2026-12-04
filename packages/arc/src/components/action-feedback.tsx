@@ -6,6 +6,12 @@ import { InlineAlert, type alertStyles } from "./alert.tsx";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  somethingWentWrong: english.somethingWentWrong,
+  actionFailed: english.actionFailed,
+};
 
 export interface ActionOptions<Input, Output> {
   /** A toast once it succeeds: "STRIPE_KEY deleted", or one worked out from what it returned. */
@@ -58,7 +64,7 @@ export function useAction<Input = void, Output = unknown>(
   action: (input: Input) => Output | Promise<Output>,
   options: ActionOptions<Input, Output> = {},
 ): ActionState<Input, Output> {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const router = maybeRouter();
   const [running, setRunning] = createSignal(0, { ownedWrite: true });
   const [error, setError] = createSignal<string | undefined>(undefined, { ownedWrite: true });

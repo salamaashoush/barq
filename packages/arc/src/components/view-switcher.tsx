@@ -10,6 +10,11 @@ import { bound } from "../lib/search-state.ts";
 import { gap, glyph, layout } from "../style/index.ts";
 import type { NavIcon } from "./app-shell.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  view: english.view,
+};
 
 /** One way of showing the same records: a list, a board, a table, a calendar. */
 export interface ViewOption {
@@ -99,7 +104,7 @@ interface SwitcherProps {
 }
 
 function Switcher(props: Omit<ViewSwitcherProps, keyof ViewBinding> & SwitcherProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(viewSwitcherStyles(), props.classes);
   }

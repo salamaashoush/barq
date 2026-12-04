@@ -25,6 +25,19 @@ import { HighlightMatches } from "./highlight-matches.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { type RemoteSearchFn, type RemoteState, remoteSearch } from "./remote-search.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  showMoreResults: english.showMoreResults,
+  searching: english.searching,
+  searchFailedPlain: english.searchFailedPlain,
+  noMatches: english.noMatches,
+  tooManyTags: english.tooManyTags,
+  createOption: english.createOption,
+  showSuggestions: english.showSuggestions,
+  chosenItems: english.chosenItems,
+  remove: english.remove,
+};
 
 /** One thing a picker offers: a person, a project, a check. */
 export interface EntityOption {
@@ -155,7 +168,7 @@ function isMarker(option: EntityOption): option is Marker {
  * `max` holds the rest back with the reason.
  */
 export function EntityPicker(props: EntityPickerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(entityPickerStyles(), props.classes);
   }

@@ -19,6 +19,15 @@ import {
 import type { Tone } from "../theme/tokens.ts";
 import { type GaugeThreshold, chartNumbers, gaugeTone } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  amountOf: english.amountOf,
+  usageNear: english.usageNear,
+  usageAt: english.usageAt,
+  usageOver: english.usageOver,
+  amountNoLimit: english.amountNoLimit,
+};
 
 export const meterStyles = variants({
   slots: {
@@ -84,7 +93,7 @@ export interface MeterProps extends Customisable<MeterSlots> {
  * thresholds, the same `gaugeTone`.
  */
 export function Meter(props: MeterProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const labelId = createUniqueId();
   function cls(): MeterSlots {
@@ -222,7 +231,7 @@ const STATE_TONE: Record<UsageState, Tone> = {
  * limit" and draws no bar.
  */
 export function UsageList(props: UsageListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): UsageListSlots {
     return parts(usageListStyles(), props.classes);
   }

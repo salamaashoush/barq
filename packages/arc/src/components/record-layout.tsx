@@ -9,6 +9,12 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, gap, layout, space, surface } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { PanelToolbar } from "./panel-toolbar.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  details: english.details,
+  edit: english.edit,
+};
 
 // Each column at its content's height, so a sticky rail has room to stay in view.
 const column = arc(layout.minZero, gap[6], {
@@ -84,7 +90,7 @@ export interface RecordLayoutProps extends Customisable<LayoutSlots> {
  * page does not shift as a tab changes what the rail shows.
  */
 export function RecordLayout(props: RecordLayoutProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): LayoutSlots {
     return parts(
       recordLayoutStyles({ rail: props.railWidth, sticky: props.stickyRail === true }),
@@ -222,7 +228,7 @@ interface SectionActionsProps {
 }
 
 function SectionActions(props: SectionActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <>
       {props.actions}

@@ -41,6 +41,16 @@ import { Indicator } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
 import { PersonAvatar } from "@barqjs/arc";
 import { PresenceDot } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  conversations: english.conversations,
+  privateConversation: english.privateConversation,
+  mentionCount: english.mentionCount,
+  unreadCount: english.unreadCount,
+  muted: english.muted,
+  draft: english.draft,
+};
 
 /** A channel, a direct message or a group conversation in the list. */
 export interface Conversation {
@@ -153,7 +163,7 @@ export interface ConversationListProps extends Customisable<Slots> {
  * group's heading is a button that folds it, remembered under `storageKey`.
  */
 export function ConversationList(props: ConversationListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(conversationListStyles(), props.classes);
   }
@@ -238,7 +248,7 @@ interface EntryProps {
 }
 
 function Entry(props: EntryProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function conversation(): Conversation {
     return props.conversation;
   }

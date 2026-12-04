@@ -43,6 +43,14 @@ import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import type { RemoteSearchFn } from "./remote-search.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  notSet: english.notSet,
+  saving: english.saving,
+  clearDate: english.clearDate,
+  couldNotSave: english.couldNotSave,
+};
 
 /** One choice of a `choice` property: a status, a priority. */
 export interface PropertyOption {
@@ -320,7 +328,7 @@ function choice(option: PropertyOption, classes: Slots): InlineOption {
 
 /** A save that holds while it is out and keeps the reason it failed. */
 function saving(run: (next: unknown) => void | Promise<unknown>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal<string | undefined>(undefined);
   async function save(next: unknown): Promise<void> {
@@ -345,7 +353,7 @@ interface EditorProps<V, F> {
 }
 
 function PeopleValue(props: EditorProps<readonly EntityOption[], PeopleProperty>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const state = saving((next) => props.save(next));
   return (
     <Show
@@ -396,12 +404,12 @@ interface PendingNoteProps {
 }
 
 function PendingNote(props: PendingNoteProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return <Spinner class={props.classes.spinner} label={messages().saving} />;
 }
 
 function DateValue(props: EditorProps<string | null, DateProperty>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const errorId = createUniqueId();
   const [open, setOpen] = createSignal(false);
   const state = saving((next) => props.save(next));

@@ -34,6 +34,11 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
 import { gap, layout, space } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  close: english.close,
+};
 
 export type OverlayPresentation = "dialog" | "popover" | "sheet";
 
@@ -129,7 +134,7 @@ export function useCompactOverlay(breakpoint: Accessor<Breakpoint>): Accessor<bo
  * open state is also a search parameter's, so a create dialog has a link.
  */
 export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const compact = useCompactOverlay(() => props.breakpoint ?? "md");
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),

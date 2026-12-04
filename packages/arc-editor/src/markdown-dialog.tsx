@@ -12,7 +12,7 @@ import {
   createCommand,
 } from "lexical";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -53,7 +53,7 @@ export interface MarkdownDialogProps extends Customisable<Slots> {}
  */
 export function MarkdownDialog(props: MarkdownDialogProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const id = createUniqueId();
   const [open, setOpen] = createSignal(false, { ownedWrite: true });
   const [source, setSource] = createSignal("", { ownedWrite: true });

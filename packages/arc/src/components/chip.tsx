@@ -27,6 +27,11 @@ import {
 } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  remove: english.remove,
+};
 
 export type ChipVariant = "outline" | "subtle";
 export type ChipSize = "sm" | "md";
@@ -165,7 +170,7 @@ export interface ChipProps extends Customisable<ChipSlots> {
  * colour. The remove button is its own stop, named after the chip.
  */
 export function Chip(props: ChipProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const labelId = createUniqueId();
   const removeId = createUniqueId();
   function selectable(): boolean {

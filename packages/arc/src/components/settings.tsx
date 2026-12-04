@@ -30,6 +30,16 @@ import { type LinkTarget, maybeRouter, routerLink } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { SideNav } from "./side-nav.tsx";
 import { UnsavedChangesGuard } from "./unsaved-changes-guard.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  settings: english.settings,
+  allSettings: english.allSettings,
+  save: english.save,
+  saved: english.saved,
+  dangerZone: english.dangerZone,
+  actionFailed: english.actionFailed,
+};
 
 export const settingsStyles = variants({
   slots: {
@@ -127,7 +137,7 @@ const leaveGuardContext = createContext<LeaveGuard | null>(null, "SettingsLeaveG
  * which asks once before the area is left, however many cards hold them.
  */
 export function SettingsLayout(props: SettingsLayoutProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const hasRouter = maybeRouter() !== undefined;
   const [watched, setWatched] = createSignal<readonly (() => boolean)[]>([], { ownedWrite: true });
   const guard: LeaveGuard = {
@@ -179,7 +189,7 @@ interface BackLinkProps {
 }
 
 function BackLink(props: BackLinkProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const link = routerLink(untrack(() => props.target));
   return (
     <a
@@ -231,7 +241,7 @@ export interface SettingsSectionProps extends Customisable<Slots> {
 
 /** One block of settings: a heading, a line about it, its fields and the bar that saves them. */
 export function SettingsSection(props: SettingsSectionProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(settingsStyles(), props.classes);
   }
@@ -389,7 +399,7 @@ export interface DangerZoneProps extends Customisable<Slots> {
 
 /** The actions that cannot be undone, each with a line about it and a button that asks first. */
 export function DangerZone(props: DangerZoneProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(settingsStyles(), props.classes);
   }

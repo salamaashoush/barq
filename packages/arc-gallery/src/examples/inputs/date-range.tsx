@@ -9,9 +9,18 @@ import {
   useArcMessages,
 } from "@barqjs/arc";
 import { getLocalTimeZone, today } from "@barqjs/aria/date";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  chooseDates: english.chooseDates,
+  lastDays: english.lastDays,
+  pickDates: english.pickDates,
+  presets: english.presets,
+  today: english.today,
+};
 
 export default function DateRanges() {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [period, setPeriod] = createSignal<DateRange | null>(null);
   const now = today(getLocalTimeZone());
   return (

@@ -20,6 +20,12 @@ import { fg, gap, layout, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { numberFieldStyles } from "./number-fields.tsx";
 import { Sentence } from "./sentence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  noLimit: english.noLimit,
+  fillBothOrNeither: english.fillBothOrNeither,
+};
 
 /** A number box narrow enough to sit inside a sentence. */
 const inline = arc({ width: "var(--limit-width, 9rem)", flex: "none" });
@@ -126,7 +132,7 @@ export interface OptionalLimitFieldProps
  * In `blank` mode an empty number is the off state.
  */
 export function OptionalLimitField(props: OptionalLimitFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<number | null>(props, null);
   const [last, setLast] = createSignal<number | null>(untrack(of.value) ?? null);
   function cls(): LimitSlots {
@@ -250,7 +256,7 @@ export interface PairedNumberFieldProps
  * line under the pair that both numbers point at.
  */
 export function PairedNumberField(props: PairedNumberFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<NumberPair | null>(props, null);
   const held = untrack(of.value) ?? null;
   const [first, setFirst] = createSignal<number | null>(held === null ? null : held[0]);

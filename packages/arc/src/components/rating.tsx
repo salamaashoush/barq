@@ -30,6 +30,12 @@ import {
   tone,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  rated: english.rated,
+  stars: english.stars,
+};
 
 /** A star in the tone, filled. */
 const solid = arc(fg.toneBase, { "& svg": { fill: "currentColor" } });
@@ -112,7 +118,7 @@ export interface RatingProps
  * the colour scheme, with system colours under forced colours.
  */
 export function Rating(props: RatingProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<number | null>(props, null);
   const [hovered, setHovered] = createSignal<number | null>(null);

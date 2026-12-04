@@ -28,7 +28,7 @@ import {
 } from "lexical";
 
 import { IconButton } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import { edge, fg, gap, layout, place, space, surface, type, zIndex } from "@barqjs/arc/style";
@@ -103,7 +103,7 @@ export interface FindPanelProps extends Customisable<Slots> {}
 export function FindPanel(props: FindPanelProps) {
   const editor = useLexicalEditor();
   const editable = useLexicalEditable();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   function cls(): Slots {
     return parts(findPanelStyles(), props.classes);
   }

@@ -21,6 +21,26 @@ import { List, ListItem } from "./item-list.tsx";
 import { Grid, Inline } from "./layout.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  restoreHeading: english.restoreHeading,
+  restore: english.restore,
+  restoreDescription: english.restoreDescription,
+  versionHistory: english.versionHistory,
+  versions: english.versions,
+  noVersions: english.noVersions,
+  currentVersion: english.currentVersion,
+  view: english.view,
+  preview: english.preview,
+  compare: english.compare,
+  compareWith: english.compareWith,
+  previousVersion: english.previousVersion,
+  restoreFailed: english.restoreFailed,
+  nothingToCompare: english.nothingToCompare,
+  original: english.original,
+  modified: english.modified,
+};
 
 /** One saved state of a document, a definition, a page. */
 export interface VersionEntry {
@@ -118,7 +138,7 @@ export interface VersionHistoryProps extends Customisable<Slots> {
  * narrow one.
  */
 export function VersionHistory(props: VersionHistoryProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(versionHistoryStyles(), props.classes);
   }

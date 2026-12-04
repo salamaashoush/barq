@@ -7,7 +7,18 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, elevation, fg, gap, layout, rounded, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
-import { type ConfirmOptions, confirm } from "./confirm.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  somethingWentWrong: english.somethingWentWrong,
+  bulkProgress: english.bulkProgress,
+  selected: english.selected,
+  selection: english.selection,
+  appliesTo: english.appliesTo,
+  clearSelection: english.clearSelection,
+  bulkPartial: english.bulkPartial,
+  retryFailed: english.retryFailed,
+};
 
 interface SelectionActionBase<T> {
   label: string;
@@ -21,8 +32,13 @@ interface SelectionActionBase<T> {
    * and is disabled while none qualify.
    */
   appliesTo?: (row: T) => boolean;
-  /** Asked first, through `confirm()`, with the rows it would act on. */
-  confirm?: (rows: readonly T[]) => ConfirmOptions;
+  /**
+   * Asked first, with the rows it would act on; it runs only once this
+   * answers `true`, as `confirm()` does: `confirm: () => confirm({ title:
+   * "Archive them?" })`. The caller passing `confirm()` is what keeps its
+   * dialog out of a page whose actions never ask.
+   */
+  confirm?: (rows: readonly T[]) => Promise<boolean>;
 }
 
 /** One call for the whole selection: its promise holds the bar pending, then the selection clears. */
@@ -155,7 +171,7 @@ export function SelectionBar<T>(props: SelectionBarProps<T>) {
   const [pending, setPending] = createSignal<SelectionAction<T> | null>(null);
   const [progress, setProgress] = createSignal<Progress | null>(null);
   const [outcome, setOutcome] = createSignal<Outcome<T> | null>(null);
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(selectionBarStyles({ floating: props.floating === true }), props.classes);
   }
@@ -202,7 +218,7 @@ export function SelectionBar<T>(props: SelectionBarProps<T>) {
   async function run(action: SelectionAction<T>, given?: readonly T[]): Promise<void> {
     const rows = given ?? eligible(action);
     if (rows.length === 0) return;
-    if (action.confirm !== undefined && !(await confirm(action.confirm(rows)))) return;
+    if (action.confirm !== undefined && !(await action.confirm(rows))) return;
     setOutcome(null);
     setPending(action);
     try {

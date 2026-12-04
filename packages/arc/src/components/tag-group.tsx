@@ -12,6 +12,13 @@ import { focus, gap, layout, space, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { type ChipSize, type ChipVariant, chipVariants } from "./chip.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  showLess: english.showLess,
+  showAll: english.showAll,
+  clearAll: english.clearAll,
+};
 
 export const tagGroupStyles = variants({
   slots: {
@@ -105,7 +112,7 @@ function textOf(item: unknown): string {
  * Each tag wears `chipVariants`, so a tag and a `Chip` are one shape.
  */
 export function TagGroup<T>(props: TagGroupProps<T>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [expanded, setExpanded] = createSignal(false);
   function errors(): string[] {
     return errorsOf(props.errorMessage);

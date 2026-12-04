@@ -10,6 +10,15 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, layout, place, plainList, space, type } from "../style/index.ts";
 import type { FieldOption } from "./form.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  mixed: english.mixed,
+  selectPlaceholder: english.selectPlaceholder,
+  preferenceAll: english.preferenceAll,
+  preferenceCell: english.preferenceCell,
+  notificationKind: english.notificationKind,
+};
 
 /** On a wide container a cell of the table; on a narrow one, the flex line it composes with. */
 const tableCell = arc({
@@ -131,7 +140,7 @@ export interface PreferenceMatrixProps extends Customisable<Slots>, FieldValuePr
  * a field: inside `form.AppField` it is the form's.
  */
 export function PreferenceMatrix(props: PreferenceMatrixProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const id = createUniqueId();
   const of = bindField<Preferences>(props, {});
   function cls(): Slots {

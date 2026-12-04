@@ -19,7 +19,7 @@ import {
   createCommand,
 } from "lexical";
 
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import {
@@ -122,7 +122,7 @@ interface PictureSearchDialogProps {
 /** Open pictures found by words and put where the caret is, their credit with them. */
 export function PictureSearchDialog(props: PictureSearchDialogProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const id = createUniqueId();
   const [query, setQuery] = createSignal("", { ownedWrite: true });

@@ -17,6 +17,11 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  stageDone: english.stageDone,
+};
 
 /** One stage of a path, in the order a record moves through them. */
 export interface PathStage {
@@ -114,7 +119,7 @@ export interface StagePathProps extends Customisable<StagePathSlots> {
  * direction's way. It scrolls sideways where the stages do not fit.
  */
 export function StagePath(props: StagePathProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): StagePathSlots {
     return parts(stagePathStyles(), props.classes);
   }

@@ -43,6 +43,29 @@ import { Indicator } from "./indicator.tsx";
 import { useArcMessages } from "./messages.ts";
 import { PersonAvatar } from "./person-avatar.tsx";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  other: english.other,
+  today: english.today,
+  yesterday: english.yesterday,
+  notifications: english.notifications,
+  filters: english.filters,
+  allNotifications: english.allNotifications,
+  unreadNotifications: english.unreadNotifications,
+  unread: english.unread,
+  markAllRead: english.markAllRead,
+  loadingMore: english.loadingMore,
+  allCaughtUp: english.allCaughtUp,
+  noNotifications: english.noNotifications,
+  loadMore: english.loadMore,
+  unreadItem: english.unreadItem,
+  markUnread: english.markUnread,
+  markRead: english.markRead,
+  notificationsUnread: english.notificationsUnread,
+  viewAll: english.viewAll,
+  notificationSettings: english.notificationSettings,
+};
 
 /** Something to do about a notification from where it is listed: Accept, Join, Retry. */
 export interface NotificationAction {
@@ -181,7 +204,7 @@ interface Group {
  * when, read and unread, its own actions, and Mark all as read.
  */
 export function NotificationFeed(props: NotificationFeedProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const day = dateFormatter({ dateStyle: "medium", timeZone: untrack(() => props.timeZone) });
   function cls(): Slots {
@@ -360,7 +383,7 @@ interface NotificationProps {
 }
 
 function Notification(props: NotificationProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function item(): NotificationItem {
     return props.item;
   }
@@ -483,7 +506,7 @@ export interface NotificationCenterProps extends Omit<NotificationFeedProps, "ar
  * ```
  */
 export function NotificationCenter(props: NotificationCenterProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function unread(): number {
     return props.items.filter((item) => item.read !== true).length;
   }

@@ -9,6 +9,12 @@ import { fg, place, space, tone as tones } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { chartNumbers } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  nothingHere: english.nothingHere,
+  trend: english.trend,
+};
 
 export type SparklineVariant = "line" | "area" | "bar";
 export type SparklineTone = Tone | "primary";
@@ -131,7 +137,7 @@ function sparkBars(points: readonly number[], range: [number, number]): Bar[] {
  * strokes stay a hairline at any width. `StatCard` draws its trend with one.
  */
 export function Sparkline(props: SparklineProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   function cls(): SparklineSlots {
     return parts(sparklineStyles({ tone: props.tone }), props.classes);

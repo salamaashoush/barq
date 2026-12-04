@@ -28,6 +28,19 @@ import { EmptyState } from "./empty-state.tsx";
 import { HighlightMatches } from "./highlight-matches.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveTabs, type TabItem } from "./responsive-tabs.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  allResults: english.allResults,
+  resultsFor: english.resultsFor,
+  searching: english.searching,
+  noResultsFor: english.noResultsFor,
+  searchFailedPlain: english.searchFailedPlain,
+  tryAgain: english.tryAgain,
+  resultCount: english.resultCount,
+  showAllOf: english.showAllOf,
+  showMore: english.showMore,
+};
 
 /** One kind of thing a search finds: people, classes, messages. */
 export interface SearchResultKind {
@@ -160,7 +173,7 @@ const ALL = "all";
  * failure says so with Try again, and nothing found says what was searched.
  */
 export function SearchResults(props: SearchResultsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(searchResultsStyles(), props.classes);
   }
@@ -220,7 +233,7 @@ interface SearchPanelProps {
 }
 
 function SearchPanel(props: SearchPanelProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const owner = props.shared.props;
   const cls = props.shared.cls;
   function status(): NonNullable<SearchResultsProps["status"]> {
@@ -277,7 +290,7 @@ interface SearchStatusProps {
 }
 
 function SearchStatus(props: SearchStatusProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const owner = props.shared.props;
   const cls = props.shared.cls;
   return (
@@ -308,7 +321,7 @@ interface SearchGroupSectionProps {
 }
 
 function SearchGroupSection(props: SearchGroupSectionProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const headingId = createUniqueId();
   const owner = props.shared.props;
   const cls = props.shared.cls;

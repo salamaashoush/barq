@@ -20,7 +20,7 @@ import type { LexicalEditor } from "lexical";
 
 import { Gallery, type GalleryImage, galleryStyles } from "@barqjs/arc";
 import { Image } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
+import { type ArcMessages, ENGLISH, useArcMessages } from "@barqjs/arc";
 import { ResponsiveOverlay } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -234,7 +234,7 @@ interface PictureFieldsProps {
 
 /** A picture's alt text and caption, in a set's form. */
 function PictureFields(props: PictureFieldsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const altId = createUniqueId();
   const captionId = createUniqueId();
   return (
@@ -293,7 +293,7 @@ interface Drag {
  * them. More are uploaded through the editor's queue, up to twenty-four.
  */
 export function GalleryForm(props: GalleryFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const locale = useLocale();
   const media = useEditorMedia();
   const uploads = usePictureUploads();
@@ -483,7 +483,7 @@ export interface SetFormProps {
 
 /** A set's pictures changed in a dialog and kept on Save, as one step of the document's history. */
 function SetDialog(props: SetDialogProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const uploads = usePictureUploads();
   const Form = untrack(() => props.form);
   const [open, setOpen] = createSignal(false, { ownedWrite: true });
@@ -544,7 +544,7 @@ function PictureSetActions(props: PictureSetActionsProps) {
 }
 
 function GalleryView(props: BlockProps<PicturesData>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const inEditor = untrack(() => props.nodeKey) !== "";
   const editor = inEditor ? useLexicalEditor() : null;
   function options(): PicturesOptions | undefined {
@@ -587,7 +587,7 @@ export interface GalleryFigureProps {
  * is edited, the grid shows each picture with what it still lacks.
  */
 export function GalleryFigure(props: GalleryFigureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const locale = useLocale();
   function c(): PicturesSlots {
@@ -660,7 +660,7 @@ const EMPTY_SIDE: SetPicture = { alt: "" };
 
 /** A before and an after as they are set: each side's picture uploaded, described and captioned. */
 export function CompareForm(props: CompareFormProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const uploads = usePictureUploads();
   const s = picturesFormStyles();
@@ -735,7 +735,7 @@ export interface CompareFigureProps {
  * the pictures do. With one side missing, the other stands alone.
  */
 export function CompareFigure(props: CompareFigureProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const media = useEditorMedia();
   const [split, setSplit] = createSignal(50, { ownedWrite: true });
   function c(): PicturesSlots {
@@ -824,7 +824,7 @@ export function CompareFigure(props: CompareFigureProps) {
 }
 
 function CompareView(props: BlockProps<PicturesData>) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const inEditor = untrack(() => props.nodeKey) !== "";
   const editor = inEditor ? useLexicalEditor() : null;
   function options(): PicturesOptions | undefined {

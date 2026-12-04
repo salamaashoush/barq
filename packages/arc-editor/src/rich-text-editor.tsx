@@ -23,7 +23,7 @@ import {
 import { $convertFromMarkdownString } from "@lexical/markdown";
 
 import type { UploadContext } from "@barqjs/arc";
-import { useArcMessages } from "@barqjs/arc";
+import { ENGLISH, useArcMessages } from "@barqjs/arc";
 import { proseStyles } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
@@ -277,7 +277,7 @@ export interface EditorBridgeProps {
 /** What the editor's props reach once it is built: read-only, changes, validity, focus, direction. */
 export function EditorBridge(props: EditorBridgeProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   provideEditorMessages(editor, messages);
   useDocumentDirection(() => props.language);
   untrack(() => props.onEditor?.(editor));
@@ -333,7 +333,7 @@ function Footer(props: FooterProps) {
       extension.footer === undefined ? [] : [extension.footer],
     ),
   );
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const counter = useCharacterCount(() => props.maxLength);
   const autosave = props.autosave === undefined ? undefined : useEditorAutosave(props.autosave);
   let wasOver = false;
@@ -388,7 +388,7 @@ interface EditorToolsProps {
 /** The toolbar, with what the editor's extensions offer to insert. */
 function EditorTools(props: EditorToolsProps) {
   const editor = useLexicalEditor();
-  const messages = useArcMessages();
+  const messages = useArcMessages(ENGLISH);
   const insert = createMemo((): InsertAction[] =>
     commandsOf(editorExtensions(editor), editor, "insert").map((command) => ({
       id: command.id,

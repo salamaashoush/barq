@@ -18,6 +18,13 @@ import { fg, gap, glyph, layout, space, target } from "../style/index.ts";
 import { type ConfirmOptions, confirm } from "./confirm.tsx";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  moreActions: english.moreActions,
+  actionFailed: english.actionFailed,
+  somethingWentWrong: english.somethingWentWrong,
+};
 
 export const actionMenuStyles = variants({
   slots: {
@@ -102,7 +109,7 @@ const ICON_SIZES = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg
  * nothing.
  */
 export function ActionMenu(props: ActionMenuProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(actionMenuStyles(), props.classes);
   }

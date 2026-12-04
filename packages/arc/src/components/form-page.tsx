@@ -35,6 +35,16 @@ import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { Status } from "./status.tsx";
 import { UnsavedChangesGuard } from "./unsaved-changes-guard.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  errorSummary: english.errorSummary,
+  errorSummaryItem: english.errorSummaryItem,
+  unsavedChanges: english.unsavedChanges,
+  discardChanges: english.discardChanges,
+  cancel: english.cancel,
+  save: english.save,
+};
 
 export const formPageStyles = variants({
   slots: {
@@ -117,7 +127,7 @@ function goTo(event: MouseEvent, id: string): void {
  * `RecordFormPage` draws one for itself.
  */
 export function ErrorSummary(props: ErrorSummaryProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const headingId = createUniqueId();
   function cls(): Slots {
     return parts(formPageStyles(), props.classes);
@@ -222,7 +232,7 @@ export interface FormActionBarProps extends Customisable<Slots> {
  * something to discard. Clear of the home indicator on a phone.
  */
 export function FormActionBar(props: FormActionBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const form = useArcFormContext();
   const state = form.useSelector((current) => ({
     isDirty: current.isDirty,

@@ -14,6 +14,18 @@ import { gap, layout } from "../style/index.ts";
 import { type ChoiceOption, RadioCards } from "./choice-cards.tsx";
 import { hydrated } from "./format.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  clockUtcHint: english.clockUtcHint,
+  clockZone: english.clockZone,
+  clockHours: english.clockHours,
+  weekStart: english.weekStart,
+  clockLocalZone: english.clockLocalZone,
+  clockTwelve: english.clockTwelve,
+  clockTwentyFour: english.clockTwentyFour,
+  weekStartLocale: english.weekStartLocale,
+};
 
 // --- the preference control ----------------------------------------------------------
 
@@ -39,7 +51,12 @@ const SAMPLE = new Date(Date.UTC(2026, 0, 5, 13, 35));
 
 interface Choice {
   value: string;
-  label: (words: ArcMessages) => string;
+  label: (
+    words: Pick<
+      ArcMessages,
+      "clockLocalZone" | "clockTwelve" | "clockTwentyFour" | "weekStartLocale"
+    >,
+  ) => string;
   description?: (example: (options: Intl.DateTimeFormatOptions) => string) => Child;
   icon?: Child;
 }
@@ -61,7 +78,7 @@ interface Choice {
  * the server reads, so the first paint is already in it.
  */
 export function ClockPreference(props: ClockPreferenceProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const local = hydrated();
   const reader = useReaderClock();

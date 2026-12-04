@@ -46,6 +46,11 @@
       "barq": "./src/theme/index.ts",
       "bun": "./src/theme/index.ts"
     },
+    "./english": {
+      "types": "./src/components/english.ts",
+      "barq": "./src/components/english.ts",
+      "bun": "./src/components/english.ts"
+    },
     "./style": {
       "types": "./src/style/index.ts",
       "barq": "./src/style/index.ts",

@@ -18,6 +18,16 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  actionFailed: english.actionFailed,
+  themeNotSaved: english.themeNotSaved,
+  dark: english.dark,
+  light: english.light,
+  system: english.system,
+  theme: english.theme,
+};
 
 export const themeToggleStyles = variants({
   slots: { root: arc({}), content: arc({}), item: arc({}) },
@@ -67,7 +77,7 @@ export function ThemeToggle(props: ThemeToggleProps) {
   function choice(): Choice {
     return scheme.choice();
   }
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(themeToggleStyles(), props.classes);
   }
@@ -155,7 +165,7 @@ export interface ThemeAccountSync {
  */
 export function useThemeAccountSync(options: ThemeAccountSyncOptions): ThemeAccountSync {
   const scheme = useColorScheme();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal(false, { ownedWrite: true });
   const [error, setError] = createSignal<string | undefined>(undefined, { ownedWrite: true });
   let known = untrack(options.saved);

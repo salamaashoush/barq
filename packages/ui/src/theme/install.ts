@@ -16,7 +16,7 @@
 import { registerCss } from "@barqjs/css";
 
 import "./layers.ts";
-import { findTheme, type ThemeDefinition, type ThemeTokens } from "./themes.ts";
+import type { ThemeDefinition, ThemeTokens } from "./themes.ts";
 
 export interface ThemeFonts {
   readonly sans?: string;
@@ -25,13 +25,17 @@ export interface ThemeFonts {
 }
 
 export interface ThemeSelection {
-  /** The whole token set. A name from `BASE_THEMES`, or one of your own. */
-  readonly base: string | ThemeDefinition;
+  /**
+   * The whole token set: one of `BASE_THEMES` by its own export
+   * (`neutralTheme`), so only the themes a page names are bundled, or one of
+   * your own.
+   */
+  readonly base: ThemeDefinition;
   /**
    * A handful of tokens over the base: `primary`, the chart ramp, the sidebar's
-   * accent. A name from `ACCENT_THEMES`.
+   * accent. One of `ACCENT_THEMES` by its own export (`blueTheme`).
    */
-  readonly accent?: string | ThemeDefinition;
+  readonly accent?: ThemeDefinition;
   /** `--radius`, if the base's own value is not what you want. */
   readonly radius?: string;
   /**
@@ -41,7 +45,7 @@ export interface ThemeSelection {
    * button's are not the same decision: a blue primary with a warm ramp is a
    * combination someone reaches for, and folding the two lost it.
    */
-  readonly chart?: string | ThemeDefinition;
+  readonly chart?: ThemeDefinition;
   /**
    * `--font-sans`, `--font-mono` and `--font-heading`. A stack, not a family:
    * nothing here loads a font.
@@ -66,13 +70,6 @@ export interface ThemeSelection {
    * @default ".dark"
    */
   readonly dark?: string;
-}
-
-function resolve(theme: string | ThemeDefinition): ThemeDefinition {
-  if (typeof theme !== "string") return theme;
-  const found = findTheme(theme);
-  if (found === undefined) throw new Error(`no theme named "${theme}"`);
-  return found;
 }
 
 function declarations(tokens: ThemeTokens): string {
@@ -132,10 +129,7 @@ function fontTokens(fonts: ThemeSelection["fonts"]): ThemeTokens {
 }
 
 export function themeValues(selection: ThemeSelection): ThemeValues {
-  const base = resolve(selection.base);
-  const accent = selection.accent === undefined ? undefined : resolve(selection.accent);
-  const chart = selection.chart === undefined ? undefined : resolve(selection.chart);
-  const radius = selection.radius;
+  const { base, accent, chart, radius } = selection;
   const fonts = fontTokens(selection.fonts);
 
   // Order is the whole of it: the base declares everything, the accent replaces

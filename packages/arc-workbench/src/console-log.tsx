@@ -39,6 +39,27 @@ import { type ArcMessages, useArcMessages } from "@barqjs/arc";
 import { RedactedText } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
 import { centeredEmptyState } from "./panel-empty.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  log: english.log,
+  logLevels: english.logLevels,
+  logSearch: english.logSearch,
+  logFollow: english.logFollow,
+  copyLog: english.copyLog,
+  logLoading: english.logLoading,
+  logEmpty: english.logEmpty,
+  logNoMatches: english.logNoMatches,
+  logJumpToLatest: english.logJumpToLatest,
+  logMatches: english.logMatches,
+  logCollapse: english.logCollapse,
+  logDebug: english.logDebug,
+  logError: english.logError,
+  logExpand: english.logExpand,
+  logInfo: english.logInfo,
+  logLog: english.logLog,
+  logWarning: english.logWarning,
+};
 
 export type LogLevel = "error" | "warn" | "info" | "log" | "debug";
 
@@ -292,14 +313,55 @@ interface LineProps {
   showTime: boolean;
   redaction: RegExp | undefined;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "copyLog"
+    | "log"
+    | "logCollapse"
+    | "logDebug"
+    | "logEmpty"
+    | "logError"
+    | "logExpand"
+    | "logFollow"
+    | "logInfo"
+    | "logJumpToLatest"
+    | "logLevels"
+    | "logLoading"
+    | "logLog"
+    | "logMatches"
+    | "logNoMatches"
+    | "logSearch"
+    | "logWarning"
+  >;
 }
 
 function cssLength(value: string | number): string {
   return typeof value === "number" ? `${String(value)}px` : value;
 }
 
-function levelName(level: LogLevel, messages: ArcMessages): string {
+function levelName(
+  level: LogLevel,
+  messages: Pick<
+    ArcMessages,
+    | "copyLog"
+    | "log"
+    | "logCollapse"
+    | "logDebug"
+    | "logEmpty"
+    | "logError"
+    | "logExpand"
+    | "logFollow"
+    | "logInfo"
+    | "logJumpToLatest"
+    | "logLevels"
+    | "logLoading"
+    | "logLog"
+    | "logMatches"
+    | "logNoMatches"
+    | "logSearch"
+    | "logWarning"
+  >,
+): string {
   switch (level) {
     case "error":
       return messages.logError;
@@ -470,7 +532,7 @@ function Line(props: LineProps) {
  * The copy holds the lines shown, with their level and source.
  */
 export function ConsoleLogView(props: ConsoleLogViewProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(
       consoleLogStyles({ sized: props.height !== undefined, flush: props.flush === true }),

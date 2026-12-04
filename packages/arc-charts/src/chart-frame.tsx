@@ -17,6 +17,12 @@ import { arcLayer as arc, edge, fg, gap, layout, place, space, type } from "@bar
 import type { Tone } from "@barqjs/arc/theme";
 
 export { chartNumbers, toneColour } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  hideDataTable: english.hideDataTable,
+  showDataTable: english.showDataTable,
+};
 
 /** One series a chart draws: the field it reads, its name, and its colour. */
 export interface TonedSeries {
@@ -279,7 +285,7 @@ interface ChartFrameProps {
  * behind a button.
  */
 export function ChartFrame(props: ChartFrameProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const tableId = createUniqueId();
   const [open, setOpen] = createSignal(false);
   function mode(): ChartTableMode {

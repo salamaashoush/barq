@@ -10,6 +10,13 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
 import { edge, focus, layout, place, space, surface } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  resizePanel: english.resizePanel,
+  details: english.details,
+  backToList: english.backToList,
+};
 
 export const listDetailStyles = variants({
   slots: {
@@ -128,7 +135,7 @@ export interface ListDetailLayoutProps extends Customisable<Slots> {
  * the phone shows it and hydration changes nothing.
  */
 export function ListDetailLayout(props: ListDetailLayoutProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const base = createUniqueId();
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),

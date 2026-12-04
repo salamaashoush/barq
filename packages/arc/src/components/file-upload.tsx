@@ -52,6 +52,29 @@ import {
   type,
 } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  acceptedTypes: english.acceptedTypes,
+  maxFileSize: english.maxFileSize,
+  dropZone: english.dropZone,
+  dropFiles: english.dropFiles,
+  chooseFiles: english.chooseFiles,
+  uploads: english.uploads,
+  uploadingFile: english.uploadingFile,
+  retryUpload: english.retryUpload,
+  cancelUpload: english.cancelUpload,
+  removeFile: english.removeFile,
+  cancelled: english.cancelled,
+  queued: english.queued,
+  uploadDone: english.uploadDone,
+  uploadFailed: english.uploadFailed,
+  uploaded: english.uploaded,
+  uploading: english.uploading,
+  fileTooLarge: english.fileTooLarge,
+  fileTypeNotAllowed: english.fileTypeNotAllowed,
+  tooManyFiles: english.tooManyFiles,
+};
 
 /** What a queue does with a file it was given. */
 export type UploadStatus = "queued" | "uploading" | "done" | "error" | "cancelled";
@@ -112,7 +135,7 @@ let uploads = 0;
  * everything still on its way and lets go of every thumbnail.
  */
 export function useUploadQueue(options: UploadQueueOptions): UploadQueueApi {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [items, setItems] = createSignal<readonly UploadItem[]>([]);
   const running = new Map<string, AbortController>();
   let current: readonly UploadItem[] = [];
@@ -286,7 +309,22 @@ export interface CheckedFiles {
 export function checkFiles(
   files: readonly File[],
   limits: FileLimits,
-  messages: ArcMessages,
+  messages: Pick<
+    ArcMessages,
+    | "acceptedTypes"
+    | "cancelUpload"
+    | "chooseFiles"
+    | "dropFiles"
+    | "dropZone"
+    | "fileTooLarge"
+    | "fileTypeNotAllowed"
+    | "maxFileSize"
+    | "removeFile"
+    | "retryUpload"
+    | "tooManyFiles"
+    | "uploadingFile"
+    | "uploads"
+  >,
   locale: string,
 ): CheckedFiles {
   const accepted: File[] = [];
@@ -381,7 +419,7 @@ export interface FileDropZoneProps extends FileLimits, Customisable<ZoneSlots> {
  * handed on; the rest are listed under the zone with why, and announced.
  */
 export function FileDropZone(props: FileDropZoneProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const [rejections, setRejections] = createSignal<FileRejection[]>([]);
   const [over, setOver] = createSignal(false);
@@ -510,7 +548,7 @@ const STATE: Record<UploadStatus, AttachmentState> = {
  * remove, each named after the file.
  */
 export function UploadQueue(props: UploadQueueProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function cls() {
     return parts(uploadQueueStyles(), props.classes);

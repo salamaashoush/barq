@@ -26,6 +26,17 @@ import { textDirection } from "../lib/text-direction.ts";
 import { gap, layout, space, type } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { CALLING_CODES } from "./phone-field.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  addressCountry: english.addressCountry,
+  noMatches: english.noMatches,
+  addressCity: english.addressCity,
+  addressLine1: english.addressLine1,
+  addressLine2: english.addressLine2,
+  addressPostal: english.addressPostal,
+  addressRegion: english.addressRegion,
+};
 
 /** A postal address, its country as an ISO 3166 alpha-2 code. */
 export interface Address {
@@ -139,7 +150,14 @@ export function addressFormat(country: string): AddressFormat {
   return FORMATS[country] ?? WESTERN;
 }
 
-function labelOf(part: AddressPart, format: AddressFormat, words: ArcMessages): string {
+function labelOf(
+  part: AddressPart,
+  format: AddressFormat,
+  words: Pick<
+    ArcMessages,
+    "addressCity" | "addressLine1" | "addressLine2" | "addressPostal" | "addressRegion"
+  >,
+): string {
   switch (part) {
     case "line1":
       return words.addressLine1;
@@ -213,7 +231,7 @@ interface CountryOption {
  * page stay apart.
  */
 export function AddressFields(props: AddressFieldsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<Address>(props, EMPTY);
   const base = createUniqueId();

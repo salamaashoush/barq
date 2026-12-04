@@ -6,6 +6,13 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, layout, place, space, surface, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { Link } from "./text-link.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  fromScope: english.fromScope,
+  editIn: english.editIn,
+  noneInScope: english.noneInScope,
+};
 
 /** A parent scope's items, shown read-only beside a child's own. */
 export interface InheritedScope {
@@ -61,7 +68,7 @@ export interface InheritedScopeListProps extends Customisable<Slots> {
  * ```
  */
 export function InheritedScopeList(props: InheritedScopeListProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const ownId = createUniqueId();
   function cls(): Slots {
     return parts(inheritedScopeListStyles(), props.classes);

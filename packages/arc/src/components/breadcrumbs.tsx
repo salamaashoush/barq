@@ -30,6 +30,12 @@ import {
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { type LinkTarget, routerLink } from "./link.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  breadcrumb: english.breadcrumb,
+  showFullPath: english.showFullPath,
+};
 
 /** One step of the trail. Without `to` it is text, and the last step always is. */
 export interface Crumb extends Partial<LinkTarget> {
@@ -127,7 +133,7 @@ interface Placed {
 export function Breadcrumbs(props: BreadcrumbsProps) {
   const matches = useMatches();
   const [expanded, setExpanded] = createSignal(false);
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(breadcrumbsStyles(), props.classes);
   }

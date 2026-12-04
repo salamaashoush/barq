@@ -9,6 +9,13 @@ import { srOnly } from "@barqjs/ui/sr-only";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  copied: english.copied,
+  copy: english.copy,
+  copyFailed: english.copyFailed,
+};
 
 export const copyButtonStyles = variants({
   slots: { root: arc({ display: "inline-flex" }), button: arc({}), status: srOnly },
@@ -50,7 +57,7 @@ export interface CopyButtonProps extends Customisable<Slots> {
  */
 export function CopyButton(props: CopyButtonProps) {
   const copier = clipboard({ resetAfter: props.resetAfter ?? 2000 });
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(copyButtonStyles(), props.classes);
   }

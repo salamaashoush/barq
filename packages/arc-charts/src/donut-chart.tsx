@@ -27,6 +27,13 @@ import {
   seriesConfig,
 } from "./chart-frame.tsx";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  chartCategory: english.chartCategory,
+  chartValue: english.chartValue,
+  chartShare: english.chartShare,
+};
 
 /** One slice: what it is, how much, and its colour. */
 export interface DonutSlice {
@@ -94,7 +101,7 @@ export interface DonutChartProps extends ChartBaseProps<DonutChartSlots> {
  * table carry every value and its share in words.
  */
 export function DonutChart(props: DonutChartProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const percent = chartNumbers({ style: "percent", maximumFractionDigits: 1 });
   function cls(): DonutChartSlots {

@@ -26,6 +26,18 @@ import { IconButton } from "./icon-button.tsx";
 import { type JsonSchema, jsonSchemaTypeLabel } from "./json-schema.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { SegmentedControl } from "./segmented-control.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  schemaAddField: english.schemaAddField,
+  schemaAddItem: english.schemaAddItem,
+  schemaItem: english.schemaItem,
+  schemaMoveDown: english.schemaMoveDown,
+  schemaMoveUp: english.schemaMoveUp,
+  schemaNoItems: english.schemaNoItems,
+  schemaRemove: english.schemaRemove,
+  schemaRemoveField: english.schemaRemoveField,
+};
 
 /**
  * A value a schema describes, as a form holds it: an object's fields, a
@@ -118,7 +130,17 @@ interface PartProps {
   disabled: boolean;
   errors: Readonly<Record<string, string>>;
   classes: Slots;
-  messages: ArcMessages;
+  messages: Pick<
+    ArcMessages,
+    | "schemaAddField"
+    | "schemaAddItem"
+    | "schemaItem"
+    | "schemaMoveDown"
+    | "schemaMoveUp"
+    | "schemaNoItems"
+    | "schemaRemove"
+    | "schemaRemoveField"
+  >;
   onChange: (value: SchemaValue) => void;
   /** Buttons at the part's end, a list item's own. */
   actions?: Child;
@@ -553,7 +575,7 @@ function LeafPart(props: PartProps) {
  * names what it refused.
  */
 export function SchemaValueField(props: SchemaValueFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<SchemaValue>(props, schemaValueDefault(untrack(() => props.schema)));
   const base = createUniqueId();
   function cls(): Slots {

@@ -31,6 +31,14 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  secret: english.secret,
+  variable: english.variable,
+  templateTokens: english.templateTokens,
+  unknownTokens: english.unknownTokens,
+};
 
 /** A name a template may reference: a variable, or a secret whose value is never shown. */
 export interface TemplateToken {
@@ -91,7 +99,7 @@ interface TokenOptionProps {
 }
 
 function TokenOption(props: TokenOptionProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   return (
     <li
       {...props.typeahead.optionProps(props.index)}
@@ -140,7 +148,7 @@ export interface TemplateTokenFieldProps
  * not stop a submit: the name may be defined somewhere this form cannot see.
  */
 export function TemplateTokenField(props: TemplateTokenFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   const unknownId = createUniqueId();
   const contains = localeFilter({ sensitivity: "base" });

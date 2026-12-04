@@ -8,6 +8,12 @@ import { type Customisable, parts } from "@barqjs/arc";
 import { gap, layout, motionTokens, rounded, space, type } from "@barqjs/arc/style";
 import type { Person } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  othersCount: english.othersCount,
+  isTyping: english.isTyping,
+};
 
 const bounce = keyframes`
   0%, 60%, 100% {
@@ -70,7 +76,7 @@ export interface TypingIndicatorProps extends Customisable<Slots> {
  * joins a list.
  */
 export function TypingIndicator(props: TypingIndicatorProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const list = listFormatter({ type: "conjunction" });
   function cls(): Slots {
     return parts(typingIndicatorStyles(), props.classes);

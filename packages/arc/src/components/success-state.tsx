@@ -6,6 +6,11 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, layout, plainList, space, type } from "../style/index.ts";
 import { EmptyState, type EmptyStatePlacement } from "./empty-state.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  nextSteps: english.nextSteps,
+};
 
 export const successStateStyles = variants({
   slots: {
@@ -56,7 +61,7 @@ export interface SuccessStateProps extends Customisable<Slots> {
  * page arrives at it. `EmptyState` is for a list with nothing in it.
  */
 export function SuccessState(props: SuccessStateProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(successStateStyles(), props.classes);
   }

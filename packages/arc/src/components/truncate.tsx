@@ -20,6 +20,12 @@ import {
   type,
 } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  showLess: english.showLess,
+  showMore: english.showMore,
+};
 
 export const truncateStyles = variants({
   slots: {
@@ -85,7 +91,7 @@ export interface TruncateProps extends Customisable<Slots> {
  * browser measures and adds it after hydration.
  */
 export function Truncate(props: TruncateProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const textId = createUniqueId();
   const node = makeRef<HTMLElement>();
   const [cut, setCut] = createSignal(false, { ownedWrite: true });

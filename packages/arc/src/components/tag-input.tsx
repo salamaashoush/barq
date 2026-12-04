@@ -28,6 +28,13 @@ import {
 import type { ChipVariant } from "./chip.tsx";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { TagGroup, type TagGroupSlots } from "./tag-group.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  added: english.added,
+  duplicateTag: english.duplicateTag,
+  tooManyTags: english.tooManyTags,
+};
 
 export const tagInputStyles = variants({
   slots: {
@@ -121,7 +128,7 @@ function admit(
   entries: readonly string[],
   held: readonly string[],
   rules: TagRules,
-  messages: ArcMessages,
+  messages: Pick<ArcMessages, "added" | "duplicateTag" | "tooManyTags">,
 ): Admission {
   const tags = [...held];
   const left: string[] = [];
@@ -169,7 +176,7 @@ function admit(
  */
 export function TagInput(props: TagInputProps) {
   if (untrack(() => props.line) === true) return <TagLine {...props} />;
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const [text, setText] = createSignal("");
   const [rejected, setRejected] = createSignal<string[]>([]);
@@ -335,7 +342,7 @@ export function TagInput(props: TagInputProps) {
 
 /** `TagInput` as one line of text: what `line` draws. */
 function TagLine(props: TagInputProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const [rejected, setRejected] = createSignal<string[]>([]);
   const [typed, setTyped] = createSignal<string | null>(null);

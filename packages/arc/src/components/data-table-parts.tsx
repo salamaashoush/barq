@@ -15,6 +15,15 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, layout, place, space, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  actionsFor: english.actionsFor,
+  showing: english.showing,
+  showingOf: english.showingOf,
+  showingAll: english.showingAll,
+  loadMore: english.loadMore,
+};
 
 /** Something done to one row, from its menu or, for at most one, beside it. */
 export interface DataTableRowAction {
@@ -58,7 +67,7 @@ export interface RowActionsProps extends Customisable<ActionSlots> {
 
 /** A row's own actions: at most one beside it, the rest in a menu named after the row. */
 export function RowActions(props: RowActionsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal<DataTableRowAction | null>(null);
   function cls(): ActionSlots {
     return parts(rowActionsStyles(), props.classes);
@@ -197,7 +206,7 @@ export interface DataTableCountProps extends Customisable<StripSlots> {
  * or "Showing 40, all loaded", with Load more while there is more.
  */
 export function DataTableCount(props: DataTableCountProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const format = numberFormatter();
   function cls(): StripSlots {
     return parts(dataTableStripStyles(), props.classes);

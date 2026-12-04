@@ -30,6 +30,17 @@ import {
 import { IconButton } from "./icon-button.tsx";
 import { Image } from "./image.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  close: english.close,
+  imageViewer: english.imageViewer,
+  imageOf: english.imageOf,
+  zoomOut: english.zoomOut,
+  zoomIn: english.zoomIn,
+  previousImage: english.previousImage,
+  nextImage: english.nextImage,
+};
 
 export interface GalleryImage {
   src: string;
@@ -123,7 +134,7 @@ interface Point {
  * changes.
  */
 export function Lightbox(props: LightboxProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const direction = useDirection();
   const format = numberFormatter();
   const titleId = createUniqueId();

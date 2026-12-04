@@ -10,6 +10,12 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, tone, type } from "../style/index.ts";
 import { type Moment, durationText, hydrated, toDate } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  timeLeft: english.timeLeft,
+  timeUp: english.timeUp,
+};
 
 export const countdownStyles = variants({
   slots: { root: arc(type.numeric, { whiteSpace: "nowrap" }) },
@@ -103,7 +109,7 @@ export function useClock(
  */
 export function Countdown(props: CountdownProps) {
   const locale = useLocale();
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function counting(): boolean {
     return props.to !== undefined;
   }

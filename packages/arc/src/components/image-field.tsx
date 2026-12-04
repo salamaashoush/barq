@@ -37,6 +37,38 @@ import {
 import { Image } from "./image.tsx";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  cropArea: english.cropArea,
+  cropHelp: english.cropHelp,
+  zoom: english.zoom,
+  aspectRatio: english.aspectRatio,
+  uploaded: english.uploaded,
+  chooseImage: english.chooseImage,
+  changeImage: english.changeImage,
+  chooseFromLibrary: english.chooseFromLibrary,
+  removeImage: english.removeImage,
+  uploadFailed: english.uploadFailed,
+  uploadingFile: english.uploadingFile,
+  cancel: english.cancel,
+  retry: english.retry,
+  dismiss: english.dismiss,
+  cropImage: english.cropImage,
+  save: english.save,
+  acceptedTypes: english.acceptedTypes,
+  cancelUpload: english.cancelUpload,
+  chooseFiles: english.chooseFiles,
+  dropFiles: english.dropFiles,
+  dropZone: english.dropZone,
+  fileTooLarge: english.fileTooLarge,
+  fileTypeNotAllowed: english.fileTypeNotAllowed,
+  maxFileSize: english.maxFileSize,
+  removeFile: english.removeFile,
+  retryUpload: english.retryUpload,
+  tooManyFiles: english.tooManyFiles,
+  uploads: english.uploads,
+};
 
 /** An aspect ratio a crop can take: width over height. */
 export interface AspectPreset {
@@ -192,7 +224,7 @@ interface DragStart {
  * slider zoom, and the frame always stays covered.
  */
 export function ImageCropper(props: ImageCropperProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(imageFieldStyles({ round: props.round === true }), props.classes);
   }
@@ -423,7 +455,7 @@ interface PickedImage {
  * beside it.
  */
 export function ImageField(props: ImageFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function shape(): "avatar" | "image" {
     return props.shape ?? "avatar";

@@ -8,6 +8,13 @@ import { bg, fg, gap, layout, plainList, rounded, space, square, type } from "..
 import type { Tone } from "../theme/tokens.ts";
 import { chartNumbers, toneColour } from "../lib/metrics.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  segmentsOf: english.segmentsOf,
+  tallyDone: english.tallyDone,
+  tallyProgress: english.tallyProgress,
+};
 
 /** One share of the bar: an outcome, a phase, a kind of use. */
 export interface BarSegment {
@@ -152,7 +159,7 @@ export interface SegmentedBarProps extends Customisable<SegmentedBarSlots> {
  * whose name says each share in words.
  */
 export function SegmentedBar(props: SegmentedBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const share = chartNumbers({ style: "percent", maximumFractionDigits: 1 });
   const labelId = createUniqueId();
@@ -245,7 +252,7 @@ export interface TallyProgressProps extends Customisable<SegmentedBarSlots> {
  * over the empty track of those still to come, and the legend counts each.
  */
 export function TallyProgress(props: TallyProgressProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const number = chartNumbers(props.formatOptions);
   const labelId = createUniqueId();
   function cls(): SegmentedBarSlots {

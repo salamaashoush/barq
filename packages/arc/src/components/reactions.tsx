@@ -15,6 +15,13 @@ import { fg, gap, glyph, layout, place, rounded, space, square, type } from "../
 import { Chip } from "./chip.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  reactions: english.reactions,
+  reactedWith: english.reactedWith,
+  addReaction: english.addReaction,
+};
 
 /** One emoji on something, how many put it there, and whether the reader did. */
 export interface Reaction {
@@ -92,7 +99,7 @@ export interface ReactionBarProps extends Customisable<Slots> {
  * reacted. Adding an emoji the reader already reacted with does nothing.
  */
 export function ReactionBar(props: ReactionBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(reactionBarStyles({ empty: props.reactions.length === 0 }), props.classes);
   }

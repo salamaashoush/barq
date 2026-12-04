@@ -33,6 +33,31 @@ import { CopyButton } from "./copy-button.tsx";
 import { FormattedDate, type Moment } from "./format.tsx";
 import { useArcMessages } from "./messages.ts";
 import { Sentence } from "./sentence.tsx";
+import * as english from "./english.ts";
+
+const WORDS = {
+  hideValue: english.hideValue,
+  showValue: english.showValue,
+  severalLines: english.severalLines,
+  typeSecret: english.typeSecret,
+  typeSecretAgain: english.typeSecretAgain,
+  typeItAgain: english.typeItAgain,
+  storedSecretPlaceholder: english.storedSecretPlaceholder,
+  storedSecretEnding: english.storedSecretEnding,
+  storedSecretMoved: english.storedSecretMoved,
+  storedSecretSince: english.storedSecretSince,
+  storedSecretKept: english.storedSecretKept,
+  forgottenOnSave: english.forgottenOnSave,
+  keepIt: english.keepIt,
+  forgetIt: english.forgetIt,
+  secretNotFound: english.secretNotFound,
+  notASecretReference: english.notASecretReference,
+  none: english.none,
+  missingSecret: english.missingSecret,
+  chooseSecret: english.chooseSecret,
+  copyOf: english.copyOf,
+  copy: english.copy,
+};
 
 /** Text drawn as dots while it is hidden, which a text area has no type for. */
 const concealed = arc({ "-webkit-text-security": "disc" });
@@ -87,7 +112,7 @@ export interface SecretFieldProps
  * password manager and its spelling check are kept out of it.
  */
 export function SecretField(props: SecretFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   const switchId = createUniqueId();
   const [shown, setShown] = createSignal(false);
@@ -270,7 +295,7 @@ export interface StoredSecretFieldProps
  * where it goes changes (`mustReenter`) a blank field is refused with why.
  */
 export function StoredSecretField(props: StoredSecretFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string | null>(props, "");
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);
@@ -480,7 +505,7 @@ export interface SecretReferenceFieldProps
  * dropped; so does a held value that is no reference at all.
  */
 export function SecretReferenceField(props: SecretReferenceFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   function cls(): ReferenceSlots {
     return parts({ ...fieldStyles(), ...secretReferenceFieldStyles() }, props.classes);
@@ -588,7 +613,7 @@ export interface CopyableFieldProps
  * whole when focused, with a copy button inside its edge.
  */
 export function CopyableField(props: CopyableFieldProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const of = fieldWiring(
     () => [],
     () => false,

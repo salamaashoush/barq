@@ -24,6 +24,13 @@ import {
   type,
   place,
 } from "@barqjs/arc/style";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  callWindow: english.callWindow,
+  moveCallWindow: english.moveCallWindow,
+  returnToCall: english.returnToCall,
+};
 
 export const callWindowStyles = variants({
   slots: {
@@ -101,7 +108,7 @@ interface Position {
  * window resizes, it is kept inside the viewport.
  */
 export function CallWindow(props: CallWindowProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(callWindowStyles(), props.classes);
   }

@@ -10,6 +10,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, glyph, layout } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  moreActions: english.moreActions,
+};
 
 export interface BarAction {
   id: string;
@@ -84,7 +89,7 @@ export interface ActionBarProps extends Customisable<Slots> {
  * remembered focus. The menu is ui's, and an item keeps its icon there.
  */
 export function ActionBar(props: ActionBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls() {
     const own = parts(actionBarStyles({ overflow: props.overflow ?? "collapse" }), props.classes);
     const size = props.size ?? "sm";

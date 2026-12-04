@@ -9,6 +9,17 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, glyph, layout, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  reviewStage: english.reviewStage,
+  stageName: english.stageName,
+  save: english.save,
+  startDocument: english.startDocument,
+  publish: english.publish,
+  documentLocked: english.documentLocked,
+  saveBeforePublishing: english.saveBeforePublishing,
+};
 
 /** Where a document stands: not started, a draft, in review, or completed and locked. */
 export type DocumentStage = "none" | "draft" | "review" | "completed";
@@ -106,7 +117,7 @@ export interface DocumentWorkflowBarProps extends Customisable<Slots> {
  * ```
  */
 export function DocumentWorkflowBar(props: DocumentWorkflowBarProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const stageId = createUniqueId();
   const heldId = createUniqueId();
   const [saving, setSaving] = createSignal(false, { ownedWrite: true });

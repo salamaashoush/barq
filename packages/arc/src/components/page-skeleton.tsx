@@ -8,6 +8,11 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, gap, layout, rounded, space, square, surface } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
+import * as english from "./english.ts";
+
+const WORDS = {
+  loading: english.loading,
+};
 
 // Each bar is a height composed with a width, so no two bars write the same
 // pair of declarations.
@@ -189,7 +194,7 @@ function Section(props: TableProps) {
  * column steps out below the small breakpoint, as a table's does.
  */
 export function PageSkeleton(props: PageSkeletonProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(pageSkeletonStyles(), props.classes);
   }

@@ -65,6 +65,43 @@ import { PersonAvatar } from "@barqjs/arc";
 import { Status } from "@barqjs/arc";
 import { Toolbar } from "@barqjs/arc";
 import { time } from "./model.ts";
+import * as english from "@barqjs/arc/english";
+
+const WORDS = {
+  microphone: english.microphone,
+  microphoneOff: english.microphoneOff,
+  camera: english.camera,
+  cameraOff: english.cameraOff,
+  presenting: english.presenting,
+  poorConnection: english.poorConnection,
+  participantActions: english.participantActions,
+  unpinParticipant: english.unpinParticipant,
+  pinParticipant: english.pinParticipant,
+  unmute: english.unmute,
+  unmuteForMe: english.unmuteForMe,
+  mute: english.mute,
+  muteForMe: english.muteForMe,
+  exitFullScreen: english.exitFullScreen,
+  enterFullScreen: english.enterFullScreen,
+  call: english.call,
+  participants: english.participants,
+  speaker: english.speaker,
+  callControls: english.callControls,
+  turnOnCamera: english.turnOnCamera,
+  turnOffCamera: english.turnOffCamera,
+  stopSharing: english.stopSharing,
+  shareScreen: english.shareScreen,
+  devices: english.devices,
+  leaveCall: english.leaveCall,
+  incomingVideoCall: english.incomingVideoCall,
+  incomingVoiceCall: english.incomingVoiceCall,
+  incomingCall: english.incomingCall,
+  decline: english.decline,
+  accept: english.accept,
+  callInProgress: english.callInProgress,
+  returnToCall: english.returnToCall,
+  joinCall: english.joinCall,
+};
 
 /** Someone in a call, and the media the app hands arc to draw. */
 export interface CallParticipant {
@@ -230,7 +267,7 @@ export interface ParticipantTileProps extends Customisable<Slots> {
  * hands the stream to an element of the app's own.
  */
 export function ParticipantTile(props: ParticipantTileProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(callStyles(), props.classes);
   }
@@ -557,7 +594,7 @@ export interface CallStageProps extends Customisable<Slots> {
  * window lays out for the room it has; `compact` is the smallest of those.
  */
 export function CallStage(props: CallStageProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(callStyles(), props.classes);
   }
@@ -709,7 +746,7 @@ export interface CallControlsProps extends Customisable<Slots> {
  * ```
  */
 export function CallControls(props: CallControlsProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(callStyles(), props.classes);
   }
@@ -827,7 +864,7 @@ export interface IncomingCallProps extends Customisable<Slots> {
  * ```
  */
 export function IncomingCall(props: IncomingCallProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   const titleId = createUniqueId();
   function cls(): Slots {
     return parts(callStyles(), props.classes);
@@ -884,7 +921,7 @@ export interface CallBannerProps extends Customisable<Slots> {
  * how long, who is in it, and Join or Return to call.
  */
 export function CallBanner(props: CallBannerProps) {
-  const messages = useArcMessages();
+  const messages = useArcMessages(WORDS);
   function cls(): Slots {
     return parts(callStyles(), props.classes);
   }

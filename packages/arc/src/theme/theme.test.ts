@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { neutralTheme } from "@barqjs/ui/theme";
 
 import {
   ARC_CONTRAST_DARK,
@@ -12,7 +13,7 @@ import {
 
 describe("arc's theme", () => {
   test("adds every tone in three strengths to ui's tokens, light and dark", () => {
-    const { light, dark } = arcThemeValues({ base: "neutral" });
+    const { light, dark } = arcThemeValues({ base: neutralTheme });
     expect(light.primary).toBeDefined();
     for (const name of TONES) {
       for (const token of [name, `${name}-foreground`, `${name}-subtle`]) {
@@ -24,7 +25,7 @@ describe("arc's theme", () => {
 
   test("lets an app override any token and add its brand, light and dark", () => {
     const { light, dark } = arcThemeValues({
-      base: "neutral",
+      base: neutralTheme,
       tokens: {
         light: { primary: "oklch(0.5 0.2 150)", brand: "oklch(0.6 0.1 40)", success: "green" },
         dark: { brand: "oklch(0.8 0.1 40)" },
@@ -37,26 +38,35 @@ describe("arc's theme", () => {
   });
 
   test("writes one layered block, dark under the class or the media query asked for", () => {
-    const css = arcThemeCss({ base: "neutral" });
+    const css = arcThemeCss({ base: neutralTheme });
     expect(css.startsWith("@layer barq.theme {")).toBe(true);
     expect(css).toContain(":root {");
     expect(css).toContain(".dark {");
     expect(css).toContain("--success-subtle:");
     expect(css).toContain("--z-toast: 60;");
 
-    const media = arcThemeCss({ base: "neutral", dark: "media", scope: ".panel" });
+    const media = arcThemeCss({ base: neutralTheme, dark: "media", scope: ".panel" });
     expect(media).toContain("@media (prefers-color-scheme: dark) {\n  .panel {");
+  });
+
+  test("composes dark and density rules per selector of a scope list", () => {
+    const css = arcThemeCss({ base: neutralTheme, scope: ":host, .panel" });
+    expect(css).toContain(".dark :host, :host.dark, .dark .panel, .panel.dark {");
+    expect(css).toContain(':host [data-density="compact"], .panel [data-density="compact"] {');
+    expect(css).not.toContain(".dark :host, .panel, :host");
   });
 });
 
 describe("density", () => {
   test("is the spacing token, per scope and per region", () => {
-    expect(arcThemeValues({ base: "neutral", density: "compact" }).light.spacing).toBe("0.225rem");
-    const css = arcThemeCss({ base: "neutral" });
+    expect(arcThemeValues({ base: neutralTheme, density: "compact" }).light.spacing).toBe(
+      "0.225rem",
+    );
+    const css = arcThemeCss({ base: neutralTheme });
     for (const name of DENSITIES) {
       expect(css).toContain(`[data-density="${name}"] {\n  --spacing: ${DENSITY[name].spacing};`);
     }
-    expect(arcThemeCss({ base: "neutral", scope: ".panel" })).toContain(
+    expect(arcThemeCss({ base: neutralTheme, scope: ".panel" })).toContain(
       '.panel [data-density="compact"] {',
     );
   });
@@ -65,7 +75,7 @@ describe("density", () => {
     // happy-dom resolves neither `@layer` nor an inherited custom property, so
     // the sheet goes in unlayered and each element read carries the rule it
     // matches itself; inheritance below it is the browser's.
-    const css = arcThemeCss({ base: "neutral", density: "spacious" });
+    const css = arcThemeCss({ base: neutralTheme, density: "spacious" });
     const style = document.createElement("style");
     style.textContent = css.slice(css.indexOf("\n") + 1, css.lastIndexOf("}"));
     const page = document.createElement("div");
@@ -89,7 +99,7 @@ describe("density", () => {
 describe("contrast", () => {
   test("high replaces every edge and quiet text colour, light and dark, even over brand tokens", () => {
     const { light, dark } = arcThemeValues({
-      base: "neutral",
+      base: neutralTheme,
       contrast: "high",
       tokens: {
         light: { ring: "oklch(0.56 0.17 38)" },
@@ -101,17 +111,17 @@ describe("contrast", () => {
   });
 
   test("system applies the same set while the reader asks for more contrast", () => {
-    const css = arcThemeCss({ base: "neutral", contrast: "system" });
+    const css = arcThemeCss({ base: neutralTheme, contrast: "system" });
     expect(css).toContain("@media (prefers-contrast: more) {\n:root {");
     expect(css).toContain(`--border: ${ARC_CONTRAST_LIGHT.border ?? ""};`);
-    expect(arcThemeValues({ base: "neutral", contrast: "system" }).light.border).not.toBe(
+    expect(arcThemeValues({ base: neutralTheme, contrast: "system" }).light.border).not.toBe(
       ARC_CONTRAST_LIGHT.border,
     );
   });
 });
 
 test("carries a second, emphasized curve beside the standard one", () => {
-  const { light } = arcThemeValues({ base: "neutral" });
+  const { light } = arcThemeValues({ base: neutralTheme });
   expect(light["ease-standard"]).toBeDefined();
   expect(light["ease-emphasized"]).toMatch(/^cubic-bezier\(/);
 });
