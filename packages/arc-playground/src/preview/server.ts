@@ -1,6 +1,8 @@
 import { createSignal, untrack } from "@barqjs/core";
 import type { Problem, VirtualFs } from "@barqjs/arc-workbench";
 
+import { type DependencySession, type NpmOptions, npmDependencies } from "../npm/index.ts";
+import { EMPTY_LOCK, LOCK_FILE, formatLock } from "../npm/lock.ts";
 import {
   type CompileContext,
   type Compiled,
@@ -30,6 +32,13 @@ export interface PreviewServerOptions {
   wasmURL?: string | URL;
   /** How long typing has to pause before a rebuild. @default 300 */
   idleMs?: number;
+  /**
+   * Install the workspace's npm dependencies: each bare import `imports` has
+   * no URL for is resolved against `package.json` and `.playground/lock.json`
+   * from the registry, prebundled, and served from the preview origin, and the
+   * lock is written back. Without it, a bare import needs `imports`.
+   */
+  npm?: NpmOptions;
 }
 
 export type PreviewState = "building" | "ready" | "failed";
@@ -42,7 +51,10 @@ export interface PreviewStatus {
    * code does not compile.
    */
   revision: number;
-  /** Why the latest build did not compile, empty when it did. */
+  /**
+   * Why the latest build did not compile, and what it warned of when it did:
+   * a dependency whose peer the project pins at a version outside its range.
+   */
   problems: readonly Problem[];
 }
 
@@ -75,12 +87,22 @@ interface Content {
 
 interface Snapshot {
   files: ReadonlyMap<string, Served>;
+  /** The page's import map: the dependencies' entries, then `imports`. */
+  imports: Readonly<Record<string, string>>;
 }
 
 const MODULE_DESTINATIONS = new Set(["script", "worker", "sharedworker", "serviceworker"]);
 const PAGE_DESTINATIONS = new Set(["document", "iframe", "frame"]);
 
 const NO_STORE = "no-store";
+
+/** Where files of npm packages are served as they are: `/@npm/name@version/path`. */
+const PACKAGE_FILES = "@npm/";
+const TEXT_TYPES = new Set(["js", "mjs", "cjs", "css", "json", "svg", "html", "txt", "xml"]);
+const CODE_TYPES = new Set(["js", "mjs", "cjs"]);
+const decoder = new TextDecoder();
+
+const EMPTY_LOCK_TEXT = formatLock(EMPTY_LOCK);
 
 function moduleResponse(code: string): PreviewResponse {
   return {
@@ -144,8 +166,40 @@ function messagePage(title: string, lines: readonly string[]): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><h1>${escapeHtml(title)}</h1><pre>${lines.map(escapeHtml).join("\n")}</pre></body></html>`;
 }
 
+/** A file of an npm package, as the preview serves it: its text, and its module when it is code. */
+function packageFile(path: string, bytes: Uint8Array): Served {
+  const extension = extensionOf(path);
+  if (!TEXT_TYPES.has(extension)) return { bytes };
+  const text = decoder.decode(bytes);
+  if (extension === "json") return { bytes, text, module: `export default ${text};` };
+  return CODE_TYPES.has(extension) ? { bytes, text, module: text } : { bytes, text };
+}
+
+function isError(problem: Problem): boolean {
+  return problem.severity === "error";
+}
+
 function problemLine(problem: Problem): string {
   return `${problem.location.uri}:${String(problem.location.line)}:${String(problem.location.column ?? 1)} ${problem.message}`;
+}
+
+/**
+ * Whether a cached module's bare imports still resolve to the URLs it was
+ * compiled with. A change of lock or `package.json` that moves a package to
+ * another version recompiles the modules importing it, and only those.
+ */
+async function resolvesAsBefore(compiled: Compiled, context: CompileContext): Promise<boolean> {
+  if (compiled.problems !== undefined || compiled.packages === undefined) return true;
+  const resolve = context.resolvePackage;
+  if (resolve === undefined) return false;
+  for (const [specifier, url] of Object.entries(compiled.packages)) {
+    try {
+      if ((await resolve(specifier)) !== url) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -177,6 +231,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     problems: [],
   });
   const cache = new Map<string, CacheEntry>();
+  const dependencies = options.npm === undefined ? undefined : npmDependencies(options.npm);
   let layout = "";
   let snapshot: Snapshot | undefined;
   let queue: Promise<PreviewStatus> = Promise.resolve(status());
@@ -199,7 +254,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     if (kind === undefined) return undefined;
     const key = `${kind === "code" ? (context.tsconfig ?? "") : ""}\0${text}`;
     const hit = cache.get(path);
-    if (hit?.key === key) return hit.compiled;
+    if (hit?.key === key && (await resolvesAsBefore(hit.compiled, context))) return hit.compiled;
     const result =
       kind === "code"
         ? await compileModule(esbuild, path, text, context)
@@ -219,6 +274,8 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       return {
         paths,
         tsconfig: fs.read("tsconfig.json"),
+        packageJson: fs.read("package.json"),
+        lock: fs.read(LOCK_FILE),
         contents: paths.map((path) => {
           const text = fs.read(path);
           return text === undefined ? { bytes: fs.readBytes(path) } : { text };
@@ -231,10 +288,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       layout = nextLayout;
     }
     const known = new Set(read.paths);
+    const session: DependencySession | undefined = dependencies?.session(
+      read.packageJson,
+      read.lock,
+    );
     const context: CompileContext = {
       isFile: (path) => known.has(path),
       imports,
       tsconfig: read.tsconfig,
+      resolvePackage: session?.importUrl,
     };
     const problems: Problem[] = [];
     const files = new Map<string, Served>();
@@ -250,6 +312,22 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         files.set(path, served);
       }),
     );
+    let pageImports = imports;
+    if (session !== undefined && !problems.some(isError)) {
+      const installed = await session.finish(esbuild);
+      problems.push(...installed.problems);
+      for (const [path, code] of Object.entries(installed.files)) {
+        files.set(path, { text: code, module: code });
+      }
+      pageImports = { ...installed.imports, ...imports };
+      const { lock } = installed;
+      const fresh = read.lock === undefined && lock === EMPTY_LOCK_TEXT;
+      if (!disposed && lock !== "" && lock !== (read.lock ?? "") && !fresh) {
+        // Served as written, so the rebuild the write sets off finds nothing new.
+        fs.write(LOCK_FILE, lock);
+        files.set(LOCK_FILE, { text: lock });
+      }
+    }
     if (disposed) return status();
     problems.sort(
       (a, b) =>
@@ -258,12 +336,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         (a.location.column ?? 0) - (b.location.column ?? 0),
     );
     const previous = untrack(status);
-    const changed = snapshot === undefined || !sameFiles(snapshot.files, files);
-    const next: PreviewStatus =
-      problems.length > 0
-        ? { state: "failed", revision: previous.revision, problems }
-        : { state: "ready", revision: previous.revision + (changed ? 1 : 0), problems: [] };
-    if (problems.length === 0 && changed) snapshot = { files };
+    const changed =
+      snapshot === undefined ||
+      !sameFiles(snapshot.files, files) ||
+      JSON.stringify(snapshot.imports) !== JSON.stringify(pageImports);
+    const failed = problems.some(isError);
+    const next: PreviewStatus = failed
+      ? { state: "failed", revision: previous.revision, problems }
+      : { state: "ready", revision: previous.revision + (changed ? 1 : 0), problems };
+    if (!failed && changed) snapshot = { files, imports: pageImports };
     setStatus(next);
     return next;
   }
@@ -306,6 +387,16 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     if (file === undefined) {
       return { status: 404, headers: { "cache-control": NO_STORE }, body: "" };
     }
+    return serve(path, file, request, page, query);
+  }
+
+  function serve(
+    path: string,
+    file: Served,
+    request: PreviewRequest,
+    page: boolean,
+    query: URLSearchParams,
+  ): PreviewResponse {
     if (MODULE_DESTINATIONS.has(request.destination) || query.has("import")) {
       if (query.has("raw"))
         return moduleResponse(`export default ${JSON.stringify(file.text ?? "")};`);
@@ -316,7 +407,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     const type = contentType(path);
     if (page && extensionOf(path) === "html") {
-      return htmlResponse(200, injectHead(file.text ?? "", imports));
+      return htmlResponse(200, injectHead(file.text ?? "", snapshot?.imports ?? imports));
     }
     const body =
       file.text !== undefined ? file.text : (file.bytes ?? new Uint8Array()).slice().buffer;
@@ -335,6 +426,20 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     status,
     async respond(request) {
       if (snapshot === undefined) await first;
+      const url = splitUrl(request.url);
+      if (dependencies !== undefined && url.path.startsWith(PACKAGE_FILES)) {
+        const bytes = await dependencies.file(url.path).catch(() => undefined);
+        if (bytes === undefined) {
+          return { status: 404, headers: { "cache-control": NO_STORE }, body: "" };
+        }
+        return serve(
+          url.path,
+          packageFile(url.path, bytes),
+          request,
+          false,
+          new URLSearchParams(url.query),
+        );
+      }
       return answer(snapshot, request);
     },
     build,

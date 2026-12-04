@@ -312,31 +312,107 @@ connected last, which decision 2's single origin accepts.
 ### 3.3 npm dependencies
 
 The failures above (wrong versions, two Reacts, 244 requests) all come
-from resolving each import separately on a CDN. Proposed: resolve and
-prebundle in the browser, the way Vite's dependency optimiser and the
-Svelte playground do.
+from resolving each import separately on a CDN. Built in phase 2:
+resolve and prebundle in the browser, the way Vite's dependency
+optimiser and the Svelte playground do, as `previewServer`'s `npm`
+option (`src/npm/` in `@barqjs/arc-playground`).
 
-- Resolution: read the project's `package.json`; resolve each range to a
-  version through the registry packument (`registry.npmjs.org` answers
-  CORS); write the result to `.playground/lock.json` in the workspace so
-  a shared project resolves the same versions everywhere. A lock already
-  present is honoured.
-- Fetch: tarballs from the registry, unpacked in a worker, cached in
-  IndexedDB by `name@version` (immutable, so the cache never needs
-  invalidation; the second open of a project is offline-capable).
-- Prebundle: each dependency entry the app imports is bundled once with
-  `esbuild.build` into ESM (CommonJS converted), with every other
-  dependency left external. An import map in `preview.html` maps every
-  bare specifier to its prebundled URL, so `react` is one module however
-  many packages import it. `date-fns` becomes one request.
-- Host packages: an adapter can declare packages the host provides (the
-  `@pact-toolbox/*` dist builds, which are not on npm, and `@moonproof/*`
-  pinned to the app's own build). They enter the same import map from
-  the host's files, so they are real modules in the preview rather than
-  objects borrowed from `window.parent`.
-- Rejected: WebContainers and Nodebox (licences, 2); esm.sh with pinned
-  versions, `external` and an import map is the cheaper fallback (about
-  a day) and is the recommended stopgap if the full resolver waits.
+- Resolution: each bare import is resolved against the project's
+  `package.json` (any dependency field) through the registry's
+  abbreviated packument, to the version npm picks: `latest` when it is in
+  range, else the highest non-deprecated version in range (`semver`,
+  npm's own range code). Only what is imported is resolved, lazily, so a
+  template's devDependencies cost nothing. A version already in the graph
+  that fills a range is reused, so one copy serves every package that
+  accepts it. A peer dependency is the project's own copy whenever the
+  project depends on it, which is what keeps one React under every
+  library; a peer pinned outside a library's range is a warning (a
+  `Problem` of severity `warning`, which does not fail the build).
+- The lock: `.playground/lock.json`, written into the workspace and
+  honoured while each locked version fills its range. It is a graph
+  keyed by `name@version` (each package's `resolved`, `integrity` and the
+  version each of its imports resolved to), not a `node_modules` tree,
+  since nothing is laid out on disk. Entries for dependencies the build
+  did not reach are kept while `package.json` still asks for them, so
+  commenting an import out does not shrink it. Its text is written with
+  sorted keys, so equal locks are equal text and a rebuild that resolves
+  the same writes nothing.
+- Invalidation: each compiled module records the URL each of its bare
+  imports resolved to; a cached module is reused only while they all
+  still resolve the same. A range or lock change therefore recompiles
+  the modules that import the moved package and no others.
+- Fetch: tarballs from the registry (CORS is open on both metadata and
+  tarballs), checked against `integrity` (or `shasum`) with SubtleCrypto,
+  gunzipped with `DecompressionStream` and read by a small tar reader;
+  types, maps and docs are dropped. Kept in IndexedDB by tarball URL with
+  a separate index (paths and every `package.json`), so resolving a
+  reopened project never unpacks anything.
+- Prebundle: every entry the app imports, in one `esbuild.build` with
+  code splitting, served at `/@deps/<name>@<version>/<subpath>/index.js`
+  with shared chunks under `/@deps/chunks/`. This replaces "each
+  dependency bundled alone, every other left external": esbuild's ESM
+  output cannot express a CommonJS `require()` of an external module (it
+  emits a dynamic require that throws), and React's own packages are
+  CommonJS. One build over all entries keeps cross-package imports
+  inside the bundle, and splitting makes each package one module however
+  many entries reach it. CommonJS entries get static named exports from
+  `cjs-module-lexer` (Node's own detection, following
+  `module.exports = require(...)` re-exports), the default following
+  `__esModule` as bundlers do; esbuild's metafile says which entries are
+  CommonJS. `process.env.NODE_ENV` is `"development"`. The prebundle is
+  cached in IndexedDB by its entries and lock.
+- `exports` and `imports` maps resolve with `resolve.exports` (what Vite
+  uses) under `browser`, `module`, `development` and `import` (or
+  `require` for a `require()`); without `exports`, the `browser` string,
+  `module`, `main`, then the path with extensions, folder `package.json`
+  and `index`. The `browser` field's object form swaps and removes files
+  and modules; a Node module a package imports is empty.
+- CSS and assets: a stylesheet the app imports from a package
+  (`import "kit/styles.css"`) and any non-code file a package names is
+  served as it is from `/@npm/<name>@<version>/<file>`, so `url()` fonts
+  resolve; CSS a package's own code imports becomes a style module in the
+  prebundle. `new URL("./x.wasm", import.meta.url)` in a package is
+  pinned to its `/@npm/` file, since `import.meta.url` is a chunk's URL
+  once bundled.
+- The page's import map is the app's entries, then `imports`, so the
+  explicit map still wins; modules and workers get rewritten URLs as
+  before.
+- Host packages: `npm.packages` maps a name to files (`package.json`
+  among them) used in place of the registry's, through the same
+  resolution and prebundle. The adapter's `packages` (3.7) fills it in
+  phase 5.
+- Registry pacing: npm documents no request rate, only that clients must
+  expect `429` and that five million requests a month is acceptable use,
+  and its responses carry no quota headers (`Retry-After` is not exposed
+  to pages by CORS). Measured: 64 abbreviated packument requests, eight at
+  a time, all `200` in two seconds. The client sends `concurrency`
+  requests at a time (6), pauses every request on a `429` or `502` to
+  `504` for `Retry-After` or a doubling backoff from a second and retries
+  three times, reuses metadata for its `Cache-Control` max-age (300 s)
+  and falls back to cached metadata offline; a tarball is fetched once.
+  The registry base is configurable for a mirror.
+- Problems: a package or version the registry lacks, a range that is not
+  a registry version (`git:`, `file:`, `npm:` aliases), or an import
+  missing from `package.json` is a problem at the import, source `npm`;
+  a failure below the project's own dependencies is a problem on that
+  dependency's line of `package.json`.
+- Measured in the gallery's Orbit demo (React, react-dom, react-router,
+  react-query 5.59.0, date-fns 3.6.0): the esm.sh stopgap made 21 CDN
+  requests for React, react-dom and react-router alone, and one
+  `date-fns@3.6.0` import cost 265 (267 unpinned, which loads 4.4.0).
+  Now the preview makes 10 dependency requests for all five: six
+  entries (`react`, `react/jsx-runtime`, `react-dom/client`,
+  `react-router`, react-query, date-fns, one request) and four shared
+  chunks, and none to another origin. A first open makes 18 registry requests (nine packuments,
+  nine tarballs) and renders in about 2.3 s; a reload makes none and
+  renders in about 1.7 s.
+- Not done: source maps for `/@deps/` modules (phase 3 folds them as
+  library frames), a bare import inside a package's raw worker script,
+  CSS `@import` of another package, optional peers the project does not
+  install, peer variants of one `name@version` (pnpm's suffixes), and
+  eviction of old prebundles from IndexedDB.
+- Rejected: WebContainers and Nodebox (licences, 2); the esm.sh stopgap
+  (versions, `external` and an import map) served phase 1 and is gone.
 
 ### 3.4 Console protocol
 
@@ -627,7 +703,7 @@ error of about a fifth.
    binaries), idle and gated rebuilds, preview chrome with address,
    devices and new tab. Fixes routing, assets, workers, wasm, isolation,
    new tab and half-typed runs.
-2. npm dependencies (barq 4). Range resolution, lock file, tarball
+2. npm dependencies (barq 4; built). Range resolution, lock file, tarball
    fetch and cache, prebundle, import map, host packages. Fixes versions,
    duplicate React and waterfalls. The esm.sh stopgap instead: 1.
 3. Console and errors (barq 5 to 6). Hook for pages and workers, remote
@@ -665,8 +741,12 @@ moonproof 3). It leaves full reloads on edit and CDN-resolved packages.
   (`state`, `revision`, `problems`), `respond(request)`, `build()` and
   `dispose()`; `hostPreview({ server, origin, onLocation })`; and
   `@barqjs/arc-playground/origin` with `servePreviewOrigin()` and
-  `previewOriginFiles()`. `adapter`, `dependencies()` and `bundle()` for
-  export come with phases 2 and 5; phase 2's resolver fills `imports`.
+  `previewOriginFiles()`. `adapter` and `bundle()` for export
+  come with phase 5. Built in phase 2: the `npm` option (`registry`,
+  `cache`, `concurrency`, `fetch`, `packages`), whose entries join
+  `imports` in the page's import map; `status().problems` carries
+  warnings when `state` is `ready`; and `LOCK_FILE`,
+  `indexedDbPackageCache` and `memoryPackageCache`.
   `PreviewFrame`'s `inject={(window) => ...}` goes (it requires a
   same-origin frame) in favour of `adapter: PreviewAdapter` (3.7);
   `onLog` keeps its name with the extended `LogEntry`; `onProblems`

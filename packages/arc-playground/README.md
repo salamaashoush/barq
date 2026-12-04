@@ -26,11 +26,7 @@ const fs = virtualFs({
   "index.html": '<div id="root"></div><script type="module" src="/src/main.tsx"></script>',
   src: { "main.tsx": 'document.getElementById("root")!.textContent = "Hello";' },
 });
-const server = previewServer({
-  fs,
-  wasmURL: origin + PREVIEW_COMPILER,
-  imports: { react: "https://esm.sh/react@19.2.0" },
-});
+const server = previewServer({ fs, wasmURL: origin + PREVIEW_COMPILER, npm: {} });
 
 <PreviewFrame server={server} origin={origin} />;
 ```
@@ -57,6 +53,31 @@ Deployed, write `previewOriginFiles()` to the root of a subdomain that answers `
 - Anything else, binary files included, is served as it is with its type.
 
 A change rebuilds once typing pauses (`idleMs`, 300 by default). A build in which a file does not compile is not served: the page keeps the last one that did, and `server.status().problems` says why.
+
+## npm packages
+
+With `npm`, a bare import is installed from the registry the way `npm install` would, in the browser:
+
+- Each import resolves against the project's `package.json` (any dependency field) to the version npm would pick: `latest` when it is in range, else the highest version in range. A peer dependency is the project's own copy, so a library and the app share one React; a peer pinned outside a library's range is a warning.
+- The versions are written to `.playground/lock.json`, and a lock already there is honoured while its versions fill the ranges, so a shared project resolves the same everywhere. Changing a range re-resolves that package and recompiles only the modules importing it.
+- `exports` resolve with the `browser`, `module`, `development` and `import` (or `require`) conditions; the `browser` field swaps or removes files; a Node module a package imports is empty.
+- The app's imports are prebundled together with esbuild, CommonJS converted with its named exports, into one module per import (`/@deps/date-fns@3.6.0/index.js`) and the chunks they share. A package's CSS, fonts and `.wasm` are served as they are (`/@npm/<name>@<version>/<file>`).
+- Tarballs, registry metadata and prebundles are kept in IndexedDB (`cache`), so a project opened again with its lock needs no network.
+- A package or version the registry does not have is a problem at the import; a failure below the project's own dependencies is a problem on its line of `package.json`.
+
+```ts
+previewServer({
+  fs,
+  wasmURL,
+  npm: {
+    registry: "https://registry.npmjs.org", // or a mirror
+    concurrency: 6,
+    packages: { "@acme/sdk": sdkFiles }, // provided by the host, never fetched
+  },
+});
+```
+
+npm documents no request rate for its registry, only `429` answers and acceptable use, and sends no quota headers. Requests go `concurrency` at a time; a `429` or `5xx` gateway answer pauses all of them for `Retry-After` (or a doubling backoff) and retries; metadata is reused for its `Cache-Control` max-age, and a tarball is fetched once.
 
 ## License
 

@@ -37,10 +37,14 @@ export interface CompileContext {
   imports: Readonly<Record<string, string>>;
   /** The workspace's `tsconfig.json`, for `jsx`, `jsxImportSource` and the like. */
   tsconfig?: string | undefined;
+  /** A bare import `imports` has no URL for, as the URL of its npm package. Throws why it has none. */
+  resolvePackage?: ((specifier: string) => Promise<string>) | undefined;
 }
 
 export interface CompiledCode {
   code: string;
+  /** The bare imports `resolvePackage` gave a URL, and the URL. */
+  packages?: Readonly<Record<string, string>>;
   problems?: undefined;
 }
 export interface CompileFailure {
@@ -54,6 +58,9 @@ export interface ResolvedImport {
 export interface UnresolvedImport {
   error: string;
 }
+
+/** Marks an import npm could not resolve, so its problem names npm as its source. */
+const NPM_PROBLEM = "npm";
 
 interface BuildFailure {
   errors?: readonly Esbuild.Message[];
@@ -133,18 +140,42 @@ function problemsOf(path: string, error: unknown): Problem[] {
       line: message.location?.line ?? 1,
       column: (message.location?.column ?? 0) + 1,
     },
-    source: "esbuild",
+    source: message.detail === NPM_PROBLEM ? "npm" : "esbuild",
   }));
 }
 
-function resolverPlugin(path: string, context: CompileContext): Esbuild.Plugin {
+function isBare(specifier: string): boolean {
+  return !/^([a-z][a-z\d+.-]*:|\/|\.)/i.test(specifier);
+}
+
+function resolverPlugin(
+  path: string,
+  context: CompileContext,
+  packages: Record<string, string>,
+): Esbuild.Plugin {
   return {
     name: "preview-resolve",
     setup(build) {
-      build.onResolve({ filter: /.*/ }, (args) => {
+      build.onResolve({ filter: /.*/ }, async (args) => {
         const resolved = resolveImport(path, args.path, context);
-        if ("error" in resolved) return { errors: [{ text: resolved.error }] };
-        return { path: resolved.url, external: true };
+        if (!("error" in resolved)) return { path: resolved.url, external: true };
+        if (context.resolvePackage === undefined || !isBare(args.path)) {
+          return { errors: [{ text: resolved.error }] };
+        }
+        try {
+          const url = await context.resolvePackage(args.path);
+          packages[args.path] = url;
+          return { path: url, external: true };
+        } catch (error) {
+          return {
+            errors: [
+              {
+                text: `Could not resolve "${args.path}": ${error instanceof Error ? error.message : String(error)}`,
+                detail: NPM_PROBLEM,
+              },
+            ],
+          };
+        }
       });
     },
   };
@@ -172,6 +203,7 @@ export async function compileModule(
   const loader = codeLoader(path);
   if (loader === undefined) throw new Error(`not a code file: ${path}`);
   const jsxSet = context.tsconfig !== undefined && /"jsx"\s*:/.test(context.tsconfig);
+  const packages: Record<string, string> = {};
   try {
     const result = await esbuild.build({
       stdin: { contents: source, sourcefile: nameOf(path), loader, resolveDir: folderOf(path) },
@@ -186,9 +218,10 @@ export async function compileModule(
       logLevel: "silent",
       ...(context.tsconfig === undefined ? {} : { tsconfigRaw: context.tsconfig }),
       ...(jsxSet ? {} : { jsx: "automatic" as const }),
-      plugins: [resolverPlugin(path, context)],
+      plugins: [resolverPlugin(path, context, packages)],
     });
-    return { code: result.outputFiles?.[0]?.text ?? "" };
+    const code = result.outputFiles?.[0]?.text ?? "";
+    return Object.keys(packages).length === 0 ? { code } : { code, packages };
   } catch (error) {
     return { problems: problemsOf(path, error) };
   }

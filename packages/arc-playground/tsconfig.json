@@ -18,5 +18,5 @@
   },
   "include": ["src/**/*"],
   // The browser suite is checked by `tsconfig.test.json`.
-  "exclude": ["node_modules", "dist", "src/preview/browser.test.ts"]
+  "exclude": ["node_modules", "dist", "src/**/browser.test.ts"]
 }

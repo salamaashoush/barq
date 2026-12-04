@@ -7,6 +7,9 @@ export {
   type PreviewRequest,
   type PreviewResponse,
 } from "./preview/protocol.ts";
+export { type PackageCache, indexedDbPackageCache, memoryPackageCache } from "./npm/cache.ts";
+export { type NpmOptions } from "./npm/index.ts";
+export { LOCK_FILE } from "./npm/lock.ts";
 export {
   type PreviewServer,
   type PreviewServerOptions,

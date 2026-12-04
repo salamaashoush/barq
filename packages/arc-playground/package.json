@@ -57,7 +57,10 @@
     "test": "bun test --timeout 60000"
   },
   "dependencies": {
-    "esbuild-wasm": "0.28.2"
+    "cjs-module-lexer": "^2.3.0",
+    "esbuild-wasm": "0.28.2",
+    "resolve.exports": "^2.0.4",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@barqjs/arc": "workspace:*",
@@ -76,6 +79,7 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@types/bun": "^1.4.4",
+    "@types/semver": "^7.8.0",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
