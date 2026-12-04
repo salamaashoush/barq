@@ -21,6 +21,13 @@ export const catalog: GroupCatalog = {
       covers: ["Repl", "bracketsBalanced", "ReplOutput", "AnsiText"],
     },
     {
+      id: "repl-commands",
+      title: "REPL commands and completion",
+      description:
+        "Commands with their usage in :help and their arguments completed, suggestions at the caret with their docs beside them, the call's signature over the input, brackets that close themselves, starters and a context strip.",
+      covers: ["Repl", "ReplCommand", "ReplComplete", "rankSuggestions", "ansiStyle"],
+    },
+    {
       id: "repl-editor",
       title: "REPL with an editor",
       description: "The same REPL typed in a highlighted code editor, which takes the REPL's keys.",

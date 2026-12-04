@@ -24,6 +24,9 @@ import timeline from "./timeline.tsx?raw";
 import TreeView from "./tree-view.tsx";
 import treeView from "./tree-view.tsx?raw";
 
+import ValueInspector from "./value-inspector.tsx";
+import valueInspector from "./value-inspector.tsx?raw";
+
 export const demos: Demos = {
   "data-table": { component: DataTable, code: dataTable },
   "data-table-states": { component: DataTableStates, code: dataTableStates },
@@ -37,4 +40,5 @@ export const demos: Demos = {
   tile: { component: Tile, code: tile },
   people: { component: People, code: people },
   reactions: { component: Reactions, code: reactions },
+  "value-inspector": { component: ValueInspector, code: valueInspector },
 };

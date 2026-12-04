@@ -2,6 +2,12 @@ import type { Demos } from "../../gallery/types.ts";
 import CheckResults from "./check-results.tsx";
 import checkResults from "./check-results.tsx?raw";
 import CommandKeys from "./command-keys.tsx";
+import ContextPickers from "./context-pickers.tsx";
+import contextPickers from "./context-pickers.tsx?raw";
+import RunLog from "./run-log.tsx";
+import runLog from "./run-log.tsx?raw";
+import WorkspaceSearch from "./workspace-search.tsx";
+import workspaceSearch from "./workspace-search.tsx?raw";
 import commandKeys from "./command-keys.tsx?raw";
 import Problems from "./problems.tsx";
 import problems from "./problems.tsx?raw";
@@ -30,5 +36,8 @@ export const demos: Demos = {
   "status-bar": { component: StatusBar, code: statusBar },
   "share-dialog": { component: ShareDialog, code: shareDialog },
   "command-keys": { component: CommandKeys, code: commandKeys },
+  "run-log": { component: RunLog, code: runLog },
+  "workspace-search": { component: WorkspaceSearch, code: workspaceSearch },
+  "context-pickers": { component: ContextPickers, code: contextPickers },
   "workbench-states": { component: WorkbenchStates, code: workbenchStates },
 };

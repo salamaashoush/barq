@@ -77,6 +77,27 @@ export const catalog: GroupCatalog = {
       covers: ["CommandMenu", "useCommands"],
     },
     {
+      id: "run-log",
+      title: "Run log and trace",
+      description:
+        "What ran, newest first, filtered by status, kind and text, one run opened beside the list with its result and its trace of nested calls and events, kept per project.",
+      covers: ["RunLog", "runLogStore", "RunEntry", "TraceView"],
+    },
+    {
+      id: "workspace-search",
+      title: "Workspace search",
+      description:
+        "Every file searched with match case, whole word and regular expression, results by file with the match marked, and replace on a match, a file or everything.",
+      covers: ["WorkspaceSearch", "searchPattern", "replaceIn"],
+    },
+    {
+      id: "context-pickers",
+      title: "Context pickers",
+      description:
+        "A network and its chain, a compile target, chosen in the title bar and from the palette's quick pick with the same groups, and the network's tone in the status bar.",
+      covers: ["ContextPicker", "quickPick", "StatusBarItem"],
+    },
+    {
       id: "workbench-states",
       title: "Empty, loading and failed",
       description:

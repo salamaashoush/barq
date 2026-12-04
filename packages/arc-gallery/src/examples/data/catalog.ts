@@ -82,6 +82,13 @@ export const catalog: GroupCatalog = {
       covers: ["AvatarStack", "PersonAvatar", "PresenceDot", "PresenceStatus"],
     },
     {
+      id: "value-inspector",
+      title: "Value inspector",
+      description:
+        "A structured value as a tree that folds: bytes as hex, plain JSON with exact numbers, and a change of state with what was added, removed and changed.",
+      covers: ["ValueInspector", "inspectJson", "inspectJsonText"],
+    },
+    {
       id: "reactions",
       title: "Reactions",
       description: "Reactions toggled and added, and a read-only bar.",
