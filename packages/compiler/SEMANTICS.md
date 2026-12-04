@@ -537,6 +537,12 @@ that position's claim walk; built where it was written, it claimed whatever serv
 had reached. The engine calls a function written to a signal, so a signal's Block travels in a
 one-member array. A declarator's JSX (`const el = <div />`) stays a built value.
 
+A Block whose body is a choice (`?:`, `&&`, `||`, `??`, a comma, an array of parts) carries a
+second argument, its presence probe: the same expression with each construction replaced by `1`,
+emitted only when every other leaf only reads. `children().isEmpty()` answers from it, so whether
+a part draws is known before it is built and a wrapper around it claims the server's nodes in
+order. A Block with no probe counts as drawing.
+
 **Falsified by.** An emitted `children:` whose value is a built node, an already-invoked expression, an
 unbranded nullary thunk, or an array of nodes. All four are O2's negation in different clothes.
 

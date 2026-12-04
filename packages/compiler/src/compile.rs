@@ -3711,7 +3711,7 @@ export const Route = createFileRoute("/x")({ component: Page });
             | Expression::StaticMemberExpression(_) => true,
             Expression::CallExpression(call) => match &call.callee {
                 Expression::Identifier(callee) => {
-                    callee.name.as_str().ends_with("block") && call.arguments.len() == 1
+                    callee.name.as_str().ends_with("block") && matches!(call.arguments.len(), 1 | 2)
                 }
                 _ => false,
             },

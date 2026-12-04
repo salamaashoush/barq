@@ -5,6 +5,7 @@ pub(crate) mod flow;
 mod fold;
 pub(crate) mod group;
 mod order;
+mod presence;
 mod serialize;
 mod shape;
 

@@ -1173,15 +1173,22 @@ impl<'a> Shaper<'a, '_> {
     /// `_$block(() => value)` — a Block. When the body is a compiled unit's
     /// placeholder its site is retargeted, so codegen splices the walk and the
     /// patch program straight into the arrow, costing neither an IIFE nor a
-    /// call.
+    /// call. A body that chooses carries its presence probe as a second
+    /// argument (`presence.rs`).
     pub(super) fn block(&mut self, value: Expression<'a>, span: Span) -> Expression<'a> {
         if let Expression::Identifier(identifier) = &value
             && let Some(index) = self.uids.root_index(identifier.name.as_str())
         {
             self.retarget.push((index, span));
         }
+        let presence = self.presence(&value, span);
         let arrow = self.thunk(value, span, None);
-        self.brand(arrow, span)
+        let callee = self.helper(Helper::Block, span);
+        let arguments = ArenaVec::from_iter_in(
+            [arrow].into_iter().chain(presence).map(Argument::from),
+            &self.allocator,
+        );
+        Expression::new_call_expression(span, callee, None, arguments, false, &self.ast)
     }
 
     /// `_$block(fn)` marks the function in place and hands it back, so
@@ -1352,6 +1359,11 @@ impl<'a> Shaper<'a, '_> {
         let callee = self.helper(Helper::Untrack, span);
         let arguments = ArenaVec::from_iter_in([Argument::from(thunk)], &self.allocator);
         Expression::new_call_expression(span, callee, None, arguments, false, &self.ast)
+    }
+
+    /// The name a core helper is imported under in this module.
+    pub(super) fn helper_name(&self, helper: Helper) -> &'a str {
+        self.helpers[helper as usize]
     }
 
     pub(super) fn helper(&mut self, helper: Helper, span: Span) -> Expression<'a> {

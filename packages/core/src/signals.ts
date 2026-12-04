@@ -224,15 +224,26 @@ export const INTERACTION: InteractionSlot = {
 export const BLOCK: unique symbol = Symbol.for("barq.block");
 
 /**
+ * Where a Block keeps its presence probe: the compiler's copy of a body that
+ * chooses, with every construction in it replaced by `1`, a value that draws.
+ */
+export const PRESENCE: unique symbol = Symbol.for("barq.presence");
+
+/**
  * Mark a value as a deferred CONSTRUCTION rather than a deferred read.
  *
  * The runtime enters the scope a Block belongs to before invoking it, so the
  * body reads its owner the way every other reactive primitive does. What the
  * brand buys is kind: a Block landing in a Cell slot is refused rather than
  * invoked and stringified.
+ *
+ * `presence` answers what the body would draw without building it, for a
+ * body written as a choice (`x ? <b /> : undefined`), so a component can ask
+ * whether a part draws anything before the wrapper around it exists.
  */
-export function block<F extends (...args: never[]) => unknown>(fn: F): F {
-  (fn as unknown as Record<symbol, boolean>)[BLOCK] = true;
+export function block<F extends (...args: never[]) => unknown>(fn: F, presence?: () => unknown): F {
+  (fn as unknown as Record<symbol, unknown>)[BLOCK] = true;
+  if (presence !== undefined) (fn as unknown as Record<symbol, unknown>)[PRESENCE] = presence;
   return fn;
 }
 

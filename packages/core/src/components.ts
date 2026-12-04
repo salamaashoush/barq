@@ -72,6 +72,7 @@ import { COUNT, boundaryIn, branchIn, eachIn, islandIn, rendererHere, revealIn }
 import type { Block, Cell } from "./scope.ts";
 import {
   NotReadyError,
+  PRESENCE,
   createMemo,
   getOwner,
   hydrationScope,
@@ -237,8 +238,12 @@ export type ChildrenReturn = Accessor<ResolvedChildren> & {
    * booleans and empty strings. A part written conditionally,
    * `header={user ? <p>{user}</p> : undefined}`, reaches a component as one
    * Block whichever way the condition goes, so `props.header !== undefined`
-   * cannot tell; this can. It builds the children to know, so read it while
-   * hydrating only where their nodes come next.
+   * cannot tell; this can.
+   *
+   * It builds nothing to know: a Block answers from the presence probe the
+   * compiler gave it, so the wrapper decided here is built before the part,
+   * in the order a hydrating page claims the server's nodes. A Block with no
+   * probe, such as a component written directly, counts as drawing.
    */
   isEmpty: () => boolean;
 };
@@ -266,12 +271,22 @@ export function children(fn: () => unknown): ChildrenReturn {
   }
   return Object.assign(memo, {
     toArray,
-    isEmpty: (): boolean => toArray().every(drawsNothing),
+    isEmpty: (): boolean => !draws(fn()),
   });
 }
 
-function drawsNothing(child: unknown): boolean {
-  return child === null || child === undefined || typeof child === "boolean" || child === "";
+/** Whether `value`, once built, would draw a node or some text. Builds nothing. */
+function draws(value: unknown): boolean {
+  if (value === null || value === undefined || typeof value === "boolean" || value === "") {
+    return false;
+  }
+  if (Array.isArray(value)) return value.some(draws);
+  if (typeof value !== "function") return true;
+  if (isBlock(value)) {
+    const presence = (value as unknown as Record<symbol, unknown>)[PRESENCE];
+    return typeof presence !== "function" || draws((presence as () => unknown)());
+  }
+  return value.length > 0 || draws((value as () => unknown)());
 }
 
 function callChild(value: unknown): unknown {
