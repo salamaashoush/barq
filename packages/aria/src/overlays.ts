@@ -33,6 +33,7 @@ import {
   addEvent,
   contains,
   isScrollable,
+  isShadowRoot,
   ownerDocument,
   ownerWindow,
   propagationTargets,
@@ -462,6 +463,16 @@ export function ariaHideOutside(
   const visible = new Set<Element>(targets);
   const hidden = new Set<Element>();
 
+  // A target inside a shadow root has no ancestor in the document around it as
+  // far as `contains` can tell without `enableShadowDOM`, so the walk would hide
+  // the body holding it. Its hosts carry that ancestry instead.
+  const hosts: Element[] = [];
+  for (const target of targets) {
+    for (let tree = target.getRootNode(); isShadowRoot(tree); tree = tree.host.getRootNode()) {
+      hosts.push(tree.host);
+    }
+  }
+
   function isHidden(element: Element): boolean {
     return useInert && element instanceof view.HTMLElement
       ? element.inert
@@ -515,6 +526,9 @@ export function ariaHideOutside(
       // An ancestor of a target stays visible, but its other children do not.
       for (const target of visible) {
         if (contains(node, target)) return NodeFilter.FILTER_SKIP;
+      }
+      for (const host of hosts) {
+        if (contains(node, host)) return NodeFilter.FILTER_SKIP;
       }
 
       return NodeFilter.FILTER_ACCEPT;

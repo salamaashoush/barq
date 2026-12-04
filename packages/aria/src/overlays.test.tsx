@@ -5,6 +5,7 @@ import { ref } from "@barqjs/primitives/refs";
 
 import {
   alignOf,
+  ariaHideOutside,
   overlayPosition,
   modalOverlay,
   placementFor,
@@ -871,6 +872,27 @@ describe("a modal that is still entering", () => {
     flush();
     expect(behind.closest("[inert]")).not.toBeNull();
     expect(sheet.closest("[inert]")).toBeNull();
+  });
+});
+
+describe("hiding outside a modal in a shadow root", () => {
+  test("hides what is beside the shadow host, never the body holding it", () => {
+    const beside = document.createElement("main");
+    const host = document.createElement("div");
+    document.body.append(beside, host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const modal = document.createElement("section");
+    shadow.append(modal);
+
+    const undo = ariaHideOutside([modal], { shouldUseInert: true });
+    expect(document.body.inert).toBe(false);
+    expect(host.inert).toBe(false);
+    expect(beside.inert).toBe(true);
+
+    undo();
+    expect(beside.inert).toBe(false);
+    beside.remove();
+    host.remove();
   });
 });
 
