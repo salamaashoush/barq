@@ -346,6 +346,13 @@ does, and `palette` renders the `CommandMenu` (bound keys, Mod+K) as well as
 its trigger, so an app has one palette. `barStart` replaces the sketch's
 single `barActions`: kadena-rs keeps its compile target beside the project.
 
+Phase 2 made the bar fit its width, as vscode.dev's does: the ends' widths
+are measured and set as the columns' least widths, the palette's trigger
+narrows first and then shows its icon alone, and then the items at the end
+and after them those at the start go behind a More button, opened as a
+column under it. Before, the trigger's fixed `clamp(14rem, 34vw, 34rem)`
+never yielded, and moonproof's 716px of end items drew over it at 1440px.
+
 Replaces: kadena-rs `App.tsx:291-369`, 2182-2234 and the frame of
 3508-4383; `shell.ts:11-180` (about 180 lines). moonproof `App.tsx:171-196`,
 1680-1701 and the frame of 1717-2638; `shell.ts:11-166`. In each app the
@@ -402,12 +409,21 @@ interface Documents {
   `ResponsiveTabs` with the variant rather than `EditorTabs`, since
   arc-workbench cannot take arc-code's CodeMirror dependency for a Monaco
   app.
-- Revealing a location is deferred to the phase that ships the default
-  Monaco `DocumentEditor` (`editorCommands`, phase 2): both apps reveal
-  through their language client's `navigate`, which opens the tab through
-  `onNavigate` and selects the range once the editor is up, so an `at` here
-  would be a second mechanism. `preview` tabs are deferred with it, having
-  no caller yet.
+- Built in phase 2: `open(id, { at, focus, preview })`, `keep(id)`,
+  `preview()` and `revealed(id)`, and `OpenDocument.reveal()`, which
+  `MonacoEditor`'s `reveal` takes. A preview tab (in italics, said as
+  "Preview") is replaced in place by the next preview, and kept once its
+  file is written, its tab pressed twice or it is opened without
+  `preview`. Navigation the language server asks for still selects through
+  the client (`onNavigate` opens the tab without `at`), which works for any
+  host of the client; `at` serves what has no client behind it: a problem, a
+  search result, a test, a TOML file. No default Monaco `DocumentEditor`
+  ships before the composition (phase 5), since arc-workbench cannot depend
+  on Monaco and arc-monaco has no use for the workbench.
+- `ResponsiveTabs` hands its tab list and panels one object per tab, which
+  reads the caller's latest item: a panel was drawn again whenever its item
+  changed, so keeping a preview, marking a tab dirty or renaming it rebuilt
+  a kept editor (its undo history and caret with it).
 
 Replaces: kadena-rs `tabs()` (2831-2850), `show`, `closeTabs`, `goTo`, the
 `withEditor` and `awaiting` dance (876-884); moonproof `openFile`,
@@ -439,6 +455,12 @@ function serveWasmLanguageServer(options: {
 Each app's worker becomes three lines. Replaces kadena-rs
 `worker/lsp.worker.ts` (116) and moonproof `worker/lsp.worker.ts` (62).
 
+Built in phase 2 with two changes: `load` answers `{ server, panic }`,
+since the panic hook comes from the same module the worker imports lazily,
+and a stopped server sends `SERVER_STOPPED` (`$/barq/serverStopped`), which
+replaces the `$/pact/stopped` arc-monaco's client listened for. Monaco's
+client starts a new server on it; arc-code's shows itself failed.
+
 `syncDocuments` and `workspaceProblems` in arc-workbench, over a
 structural interface both language clients already satisfy:
 
@@ -461,10 +483,18 @@ function workspaceProblems(client: DocumentSync, options: { root: string }): () 
 ```
 
 The shared types (`ClientStatus`, `ServerMessage`, `ProgressTask`,
-`PublishedDiagnostics`) move to arc-workbench; arc-code and arc-monaco
-import them instead of each defining its own. `StatusBar` takes
-`language={client}` and draws the "starting" and "offline" item and the
-progress tasks itself.
+`PublishedDiagnostics`, `Transport`, `TransportSource`) move to a
+CodeMirror-free `@barqjs/arc-code/language` entry, beside
+`LanguageDefinition`, and arc-monaco and arc-workbench import them from
+there. Built in phase 2 that way rather than in arc-workbench: arc-code
+would have had to peer on the workbench, which already reaches arc-code for
+`TestResults`' diff, and arc-monaco needs arc-code's `LanguageDefinition`
+for `defineMonacoLanguage` anyway. arc-code is now a required peer of the
+workbench and of arc-monaco; a Monaco page loads no CodeMirror, since the
+`./language` entry imports none. `StatusBar` takes `server={client}` (its
+`language` prop is the language's name) with `serverName` and
+`onServerClick`, draws the "starting" and "stopped" item and puts the
+server's progress among the tasks.
 
 Replaces: kadena-rs `App.tsx:886-925` and 2255-2277 plus its two status
 items (3669-3682); moonproof `App.tsx:382-404`, 1545-1570 and 1932-1936.
@@ -478,6 +508,16 @@ arc-code does. `languageOfPath(path)` and `languageLabel(id)` join
 arc-code's `languageForContentType` so the status bar names a file's
 language without an app table.
 
+Built in phase 2: `defineMonacoLanguage(monaco, definition)` takes the
+Monaco instance, and calling it again replaces the grammar (Pact's builtins
+arrive from the session after the first paint). `LanguageDefinition` gained
+`label`, `extensions` and `filenames`; both define functions register them
+with `languageOfPath` and `languageLabel` in `./language`. TOML is a Monarch
+grammar of its own registered by `loadMonaco`, since a description of words
+cannot say a table header or a key. `MonacoEditor` with a `uri` and no
+`language` takes the language Monaco knows the file's ending by, so an app
+passes no language table to the editor either.
+
 Replaces: kadena-rs `pact/language.ts` (196, of which TOML 56) and
 `languageName`; moonproof `compact/language.ts` (300, of which TOML 37)
 and `languageDisplayName`. Each keeps its keyword lists as data.
@@ -485,7 +525,10 @@ and `languageDisplayName`. Each keeps its keyword lists as data.
 `editorCommands(editor)` in arc-monaco: Format document (`mod+s`),
 Rename symbol, Peek references, Go to symbol in file, registered while an
 editor is active. Replaces kadena-rs `runEditorAction` and its palette
-entries (2660-2678) and both apps' format buttons.
+entries (2660-2678) and both apps' format buttons. Built in phase 2 with Go
+to definition (F12) beside them; `editor` is read reactively, and a command
+is disabled only with no editor in front, since Monaco's own preconditions
+are the focused editor's to answer.
 
 ### 4. Worker sessions (primitives, new `./worker` entry)
 
@@ -523,6 +566,14 @@ both `main.tsx` exists for.
 Replaces: kadena-rs `pact/session.ts` (124) and the dispatch frame of
 `worker/session.worker.ts`; moonproof `compact/session.ts` (258, its typed
 methods become calls) and the frame of its `session.worker.ts`.
+
+Built in phase 2, with these settled: an API function's `this` is the
+call's `signal` and `progress`, so the API's own type stays the contract;
+`serveSession` takes `fatal`, which says which error leaves the worker
+unusable (a `WebAssembly.RuntimeError` by default, every error for
+kadena-rs, whose handlers turn operational errors into values), and any
+other error rejects only its call; `status` is an accessor; `stop()` starts
+the worker over and replays.
 
 ### 5. Repl commands, completion and context (arc-workbench, extends `Repl`)
 
@@ -825,6 +876,14 @@ Replaces kadena-rs `App.tsx:246-289`, `change` (827-838) and the toggle
 commands (2521-2526, 2679-2686), and both apps' hand-rolled
 `localStorage` reads.
 
+Built in phase 2: a setting is `type: "boolean"` with optional palette
+`commands: { on, off }`, or `type: "choice"` with `options`, whose commands
+are one per option it is not on. Only what differs from its default is
+stored, under `arc-settings:<namespace>`. `SettingsView` puts a choice's
+segments under its words, as a side bar has no room beside them. The rest of
+an app's `localStorage` (a chosen chain, an account, custom nodes) is state
+rather than settings and moved to `persisted`.
+
 ### 13. Projects, preview and tests (new package `@barqjs/arc-playground`)
 
 The parts with a heavy dependency (esbuild-wasm, fflate) or that are the
@@ -948,7 +1007,19 @@ Also in this step, outside the new package:
   already uses for its galleries, plus a skeleton of the workbench's parts
   from the same tokens), replacing both 300-line `index.html` files, and a
   `linked` option that resolves and dedupes a linked barq checkout,
-  replacing both resolver plugins and `dedupe` lists.
+  replacing both resolver plugins and `dedupe` lists. Built in phase 2:
+  `boot: { workbench, label }` puts `colorSchemeScript` (the cookie
+  `ArcProvider` reads; both apps' boot scripts read `localStorage` keys
+  nothing writes) in the head, and the skeleton in the empty root. The
+  tokens cannot reach the plugin, which runs in Node from `dist` while arc
+  ships source, so the skeleton is drawn from a record the `Workbench` with
+  `storageKey` writes as the page is left (its parts' sizes and its colours
+  under each scheme), as vscode.dev draws its parts splash; a first visit
+  falls back to the browser's canvas colours. `linked: "../barq"` serves the
+  checkout and dedupes every package the app shares with the linked ones;
+  no resolver fallback was needed once they resolve from their real paths.
+  The client disposing the root on HMR is left to phase 5 with the rest of
+  `main.tsx`.
 - Workers and wasm end with their owner (`workerSession` disposes on
   cleanup, `@barqjs/vite`'s client disposes the root on HMR), so
   `main.tsx` is `render` and nothing else.

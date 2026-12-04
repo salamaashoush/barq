@@ -25,7 +25,7 @@ The Barq monorepo publishes **42 packages** (`35` TypeScript/JS packages plus `7
 | `@barqjs/router` | `bun add @barqjs/router` | Typed file-based routing (`createRootRoute`, `createFileRoute`, loaders, typed search params, `HeadContent`, `Scripts`, API routes, prerender/SSR modes). |
 | `@barqjs/start` | `bun add @barqjs/start` | Typed server functions (`createServerFn`), server frames (`Slot`, `BindingSlot`, `live`), middleware, sealed WebCrypto sessions, rate limiting, WebSockets, proxying, and `srvx` server builds. |
 | `@barqjs/server` | `bun add @barqjs/server` | Server rendering engine (`renderToString`, `renderToStream` with per-boundary timeouts, `seroval` hydration seeds, `createSSRResponse`, `composeMiddleware`). |
-| `@barqjs/primitives` | `bun add @barqjs/primitives` | 30 tree-shakeable reactive subpath modules: scheduling, shared DOM observers, events, storage, color scheme, keyboard shortcuts, `ReactiveMap`/`ReactiveSet`, state machines, WebSockets, and spring/tween motion. |
+| `@barqjs/primitives` | `bun add @barqjs/primitives` | 31 tree-shakeable reactive subpath modules: scheduling, shared DOM observers, events, storage, color scheme, keyboard shortcuts, `ReactiveMap`/`ReactiveSet`, state machines, WebSockets, worker sessions, and spring/tween motion. |
 | `@barqjs/query` | `bun add @barqjs/query @tanstack/query-core` | Fine-grained data fetching, caching, mutations, `<Loading>` suspense, and router SSR integration on `@tanstack/query-core`. |
 | `@barqjs/db` | `bun add @barqjs/db` | Local-first reactive collections and live queries (`useLiveQuery`, `useLiveInfiniteQuery`, `useLiveSuspenseQuery`, SSR preloading) on `@tanstack/db`. |
 | `@barqjs/form` | `bun add @barqjs/form` | Typed reactive forms, field arrays, async/Standard Schema validation, and reusable form hook factories on `@tanstack/form-core`. |
@@ -43,11 +43,11 @@ The Barq monorepo publishes **42 packages** (`35` TypeScript/JS packages plus `7
 | `@barqjs/arc` | `bun add @barqjs/arc` | Tier 3: Complete importable design system (`AppShell`, `DataTable`, `DataGrid`, `CommandMenu`, `Wizard`, `useArcForm`, responsive layouts, semantic tones, density, i18n). |
 | `@barqjs/arc-charts` | `bun add @barqjs/arc-charts` | Accessible TanStack Charts visualizations (combo, donut, funnel, gauge, heatmap, scatter) with synchronized data tables. |
 | `@barqjs/arc-chat` | `bun add @barqjs/arc-chat` | Messaging, AI chat threads, `MessageItem`, `TypingIndicator`, composer, attachments, and `EmojiPicker`. |
-| `@barqjs/arc-code` | `bun add @barqjs/arc-code` | Syntax-highlighted `CodeBlock`, CodeMirror 6 `CodeEditor`, `CodeDiff`, `CodeTabs`/`EditorTabs`, and LSP worker utilities. |
+| `@barqjs/arc-code` | `bun add @barqjs/arc-code` | Syntax-highlighted `CodeBlock`, CodeMirror 6 `CodeEditor`, `CodeDiff`, `CodeTabs`/`EditorTabs`, the language types both language clients share, and LSP worker utilities, a WebAssembly server's included. |
 | `@barqjs/arc-editor` | `bun add @barqjs/arc-editor` | Rich-text and block editor, document renderer, DOCX import, and Yjs collaboration built on `@barqjs/lexical`. |
-| `@barqjs/arc-monaco` | `bun add @barqjs/arc-monaco` | `MonacoEditor`, `MonacoDiff`, automatic Arc theme synchronization, and `monacoLanguageClient` LSP bridge. |
+| `@barqjs/arc-monaco` | `bun add @barqjs/arc-monaco` | `MonacoEditor`, `MonacoDiff`, automatic Arc theme synchronization, `defineMonacoLanguage` with TOML built in, `editorCommands`, and `monacoLanguageClient` LSP bridge. |
 | `@barqjs/arc-terminal` | `bun add @barqjs/arc-terminal` | `Terminal` emulator, virtual POSIX shell (`createVirtualShell`), ANSI helpers, and optional browser VM runtime. |
-| `@barqjs/arc-workbench` | `bun add @barqjs/arc-workbench` | IDE and playground chrome: `Workbench` with its views, panels and title bar, `ActivityBar`, `DocumentArea`, REPL, `FileExplorer`, `VirtualFs`, `ProblemsPanel`, `TestResults`, `StackTrace`, `StatusBar`. |
+| `@barqjs/arc-workbench` | `bun add @barqjs/arc-workbench` | IDE and playground chrome: `Workbench` with its views, panels and title bar, `ActivityBar`, `DocumentArea`, REPL, `FileExplorer`, `VirtualFs`, `syncDocuments`, `ProblemsPanel`, `TestResults`, `StackTrace`, `StatusBar`. |
 | `@barqjs/lexical` | `bun add @barqjs/lexical lexical` | Thin Barq adapter for Meta's Lexical (`LexicalComposer`, `ContentEditable`, Barq decorator nodes, typeahead menus, Yjs collaboration). |
 | `@barqjs/diagram` | `bun add @barqjs/diagram` | Excalidraw-compatible whiteboard diagrams (`DiagramViewer` with SSR, `DiagramEditor`, PNG/SVG export, Mermaid import, E2E-encrypted collab). |
 
