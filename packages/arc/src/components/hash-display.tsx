@@ -24,13 +24,17 @@ export function shortenHash(value: string, chars = 6, mode: HashTruncateMode = "
 export const hashDisplayStyles = variants({
   slots: {
     root: arc(layout.inlineRow, gap[1], layout.minZero),
-    code: arc(type.mono, type.xs, type.numeric, fg.default),
+    code: arc(type.mono, type.xs, type.numeric, fg.default, { whiteSpace: "nowrap" }),
     link: arc(type.mono, type.xs, type.numeric, fg.link, focus.visible, rounded.xs, {
+      whiteSpace: "nowrap",
       textDecorationLine: "none",
       ":hover": { textDecorationLine: "underline" },
     }),
   },
 });
+
+/** A shortened hash is one token and never breaks at its `-` or `_`; a whole one may wrap anywhere. */
+const whole = arc({ whiteSpace: "normal", overflowWrap: "anywhere" });
 
 export type HashDisplaySlots = ReturnType<typeof hashDisplayStyles>;
 
@@ -73,12 +77,12 @@ export function HashDisplay(props: HashDisplayProps) {
       <Show
         when={props.href !== undefined}
         fallback={
-          <code class={cls().code} title={props.value}>
+          <code class={arc(cls().code, props.mode === "none" ? whole : undefined)} title={props.value}>
             {display()}
           </code>
         }
       >
-        <a href={props.href} class={cls().link} title={props.value}>
+        <a href={props.href} class={arc(cls().link, props.mode === "none" ? whole : undefined)} title={props.value}>
           {display()}
         </a>
       </Show>
