@@ -591,6 +591,8 @@ function ItemsList(props: ListProps) {
 export interface CommandGroupProps extends UiProps {
   /** Names the group to a reader and draws the heading. */
   heading?: string;
+  /** In a written palette: lay the items out in a grid with these columns. */
+  columns?: string;
   /** In a written palette: draw the group whatever the search says. */
   forceMount?: boolean;
 }

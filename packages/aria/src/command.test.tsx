@@ -829,3 +829,28 @@ describe("Command", () => {
     );
   });
 });
+
+describe("CommandGroup columns", () => {
+  test("lays its items out in a grid, which a ranking still orders", async () => {
+    render(() => (
+      <Command label="Chains">
+        <CommandInput placeholder="Chain" />
+        <CommandList>
+          <CommandGroup heading="Chain" columns="repeat(4, 1fr)">
+            <CommandItem>0</CommandItem>
+            <CommandItem>1</CommandItem>
+          </CommandGroup>
+          <CommandGroup heading="Other">
+            <CommandItem>Reset</CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    ));
+    await tick();
+    flush();
+    const [chains, other] = screen.getAllByRole("group");
+    expect(chains?.style.display).toBe("grid");
+    expect(chains?.style.gridTemplateColumns).toBe("repeat(4, 1fr)");
+    expect(other?.style.display).toBe("flex");
+  });
+});

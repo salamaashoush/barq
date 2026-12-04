@@ -871,6 +871,11 @@ export interface CommandGroupOptions {
   "aria-label"?: MaybeAccessor<string | undefined>;
   /** Draw the group and everything in it whatever the search says. */
   forceMount?: MaybeAccessor<boolean | undefined>;
+  /**
+   * Lay the items out in a grid with these columns rather than one under
+   * another: `repeat(auto-fill, minmax(2.75rem, 1fr))` for short ones.
+   */
+  columns?: MaybeAccessor<string | undefined>;
 }
 
 export interface CommandGroupResult {
@@ -934,7 +939,10 @@ export function commandGroup(
       "aria-labelledby": () => (hasHeading() ? headingId() : undefined),
       // `order` is how a ranking is drawn, and it only means something to a
       // flex or grid child.
-      style: COLUMN,
+      style: () => {
+        const columns = access(options.columns);
+        return columns === undefined ? COLUMN : { display: "grid", gridTemplateColumns: columns };
+      },
     },
   };
 }
@@ -1110,6 +1118,8 @@ export interface CommandGroupComponentProps extends StyleProps {
   heading?: Child;
   "aria-label"?: string;
   forceMount?: boolean;
+  /** Lays the items out in a grid with these columns. */
+  columns?: string;
   /** The heading's own class and slot, since `class` styles the group. */
   headingClass?: string;
   headingSlot?: string;
@@ -1123,6 +1133,7 @@ export function CommandGroup(props: CommandGroupComponentProps) {
       heading: () => props.heading,
       "aria-label": () => props["aria-label"],
       forceMount: () => props.forceMount,
+      columns: () => props.columns,
     },
     held.state,
   );
