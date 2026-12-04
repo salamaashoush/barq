@@ -808,11 +808,17 @@ export function Repl(props: ReplProps) {
     isDisabled: () => isDisabled() || running(),
   });
 
-  /** The highlighted suggestion is what is already typed: Enter runs rather than inserts it. */
+  /**
+   * The highlighted suggestion is what is already typed: Enter runs rather than
+   * inserts it, as a terminal's suggestions do. The space a command's insert
+   * adds for its arguments does not count, so `:ledger` runs as typed.
+   */
   function typedAlready(): boolean {
     const match = typeahead.match();
     const item = typeahead.options()[typeahead.active()];
-    return match !== null && item !== undefined && (item.insert ?? item.label) === match.query;
+    return (
+      match !== null && item !== undefined && (item.insert ?? item.label).trimEnd() === match.query
+    );
   }
   function wordBefore(element: HTMLTextAreaElement): boolean {
     const caret = element.selectionStart;

@@ -186,6 +186,36 @@ describe("Repl completion", () => {
     expect(suggestions()).toEqual(["token.repl"]);
   });
 
+  test("Enter runs a command typed in full, though its suggestion would add a space; Tab accepts it", async () => {
+    const ran: string[] = [];
+    const commands: ReplCommand[] = [
+      {
+        name: ":ledger",
+        usage: ":ledger [contract]",
+        summary: "Show the ledger",
+        args: () => [{ label: "counter", kind: "value" }],
+        run: (args) => {
+          ran.push(`:ledger(${args})`);
+        },
+      },
+    ];
+    render(() => <Repl commands={commands} onSubmit={() => undefined} />);
+    typeIn(":ledger");
+    await flushRun();
+    expect(suggestions()).toEqual([":ledger"]);
+    await user.keyboard("{Enter}");
+    await flushRun();
+    expect(ran).toEqual([":ledger()"]);
+    expect(field().value).toBe("");
+
+    typeIn(":ledger");
+    await flushRun();
+    await user.keyboard("{Tab}");
+    await flushRun();
+    expect(field().value).toBe(":ledger ");
+    expect(ran).toEqual([":ledger()"]);
+  });
+
   test("the call the caret is in shows its signature while no list is open", async () => {
     render(() => <Repl complete={complete} onSubmit={() => undefined} />);
     typeIn('(format "{}" ');
