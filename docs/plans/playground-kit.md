@@ -632,6 +632,32 @@ Replaces: kadena-rs `PactConsole.tsx` (1,191; what stays is
 `MoonproofConsole.tsx` (92) and the dispatch in `App.tsx:1327-1542`
 likewise; its `formatConsoleHelp` goes.
 
+Built in phase 3 with these changes. `complete` takes a third argument,
+`explicit`, true when Tab or Ctrl+Space asked: a list opens while a word is
+typed, after `.` or `:`, or when asked, and a provider answers the same
+either way. `ReplSignature` is `{ label, active, doc }`, the parameter being
+typed as a range of the label. Built-in commands exist only when `commands`
+is given (an empty list too), so a language that reads `:` keeps it; an input
+starting with `:` is then a command, complete on Enter. Suggestions are ranked
+by aria's `commandScore` (`rankSuggestions`). aria's `triggerTypeahead` now
+takes a `suggest(text, caret, explicit)` that may answer later
+(`triggerPattern` builds the pattern form `TemplateTokenField` used), and
+`caretRect` anchors the list and the hint to the caret through
+`overlayPosition`. `languageCompletion` lives in arc-workbench over
+`LanguageRequests` (open, update, close, request), which both clients
+satisfy. kadena-rs keeps its input as `file:///console/input.repl`, outside
+the workspace root so a half-typed input never reaches Problems, and adds a
+deployed module's members after its name, which the server knows only for the
+workspace's own modules.
+
+The REPL and the run log are not the preview's Console. The Console
+(`playground-preview-and-quality.md` 3.5) is `ConsoleLogView` over what the
+running app logs, with an optional prompt that evaluates in the app's
+context. The `Repl` talks to the language's own session (Pact's REPL,
+Compact's simulator), and `RunLog` lists what the playground itself sent: a
+call, a deploy step, a transaction. A playground shows all three as panels;
+they share `AnsiText`, `ansiStyle` and `ValueInspector`, nothing else.
+
 ### 6. Run log and trace (arc-workbench)
 
 What ran, in one panel, for any engine.
@@ -681,6 +707,19 @@ Replaces: kadena-rs `TransactionsPanel.tsx` (366, the Pact detail stays,
 about 120) and the persistence in `pact/transactions.ts:34-56`; moonproof
 `TransactionsPanel.tsx` (101) and `TracePanel.tsx` (85).
 
+Built in phase 3: `runLogStore({ key, keep, store })` follows a changing
+`key` (kadena-rs keys it by project) and writes through
+`@barqjs/primitives/storage`'s new `indexedKeyValueStore`, the one IndexedDB
+helper (arc-playground's npm package cache predates it and can move onto it).
+`RunLog` puts Clear runs in its own toolbar beside the chips and the search,
+and `canRerun` says which entries Run again applies to. `TraceStep` is
+`{ id, kind, text, value?, detail?, failed?, location?, children? }`, drawn on
+arc's `TreeView`; kadena-rs draws a transaction's events with it.
+`ValueInspector`'s compare marks rows by `data-change`, shows a changed leaf's
+old value struck through, and opens what holds a change; `inspectJsonText`
+reads JSON text with exact integers and decimals through `JSON.parse`'s
+reviver source.
+
 ### 7. Context pickers and quick pick (arc)
 
 The network, chain and account pickers of both top bars, and the
@@ -729,6 +768,15 @@ Replaces: kadena-rs `NetworkSwitcher.tsx` (353), the generic half of
 (2691-2782) and `shell.ts:182-420`; moonproof `NetworkSwitcher.tsx`
 (333), `AccountSwitcher.tsx` (325) and `shell.ts:168-315`. What stays per
 app is the list of networks and accounts and their actions.
+
+Built in phase 3 with these changes: `value` takes one id per group (a network
+and its chain), `ContextOption` gained `icon` and `keywords`, and the options
+always sit under a filter the arrows walk, on ui's written `Command`, which
+names its input. `quickPick` draws ui's `CommandDialog` with the same rows
+rather than `CommandMenu`, so `CommandMenu`'s `registered={false}` no longer
+has a caller in the repos it ships to; removing it waits for a decision, since
+its test pins it. A grid group lays its options out through aria's new
+`CommandGroup` `columns`. kadena-rs's wallet card is the picker's `header`.
 
 ### 8. Typed call form (arc, over `SchemaValueField` and `ValueInspector`)
 
@@ -859,6 +907,13 @@ raw HTML and inline styles.
 Match case, whole word and regular expression toggles, results grouped by
 file and foldable, the match marked with `highlightMatches`. Replaces
 `SearchView.tsx` in both (165 and 100).
+
+Built in phase 3 with replace, as vscode.dev's Search view has it: a toggle
+opens the replacement field, each match shows what it becomes, and Replace
+works on a match, a file or all (Mod+Alt+Enter), written through `fs`; a
+dismissed match stays out until the query changes. `onOpen` gets the file's
+path as the location's `uri`, as documents are keyed. `limit` caps the
+matches with a line saying so.
 
 ### 12. Settings (arc, over `persisted`)
 
@@ -1283,3 +1338,38 @@ apps become configuration only.
    scheduled around its live session.
 10. Status bar height, left open by UX-FINDINGS 4. Recommended: keep 24px
     for the pointer target, as now.
+
+## Phase 3, as built
+
+Besides items 5, 6, 7 and 11 above:
+
+- Mod+K from inside Monaco. Monaco's keybinding service keeps a key it has a
+  binding for, and Mod+K starts its chords. `CommandMenu` now records the keys
+  it answers (`commandKeys()`: its own and, with `bindKeys`, every bound
+  action's), and `loadMonaco` adds a rule with no command for each first
+  chord holding Control or Command. Monaco's resolver takes the latest rule,
+  runs nothing and lets the event reach the page, so one binding works
+  everywhere, as vscode.dev's single keybinding service does.
+- Found by the moonproof migration and fixed here: the title bar measured an
+  end by its group's `scrollWidth`, which is the column's own width and misses
+  what overflows to the start, so its need only grew; it now sums the parts.
+  `workspaceProblems` gives each problem its path in the workspace, so the
+  Problems panel shows `contracts` rather than the root URI as a folder.
+  `LanguageDefinition` gained `macros`, `declarations`, `calls` (`suffix` or a
+  Lisp's `prefix`), `member`, `typeNames` and doc comments, drawn by both
+  editors, so Compact needs no grammar of its own. `editorCommands` formats on
+  Shift+Alt+F as VS Code does and leaves Mod+S to the app (kadena-rs saves
+  the project on it); `shortcut` reads a letter held with Alt from its key's
+  `code`, which macOS's Option otherwise turns into another character.
+- A workbench built its panels' and views' content again whenever their
+  lists changed (a new count on a tab), which dropped what the REPL held; it
+  now builds each once.
+- kadena-rs dropped `PactConsole.tsx`, `SearchView.tsx`,
+  `TransactionsPanel.tsx`, the popover halves of its three switchers and 629
+  lines of `shell.ts`; `:h`, `:cls` and `:fmt` are gone (`:format` stays) and
+  so is `:help`'s topic list, since `:help <command>` explains each.
+
+Left for later: moonproof's adoption (its agent), the preview Console (preview
+phase 3), `CommandMenu` `registered` (above), byte and before-and-after values
+in kadena-rs, which has none today, and Monaco's own F1 palette, which still
+opens inside an editor.
