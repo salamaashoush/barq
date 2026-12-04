@@ -484,6 +484,35 @@ describe("Workbench parts", () => {
     await user.keyboard("{Escape}");
   });
 
+  test("showing a view by its command moves focus into it, as an editor's Show Search does", async () => {
+    parts({ palette: true });
+    await settle();
+    const editor = screen.getByRole("textbox", { name: "Editor" });
+    editor.focus();
+    openCommandMenu();
+    await settle();
+    await user.click(screen.getByRole("option", { name: /^Show Search/ }));
+    await settle();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(shownView()).toBe("Search");
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Find" }));
+
+    openCommandMenu();
+    await settle();
+    await user.click(screen.getByRole("option", { name: /^Show Explorer/ }));
+    await settle();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(shownView()).toBe("Explorer");
+    expect(document.activeElement).toBe(sideBar());
+
+    openCommandMenu();
+    await settle();
+    await user.click(screen.getByRole("option", { name: /^Show Output/ }));
+    await settle();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement?.closest('[data-slot="workbench-panel"]')).not.toBeNull();
+  });
+
   test("with commands off, it registers none", async () => {
     parts({ commands: false, palette: true });
     await settle();

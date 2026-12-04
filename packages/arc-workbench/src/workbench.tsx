@@ -653,6 +653,55 @@ export function Workbench(props: WorkbenchProps) {
     (first(content) ?? first(next) ?? next).focus();
   }
 
+  /**
+   * Focus where it was in `root`, else its first field, else into its tree or
+   * list, else its first stop: what an editor's Show Search or Show Problems
+   * does, so the keys that show a part also put the reader in it.
+   */
+  function focusInto(root: HTMLElement, part: HTMLElement): void {
+    const before = last.get(part);
+    if (canFocus(before, root)) {
+      before.focus();
+      return;
+    }
+    const field = root.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
+    );
+    const list = root.querySelector<HTMLElement>(
+      '[role="tree"], [role="treegrid"], [role="grid"], [role="listbox"]',
+    );
+    function first(within: HTMLElement): HTMLElement | null {
+      return focusableWalker(within, { tabbable: true }).nextNode() as HTMLElement | null;
+    }
+    // A tree or grid is entered at its current item, or its first before it
+    // has one; the controls inside an item are not the way in.
+    const items = ':is([role="row"], [role="treeitem"], [role="option"], [role="gridcell"])';
+    const item =
+      list?.querySelector<HTMLElement>(`${items}[tabindex="0"]`) ??
+      list?.querySelector<HTMLElement>(items) ??
+      null;
+    (field ?? item ?? first(root) ?? part).focus();
+  }
+  // After the frame that mounts and unfolds the part, which was inert folded.
+  function revealView(id: string): void {
+    showView(id);
+    requestAnimationFrame(() => {
+      const sidePart = elements.side;
+      const view = sidePart?.querySelector<HTMLElement>(
+        `[data-slot="workbench-view"][data-view="${CSS.escape(id)}"]`,
+      );
+      if (sidePart !== null && view !== null && view !== undefined) focusInto(view, sidePart);
+    });
+  }
+  function revealPanel(id: string): void {
+    showPanel(id);
+    requestAnimationFrame(() => {
+      const panel = elements.panel;
+      const content = panel?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])');
+      if (panel !== null && content !== null && content !== undefined) focusInto(content, panel);
+    });
+  }
+
   props.handle?.({
     showView,
     pressView,
@@ -675,12 +724,12 @@ export function Workbench(props: WorkbenchProps) {
         ...views().map((one) => ({
           label: words.showPart(one.label),
           keys: one.keys,
-          onSelect: () => showView(one.id),
+          onSelect: () => revealView(one.id),
         })),
         ...panels().map((one) => ({
           label: words.showPart(one.label),
           keys: one.keys,
-          onSelect: () => showPanel(one.id),
+          onSelect: () => revealPanel(one.id),
         })),
       ];
       if (hasViews())
