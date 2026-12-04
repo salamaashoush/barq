@@ -273,7 +273,10 @@ export interface CommandMenuProps extends Customisable<Slots> {
    * @default true
    */
   registered?: boolean;
-  /** The combo that opens and closes it, `false` for none. @default "mod+k" */
+  /**
+   * The combo that opens and closes it, `false` for none. @default "mod+k",
+   * and F1 as well, the palette's key in an editor
+   */
   shortcut?: string | false;
   /**
    * Bind every action's `keys`, its own and registered ones, while the menu
@@ -387,8 +390,9 @@ export function CommandMenu(props: CommandMenuProps) {
 
   const combo = untrack(() => props.shortcut);
   if (combo !== false) {
-    shortcut(combo ?? "mod+k", () => setOpen(!isOpen()));
-    if (!isServer) onCleanup(claim([combo ?? "mod+k"]));
+    const combos = combo === undefined ? ["mod+k", "f1"] : [combo];
+    for (const each of combos) shortcut(each, () => setOpen(!isOpen()));
+    if (!isServer) onCleanup(claim(combos));
   }
 
   function groups(): CommandMenuGroup[] {

@@ -7,7 +7,7 @@ import { monacoChord, yieldCommandKeys } from "./page-keys.ts";
 import { settle } from "./test-arc.ts";
 
 const KeyMod = { CtrlCmd: 2048, Shift: 1024, Alt: 512, WinCtrl: 256 };
-const KeyCode = { KeyK: 41, KeyB: 32, KeyS: 49, F6: 64, Backquote: 91, Comma: 87 };
+const KeyCode = { KeyK: 41, KeyB: 32, KeyS: 49, F1: 59, F6: 64, Backquote: 91, Comma: 87 };
 
 interface Rule {
   keybinding: number;
@@ -50,6 +50,11 @@ describe("monacoChord", () => {
     );
   });
 
+  test("F1, the editor palette's key, though it has no Control or Command", () => {
+    expect(monacoChord(m, "f1", false)).toBe(KeyCode.F1);
+    expect(monacoChord(m, "f1", true)).toBe(KeyCode.F1);
+  });
+
   test("only keys with Control or Command, the first of a sequence", () => {
     expect(monacoChord(m, "f6", false)).toBeUndefined();
     expect(monacoChord(m, "g p", false)).toBeUndefined();
@@ -80,6 +85,7 @@ describe("yieldCommandKeys", () => {
     const live = added.filter((entry) => !entry.disposed);
     expect(live.flatMap((entry) => entry.rules)).toEqual([
       { keybinding: KeyMod.CtrlCmd | KeyCode.KeyK, command: null },
+      { keybinding: KeyCode.F1, command: null },
       { keybinding: KeyMod.CtrlCmd | KeyCode.KeyB, command: null },
     ]);
     unmount();

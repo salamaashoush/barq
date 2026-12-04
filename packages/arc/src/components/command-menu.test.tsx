@@ -12,6 +12,7 @@ import { wears } from "../test-arc.ts";
 import { collectCss } from "@barqjs/css";
 import {
   CommandMenu,
+  commandKeys,
   commandMenuStyles,
   type CommandMenuGroup,
   type CommandResult,
@@ -108,6 +109,26 @@ describe("CommandMenu", () => {
     pressModK();
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
+    view.unmount();
+  });
+
+  test("F1 opens and closes it too, as an editor's palette does, even from a text field", async () => {
+    const view = await renderRoute({ routeTree: tree() });
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Command menu" })).toBeDefined();
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(commandKeys()).toContain("f1");
+    field.remove();
     view.unmount();
   });
 

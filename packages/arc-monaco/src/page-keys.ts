@@ -45,7 +45,8 @@ function keyCode(m: typeof monaco, key: string): number | undefined {
 /**
  * The first chord of a combo as `shortcut` writes it (`"mod+k"`, `"g p"`),
  * as Monaco's keybinding, when it holds Control or Command: the keys that
- * name a command rather than edit text.
+ * name a command rather than edit text. F1 too, which Monaco binds to a
+ * palette of its own where the page's palette is the one to open.
  */
 export function monacoChord(m: typeof monaco, combo: string, apple: boolean): number | undefined {
   const first =
@@ -70,7 +71,7 @@ export function monacoChord(m: typeof monaco, combo: string, apple: boolean): nu
     else if (part === "alt" || part === "option") modifiers |= m.KeyMod.Alt;
     else if (part !== "") key = part;
   }
-  if (!command) return undefined;
+  if (!command && !(key === "f1" && modifiers === 0)) return undefined;
   const code = keyCode(m, key);
   return code === undefined ? undefined : modifiers | code;
 }
