@@ -46,6 +46,10 @@ const handle = ui({
   // The panels' bases add up to the whole group, so a handle that shrinks
   // is squeezed to nothing and the divider disappears.
   flexShrink: "0",
+  // Over the panel after it, which is positioned too: otherwise that panel
+  // covers the half of the grab area on its side, and an editor in it takes
+  // the pointer a pixel past the line.
+  zIndex: "1",
   alignItems: "center",
   justifyContent: "center",
   backgroundColor: "var(--border)",
