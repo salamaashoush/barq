@@ -1,0 +1,700 @@
+# Playground preview, console and design quality
+
+A design for review. Nothing here is built. It refines section 13
+("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
+so that the shared playground runs real apps the way StackBlitz does,
+shows their console the way a browser's devtools do, and holds one
+visual standard measured against vscode.dev.
+
+Scope: the preview runtime of `@barqjs/arc-playground`, the console
+protocol and Console panel, the error overlay, the bridges to each app's
+own runtime and wallet, and how design quality is defined and enforced
+across barq. Layout (phase 1) is out of scope and in progress elsewhere.
+
+Evidence lives under
+`/private/tmp/claude-501/-Users-sashoush-Workspace/44daf423-899c-4bac-a9a2-61c487f385d7/scratchpad/preview-research/`:
+`shots/` holds every screenshot named below, `probeA` to `probeD` are the
+probe apps, `src/` the cloned sources read for section 2.
+
+## 1. What works today, verified
+
+Method: kadena-rs `playground/dist`, built 2026-12-04 20:11 from
+`c8a1151`, ran in Chromium at 1440x900 through ferridriver. It was served
+from the scratchpad because the phase 1 session was editing the dev
+server's sources live. `pact dev --port 8093` ran on a `pact new demoapp
+--framework react --bundler vite` scaffold. Probe projects were written
+into the playground's own IndexedDB store, so the real restore path ran.
+moonproof's playground ran from its own dev server at `72897c4e`, read
+only. File references are to those commits.
+
+### kadena-rs
+
+Works:
+
+- Bundling a workspace React app with esbuild-wasm, TSX and JSX, relative
+  imports, `.css` imports (`shots/06-probeA.png`, the pink banner).
+- The scaffolded React + Vite template runs: reads from the in-browser
+  development network, connects the Playground Dev Wallet, shows the
+  connection request and the signing review in the host, and a send lands
+  (`09-connect.png`, `11-sign.png`, `12-after-sign.png`).
+- `fetch` from the preview to a real `pact dev` node at
+  `http://127.0.0.1:8093/info` (the node answers CORS `*`).
+- Build errors are shown in place of the preview (`17-probeC.png`).
+- An uncaught error or unhandled rejection raised in the preview's own
+  realm is printed as a red box inside the preview (`06-probeA.png`).
+
+Broken or missing, each verified:
+
+- Console capture does not exist. `console.log`, `warn`, `error`, `info`,
+  `debug`, `table`, `group`, `count`, `time` from the probe reach only the
+  browser's own devtools. The Output panel filtered on `probe` shows "No
+  lines match" (`08-output-probe-filter.png`); Problems says "No problems"
+  while two runtime errors are on screen. `PreviewPane` takes no `onLog`
+  and the host passes none (`App.tsx:4119-4170`).
+- Logs from workers: not captured anywhere (the blob worker's
+  `console.log` never reaches the host).
+- Stack traces are not source-mapped: `at about:srcdoc:1066:9`
+  (`06-probeA.png`); `bundler.ts:424-431` builds without `sourcemap`.
+- npm dependencies ignore `package.json`. `date-fns` pinned at 3.6.0
+  loaded 4.4.0, `@tanstack/react-query` 5.59.0 loaded 5.108.4: every bare
+  import becomes `https://esm.sh/<name>` with no version
+  (`bundler.ts:393-394`).
+- Two copies of React. The app's `react` is the host's (bridged from
+  `window.parent.__PACT_PREVIEW_SDK__`, `bundler.ts:98-224`) while
+  `@tanstack/react-query` pulls `esm.sh/react@19.3.1`. The render throws
+  `Cannot read properties of null (reading 'useEffect')` and the preview
+  is blank with no message anywhere in the playground
+  (`16-probeB.png`). Any React library from npm breaks the same way.
+- Request waterfall: one `import { format } from "date-fns"` cost 244
+  module requests to esm.sh.
+- Routing: `history.pushState` throws `SecurityError ... cannot be
+  created in a document with origin ... and URL 'about:srcdoc'`. A
+  `BrowserRouter` app cannot navigate. The preview is `srcdoc`
+  (`PreviewPane.tsx:536`), it has no URL.
+- Assets: `import logo from "./logo.svg"` fails the build ("The JSX
+  syntax extension is not currently enabled", `17-probeC.png`): every
+  non-code file is loaded as JS (`bundler.ts:316-323`). Binary files
+  cannot exist at all: `Files` is `Record<string, string>`, the ZIP import
+  drops them silently (`projects.ts:230`) and the picker does not accept
+  them (`ProjectDialog.tsx:580`).
+- Workers and wasm from the workspace: `new Worker(new URL("./w.ts",
+  import.meta.url))` resolves against the host page
+  (`import.meta.url` is `http://127.0.0.1:5193/`) and 404s
+  (`18-probeD.png`). A `.wasm` file cannot be stored, so cannot load.
+- Reload and HMR: every file change rebuilds and replaces the whole
+  `srcdoc` after 120ms (`PreviewPane.tsx:425-433`, `422`), so all app
+  state is lost on each edit, and half-typed code runs (a typo mid-word
+  ran and blanked the app, `14-after-edit2.png`). An edit that produces
+  identical output does not reload (a comment), which is right but
+  accidental.
+- Open in a new tab: no action exists (the bar has Deploy, Upgrade wallet
+  UI and Rebuild only, `PreviewPane.tsx:487-513`), and could not work:
+  the page has no URL and reads its SDK from `window.parent`.
+- Isolation: `sandbox="allow-scripts allow-same-origin ..."` on a
+  same-origin `srcdoc` (`PreviewPane.tsx:535`) gives the app full access
+  to the playground (`window.parent.document`, its IndexedDB, its
+  wallet). The preview also writes its own palette into the page
+  (`PreviewPane.tsx:246-285`) and follows the host's dark class.
+- TypeScript tests run in the host realm through a blob `import()`
+  (`ts-tests.ts:385-387`): a test's logs land in the host console and a
+  test can mutate the playground.
+
+### moonproof
+
+- The preview is not a frame. The bundle is an IIFE evaluated with
+  `new Function(code)()` in the playground's own page
+  (`moonproof/playground/src/views/PreviewPane.tsx:227`) and rendered
+  with the host's React into a `div` (`:234`). A probe line in
+  `src/App.tsx` set the playground's own `document.title` to "hijacked by
+  preview" and outlined its body (`21-moon-probe.png`).
+- Its console goes to the host console; uncaught errors land in barq's
+  dev diagnostics overlay as the host's own (`eval at mount
+  assets/index.js:491316:24`, `21-moon-probe.png`). The Console tab is
+  the REPL; nothing from the preview reaches it.
+- Any npm import other than the shimmed ones is a build error
+  (`moonproof/playground/src/preview/bundler.ts:154`).
+- CSS, routing, assets, workers, wasm, new tab: not possible in this
+  model for the same reasons as above, more so.
+
+## 2. How the reference playgrounds do it
+
+Sources cloned to `src/` and read there.
+
+### Execution model
+
+- StackBlitz (WebContainers): Node itself in the browser (a wasm kernel,
+  a virtual network stack), the project's own `npm install` and `vite`
+  run unchanged, and the dev server is reached through a service worker
+  on a per-project origin (`*.webcontainer.io`, the
+  `w-credentialless-staticblitz.com` frame and a `_relay_` frame on the
+  project's `stackblitz.io` subdomain, seen in the live page). Needs
+  cross-origin isolation (the editor page reported
+  `crossOriginIsolated: true`). In this test browser it never left
+  "Booting WebContainer" after 65 seconds (`31-stackblitz-booted.png`).
+- CodeSandbox Sandpack: two clients. The runtime client posts files to a
+  hosted bundler iframe on a codesandbox domain. The static client
+  (`sandpack-client/src/clients/static/index.ts:41-68`) uses
+  `static-browser-server` (Apache-2.0): a preview iframe on a separate
+  origin whose service worker asks the parent for each file, and the
+  parent injects a console hook into every HTML file it serves. Nodebox
+  is the Node-compatible runtime for the node client.
+- vscode.dev webviews: a separate origin per webview
+  (`vscode-cdn.net`), a service worker
+  (`src/vs/workbench/contrib/webview/browser/pre/service-worker.js`) that
+  turns each resource request into a `load-resource` message to the
+  workbench and streams the answer back (`did-load-resource`,
+  chunked). This is the clearest model of "files live in the host, the
+  page lives on its own origin".
+- Svelte playground: bundles with Rollup in a worker; npm packages are
+  fetched as tarballs from `registry.npmjs.org` after
+  resolving the semver range through jsDelivr's `resolved` API
+  (`packages/repl/src/lib/workers/npm.ts:90-140`), resolved through
+  `package.json` `exports`, and bundled into the one output, so there is
+  only ever one copy of a library. The page is a `srcdoc` iframe.
+- Vue SFC playground: per-module compile, an import map for `vue` and
+  friends, modules evaluated in a sandboxed `srcdoc` iframe
+  (`src/output/srcdoc.html`, `PreviewProxy.ts`).
+- Solid playground: an import map (`IMPORT_MAP` message), per-file code
+  updates (`CODE_UPDATE`), and the real Chrome DevTools frontend embedded
+  through `chii` and `chobitsu` (CDP implemented in page,
+  `packages/solid-repl/src/components/preview.tsx:190-217`).
+- TypeScript playground: runs the emitted JavaScript in the host page and
+  overrides `console` for its Logs pane
+  (`packages/playground/src/sidebar/runtime.ts`). No isolation.
+- esm.sh (MIT, self-hostable with a private registry token): pins with
+  `pkg@version`, `?deps=react@19.2.4` to pin a dependency's
+  dependencies, `?external=react` or the `*pkg` prefix to leave bare
+  specifiers for an import map, `?dev`, `?target`, `?bundle`,
+  `?exports=` for tree shaking, `?worker`, `?css`. Used naively, as both
+  playgrounds do, it gives the duplicate-React and waterfall failures
+  seen above; used with versions, `external` and an import map, it is a
+  workable CDN.
+- Bundlers in the browser: `esbuild-wasm` 0.28.2 (MIT, 14 MB wasm, no
+  threads, already a dependency of both apps); `@rolldown/browser` 1.4.0
+  (MIT, 13 MB wasm32-wasi) uses wasi-threads with shared memory
+  (`rolldown-binding.wasi-browser.js`: `shared: true`), so it needs a
+  cross-origin isolated page, and ships `dev()` (`DevEngine`, HMR
+  patches), `memfs`, a React refresh wrapper plugin and Vite's resolve
+  plugin. `@swc/wasm-web` (Apache-2.0, 18 MB unpacked) has the React
+  Fast Refresh transform; `react-refresh` (MIT) is its runtime.
+
+### Licensing, what is usable
+
+- Usable as code: `esbuild-wasm`, `@rolldown/browser`, `react-refresh`,
+  `console-feed`, `es-module-shims`, `@jridgewell/trace-mapping`,
+  `chobitsu`, `chii` (MIT); `static-browser-server`, `@swc/wasm-web`,
+  `@jspm/generator`, Sandpack (Apache-2.0); Chrome DevTools frontend
+  (BSD-3).
+- WebContainers: `@webcontainer/api` is MIT on npm, but it "relies on
+  hosted proxies and server-side acceleration from StackBlitz" and binds
+  the integrator to StackBlitz's Terms of Service; production commercial
+  use is licensed through webcontainers.io/enterprise. Not usable for a
+  playground we publish without a commercial agreement.
+- Nodebox (`@codesandbox/nodebox` 0.1.9): Sustainable Use License,
+  "only for your own internal business purposes or for non-commercial or
+  personal use", redistribution free of charge only. Not usable.
+- Hosted bundlers (Sandpack's runtime bundler, esm.sh's public CDN) are
+  a service dependency rather than a licence problem; esm.sh can be self
+  hosted, Sandpack's bundler less so.
+
+### Console protocols
+
+- Sandpack: `console-feed`'s `Hook` wraps `window.console`, `Encode`
+  serialises (circular references, functions, DOM nodes, errors), posted
+  as `{ type: "console", log, channelId }` to `"*"`
+  (`inject-scripts/consoleHook.ts`).
+- Vue: wraps `log info dir warn error table clear`, posts arguments by
+  structured clone and falls back to `toString` on `DataCloneError`;
+  groups as their own actions; `window.onerror` and
+  `unhandledrejection` posted separately (`srcdoc.html:123-212`).
+- Svelte: commands `info warn error table group clear unclonable`, a
+  `stack` captured per call and the caller's frame mapped through the
+  bundle's source map (`Output/get-location-from-stack.ts`), duplicates
+  collapsed into a count (`command: "duplicate"`), errors cloned by hand
+  because structured clone drops their fields.
+- Chrome DevTools (the bar for the panel, `front_end/panels/console`):
+  levels as a mask (verbose, info, warnings, errors), a text filter with
+  regex and `-negation`, a context selector (top, frames, workers), group
+  similar, preserve log across navigation, timestamps, a sidebar of
+  counts by source and level, lazy object previews whose properties load
+  on expand, getters invoked on demand, `console.table`, source links per
+  message, an eval prompt bound to the selected context.
+
+None sends objects by reference. Each loses the ability to expand an
+object later; DevTools alone keeps a handle in the page and fetches
+properties on demand. The design below does the same.
+
+## 3. Proposed architecture
+
+### 3.1 Shape
+
+Three parties, one channel each:
+
+- The host: the playground page. Owns the workspace (`VirtualFs`), the
+  build, the app's domain runtime (the Pact session worker, the Midnight
+  simulator), the wallet and its approval UI, the Console and Problems
+  panels.
+- The preview origin: a second origin serving two static files,
+  `preview.html` and `preview-sw.js`. Its service worker serves every
+  request under the preview's path from the host's build, the way
+  vscode.dev's webview worker does. The preview page is an ordinary page
+  at an ordinary URL, so routing, `import.meta.url`, workers, wasm,
+  assets and "open in new tab" all behave as on a dev server.
+- The relay: a hidden frame of the preview origin inside the host. The
+  service worker talks to the relay (`clients.matchAll`), the relay to
+  the host over a `MessagePort`. This is what lets a preview opened in
+  its own tab keep working while the playground tab is open, and it is
+  what StackBlitz's `_relay_` frame does.
+
+Messages carry a session id (one per preview load). Anything from an
+older session is dropped, so a reload never mixes two runs' logs.
+
+### 3.2 Serving and building (esbuild-wasm)
+
+- Development serving is per module, not one bundle. The service worker
+  asks the host for `/src/App.tsx`; the host transforms that one file
+  with `esbuild.transform` (TS, TSX, JSX, `sourcemap: "inline"`),
+  rewrites its bare imports to dependency URLs, and answers. A change
+  invalidates one file. This is Vite's model, and it is what makes HMR
+  and source links possible.
+- Loaders by type. Code is transformed. `.css` is served as a module
+  that injects a `<style>` with an id (hot swappable), and as a real
+  stylesheet when linked from HTML; `.module.css` goes through esbuild's
+  `local-css`; `.json` is a module. Images, fonts, `.wasm` and any other
+  file are served raw with their MIME type, and `import x from "./a.svg"`
+  yields the URL (Vite's convention). `?raw` and `?url` are honoured.
+- `index.html` is the project's own when it has one (the scaffolds do);
+  the host injects the hook script (3.4) before the first script. No
+  synthetic entry and no `#root`/`#app` guessing
+  (`bundler.ts:337-354` today).
+- Workers: `new Worker(new URL("./w.ts", import.meta.url), { type:
+  "module" })` just works, since the file has a real URL; the service
+  worker prepends the worker hook (3.4) to any script requested with
+  `Sec-Fetch-Dest: worker`. Blob and data workers are covered by
+  wrapping the `Worker` constructor in the page hook.
+- Builds for "open in new tab" and for tests use the same transforms.
+  A production bundle (`esbuild.build`, one file) stays available for
+  export and for share links that must run without the host.
+- Rebuild timing: on idle (300ms after the last edit) rather than every
+  keystroke, and gated: while a file fails to compile, the page keeps
+  running the last good version and the error shows in Problems and the
+  overlay. Today's half-typed runs go.
+- Why esbuild-wasm and not rolldown: it is already in both apps, needs no
+  cross-origin isolation (COOP and COEP on the host would constrain every
+  cross-origin resource and frame the playground loads, wallets and
+  explorers included), and per-file transforms are its fastest path.
+  `@rolldown/browser` is the upgrade path once its browser build no
+  longer needs threads, mainly for its `DevEngine`.
+
+### 3.3 npm dependencies
+
+The failures above (wrong versions, two Reacts, 244 requests) all come
+from resolving each import separately on a CDN. Proposed: resolve and
+prebundle in the browser, the way Vite's dependency optimiser and the
+Svelte playground do.
+
+- Resolution: read the project's `package.json`; resolve each range to a
+  version through the registry packument (`registry.npmjs.org` answers
+  CORS); write the result to `.playground/lock.json` in the workspace so
+  a shared project resolves the same versions everywhere. A lock already
+  present is honoured.
+- Fetch: tarballs from the registry, unpacked in a worker, cached in
+  IndexedDB by `name@version` (immutable, so the cache never needs
+  invalidation; the second open of a project is offline-capable).
+- Prebundle: each dependency entry the app imports is bundled once with
+  `esbuild.build` into ESM (CommonJS converted), with every other
+  dependency left external. An import map in `preview.html` maps every
+  bare specifier to its prebundled URL, so `react` is one module however
+  many packages import it. `date-fns` becomes one request.
+- Host packages: an adapter can declare packages the host provides (the
+  `@pact-toolbox/*` dist builds, which are not on npm, and `@moonproof/*`
+  pinned to the app's own build). They enter the same import map from
+  the host's files, so they are real modules in the preview rather than
+  objects borrowed from `window.parent`.
+- Rejected: WebContainers and Nodebox (licences, 2); esm.sh with pinned
+  versions, `external` and an import map is the cheaper fallback (about
+  a day) and is the recommended stopgap if the full resolver waits.
+
+### 3.4 Console protocol
+
+A hook script, injected first into every page and worker the preview
+serves, and the host side that decodes it.
+
+Page to host, over the session's port:
+
+```ts
+type PreviewEvent =
+  | { type: "console"; id: number; time: number; context: ContextId;
+      level: "log" | "info" | "warn" | "error" | "debug";
+      method: string;                         // "log", "table", "assert", "trace", ...
+      args: readonly RemoteValue[];
+      group?: { action: "start" | "startCollapsed" | "end"; label?: string };
+      stack?: readonly RawFrame[] }           // the caller's frames, unmapped
+  | { type: "exception"; id: number; time: number; context: ContextId;
+      kind: "error" | "unhandledrejection" | "resource" | "csp";
+      value: RemoteValue; stack?: readonly RawFrame[] }
+  | { type: "navigation"; url: string; kind: "load" | "push" | "pop" }
+  | { type: "context"; context: ContextId; kind: "page" | "frame" | "worker"; url: string; closed?: boolean }
+  | { type: "network"; ... };                  // from the service worker, see 3.7
+
+type RemoteValue =
+  | { kind: "string" | "number" | "boolean" | "bigint" | "undefined" | "null" | "symbol"; text: string }
+  | { kind: "object"; ref: number; className: string;
+      subtype?: "array" | "map" | "set" | "error" | "date" | "regexp" | "promise"
+              | "function" | "node" | "typedarray" | "arraybuffer" | "proxy";
+      preview: { entries: readonly { key: string; value: RemoteValue }[]; overflow: boolean };
+      size?: number; description?: string };
+```
+
+Host to page: `properties(ref, { own, accessors })`, `invokeGetter(ref,
+name)`, `evaluate(expression, context)` for the console prompt,
+`release(session)`, `highlight(ref)` for DOM nodes.
+
+- Objects are sent as a shallow preview (five entries, one level, like
+  DevTools) plus a `ref` into a per-session table in the page. Expanding
+  in the host asks for `properties(ref)`. The value logged is what the
+  user expands later, as in DevTools, with circular structures, class
+  instances, Maps, getters and DOM nodes all expandable. Refs are
+  released when the session ends.
+- Format specifiers `%s %d %i %f %o %O %c` are applied in the page;
+  `%c` styles are passed through a small allowlist (colour, background,
+  font weight, font style) and rendered with tokens, never as raw CSS.
+- `count`, `countReset`, `time`, `timeLog`, `timeEnd`, `assert`,
+  `trace`, `table`, `dir`, `clear` are implemented in the hook with the
+  browser's semantics and sent as plain console events (a count is a
+  `log` whose text is `label: 3`).
+- Every original console method is still called, so the browser's own
+  devtools keep working.
+- Exceptions: `error` (with `event.error`), `unhandledrejection`,
+  resource load failures (capture-phase `error` on elements), CSP
+  violations. Errors carry their own stack, `cause` and own fields,
+  encoded by hand (structured clone drops them).
+- Stacks are mapped in the host: frames point at real preview URLs
+  (`/src/App.tsx?v=4`), each file carries its inline map, and
+  `@jridgewell/trace-mapping` turns a frame into a workspace
+  `SourceLocation`. Dependency frames are marked as library frames and
+  folded.
+- Workers report through their own port, handed to them by the hook
+  when the page constructs them; their logs carry the worker's
+  `ContextId`.
+
+### 3.5 Console panel (barq)
+
+Extend the surfaces that exist rather than adding a second log view.
+
+- `LogEntry` (`arc-workbench/src/console-log.tsx:68`) gains `args?:
+  readonly InspectedValue[]` (rendered inline, expandable), `location?:
+  SourceLocation`, `stack?: readonly StackFrame[]` (the existing
+  `StackFrame` of `stack-trace.tsx`), `group?: { depth: number; collapsed?:
+  boolean }`, `repeat?: number` and `context?: { id: string; label: string }`.
+  `text` stays for plain lines, so the Output panel and every current
+  caller are unchanged.
+- `ConsoleLogView` already has level filters, search and follow. It
+  gains regex and negative filters, a context selector (page, each
+  worker, build) and "group similar", which collapses consecutive
+  identical entries to a count badge. It also gains timestamps on or off,
+  preserve log across reloads (cleared on reload by default), `Ctrl+L`
+  and a clear action, and collapsible groups. Each entry ends in a source
+  link that calls `onOpenLocation(location)`, which the editor reveals.
+  An optional prompt is the existing `Repl` input bound to
+  `evaluate(expression, context)`, with history.
+- `ValueInspector` (`arc/src/components/value-inspector.tsx:53`) gains
+  the kinds a JavaScript value needs. These are `undefined`, `symbol`,
+  `function` (name and signature), `error` (name, message, cause and a
+  mapped stack through `StackTrace`), and `map` and `set`, whose keys are
+  values rather than strings. `bytes` is already planned in
+  playground-kit item 6. `node` shows a DOM element's opening tag, and
+  hovering it highlights the element in the preview. `remote`, `{ kind:
+  "remote"; preview: InspectedValue; load: () =>
+  Promise<InspectedValue> }`, expands lazily. A one-line
+  inline mode renders the DevTools summary (`{a: 1, nested: {…}}`) for
+  use inside a log row.
+- Counts per level appear on the panel tab (`WorkbenchPanel.count`, from
+  playground-kit item 1) and errors in the status bar.
+- Rejected: embedding the Chrome DevTools frontend (the Solid
+  playground's `chii`). It is complete, but 13 MB, styled as Chrome, and
+  outside every rule in section 4.
+
+### 3.6 Error overlay
+
+- Build errors (esbuild messages with file, line and column) go to the
+  Problems panel as `Problem`s and to an overlay over the preview frame.
+- Uncaught runtime errors go to the Console and, by a setting on by
+  default, to the same overlay: the error, its mapped stack with library
+  frames folded, a code frame of the failing line (`CodeBlock` with the
+  line marked), "Open in editor", "Dismiss", and a count when several
+  arrive.
+- The overlay is a barq component rendered by the host above the frame,
+  so it follows the theme and the rules in section 4. A preview opened in
+  its own tab gets a minimal in-page overlay from the hook (the same
+  content, no host), since no host UI is there.
+
+### 3.7 Network, node and wallet bridging
+
+The current bridge shares JavaScript objects with the preview through
+`window.parent` (`PreviewPane.tsx:337-401`, moonproof's globals). That is
+what forces a same-origin `srcdoc`, breaks a new tab, and causes the
+second React. Replace it with three generic bridges an adapter fills in.
+
+```ts
+interface PreviewAdapter {
+  entry?: (files: Files) => string | undefined;   // when there is no index.html
+  packages?: Readonly<Record<string, HostPackage>>; // served into the import map
+  routes?: readonly {
+    prefix: string;                               // "/chainweb/", "/contracts/"
+    handle: (request: Request) => Promise<Response>;
+  }[];
+  services?: Readonly<Record<string, (args: unknown, ctx: PreviewContext) => Promise<unknown>>>;
+  providers?: readonly string[];                  // scripts run before the app: wallet providers
+  env?: (ctx: PreviewContext) => Readonly<Record<string, string>>;  // virtual:... modules, import.meta.env
+}
+```
+
+- `routes`: the service worker sees every request the app makes to its
+  own origin, from any client (`fetch`, XHR, a library's own HTTP). A
+  route sends it to the host. Kadena's in-browser node is then a URL on
+  the preview origin: `/chainweb/0.0/development/chain/0/pact/api/v1/local`
+  reaches the session worker as `pact dev`'s node would, and the real,
+  unmodified `@pact-toolbox/wasm` client runs inside the preview. Today's
+  `makeBridgedFetch` (`PreviewPane.tsx:50-127`) becomes this route
+  handler. Remote nodes are fetched directly, as now.
+- `services`: request and response RPC over the session port, for what
+  is not HTTP (Midnight's simulator calls, `onDeployed` events from the
+  host's deploys).
+- `providers`: scripts the hook runs before the app. Kadena's provider
+  sets `window.kadena` and answers `kadena:requestProvider`; each request
+  is a service call, and the approval UI stays in the host, where it is
+  today and where a preview cannot spoof it. Midnight does the same for
+  its provider. Extension wallets (Ecko) inject into the preview page
+  themselves when it has a real URL, which `srcdoc` prevents today.
+- The service worker records every request and response (method, URL,
+  status, timing, size, which route answered) and posts them as
+  `network` events, which gives a Network panel later at little cost and
+  shows node calls beside the logs now.
+- Storage: the preview origin's `localStorage` and IndexedDB are the
+  app's own and never the playground's. "Clear site data" and "reload
+  with fresh storage" are preview actions.
+
+### 3.8 Preview chrome
+
+The frame's bar becomes a small browser: back, forward, reload, an
+editable address (the route, `/about`), a device size picker
+(responsive, 390, 768, 1280), "open in new tab", hard reload, clear site
+data, and a status (building, running, N errors). All of it from arc
+parts and section 4's rules.
+
+### 3.9 How domain apps plug in
+
+- kadena-rs: `packages` maps the `@pact-toolbox/*` dist builds (wasm
+  included, served raw); `routes` maps `/chainweb/` to the session worker
+  (local, send, poll, listen); `env` generates
+  `virtual:pact-toolbox/network` with the preview origin as the node URL
+  and the playground's chains, namespace and accounts; `providers`
+  installs the dev wallet provider; `services` carries `onDeployed`.
+  TypeScript tests run in a worker of the preview origin through the same
+  transforms, so their logs reach the Console with a `tests` context and
+  they cannot touch the host.
+- moonproof: the preview becomes a real frame. `packages` maps
+  `@moonproof/node`, `@moonproof/sdk`, `@moonproof/react` and
+  `@moonproof/wallet-ui` to thin modules whose state-changing calls are
+  `services` into the host simulator, so the ledger, receipts and trace
+  panels stay the host's. `routes` serves `/contracts/<name>/...`
+  artifacts from the workspace or the host build (today a Vite
+  middleware in `vite.config.ts`). Remote indexer and proof server calls
+  go out directly, and its wallet provider is a `providers` script.
+- Both: the Pact and Compact wasm language and session workers are
+  unchanged; only the preview's access to them changes.
+
+## 4. Design quality
+
+### 4.1 The bar, measured
+
+Same viewport, 1440x900, light kadena-rs against vscode.dev and
+StackBlitz: `shots/compare-kadena-vscode-stackblitz-1440.png`. Computed
+styles read from the live pages:
+
+- vscode.dev: one UI family at 13px with 11px uppercase section and panel
+  labels and 12px status text. Title bar 35px, activity bar 44px wide
+  with 36px items, side bar title 32px, editor tabs 31px in a 32px strip,
+  panel tab strip 32px, buttons 26px, status items 24px. Chrome has no
+  radius; controls one small radius.
+- kadena-rs (`c8a1151` dist, before phase 1): nine text sizes in use
+  (10, 11, 11.5, 12, 12.8, 13, 14, 16, 18 px, across sans and mono), six
+  radius values on controls (0, 3, 3.6, 4.8, 6 px and split pills), eight
+  button heights (20, 21, 22, 25, 26, 28, 29, 32 px). The title bar mixes
+  28px pills of radius 6 with 25px buttons of radius 4.8 and a filled
+  primary Run. Panel tabs are 21px rounded pills rather than VS Code's
+  line tabs. Activity buttons are 29px with radius 6 in a 36px bar.
+- moonproof: the same frame with its own spacing (`20-moon-initial.png`),
+  title bar 18px icons beside 13px ones, a filled accent Preview button,
+  mixed table and card styles in one panel.
+
+The numbers, not taste, are the finding: a VS Code-grade surface uses
+about four sizes, two radii and three control heights, and the playground
+uses two to three times that.
+
+### 4.2 Checklist every barq component meets
+
+Each item is checkable by a test or a lint (4.3).
+
+- Density: list, tree, table and console rows 22px; chrome controls 24px
+  (`xs`), dialog controls 28px; bars 35px; status bar 24px (UX-FINDINGS
+  4). No other control heights.
+- Spacing: a 4px grid from tokens only; inline padding 8 or 12px in
+  rows and bars.
+- Typography: the IDE scale (13px UI, 12px secondary, 11px uppercase
+  labels at 600, mono 12px in logs and values, 13px in editors). At most
+  four sizes on one screen; weights 400 and 600 only.
+- Radius: 0 for chrome (bars, tabs, panels, rows), one control radius,
+  one overlay radius. No two radii in one bar.
+- Colour: tokens only; one accent per app; tone colours only for status;
+  no grey filled default buttons; primary fill reserved for the one
+  primary action of a view.
+- Focus: visible ring from the focus token on every interactive element,
+  inset inside dense rows; one Tab stop per toolbar with arrows inside;
+  F6 between parts.
+- States: hover, pressed, selected, current, disabled and busy defined
+  for each interactive component; selection flat and full width.
+- Motion: 120ms or less, reduced motion respected, no motion that moves
+  layout.
+- Icons: lucide only, 16px in bars, 14px in rows, one stroke width;
+  every icon-only control has a label and a tooltip with its key.
+- Empty, loading and error states: every panel and view has all three
+  through arc's empty-state part; loading shows nothing for the first
+  300ms, then a skeleton of the final layout; errors name the cause and
+  offer the action that fixes it.
+- Keyboard: every action is a command in the palette with its binding;
+  Escape closes the innermost layer; lists move by arrow keys; the
+  console clears with `Ctrl+L` and recalls history with the arrows.
+- Text: sentence case; truncation always carries the full text as a
+  title.
+
+### 4.3 Enforcement
+
+- Visual regression in the gallery: every `arc-gallery` example rendered
+  at a fixed viewport, light and dark, compact density, captured through
+  ferridriver and compared to baselines kept in the repository; a change
+  that moves pixels fails until the baseline is accepted in the same
+  commit. Runs in barq's `just ready`.
+- A computed-style census, the measurement of 4.1 made a test: render a
+  page (each gallery group, and each playground at 1440x900 in its
+  states: empty, project open, preview running, console with entries,
+  error overlay) and assert the distinct font sizes, radii and control
+  heights stay within the checklist's sets. It catches drift that pixel
+  baselines accept one change at a time.
+- Design lint in `barq check`: the compiler already reads every style
+  call (`strictCss`, `arc-workbench/src/strict-css.test.ts`). New rules,
+  each a BARQ code: a literal font size, radius, colour or spacing that
+  is not a token; spacing off the 4px grid; an inline `style` attribute
+  in app code (moonproof has about 150); an icon size outside the set;
+  an icon-only button without a label.
+- A playground screenshot suite in kadena-rs and moonproof (the same
+  states as the census), so an app's own pages meet the bar and not only
+  barq's parts.
+
+## 5. Phases and cost
+
+Working days for one person, barq first, apps after. Estimates carry an
+error of about a fifth.
+
+1. Preview runtime (barq 5). Preview origin files, service worker,
+   relay, session handshake, per-file transforms with inline maps, raw
+   assets and MIME types, `VirtualFs` binary files (`read`/`write` of
+   `Uint8Array`, IndexedDB persistence, share links that skip or cap
+   binaries), idle and gated rebuilds, preview chrome with address,
+   devices and new tab. Fixes routing, assets, workers, wasm, isolation,
+   new tab and half-typed runs.
+2. npm dependencies (barq 4). Range resolution, lock file, tarball
+   fetch and cache, prebundle, import map, host packages. Fixes versions,
+   duplicate React and waterfalls. The esm.sh stopgap instead: 1.
+3. Console and errors (barq 5 to 6). Hook for pages and workers, remote
+   values and lazy properties, mapped stacks, `LogEntry` and
+   `ConsoleLogView` additions, `ValueInspector` kinds and inline mode,
+   console prompt, error overlay, Problems from builds, network events.
+4. HMR (barq 3, plus 2 for React Fast Refresh). CSS hot swap,
+   `import.meta.hot` (accept, dispose, data, invalidate) over the module
+   graph, reload as the fallback with the console preserved; Fast Refresh
+   with `react-refresh` and a refresh transform loaded only for React
+   projects.
+5. Domain bridges (kadena-rs 2.5; moonproof 3). Routes, services,
+   providers, packages and env as in 3.9; tests in a preview worker.
+   moonproof's preview moves from the host realm into a frame.
+6. Design quality (barq 3 to 4; each app 1). The census, the gallery
+   baselines, the lint rules, the app screenshot suites, and the fixes
+   the first run of each finds. The IDE scale itself is phase 1's.
+
+Totals: barq 20 to 22 days (22 to 24 with Fast Refresh), kadena-rs 3.5,
+moonproof 4.
+
+A cheaper cut that still meets "real apps run and console logs work":
+phases 1 and 3 with the esm.sh stopgap (barq 11 to 12, kadena-rs 2.5,
+moonproof 3). It leaves full reloads on edit and CDN-resolved packages.
+
+## 6. What this changes in playground-kit.md phase 5
+
+- Phase 5 was barq 5 to 6 days for projects, preview, tests and the
+  composition together. Projects (`projectStore`, ZIP, `WorkspacePicker`)
+  and `createPlayground` stay in phase 5 as written. Preview and tests
+  move out into phases 1 to 5 above.
+- Section 13's API changes. `bundleWorkspace` returning one `code`
+  string becomes a preview server: `previewServer({ fs, adapter })` with
+  `transform(path)`, `dependencies()` and `bundle()` for export.
+  `PreviewFrame`'s `inject={(window) => ...}` goes (it requires a
+  same-origin frame) in favour of `adapter: PreviewAdapter` (3.7);
+  `onLog` keeps its name with the extended `LogEntry`; `onProblems`
+  stays.
+- `RuntimeAdapter.preview` in "What each app provides" becomes
+  `PreviewAdapter`. `modules` (source strings of virtual modules)
+  becomes `packages` and `env`.
+- `runTestFile` runs in a worker of the preview origin on the same
+  transforms and dependency graph, so tests and preview cannot disagree
+  about a module, and test logs reach the Console.
+- The composition's bottom panel gains Console beside Problems, Output
+  and Runs, fed by the preview session; Output stays the host's own log.
+- `ValueInspector`'s additions in item 6 (`bytes`, `inspectJson`,
+  `compare`) are joined by the kinds in 3.5; one change, not two.
+
+## 7. Decisions
+
+1. Preview origin. A second origin (recommended): isolation, real URLs,
+   new tab, extension wallets. Locally that is a second port or
+   `127.0.0.1` beside `localhost`; deployed, a subdomain. The
+   alternative, a service worker scoped to a path on the playground's own
+   origin, is simpler to host but shares storage and cookies with the
+   playground and gives the app the playground's origin.
+2. One preview origin or one per project. One origin to start
+   (recommended), with "clear site data" when switching projects; per
+   project subdomains (StackBlitz) where hosting allows wildcard
+   subdomains, later.
+3. Bundler. esbuild-wasm (recommended, reasons in 3.2), with
+   `@rolldown/browser` revisited when it runs without cross-origin
+   isolation.
+4. npm dependencies. In-browser resolution and prebundling from the
+   registry (recommended), or esm.sh with pinned versions, `external` and
+   an import map as a one-day stopgap. WebContainers and Nodebox are out
+   on licence.
+5. Where the domain SDK runs. Inside the preview as real packages,
+   with HTTP routes and service calls to the host (recommended); or, as
+   today, objects shared from `window.parent`, which keeps the preview
+   same-origin and rules out a new tab and a single React.
+6. HMR depth. CSS swap, `import.meta.hot` and a preserved console first
+   (recommended), then React Fast Refresh after measuring the refresh
+   transform's download (`@swc/wasm-web` is 18 MB unpacked; an oxc wasm
+   build is smaller but its thread requirement needs checking).
+7. One log view or two. Extend `ConsoleLogView` and `LogEntry`
+   (recommended), so Output and Console share one component and one set
+   of filters; or a new devtools-only console component.
+8. Overlay. Rendered by the host over the frame (recommended), with a
+   minimal in-page copy only for a preview in its own tab.
+9. Binary files in `VirtualFs`. Supported (recommended), with share
+   links carrying text files only and naming what they left out.
+10. Rebuild timing. Idle and gated on a clean compile (recommended), with
+    "on save" as a setting; today's 120ms per keystroke goes.
+11. Visual baselines. In the barq repository, captured by ferridriver
+    (recommended, reviewed with the diff); or hosted in ferricheck with
+    its visual review flow, which adds an external dependency to barq's
+    gate.
+12. Scope of the first cut. Phases 1 and 3 with the esm.sh stopgap
+    (recommended if the goal is a working preview and console soon,
+    barq 11 to 12 days), or phases 1 to 4 for StackBlitz-like behaviour
+    on real projects (barq 17 to 18, without Fast Refresh).
