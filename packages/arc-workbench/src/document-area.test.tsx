@@ -209,6 +209,28 @@ describe("DocumentArea", () => {
     expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
   });
 
+  test("the shown editor's actions are built once each time another is shown", async () => {
+    const docs = openDocuments({ fs: workspace(), initial: ["src/main.toy", "README.md"] });
+    const built: string[] = [];
+    const counting: DocumentEditor[] = [
+      {
+        id: "file",
+        matches: () => true,
+        actions: (doc) => {
+          built.push(doc.id);
+          return <button type="button">Run {doc.id}</button>;
+        },
+        render: (doc) => <p>{doc.id}</p>,
+      },
+    ];
+    render(() => <DocumentArea aria-label="Open files" documents={docs} editors={counting} />);
+    await settle();
+    docs.open("README.md");
+    await settle();
+    expect(screen.getByRole("button", { name: "Run README.md" })).toBeDefined();
+    expect(built).toEqual(["src/main.toy", "README.md"]);
+  });
+
   test("a file is editable and a document of no file is read-only", async () => {
     const docs = openDocuments({ fs: workspace(), initial: ["src/main.toy", "chain://0/coin"] });
     render(() => <DocumentArea aria-label="Open files" documents={docs} editors={EDITORS} />);

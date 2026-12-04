@@ -1,4 +1,12 @@
-import { type Child, Show, createSignal, getOwner, onCleanup, untrack } from "@barqjs/core";
+import {
+  type Child,
+  Show,
+  createMemo,
+  createSignal,
+  getOwner,
+  onCleanup,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { persisted } from "@barqjs/primitives/storage";
 
@@ -354,10 +362,12 @@ export function DocumentArea(props: DocumentAreaProps) {
       };
     });
   }
-  function actions(): Child {
+  // Built once per shown document: the tab strip reads its actions twice,
+  // whether there are any and then to draw them.
+  const actions = createMemo((): Child => {
     const id = props.documents.active();
     return id === undefined ? undefined : editorOf(id)?.actions?.(documentOf(id));
-  }
+  });
   return (
     <Show
       when={props.documents.list().length > 0}
