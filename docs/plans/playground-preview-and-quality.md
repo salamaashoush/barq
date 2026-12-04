@@ -240,23 +240,46 @@ Three parties, one channel each:
   vscode.dev's webview worker does. The preview page is an ordinary page
   at an ordinary URL, so routing, `import.meta.url`, workers, wasm,
   assets and "open in new tab" all behave as on a dev server.
-- The relay: a hidden frame of the preview origin inside the host. The
-  service worker talks to the relay (`clients.matchAll`), the relay to
-  the host over a `MessagePort`. This is what lets a preview opened in
-  its own tab keep working while the playground tab is open, and it is
-  what StackBlitz's `_relay_` frame does.
+- The port (built in phase 1, replacing the relay frame first proposed
+  here). Every page the preview origin serves loads a page script first;
+  it asks the window that framed it (`parent`) or opened it (`opener`)
+  for a `MessagePort` and hands the port to its service worker, which
+  sends each request through it. A hidden relay frame does not work:
+  Chrome partitions service workers by top-level site, so a preview
+  frame inside the playground and a preview opened in its own tab have
+  two workers, and the tab's worker cannot reach a frame in the
+  playground's partition. Each window that hosts a preview answers for
+  itself instead. When the worker has no port (first visit, or the
+  browser stopped it), the origin answers a page load with
+  `preview.html`, which registers the worker, connects, and reloads into
+  the app; a worker that loses its port mid-page asks its pages to
+  reconnect. The host tells the worker when it goes (`pagehide`, or the
+  frame unmounting), so the next page load boots at once rather than
+  waiting for the host to time out.
 
 Messages carry a session id (one per preview load). Anything from an
 older session is dropped, so a reload never mixes two runs' logs.
 
+The worker serves the latest port it was given. Two playground tabs on
+one preview origin in one browser profile therefore share whichever
+connected last, which decision 2's single origin accepts.
+
 ### 3.2 Serving and building (esbuild-wasm)
 
 - Development serving is per module, not one bundle. The service worker
-  asks the host for `/src/App.tsx`; the host transforms that one file
-  with `esbuild.transform` (TS, TSX, JSX, `sourcemap: "inline"`),
-  rewrites its bare imports to dependency URLs, and answers. A change
-  invalidates one file. This is Vite's model, and it is what makes HMR
-  and source links possible.
+  asks the host for `/src/App.tsx`; the host builds that one file with
+  `esbuild.build` (TS, TSX, JSX, `sourcemap: "inline"`), every import
+  marked external and rewritten by a resolve plugin to the URL it is
+  served from (`./App` to `/src/App.tsx`, bare ones through the import
+  map's entries, since import maps do not reach workers), and answers.
+  `esbuild.transform` cannot rewrite imports, which is why it is a build.
+  A change invalidates one file. This is Vite's model, and it is what
+  makes HMR and source links possible.
+- One URL, two answers, by `Request.destination` (built in phase 1): a
+  `script` or `worker` request for `/src/logo.svg` gets the module
+  (`export default "/src/logo.svg"`), an `image` request the file, so no
+  `?import` query is needed. `/src/app.css` is a module that injects a
+  `<style>` to an import and the stylesheet to a `<link>`.
 - Loaders by type. Code is transformed. `.css` is served as a module
   that injects a `<style>` with an id (hot swappable), and as a real
   stylesheet when linked from HTML; `.module.css` goes through esbuild's
@@ -597,8 +620,8 @@ Each item is checkable by a test or a lint (4.3).
 Working days for one person, barq first, apps after. Estimates carry an
 error of about a fifth.
 
-1. Preview runtime (barq 5). Preview origin files, service worker,
-   relay, session handshake, per-file transforms with inline maps, raw
+1. Preview runtime (barq 5; built). Preview origin files, service worker,
+   port handover (3.1), session handshake, per-file transforms with inline maps, raw
    assets and MIME types, `VirtualFs` binary files (`read`/`write` of
    `Uint8Array`, IndexedDB persistence, share links that skip or cap
    binaries), idle and gated rebuilds, preview chrome with address,
@@ -637,8 +660,13 @@ moonproof 3). It leaves full reloads on edit and CDN-resolved packages.
   and `createPlayground` stay in phase 5 as written. Preview and tests
   move out into phases 1 to 5 above.
 - Section 13's API changes. `bundleWorkspace` returning one `code`
-  string becomes a preview server: `previewServer({ fs, adapter })` with
-  `transform(path)`, `dependencies()` and `bundle()` for export.
+  string becomes a preview server. Built in phase 1:
+  `previewServer({ fs, imports, wasmURL, idleMs })` with `status()`
+  (`state`, `revision`, `problems`), `respond(request)`, `build()` and
+  `dispose()`; `hostPreview({ server, origin, onLocation })`; and
+  `@barqjs/arc-playground/origin` with `servePreviewOrigin()` and
+  `previewOriginFiles()`. `adapter`, `dependencies()` and `bundle()` for
+  export come with phases 2 and 5; phase 2's resolver fills `imports`.
   `PreviewFrame`'s `inject={(window) => ...}` goes (it requires a
   same-origin frame) in favour of `adapter: PreviewAdapter` (3.7);
   `onLog` keeps its name with the extended `LogEntry`; `onProblems`

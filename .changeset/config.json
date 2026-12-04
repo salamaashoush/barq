@@ -10,6 +10,7 @@
       "@barqjs/arc-code",
       "@barqjs/arc-editor",
       "@barqjs/arc-monaco",
+      "@barqjs/arc-playground",
       "@barqjs/arc-terminal",
       "@barqjs/arc-workbench",
       "@barqjs/aria",

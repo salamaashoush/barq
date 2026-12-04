@@ -1,0 +1,94 @@
+{
+  "name": "@barqjs/arc-playground",
+  "version": "0.2.0-next.4",
+  "description": "Browser playground runtime for @barqjs/arc: a preview origin whose service worker serves a workspace's files, built per file with esbuild-wasm",
+  "keywords": [
+    "arc",
+    "barq",
+    "esbuild",
+    "playground",
+    "preview",
+    "service-worker"
+  ],
+  "homepage": "https://github.com/salamaashoush/barq#readme",
+  "bugs": {
+    "url": "https://github.com/salamaashoush/barq/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/salamaashoush/barq.git",
+    "directory": "packages/arc-playground"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/**/test-*.ts",
+    "!src/**/*-harness.ts",
+    "!src/**/fixtures",
+    "!src/**/fixtures.ts",
+    "!src/compile-setup.ts",
+    "!src/register-dom.ts"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "barq": "./src/index.ts",
+      "bun": "./src/index.ts"
+    },
+    "./origin": {
+      "types": "./dist/origin.d.ts",
+      "bun": "./src/origin.ts",
+      "import": "./dist/origin.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "bun test --timeout 60000"
+  },
+  "dependencies": {
+    "esbuild-wasm": "0.28.2"
+  },
+  "devDependencies": {
+    "@barqjs/arc": "workspace:*",
+    "@barqjs/arc-workbench": "workspace:*",
+    "@barqjs/aria": "workspace:*",
+    "@barqjs/compiler": "workspace:*",
+    "@barqjs/core": "workspace:*",
+    "@barqjs/css": "workspace:*",
+    "@barqjs/lucide": "workspace:*",
+    "@barqjs/primitives": "workspace:*",
+    "@barqjs/server": "workspace:*",
+    "@barqjs/testing": "workspace:*",
+    "@barqjs/ui": "workspace:*",
+    "@barqjs/vite": "workspace:*",
+    "@barqjs/web": "workspace:*",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "@barqjs/arc": ">=0.2.0-next.4",
+    "@barqjs/arc-workbench": ">=0.2.0-next.4",
+    "@barqjs/aria": ">=0.2.0-next.4",
+    "@barqjs/core": ">=0.2.0-next.4",
+    "@barqjs/css": ">=0.2.0-next.4",
+    "@barqjs/lucide": ">=0.2.0-next.4",
+    "@barqjs/ui": ">=0.2.0-next.4",
+    "@barqjs/web": ">=0.2.0-next.4"
+  },
+  "engines": {
+    "bun": ">=1.1.0"
+  }
+}

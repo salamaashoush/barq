@@ -1,0 +1,298 @@
+import type { Problem } from "@barqjs/arc-workbench";
+import type * as Esbuild from "esbuild-wasm";
+
+import {
+  RESOLVE_EXTENSIONS,
+  codeLoader,
+  extensionOf,
+  isCssModule,
+  resolveSpecifier,
+  urlOf,
+} from "./files.ts";
+
+export type EsbuildApi = typeof Esbuild;
+
+let loading: Promise<EsbuildApi> | undefined;
+
+/**
+ * esbuild, started once per page: `initialize` throws when called twice. In a
+ * browser it needs `wasmURL`; under Node or Bun it runs without one.
+ */
+export function loadEsbuild(wasmURL?: string | URL): Promise<EsbuildApi> {
+  loading ??= (async () => {
+    const esbuild = (await import("esbuild-wasm")) as EsbuildApi;
+    if (wasmURL !== undefined) await esbuild.initialize({ wasmURL, worker: true });
+    return esbuild;
+  })().catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
+  return loading;
+}
+
+/** What a file's build can see of the workspace. */
+export interface CompileContext {
+  isFile(path: string): boolean;
+  /** Bare specifiers and prefixes ending in `/` to URLs, as an import map has them. */
+  imports: Readonly<Record<string, string>>;
+  /** The workspace's `tsconfig.json`, for `jsx`, `jsxImportSource` and the like. */
+  tsconfig?: string | undefined;
+}
+
+export interface CompiledCode {
+  code: string;
+  problems?: undefined;
+}
+export interface CompileFailure {
+  problems: Problem[];
+}
+export type Compiled = CompiledCode | CompileFailure;
+
+export interface ResolvedImport {
+  url: string;
+}
+export interface UnresolvedImport {
+  error: string;
+}
+
+interface BuildFailure {
+  errors?: readonly Esbuild.Message[];
+}
+
+function findFile(target: string, context: CompileContext): string | undefined {
+  if (context.isFile(target)) return target;
+  for (const extension of RESOLVE_EXTENSIONS) {
+    if (context.isFile(target + extension)) return target + extension;
+  }
+  const folder = target === "" || target.endsWith("/") ? target : `${target}/`;
+  for (const extension of RESOLVE_EXTENSIONS) {
+    if (context.isFile(`${folder}index${extension}`)) return `${folder}index${extension}`;
+  }
+  return undefined;
+}
+
+function mapBare(specifier: string, imports: Readonly<Record<string, string>>): string | undefined {
+  const exact = imports[specifier];
+  if (exact !== undefined) return exact;
+  let best: string | undefined;
+  for (const key of Object.keys(imports)) {
+    if (
+      key.endsWith("/") &&
+      specifier.startsWith(key) &&
+      (best === undefined || key.length > best.length)
+    ) {
+      best = key;
+    }
+  }
+  return best === undefined ? undefined : imports[best] + specifier.slice(best.length);
+}
+
+/**
+ * Where an import in `importer` points on the preview origin: a workspace file
+ * by its URL, with any `?raw` or `?url` kept, a bare specifier through
+ * `imports`, and a URL as it is.
+ */
+export function resolveImport(
+  importer: string,
+  specifier: string,
+  context: CompileContext,
+): ResolvedImport | UnresolvedImport {
+  const at = specifier.indexOf("?");
+  const bare = at === -1 ? specifier : specifier.slice(0, at);
+  const query = at === -1 ? "" : specifier.slice(at);
+  if (/^[a-z][a-z\d+.-]*:/i.test(bare) || bare.startsWith("//")) return { url: specifier };
+  if (bare.startsWith(".") || bare.startsWith("/")) {
+    const found = findFile(resolveSpecifier(importer, bare), context);
+    if (found === undefined) return { error: `Could not resolve "${specifier}"` };
+    return { url: urlOf(found) + query };
+  }
+  const mapped = mapBare(bare, context.imports);
+  if (mapped === undefined) {
+    return { error: `"${bare}" is not a workspace file and the preview has no URL for it` };
+  }
+  return { url: mapped + query };
+}
+
+function problemsOf(path: string, error: unknown): Problem[] {
+  const messages = (error as BuildFailure).errors;
+  if (messages === undefined || messages.length === 0) {
+    return [
+      {
+        severity: "error",
+        message: error instanceof Error ? error.message : String(error),
+        location: { uri: path, line: 1, column: 1 },
+        source: "esbuild",
+      },
+    ];
+  }
+  return messages.map((message) => ({
+    severity: "error",
+    message: message.text,
+    location: {
+      uri: path,
+      line: message.location?.line ?? 1,
+      column: (message.location?.column ?? 0) + 1,
+    },
+    source: "esbuild",
+  }));
+}
+
+function resolverPlugin(path: string, context: CompileContext): Esbuild.Plugin {
+  return {
+    name: "preview-resolve",
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => {
+        const resolved = resolveImport(path, args.path, context);
+        if ("error" in resolved) return { errors: [{ text: resolved.error }] };
+        return { path: resolved.url, external: true };
+      });
+    },
+  };
+}
+
+function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function folderOf(path: string): string {
+  return `/${path.slice(0, Math.max(0, path.lastIndexOf("/")))}`;
+}
+
+/**
+ * One code file as an ES module the browser loads from its own URL: TypeScript
+ * and JSX compiled, every import rewritten to the URL it is served from, and
+ * an inline source map whose source resolves to the file's own URL.
+ */
+export async function compileModule(
+  esbuild: EsbuildApi,
+  path: string,
+  source: string,
+  context: CompileContext,
+): Promise<Compiled> {
+  const loader = codeLoader(path);
+  if (loader === undefined) throw new Error(`not a code file: ${path}`);
+  const jsxSet = context.tsconfig !== undefined && /"jsx"\s*:/.test(context.tsconfig);
+  try {
+    const result = await esbuild.build({
+      stdin: { contents: source, sourcefile: nameOf(path), loader, resolveDir: folderOf(path) },
+      absWorkingDir: "/",
+      outfile: `/${path}.js`,
+      bundle: true,
+      write: false,
+      format: "esm",
+      platform: "browser",
+      target: "esnext",
+      sourcemap: "inline",
+      logLevel: "silent",
+      ...(context.tsconfig === undefined ? {} : { tsconfigRaw: context.tsconfig }),
+      ...(jsxSet ? {} : { jsx: "automatic" as const }),
+      plugins: [resolverPlugin(path, context)],
+    });
+    return { code: result.outputFiles?.[0]?.text ?? "" };
+  } catch (error) {
+    return { problems: problemsOf(path, error) };
+  }
+}
+
+/** A JSON file as a module whose default export is its value. */
+export async function compileJson(
+  esbuild: EsbuildApi,
+  path: string,
+  source: string,
+): Promise<Compiled> {
+  try {
+    const result = await esbuild.transform(source, {
+      loader: "json",
+      format: "esm",
+      sourcefile: path,
+      logLevel: "silent",
+    });
+    return { code: result.code };
+  } catch (error) {
+    return { problems: problemsOf(path, error) };
+  }
+}
+
+function isRelativeReference(reference: string): boolean {
+  return !/^([a-z][a-z\d+.-]*:|\/|#)/i.test(reference);
+}
+
+/**
+ * A stylesheet's relative `url()` and `@import` references made absolute: a
+ * `<style>` element resolves them against the page, not the file.
+ */
+export function absoluteCssUrls(path: string, css: string): string {
+  return css
+    .replace(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/g, (whole, quote: string, reference: string) =>
+      isRelativeReference(reference)
+        ? `url(${quote}${urlOf(resolveSpecifier(path, reference))}${quote})`
+        : whole,
+    )
+    .replace(/@import\s+(['"])([^'"]+)\1/g, (whole, quote: string, reference: string) =>
+      isRelativeReference(reference)
+        ? `@import ${quote}${urlOf(resolveSpecifier(path, reference))}${quote}`
+        : whole,
+    );
+}
+
+/**
+ * A module that puts a stylesheet into the page, once per file: imported again
+ * after a change, it replaces its own `<style>` rather than adding one. In a
+ * worker, which has no document, it does nothing.
+ */
+export function styleModule(path: string, css: string): string {
+  return `const css = ${JSON.stringify(absoluteCssUrls(path, css))};
+if (typeof document !== "undefined") {
+  const id = ${JSON.stringify(urlOf(path))};
+  let style = [...document.querySelectorAll("style[data-preview-css]")].find((one) => one.dataset.previewCss === id);
+  if (style === undefined) {
+    style = document.createElement("style");
+    style.dataset.previewCss = id;
+    document.head.append(style);
+  }
+  style.textContent = css;
+}
+`;
+}
+
+/** A `.module.css` file: its scoped classes injected, their names as the default export. */
+export async function compileCssModule(
+  esbuild: EsbuildApi,
+  path: string,
+  source: string,
+): Promise<Compiled> {
+  if (!isCssModule(path) || extensionOf(path) !== "css")
+    throw new Error(`not a CSS module: ${path}`);
+  try {
+    const result = await esbuild.build({
+      stdin: { contents: `export { default } from "virtual:module.css";`, loader: "js" },
+      absWorkingDir: "/",
+      outdir: "/out",
+      bundle: true,
+      write: false,
+      format: "esm",
+      logLevel: "silent",
+      plugins: [
+        {
+          name: "preview-css-module",
+          setup(build) {
+            build.onResolve({ filter: /^virtual:module\.css$/ }, () => ({
+              path: `/${path}`,
+              namespace: "preview",
+            }));
+            build.onLoad({ filter: /.*/, namespace: "preview" }, () => ({
+              contents: source,
+              loader: "local-css",
+            }));
+          },
+        },
+      ],
+    });
+    const files = result.outputFiles ?? [];
+    const css = files.find((file) => file.path.endsWith(".css"))?.text ?? "";
+    const js = files.find((file) => file.path.endsWith(".js"))?.text ?? "";
+    return { code: styleModule(path, css) + js };
+  } catch (error) {
+    return { problems: problemsOf(path, error) };
+  }
+}

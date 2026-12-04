@@ -1,0 +1,266 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { type VirtualFs, virtualFs } from "@barqjs/arc-workbench";
+import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
+
+import { PREVIEW_CLIENT, type PreviewRequest } from "./protocol.ts";
+import { type PreviewServer, injectHead, previewServer } from "./server.ts";
+
+const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+
+const REACT = "https://esm.sh/react@19.2.0";
+
+function project(): VirtualFs {
+  return virtualFs({
+    "index.html":
+      '<!doctype html><html><head><title>App</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>',
+    "tsconfig.json": '{ "compilerOptions": { "jsx": "react-jsx" } }',
+    src: {
+      "main.tsx": [
+        'import { createRoot } from "react-dom/client";',
+        'import { App } from "./App";',
+        'import "./app.css";',
+        "",
+        'createRoot(document.getElementById("root")!).render(<App />);',
+        "",
+      ].join("\n"),
+      "App.tsx": [
+        'import logo from "./logo.svg";',
+        'import data from "./data.json";',
+        'import styles from "./card.module.css";',
+        'import notes from "./notes.md?raw";',
+        "",
+        "export function App() {",
+        '  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });',
+        "  const answer: number = data.answer;",
+        "  return <img src={logo} title={notes} class={styles.card} data-answer={answer} data-worker={String(worker)} />;",
+        "}",
+        "",
+      ].join("\n"),
+      "worker.ts": 'import { add } from "./math";\nself.postMessage(add(2, 3));\n',
+      "math.ts": "export const add = (a: number, b: number): number => a + b;\n",
+      "app.css": "body { background: url(./bg.png) }\n",
+      "card.module.css": ".card { color: red }\n",
+      "data.json": '{ "answer": 42 }',
+      "notes.md": "# Notes",
+      "logo.svg": '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+      "add.wasm": WASM,
+    },
+  });
+}
+
+let servers: PreviewServer[] = [];
+
+function serve(fs: VirtualFs, idleMs = 20): PreviewServer {
+  const server = previewServer({
+    fs,
+    idleMs,
+    imports: {
+      react: REACT,
+      "react/": `${REACT}/`,
+      "react-dom/": "https://esm.sh/react-dom@19.2.0/",
+    },
+  });
+  servers.push(server);
+  return server;
+}
+
+afterEach(() => {
+  for (const server of servers) server.dispose();
+  servers = [];
+});
+
+function get(url: string, destination = ""): PreviewRequest {
+  return { url, method: "GET", destination, headers: {} };
+}
+
+async function text(server: PreviewServer, url: string, destination = ""): Promise<string> {
+  const response = await server.respond(get(url, destination));
+  expect(response.status).toBe(200);
+  return typeof response.body === "string"
+    ? response.body
+    : new TextDecoder().decode(response.body);
+}
+
+function inlineMap(code: string): TraceMap {
+  const encoded = /sourceMappingURL=data:application\/json;base64,(\S+)/.exec(code)?.[1];
+  if (encoded === undefined) throw new Error("no inline source map");
+  return new TraceMap(Buffer.from(encoded, "base64").toString("utf8"));
+}
+
+describe("previewServer", () => {
+  test("serves the project's own index.html with the page script and import map first", async () => {
+    const server = serve(project());
+    const html = await text(server, "/", "iframe");
+    expect(html.indexOf(`<script src="${PREVIEW_CLIENT}"></script>`)).toBe(
+      html.indexOf("<head>") + "<head>".length,
+    );
+    expect(html).toContain(`"react":"${REACT}"`);
+    expect(html.indexOf("importmap")).toBeLessThan(html.indexOf("/src/main.tsx"));
+    const response = await server.respond(get("/", "iframe"));
+    expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
+  });
+
+  test("answers a page address with no file with index.html, and anything else with 404", async () => {
+    const server = serve(project());
+    expect(await text(server, "/about", "iframe")).toContain('<div id="root">');
+    expect(await text(server, "/users/7?tab=1", "document")).toContain('<div id="root">');
+    expect((await server.respond(get("/missing.png", "image"))).status).toBe(404);
+    expect((await server.respond(get("/api/items"))).status).toBe(404);
+    expect((await server.respond(get("/missing.png", "document"))).status).toBe(404);
+    expect((await server.respond({ ...get("/"), method: "POST" })).status).toBe(405);
+  });
+
+  test("builds each code file on its own, imports pointing at the URLs they are served from", async () => {
+    const server = serve(project());
+    const main = await text(server, "/src/main.tsx", "script");
+    expect(main).toContain('from "/src/App.tsx"');
+    expect(main).toContain('import "/src/app.css"');
+    expect(main).toContain('from "https://esm.sh/react-dom@19.2.0/client"');
+    expect(main).toContain('from "https://esm.sh/react@19.2.0/jsx-runtime"');
+    expect(main).not.toContain("function App");
+
+    const app = await text(server, "/src/App.tsx", "script");
+    expect(app).toContain('from "/src/logo.svg"');
+    expect(app).toContain('from "/src/notes.md?raw"');
+    expect(app).not.toContain(": number");
+    expect(app).toContain('new Worker(new URL("./worker.ts", import.meta.url)');
+
+    const raw = await server.respond(get("/src/App.tsx"));
+    expect(raw.headers["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(raw.body).toContain("const answer: number");
+  });
+
+  test("gives each module a source map back to its own file", async () => {
+    const server = serve(project());
+    const app = await text(server, "/src/App.tsx", "script");
+    const map = inlineMap(app);
+    const lines = app.split("\n");
+    const line = lines.findIndex((one) => one.includes("data.answer"));
+    const position = originalPositionFor(map, {
+      line: line + 1,
+      column: lines[line]!.indexOf("data.answer"),
+    });
+    expect(position.source).toBe("App.tsx");
+    expect(new URL(position.source!, "http://preview/src/App.tsx").pathname).toBe("/src/App.tsx");
+    expect(position.line).toBe(8);
+    expect(map.sourcesContent?.[0]).toContain("const answer: number = data.answer;");
+  });
+
+  test("serves a worker's script as a module, with its own imports resolved", async () => {
+    const server = serve(project());
+    const worker = await text(server, "/src/worker.ts", "worker");
+    expect(worker).toContain('from "/src/math.ts"');
+    expect(worker).toContain("self.postMessage");
+    expect(await text(server, "/src/math.ts", "worker")).toContain("a + b");
+  });
+
+  test("an asset is its URL to an import and itself to everything else", async () => {
+    const server = serve(project());
+    expect(await text(server, "/src/logo.svg", "script")).toBe('export default "/src/logo.svg";');
+    const svg = await server.respond(get("/src/logo.svg", "image"));
+    expect(svg.headers["content-type"]).toBe("image/svg+xml");
+    expect(svg.body).toContain("<svg");
+    expect(await text(server, "/src/notes.md?raw", "script")).toBe('export default "# Notes";');
+    expect(await text(server, "/src/App.tsx?url", "script")).toBe('export default "/src/App.tsx";');
+    expect(await text(server, "/src/data.json", "script")).toContain("42");
+    expect(await text(server, "/src/data.json")).toBe('{ "answer": 42 }');
+  });
+
+  test("a stylesheet import adds one style element; a link gets the stylesheet", async () => {
+    const server = serve(project());
+    const module = await text(server, "/src/app.css", "script");
+    expect(module).toContain('"/src/app.css"');
+    expect(module).toContain("url(/src/bg.png)");
+    expect(module).toContain('typeof document !== "undefined"');
+    const sheet = await server.respond(get("/src/app.css", "style"));
+    expect(sheet.headers["content-type"]).toBe("text/css; charset=utf-8");
+    expect(sheet.body).toBe("body { background: url(./bg.png) }\n");
+
+    const scoped = await text(server, "/src/card.module.css", "script");
+    expect(scoped).toContain(".card_card {\\n  color: red;");
+    expect(scoped).toContain('card: "card_card"');
+  });
+
+  test("serves binary files byte for byte with their type", async () => {
+    const server = serve(project());
+    const wasm = await server.respond(get("/src/add.wasm"));
+    expect(wasm.headers["content-type"]).toBe("application/wasm");
+    expect(new Uint8Array(wasm.body as ArrayBuffer)).toEqual(WASM);
+    expect(await text(server, "/src/add.wasm", "script")).toBe('export default "/src/add.wasm";');
+  });
+
+  test("keeps serving the last build that compiled while a file does not", async () => {
+    const fs = project();
+    const server = serve(fs);
+    expect((await server.build()).revision).toBe(1);
+    expect(server.status()).toEqual({ state: "ready", revision: 1, problems: [] });
+    const before = await text(server, "/src/math.ts", "script");
+
+    fs.write("src/math.ts", "export const add = (a: number, b: number): number => a +\n");
+    fs.write("src/App.tsx", 'import { gone } from "./gone";\nexport const App = () => gone;\n');
+    const failed = await server.build();
+    expect(failed.state).toBe("failed");
+    expect(failed.revision).toBe(1);
+    expect(
+      failed.problems.map((one) => [one.location.uri, one.location.line, one.message]),
+    ).toEqual([
+      ["src/App.tsx", 1, 'Could not resolve "./gone"'],
+      ["src/math.ts", 2, "Unexpected end of file"],
+    ]);
+    expect(await text(server, "/src/math.ts", "script")).toBe(before);
+    expect(await text(server, "/src/App.tsx", "script")).toContain("data.answer");
+
+    fs.write("src/math.ts", "export const add = (a: number, b: number): number => a - b;\n");
+    fs.write("src/gone.ts", "export const gone = 1;\n");
+    const fixed = await server.build();
+    expect(fixed).toEqual({ state: "ready", revision: 2, problems: [] });
+    expect(await server.build()).toEqual({ state: "ready", revision: 2, problems: [] });
+    expect(await text(server, "/src/math.ts", "script")).toContain("a - b");
+    expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/gone.ts"');
+  });
+
+  test("rebuilds once typing pauses", async () => {
+    const fs = project();
+    const server = serve(fs, 40);
+    await server.build();
+    const seen: number[] = [];
+    for (const step of ["1", "12", "123"]) {
+      fs.write("src/math.ts", `export const add = (): number => ${step};\n`);
+      await Bun.sleep(5);
+      seen.push(server.status().revision);
+    }
+    await Bun.sleep(150);
+    expect(seen).toEqual([1, 1, 1]);
+    expect(server.status().revision).toBe(2);
+    expect(await text(server, "/src/math.ts", "script")).toContain("123");
+  });
+
+  test("names a bare import the preview has no URL for", async () => {
+    const fs = project();
+    fs.write("src/math.ts", 'import "lodash";\nexport const add = 1;\n');
+    const server = serve(fs);
+    const status = await server.build();
+    expect(status.state).toBe("failed");
+    expect(status.revision).toBe(0);
+    expect(status.problems[0]?.message).toBe(
+      '"lodash" is not a workspace file and the preview has no URL for it',
+    );
+    const page = await server.respond(get("/", "iframe"));
+    expect(page.status).toBe(503);
+    expect(page.body).toContain("src/math.ts:1:8");
+  });
+});
+
+describe("injectHead", () => {
+  test("goes after <head>, or <html>, or the doctype, or first", () => {
+    const tag = `<script src="${PREVIEW_CLIENT}"></script>`;
+    expect(injectHead('<head lang="en"><title>x</title>', {})).toBe(
+      `<head lang="en">${tag}<title>x</title>`,
+    );
+    expect(injectHead("<!doctype html><html><body></body>", {})).toBe(
+      `<!doctype html><html>${tag}<body></body>`,
+    );
+    expect(injectHead("<p>hi</p>", {})).toBe(`${tag}<p>hi</p>`);
+    expect(injectHead("<head>", { a: "/</script>" })).toContain('"a":"/\\u003c/script>"');
+  });
+});

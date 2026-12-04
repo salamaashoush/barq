@@ -1,0 +1,269 @@
+import { Show, createEffect, createSignal, onCleanup, untrack } from "@barqjs/core";
+import { variants } from "@barqjs/css";
+import { type Customisable, IconButton, Status, parts } from "@barqjs/arc";
+import {
+  arcLayer as arc,
+  bg,
+  control,
+  edge,
+  gap,
+  layout,
+  space,
+  surface,
+  type,
+} from "@barqjs/arc/style";
+import { ArrowLeft } from "@barqjs/lucide/icons/arrow-left";
+import { ArrowRight } from "@barqjs/lucide/icons/arrow-right";
+import { ExternalLink } from "@barqjs/lucide/icons/external-link";
+import { RotateCw } from "@barqjs/lucide/icons/rotate-cw";
+import { NativeSelect, NativeSelectOption } from "@barqjs/ui/native-select";
+import { Spinner } from "@barqjs/ui/spinner";
+import { isServer } from "@barqjs/web";
+
+import { PREVIEW_SANDBOX, hostPreview } from "./host.ts";
+import type { NavigateMessage } from "./protocol.ts";
+import type { PreviewServer } from "./server.ts";
+
+export interface PreviewMessages {
+  preview: string;
+  back: string;
+  forward: string;
+  reload: string;
+  address: string;
+  openInNewTab: string;
+  device: string;
+  fill: string;
+  width: (pixels: number) => string;
+  building: string;
+  running: string;
+  problems: (count: number) => string;
+}
+
+export const PREVIEW_ENGLISH: PreviewMessages = {
+  preview: "Preview",
+  back: "Back",
+  forward: "Forward",
+  reload: "Reload",
+  address: "Address",
+  openInNewTab: "Open in a new tab",
+  device: "Width",
+  fill: "Fill",
+  width: (pixels) => `${String(pixels)} px`,
+  building: "Building",
+  running: "Running",
+  problems: (count) => (count === 1 ? "1 problem" : `${String(count)} problems`),
+};
+
+/** The widths the preview can be drawn at besides the room it has. */
+export const PREVIEW_WIDTHS: readonly number[] = [390, 768, 1280];
+
+export const previewFrameStyles = variants({
+  slots: {
+    root: arc(layout.column, layout.minZero, layout.minZeroBlock, bg.page, { height: "100%" }),
+    bar: arc(layout.row, gap[1], edge.bottom, surface.sunken, {
+      boxSizing: "border-box",
+      minBlockSize: "2.25rem",
+      paddingInline: space.x2,
+    }),
+    address: arc(control.filter, type.sm, { height: space.x6 }),
+    device: arc(layout.noShrink),
+    status: arc(layout.row, gap[1], layout.noShrink, type.sm, { paddingInline: space.x2 }),
+    stage: arc(layout.grow, layout.minZeroBlock, layout.rowStretch, layout.scrollBlock, {
+      justifyContent: "center",
+    }),
+    frame: arc(edge.none, {
+      display: "block",
+      width: "var(--preview-width, 100%)",
+      maxWidth: "100%",
+      height: "100%",
+    }),
+  },
+});
+
+type Slots = ReturnType<typeof previewFrameStyles>;
+
+export interface PreviewFrameProps extends Customisable<Slots> {
+  server: PreviewServer;
+  /** The preview origin, which serves `@barqjs/arc-playground/origin`'s files: `http://127.0.0.1:4701`. */
+  origin: string;
+  /** Where the preview starts. @default "/" */
+  path?: string;
+  /** The preview's address changed. */
+  onLocation?: (path: string) => void;
+  messages?: Partial<PreviewMessages>;
+}
+
+/**
+ * The running app, on its own origin, with a browser's bar: back, forward,
+ * reload, its address, its width, and opening it in a tab of its own.
+ *
+ * ```tsx
+ * const server = previewServer({ fs, imports, wasmURL });
+ * <PreviewFrame server={server} origin="http://127.0.0.1:4701" />
+ * ```
+ *
+ * The page is an ordinary page at an ordinary URL on the preview origin, so
+ * `history.pushState`, `import.meta.url`, workers, wasm and assets behave as
+ * on a dev server, and nothing in it can reach this page. It reloads, at the
+ * address it is on, each time the build being served changes; a build that
+ * does not compile leaves it as it is.
+ */
+export function PreviewFrame(props: PreviewFrameProps) {
+  function messages(): PreviewMessages {
+    return { ...PREVIEW_ENGLISH, ...props.messages };
+  }
+  const origin = untrack(() => new URL(props.origin).origin);
+  const start = untrack(() => props.path ?? "/");
+  const [address, setAddress] = createSignal(start);
+  const [draft, setDraft] = createSignal<string | undefined>(undefined);
+  const [width, setWidth] = createSignal<number | undefined>(undefined);
+  let frame: HTMLIFrameElement | undefined;
+  let loadedRevision = 0;
+
+  function cls(): Slots {
+    return parts(previewFrameStyles(), props.classes);
+  }
+
+  function tell(message: NavigateMessage): void {
+    frame?.contentWindow?.postMessage(message, origin);
+  }
+
+  if (!isServer) {
+    onCleanup(
+      hostPreview({
+        server: untrack(() => props.server),
+        origin,
+        onLocation(url, kind, page) {
+          if (page !== frame?.contentWindow) return;
+          if (kind === "load") loadedRevision = untrack(() => props.server.status().revision);
+          setAddress(url);
+          props.onLocation?.(url);
+        },
+      }),
+    );
+    createEffect(
+      () => props.server.status().revision,
+      (revision) => {
+        if (revision > loadedRevision && loadedRevision > 0) {
+          tell({ type: "barq-preview:navigate", action: "reload" });
+        }
+      },
+    );
+  }
+
+  function go(path: string): void {
+    const target = path.startsWith("/") ? path : `/${path}`;
+    setDraft(undefined);
+    tell({ type: "barq-preview:navigate", action: "go", url: target });
+  }
+
+  function status() {
+    const now = props.server.status();
+    if (now.state === "building") {
+      return (
+        <>
+          <span aria-hidden="true">
+            <Spinner />
+          </span>
+          {messages().building}
+        </>
+      );
+    }
+    if (now.state === "failed") {
+      return <Status tone="danger">{messages().problems(now.problems.length)}</Status>;
+    }
+    return <Status tone="success">{messages().running}</Status>;
+  }
+
+  return (
+    <section
+      class={arc(cls().root, props.class, props.className)}
+      data-slot="preview-frame"
+      aria-label={messages().preview}
+    >
+      <div class={cls().bar} role="toolbar" aria-label={messages().preview}>
+        <IconButton
+          label={messages().back}
+          size="xs"
+          onPress={() => tell({ type: "barq-preview:navigate", action: "back" })}
+        >
+          <ArrowLeft />
+        </IconButton>
+        <IconButton
+          label={messages().forward}
+          size="xs"
+          onPress={() => tell({ type: "barq-preview:navigate", action: "forward" })}
+        >
+          <ArrowRight />
+        </IconButton>
+        <IconButton
+          label={messages().reload}
+          size="xs"
+          onPress={() => tell({ type: "barq-preview:navigate", action: "reload" })}
+        >
+          <RotateCw />
+        </IconButton>
+        <input
+          class={cls().address}
+          data-slot="preview-address"
+          aria-label={messages().address}
+          spellcheck={false}
+          autocomplete="off"
+          value={draft() ?? address()}
+          onInput={(event: Event) => setDraft((event.currentTarget as HTMLInputElement).value)}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key === "Enter") go(draft() ?? address());
+            else if (event.key === "Escape") setDraft(undefined);
+          }}
+        />
+        <NativeSelect
+          size="sm"
+          class={cls().device}
+          aria-label={messages().device}
+          value={String(width() ?? "")}
+          onChange={(event: Event) => {
+            const value = (event.currentTarget as HTMLSelectElement).value;
+            setWidth(value === "" ? undefined : Number(value));
+          }}
+        >
+          <NativeSelectOption value="">{messages().fill}</NativeSelectOption>
+          {PREVIEW_WIDTHS.map((pixels) => (
+            <NativeSelectOption value={String(pixels)}>
+              {messages().width(pixels)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <span class={cls().status} data-slot="preview-status" role="status">
+          {status()}
+        </span>
+        <IconButton
+          label={messages().openInNewTab}
+          size="xs"
+          onPress={() => {
+            window.open(origin + address(), "_blank");
+          }}
+        >
+          <ExternalLink />
+        </IconButton>
+      </div>
+      <div class={cls().stage}>
+        <Show when={!isServer}>
+          <iframe
+            ref={(element: HTMLIFrameElement) => {
+              frame = element;
+            }}
+            class={cls().frame}
+            data-slot="preview-page"
+            title={messages().preview}
+            src={origin + start}
+            sandbox={PREVIEW_SANDBOX}
+            allow="clipboard-write"
+            style={
+              width() === undefined ? undefined : { "--preview-width": `${String(width())}px` }
+            }
+          />
+        </Show>
+      </div>
+    </section>
+  );
+}
