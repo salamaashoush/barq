@@ -1,6 +1,6 @@
 # Playground preview, console and design quality
 
-A design for review. Nothing here is built. It refines section 13
+A design, accepted; phases 1 to 3 are built (3.3, 3.6a). It refines section 13
 ("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
 so that the shared playground runs real apps the way StackBlitz does,
 shows their console the way a browser's devtools do, and holds one
@@ -528,6 +528,71 @@ Extend the surfaces that exist rather than adding a second log view.
   its own tab gets a minimal in-page overlay from the hook (the same
   content, no host), since no host UI is there.
 
+### 3.6a Built in phase 3, and what changed from 3.4 to 3.6
+
+- Ports: each page load sends `barq-preview:hello` with its address and
+  gets a `MessagePort` of its own from `hostPreview`, which becomes a
+  `PreviewSession`; the port is the session, so a reload cannot mix two
+  runs' lines and no session id travels. A worker's hook posts
+  `barq-preview:worker-hello` to the realm that started it, whose hook
+  makes a channel, sends one end to the host over its own port and the
+  other to the worker, so nested workers need nothing more. The `Worker`
+  constructor is wrapped (a subclass, so `instanceof Worker` holds) only to
+  answer that hello and to report a worker that fails to load.
+- Worker scripts: the server puts the hook on the first line of every
+  script requested as a `worker`, where esbuild's file comment sits and no
+  mapping does, so source maps hold unchanged. A module with imports gets
+  `import "/preview-worker-client.js"`; one without, which may be a
+  classic worker, reads the hook with a synchronous request, which both
+  kinds allow. Blob workers start from a wrapper blob that loads the hook,
+  then the blob.
+- Remote values: `RemoteValue` as in 3.4, with `accessor` for a getter
+  (not called) and `stack` on errors. Previews hold five entries (a hundred
+  for arrays); `properties(ref)` answers at most a thousand. A realm keeps
+  ten thousand handles, the oldest let go first; clearing the console and
+  dropping a line past the limit (five thousand) release theirs. A
+  worker's error that its own hook reported is not reported again when the
+  page raises it. `invokeGetter` and `highlight` are not built.
+- `ValueInspector` is unchanged (it belongs to the kit's phase 3), so the
+  console has `LogValue`: an `InspectedValue`, or `remote` with its
+  description, preview and `load()`. Opening a line reads three levels at
+  most, a hundred objects per opening; deeper objects show as `{…}`. When
+  `ValueInspector` gains a lazy node (`{ kind: "remote"; preview; load }`
+  per row) and the JavaScript kinds of 3.5, `LogValue` becomes
+  `InspectedValue` and opening goes as deep as the user does.
+- `%c` styles become ANSI codes, the colour by hue, drawn by `AnsiText` in
+  arc's tones; nothing else of the page's CSS reaches the playground.
+- Stacks are traced by `@jridgewell/trace-mapping` (now a dependency)
+  through each module's inline map, read from `server.source(url)`.
+  `/@deps/` and `/@npm/` frames are library frames; the hook's own frames
+  are dropped, and its bundles carry `x_google_ignoreList` so the
+  browser's own console names the app's line too.
+- The prompt is `ConsolePrompt` inside `ConsoleLogView` rather than `Repl`:
+  `Repl` is a transcript with its own history, and the console's results
+  are lines of the log. It runs an indirect `eval` in the page or the
+  worker picked, awaiting a top-level `await`.
+- Network events come from `hostPreview`, which answers every request
+  the service worker sends, rather than from the service worker: same
+  data, no second channel. Failed requests are also console lines.
+- Build problems are console lines in a `build` context; `PreviewFrame`
+  counts errors and warnings apart, and the overlay draws errors only.
+- Not built: CSP violations, `console.clear` from a worker clearing only
+  its context, a tab preview's console in the playground (a tab draws its
+  own overlay; its lines are in that tab's devtools), SharedWorker and
+  service worker consoles.
+
+What phase 4 needs: `PreviewConsole.attach` already keeps or clears lines
+per page load, so a full reload keeps working. An HMR update that does not
+reload starts no session, so the log stays as it is unless the update asks
+otherwise. Module replacement must keep `server.source(url)` answering the
+module the page runs; a `?v=` query is already dropped by `splitUrl`. A
+successful hot update should clear the overlay (`dismiss()`).
+
+What the app bridges (phase 5) need: `services` calls ride the session
+port beside `ContextCommand` (a `call` command and a `reply`), and
+`providers` scripts load after the hook, so their logs are captured.
+Route handlers' requests already appear in `network()`.
+
 ### 3.7 Network, node and wallet bridging
 
 The current bridge shares JavaScript objects with the preview through
@@ -706,7 +771,7 @@ error of about a fifth.
 2. npm dependencies (barq 4; built). Range resolution, lock file, tarball
    fetch and cache, prebundle, import map, host packages. Fixes versions,
    duplicate React and waterfalls. The esm.sh stopgap instead: 1.
-3. Console and errors (barq 5 to 6). Hook for pages and workers, remote
+3. Console and errors (barq 5 to 6; built, see 3.6a). Hook for pages and workers, remote
    values and lazy properties, mapped stacks, `LogEntry` and
    `ConsoleLogView` additions, `ValueInspector` kinds and inline mode,
    console prompt, error overlay, Problems from builds, network events.
