@@ -47,6 +47,7 @@ import {
 } from "@barqjs/arc/style";
 import { CopyButton, IconButton } from "@barqjs/arc";
 import { type SourceLocation, documentName, positionText } from "@barqjs/arc";
+import { type InspectedValue, ValueInspector } from "@barqjs/arc";
 import { EmptyState } from "@barqjs/arc";
 import { expandChevron } from "@barqjs/arc/style";
 import { FormattedDate } from "@barqjs/arc";
@@ -55,15 +56,7 @@ import { RedactedText } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
 import { centeredEmptyState } from "./panel-empty.ts";
 import { ConsolePrompt } from "./console-prompt.tsx";
-import {
-  type LogTable,
-  LogTableView,
-  type LogValue,
-  LogValueTree,
-  LogValueInline,
-  isOpenable,
-  logValueText,
-} from "./console-value.tsx";
+import { type LogTable, LogTableView, isOpenable, logValueText } from "./console-value.tsx";
 import type { StackFrame } from "./stack-trace.tsx";
 import * as english from "@barqjs/arc/english";
 
@@ -100,7 +93,6 @@ const WORDS = {
   logLibraryFrames: english.logLibraryFrames,
   logOpenValue: english.logOpenValue,
   logCloseValue: english.logCloseValue,
-  logValueGone: english.logValueGone,
   logIndex: english.logIndex,
 };
 
@@ -108,7 +100,7 @@ export type LogLevel = "error" | "warn" | "info" | "log" | "debug";
 
 export const LOG_LEVELS: readonly LogLevel[] = ["error", "warn", "info", "log", "debug"];
 
-export type { LogTable, LogTableRow, LogValue, RemoteLogValue } from "./console-value.tsx";
+export type { LogTable, LogTableRow } from "./console-value.tsx";
 
 /**
  * The group a line sits in, `depth` deep. A line with `collapsed` set starts
@@ -137,8 +129,11 @@ export interface LogEntry {
   source?: string;
   /** The line as plain text: what is drawn without `args`, and what search and copy read. */
   text: string;
-  /** The values logged, drawn in place of `text`: strings as they are, others inline and opened on demand. */
-  args?: readonly LogValue[];
+  /**
+   * The values logged, drawn in place of `text`: strings as they are, others
+   * on one line and opened under it. A `remote` value is read as it opens.
+   */
+  args?: readonly InspectedValue[];
   /** The line that logged it, linked. */
   location?: SourceLocation;
   /** The frames that led to it: an error's, a trace's. Shown open, library frames folded. */
@@ -293,7 +288,7 @@ export const consoleLogStyles = variants({
       lineHeight: "20px",
       scrollPaddingBlockEnd: space.x2,
     }),
-    lines: arc({ minWidth: "max-content", paddingBlock: space.x2 }),
+    lines: arc({ paddingBlock: space.x2 }),
     line: arc(layout.row, gap[3], {
       paddingBlock: "2px",
       paddingInline: space.x3,
@@ -327,11 +322,13 @@ export const consoleLogStyles = variants({
       backgroundColor: "color-mix(in oklab, currentColor 18%, transparent)",
     }),
     message: arc(layout.column, layout.grow, {
-      whiteSpace: "pre",
+      whiteSpace: "pre-wrap",
+      overflowWrap: "anywhere",
       minWidth: "0px",
       paddingInlineStart: "calc(var(--log-depth, 0) * 1.25rem)",
     }),
-    head: arc(layout.inlineRow, gap[1], { alignItems: "flex-start" }),
+    head: arc(layout.row, gap[1], layout.minZero, { alignItems: "flex-start" }),
+    tree: arc({ whiteSpace: "normal", minWidth: "min(20rem, 100%)", alignSelf: "flex-start" }),
     expand: arc(
       control.bare,
       layout.inlineRow,
@@ -680,7 +677,7 @@ function Line(props: LineProps) {
     const values = entry().args ?? [];
     return (
       <For each={values}>
-        {(value: LogValue, index: () => number) => (
+        {(value: InspectedValue, index: () => number) => (
           <>
             {index() === 0 ? "" : " "}
             <Show
@@ -705,7 +702,7 @@ function Line(props: LineProps) {
                   slot="console-log-open-value"
                 />
               </Show>
-              <LogValueInline value={value} />
+              <ValueInspector inline value={value} />
             </Show>
           </>
         )}
@@ -813,12 +810,13 @@ function Line(props: LineProps) {
           <span class={header() ? props.classes.groupLabel : undefined}>{body()}</span>
         </span>
         <For each={entry().args ?? []}>
-          {(value: LogValue, index: () => number) => (
+          {(value: InspectedValue, index: () => number) => (
             <Show when={props.isOpen(`arg-${String(index())}`)}>
-              <LogValueTree
+              <ValueInspector
+                class={props.classes.tree}
                 value={value}
                 aria-label={logValueText(value)}
-                goneLabel={props.messages.logValueGone}
+                rootRow={false}
               />
             </Show>
           )}

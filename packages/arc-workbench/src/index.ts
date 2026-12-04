@@ -12,6 +12,7 @@ export {
   PipelineSteps,
   type PipelineStepsProps,
   type PipelineStepsSlots,
+  type PipelineTarget,
   pipelineStepsStyles,
 } from "./pipeline-steps.tsx";
 export {
@@ -44,8 +45,6 @@ export {
   type LogLevel,
   type LogTable,
   type LogTableRow,
-  type LogValue,
-  type RemoteLogValue,
   ansiColours,
   ansiSegments,
   ansiStyle,
@@ -124,6 +123,21 @@ export {
   languageCompletion,
   plainDoc,
 } from "./language-completion.ts";
+export {
+  type CatalogNode,
+  type CatalogScope,
+  CatalogView,
+  type CatalogViewProps,
+  catalogViewStyles,
+} from "./catalog-view.tsx";
+export {
+  type SymbolMember,
+  SymbolPage,
+  type SymbolPageEmpty,
+  type SymbolPageProps,
+  type SymbolSection,
+  symbolPageStyles,
+} from "./symbol-page.tsx";
 export {
   RUN_STATUSES,
   type RunCost,

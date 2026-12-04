@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, createEffect, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
@@ -8,10 +8,20 @@ import { CircleX } from "@barqjs/lucide/icons/circle-x";
 import { Spinner } from "@barqjs/ui/spinner";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
-import { CopyButton, type Customisable, EmptyState, Status, parts } from "@barqjs/arc";
+import {
+  CopyButton,
+  type Customisable,
+  EmptyState,
+  type SourceLocation,
+  Status,
+  documentName,
+  parts,
+  positionText,
+} from "@barqjs/arc";
 import {
   arcLayer as arc,
   bg,
+  control,
   edge,
   expandChevron,
   fg,
@@ -22,6 +32,7 @@ import {
   layout,
   place,
   plainList,
+  rounded,
   space,
   square,
   surface,
@@ -40,14 +51,42 @@ export type PipelineStepStatus =
   | "cancelled";
 export type LogStreamState = "connecting" | "live" | "closed" | "error";
 
+/** Where a step ran: one chain of several, one region, one host. */
+export interface PipelineTarget {
+  id: string;
+  label: string;
+  status: PipelineStepStatus;
+  /** The status in the domain's word: "Installed", "Refused". */
+  outcome?: string;
+  /** What happened there, on one line. */
+  detail?: string;
+  /** What it cost: "1,234 gas". */
+  cost?: string;
+  /** The source line it points at: a refusal's, a failure's. */
+  location?: SourceLocation;
+}
+
 export interface PipelineStep {
   id: string;
   name: string;
   status: PipelineStepStatus;
+  /** Before the name: what kind of step it is. */
+  icon?: Child;
+  /** The status in the domain's word: "Planned", "Upgraded". */
+  outcome?: string;
+  /** What it did, on one line after its name. */
+  detail?: string;
+  cost?: string;
+  location?: SourceLocation;
   /** Formatted duration (e.g. "12.4s", "1m 04s"). */
   duration?: string;
   /** Optional raw or ANSI-colored log lines for this step. */
   logs?: readonly string[];
+  /**
+   * The step on each target, open under it only when they disagree or one
+   * failed, unless the reader opened or closed it.
+   */
+  targets?: readonly PipelineTarget[];
 }
 
 export const pipelineStepsStyles = variants({
@@ -83,7 +122,7 @@ export const pipelineStepsStyles = variants({
     chevron: arc(expandChevron, layout.noShrink, square.x4, fg.muted),
     statusIcon: arc(layout.noShrink, glyph.md, fg.tone),
     stepIndex: arc(type.meta, type.numeric, layout.noShrink),
-    stepName: arc(type.label, layout.grow, layout.minZero, truncate),
+    stepName: arc(type.label, layout.grow, truncate, { minInlineSize: "min(12ch, 40%)" }),
     duration: arc(type.meta, type.numeric, layout.noShrink),
     logPane: arc(surface.sunken, edge.top, layout.column, { maxHeight: "22rem" }),
     logToolbar: arc(layout.row, layout.between, edge.bottom, place.paddedStrip),
@@ -98,8 +137,42 @@ export const pipelineStepsStyles = variants({
       userSelect: "none",
     }),
     lineText: arc(type.written, layout.minZero),
+    stepIcon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm),
+    detail: arc(type.meta, fg.muted, truncate, layout.minZero, { flexShrink: "1000" }),
+    // What a narrow side bar gives up first: the detail, then the cost.
+    cost: arc(type.meta, type.numeric, fg.muted, truncate, layout.minZero, { flexShrink: "100" }),
+    outcome: arc(type.meta, layout.noShrink, layout.nowrap),
+    targets: arc(plainList, layout.column, { paddingBlockEnd: space.x1 }),
+    target: arc(layout.row, gap[2], {
+      minBlockSize: "22px",
+      paddingInlineStart: "calc(var(--spacing) * 12)",
+      paddingInlineEnd: space.x3,
+    }),
+    targetIcon: arc(layout.inlineCentre, layout.noShrink, glyph.sm, fg.tone),
+    targetLabel: arc(type.meta, layout.noShrink, { minInlineSize: "4.5rem" }),
+    location: arc(
+      control.bare,
+      type.meta,
+      fg.muted,
+      rounded.xs,
+      focus.visible,
+      interaction.hoverText,
+      {
+        textDecorationLine: "underline",
+        textDecorationColor: "color-mix(in oklab, currentColor 40%, transparent)",
+        flexShrink: "0",
+      },
+    ),
   },
   variants: {
+    flush: {
+      true: {
+        root: arc(edge.none, { borderRadius: "0px", boxShadow: "none" }),
+        trigger: arc({ paddingInline: space.x2, paddingBlock: space.x1_5 }),
+        target: arc({ paddingInlineStart: "calc(var(--spacing) * 9)", paddingInlineEnd: space.x2 }),
+      },
+      false: {},
+    },
     status: {
       queued: { statusIcon: tone.neutral },
       running: { statusIcon: tone.info },
@@ -109,14 +182,21 @@ export const pipelineStepsStyles = variants({
       cancelled: { statusIcon: tone.warning },
     },
   },
-  defaults: { status: "queued" },
+  defaults: { status: "queued", flush: false },
 });
 
 export type PipelineStepsSlots = ReturnType<typeof pipelineStepsStyles>;
 
 export interface PipelineStepsProps extends Customisable<PipelineStepsSlots> {
+  /** Kept by `id` across runs: a step keeps its row and whether it is open. */
   steps: readonly PipelineStep[];
   title?: string;
+  /** A running step shows it is busy only once it runs this long, so a quick one never flashes. @default 0 */
+  busyAfter?: number;
+  /** A step's or a target's source link was chosen. */
+  onOpenLocation?: (location: SourceLocation) => void;
+  /** Drawn without its card's edge, inside a side bar or a panel. @default false */
+  flush?: boolean;
   /** Optional live log stream status badge in the header. */
   stream?: LogStreamState;
   /** Step IDs expanded initially (defaults to auto-expanding failed or running steps). */
@@ -161,35 +241,66 @@ function StepGlyph(props: StepGlyphProps) {
   );
 }
 
+interface LocationLinkProps {
+  location: SourceLocation;
+  classes: PipelineStepsSlots;
+}
+
+/** Whether a step's targets disagree, or one of them failed: then they show open. */
+function disagrees(step: PipelineStep): boolean {
+  const targets = step.targets ?? [];
+  if (targets.some((target) => target.status === "failed")) return true;
+  return new Set(targets.map((target) => `${target.status}\0${target.outcome ?? ""}`)).size > 1;
+}
+
+function locationText(location: SourceLocation): string {
+  return `${documentName(location.uri)}:${positionText(location)}`;
+}
+
 /**
- * Collapsible CI job / deployment stage runner with per-step status icons,
- * execution duration, live stream indicator, and expandable ANSI-aware line
- * numbered logs with clipboard copy.
+ * Steps of a job or a deploy plan, in order: each with its status, its
+ * outcome in the domain's word, what it cost and how long it took, its logs
+ * (ANSI-aware, numbered, copied whole) and the step on each target it ran
+ * on, such as each chain of a network.
+ *
+ * ```tsx
+ * <PipelineSteps
+ *   steps={[{ id: "coin.pact", name: "coin.pact", status: "success", outcome: "Installed",
+ *     targets: [{ id: "0", label: "Chain 0", status: "success", cost: "812 gas" }] }]}
+ *   busyAfter={200}
+ *   onOpenLocation={(location) => docs.open(location.uri, { at: location })}
+ * />
+ * ```
+ *
+ * A step keeps its row, and the reader's opening and closing of it, across
+ * runs. Its targets show open on their own only when they disagree or one
+ * failed; a running step looks busy only after `busyAfter`, so a run that
+ * ends quickly does not flash.
  */
 export function PipelineSteps(props: PipelineStepsProps) {
-  function initialExpanded(): ReadonlySet<string> {
-    if (props.defaultExpanded !== undefined) return new Set(props.defaultExpanded);
-    const auto = props.steps
-      .filter((s) => s.status === "failed" || s.status === "running")
-      .map((s) => s.id);
-    return new Set(auto);
-  }
-
-  const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(initialExpanded(), {
-    ownedWrite: true,
-  });
+  const [toggled, setToggled] = createSignal<ReadonlyMap<string, boolean>>(
+    new Map((props.defaultExpanded ?? []).map((id) => [id, true])),
+    { ownedWrite: true },
+  );
 
   function baseCls(): PipelineStepsSlots {
-    return parts(pipelineStepsStyles(), props.classes);
+    return parts(pipelineStepsStyles({ flush: props.flush }), props.classes);
   }
 
-  function toggle(id: string): void {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  function opensItself(step: PipelineStep): boolean {
+    if (props.defaultExpanded !== undefined) return false;
+    if ((step.logs?.length ?? 0) > 0 && (step.status === "failed" || step.status === "running")) {
+      return true;
+    }
+    return disagrees(step);
+  }
+
+  function isOpen(step: PipelineStep): boolean {
+    return toggled().get(step.id) ?? opensItself(step);
+  }
+
+  function toggle(step: PipelineStep): void {
+    setToggled(new Map([...untrack(toggled), [step.id, !untrack(() => isOpen(step))]]));
   }
 
   function streamTone(): "info" | "success" | "neutral" | "danger" {
@@ -203,6 +314,24 @@ export function PipelineSteps(props: PipelineStepsProps) {
       default:
         return "neutral";
     }
+  }
+
+  function LocationLink(link: LocationLinkProps) {
+    return (
+      <Show when={props.onOpenLocation !== undefined} fallback={null}>
+        <button
+          type="button"
+          class={link.classes.location}
+          data-slot="pipeline-location"
+          onClick={(event: MouseEvent) => {
+            event.stopPropagation();
+            props.onOpenLocation?.(link.location);
+          }}
+        >
+          {locationText(link.location)}
+        </button>
+      </Show>
+    );
   }
 
   return (
@@ -233,60 +362,166 @@ export function PipelineSteps(props: PipelineStepsProps) {
         </Show>
 
         <ol class={baseCls().list}>
-          <For each={props.steps}>
-            {(step, index) => {
+          <For each={props.steps} keyed={(step: PipelineStep) => step.id}>
+            {(step: () => PipelineStep, index: () => number) => {
               function rowCls(): PipelineStepsSlots {
-                return parts(pipelineStepsStyles({ status: step.status }), props.classes);
+                return parts(
+                  pipelineStepsStyles({ status: step().status, flush: props.flush }),
+                  props.classes,
+                );
               }
               function hasLogs(): boolean {
-                return (step.logs?.length ?? 0) > 0;
+                return (step().logs?.length ?? 0) > 0;
               }
-              function isOpen(): boolean {
-                return hasLogs() && expanded().has(step.id);
+              function hasTargets(): boolean {
+                return (step().targets?.length ?? 0) > 0;
+              }
+              function opens(): boolean {
+                return hasLogs() || hasTargets();
+              }
+              function open(): boolean {
+                return opens() && isOpen(step());
+              }
+              const [busy, setBusy] = createSignal(false, { ownedWrite: true });
+              createEffect(
+                () => step().status === "running",
+                (running) => {
+                  if (!running) {
+                    setBusy(false);
+                    return undefined;
+                  }
+                  const after = props.busyAfter ?? 0;
+                  if (after <= 0) {
+                    setBusy(true);
+                    return undefined;
+                  }
+                  const timer = setTimeout(() => setBusy(true), after);
+                  return () => clearTimeout(timer);
+                },
+              );
+              function shownStatus(): PipelineStepStatus {
+                return step().status === "running" && !busy() ? "queued" : step().status;
               }
               return (
-                <li class={rowCls().step} data-slot="pipeline-step" data-status={step.status}>
+                <li class={rowCls().step} data-slot="pipeline-step" data-status={step().status}>
                   <button
                     type="button"
                     class={rowCls().trigger}
-                    aria-expanded={hasLogs() ? isOpen() : undefined}
-                    data-open={isOpen() ? "" : undefined}
-                    disabled={!hasLogs()}
+                    aria-expanded={opens() ? open() : undefined}
+                    data-open={open() ? "" : undefined}
+                    disabled={!opens()}
                     onClick={() => {
-                      if (hasLogs()) toggle(step.id);
+                      if (opens()) toggle(step());
                     }}
                   >
                     <Show
-                      when={hasLogs()}
+                      when={opens()}
                       fallback={<span class={arc(layout.noShrink, square.x4)} aria-hidden="true" />}
                     >
                       <ChevronRight class={rowCls().chevron} aria-hidden="true" />
                     </Show>
                     <span class={rowCls().statusIcon}>
-                      <StepGlyph status={step.status} />
+                      <StepGlyph status={shownStatus()} />
                     </span>
                     <span class={rowCls().stepIndex}>{`${String(index() + 1)}.`}</span>
-                    <span class={rowCls().stepName}>{step.name}</span>
-                    <Show when={step.duration !== undefined}>
-                      <span class={rowCls().duration}>{step.duration}</span>
+                    <Show when={step().icon !== undefined}>
+                      <span class={rowCls().stepIcon} aria-hidden="true">
+                        {step().icon}
+                      </span>
+                    </Show>
+                    <span class={rowCls().stepName} title={step().name}>
+                      {step().name}
+                    </span>
+                    <Show when={step().detail}>
+                      {(detail: () => string) => (
+                        <span class={rowCls().detail} title={detail()}>
+                          {detail()}
+                        </span>
+                      )}
+                    </Show>
+                    <Show when={step().cost}>
+                      {(cost: () => string) => <span class={rowCls().cost}>{cost()}</span>}
+                    </Show>
+                    <Show when={step().outcome}>
+                      {(outcome: () => string) => (
+                        <span class={rowCls().outcome} data-slot="pipeline-step-outcome">
+                          {outcome()}
+                        </span>
+                      )}
+                    </Show>
+                    <Show when={step().duration !== undefined}>
+                      <span class={rowCls().duration}>{step().duration}</span>
                     </Show>
                   </button>
+                  <Show when={step().location}>
+                    {(location: () => SourceLocation) => (
+                      <LocationLink location={location()} classes={rowCls()} />
+                    )}
+                  </Show>
 
-                  <Show when={isOpen()}>
+                  <Show when={open() && hasTargets()}>
+                    <ul class={rowCls().targets} data-slot="pipeline-targets">
+                      <For
+                        each={step().targets ?? []}
+                        keyed={(target: PipelineTarget) => target.id}
+                      >
+                        {(target: () => PipelineTarget) => {
+                          function targetCls(): PipelineStepsSlots {
+                            return parts(
+                              pipelineStepsStyles({ status: target().status, flush: props.flush }),
+                              props.classes,
+                            );
+                          }
+                          return (
+                            <li
+                              class={targetCls().target}
+                              data-slot="pipeline-target"
+                              data-status={target().status}
+                            >
+                              <span class={targetCls().targetIcon}>
+                                <StepGlyph status={target().status} />
+                              </span>
+                              <span class={targetCls().targetLabel}>{target().label}</span>
+                              <span class={targetCls().detail} title={target().detail}>
+                                {target().detail ?? ""}
+                              </span>
+                              <Show when={target().location}>
+                                {(location: () => SourceLocation) => (
+                                  <LocationLink location={location()} classes={targetCls()} />
+                                )}
+                              </Show>
+                              <Show when={target().cost}>
+                                {(cost: () => string) => (
+                                  <span class={targetCls().cost}>{cost()}</span>
+                                )}
+                              </Show>
+                              <Show when={target().outcome}>
+                                {(outcome: () => string) => (
+                                  <span class={targetCls().outcome}>{outcome()}</span>
+                                )}
+                              </Show>
+                            </li>
+                          );
+                        }}
+                      </For>
+                    </ul>
+                  </Show>
+
+                  <Show when={open() && hasLogs()}>
                     <div class={rowCls().logPane} data-slot="pipeline-step-logs">
                       <div class={rowCls().logToolbar}>
                         <span class={rowCls().duration}>
-                          {(step.logs?.length ?? 0) === 1
+                          {(step().logs?.length ?? 0) === 1
                             ? "1 line"
-                            : `${String(step.logs?.length ?? 0)} lines`}
+                            : `${String(step().logs?.length ?? 0)} lines`}
                         </span>
                         <CopyButton
-                          value={(step.logs ?? []).join("\n")}
-                          label={`Copy logs for ${step.name}`}
+                          value={(step().logs ?? []).join("\n")}
+                          label={`Copy logs for ${step().name}`}
                         />
                       </div>
                       <div class={rowCls().logScroll} dir="ltr">
-                        <For each={step.logs ?? []}>
+                        <For each={step().logs ?? []}>
                           {(line, lineIdx) => (
                             <div class={rowCls().logLine}>
                               <span class={rowCls().lineNum}>{String(lineIdx() + 1)}</span>

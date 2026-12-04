@@ -43,6 +43,7 @@ import {
   nameOf,
   parentOf,
 } from "./virtual-fs.ts";
+import type { OpenOptions } from "./document-area.tsx";
 import * as english from "@barqjs/arc/english";
 
 const WORDS = {
@@ -113,8 +114,11 @@ export interface FileExplorerProps extends Customisable<Slots> {
   title?: Child;
   /** The file open beside it: chosen in the tree and its folders opened. */
   activePath?: string;
-  /** A file was chosen: open it. */
-  onOpen?: (path: string) => void;
+  /**
+   * Open a file. A press shows it as a preview (`preview: true`), which the
+   * next preview replaces; Enter, a double press or a file just made keep it.
+   */
+  onOpen?: (path: string, options: OpenOptions) => void;
   /** Files with changes not yet saved, marked with a dot. */
   dirtyPaths?: Iterable<string>;
   expandedPaths?: Iterable<string>;
@@ -220,13 +224,14 @@ function refusal(
  * <FileExplorer
  *   fs={fs}
  *   activePath={docs.active()}
- *   onOpen={docs.open}
+ *   onOpen={(path, how) => docs.open(path, how)}
  *   dirtyPaths={unsaved()}
  * />
  * ```
  *
  * On `TreeView`: one Tab stop, the arrows walk and open folders in the
- * reading direction, Enter or a press opens a file. New file and New folder
+ * reading direction. A press shows a file as a preview, Enter or a double
+ * press opens it to keep, as an editor's explorer does. New file and New folder
  * add a row in the chosen folder whose name is typed in place; F2 renames,
  * Delete (or ⌘⌫) deletes after asking, and a right-click, a held touch or
  * Shift+F10 opens the same actions for a row. Rows drag onto a folder to move
@@ -361,7 +366,7 @@ export function FileExplorer(props: FileExplorerProps) {
         setDraft(null);
         setChosen(path);
         props.onCreate?.(path, pending.kind);
-        if (pending.kind === "file") props.onOpen?.(path);
+        if (pending.kind === "file") props.onOpen?.(path, { preview: false });
         return path;
       }
       const to = props.fs.rename(id, name);
@@ -553,14 +558,27 @@ export function FileExplorer(props: FileExplorerProps) {
               class={cls().tree}
               aria-label={label()}
               items={items()}
-              selectionMode="single"
+              openOn="enter"
               selectedKeys={selected() === undefined ? [] : [selected() as string]}
               onSelectionChange={(keys) => {
                 const key = keys === "all" ? undefined : [...keys][0];
                 if (key === undefined || key === DRAFT) return;
+                setChosen(String(key));
+              }}
+              onPreview={(key) => {
                 const path = String(key);
-                setChosen(path);
-                if (kindOf(path) === "file") props.onOpen?.(path);
+                if (kindOf(path) === "file") props.onOpen?.(path, { preview: true });
+              }}
+              onAction={(key) => {
+                const path = String(key);
+                if (kindOf(path) === "file") {
+                  props.onOpen?.(path, { preview: false });
+                  return;
+                }
+                const open = new Set(untrack(expanded));
+                if (open.has(path)) open.delete(path);
+                else open.add(path);
+                setExpanded(open);
               }}
               expandedKeys={opened()}
               onExpandedChange={(keys) => setExpanded(new Set([...keys].map(String)))}

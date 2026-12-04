@@ -63,7 +63,9 @@ function Explorer(props: ExplorerProps) {
       <ConfirmHost />
       <FileExplorer
         {...props}
-        onOpen={(path) => props.log?.events.push(`open ${path}`)}
+        onOpen={(path, how) =>
+          props.log?.events.push(`${how.preview ? "preview" : "open"} ${path}`)
+        }
         onCreate={(path, kind) => props.log?.events.push(`create ${kind} ${path}`)}
         onMove={(from, to) => props.log?.events.push(`move ${from} ${to}`)}
         onDelete={(path) => props.log?.events.push(`delete ${path}`)}
@@ -89,16 +91,30 @@ describe("FileExplorer", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
-  test("choosing a file opens it; a folder opens and closes", async () => {
+  test("a press previews a file, Enter or a double press keeps it; a folder opens and closes", async () => {
     const log: Log = { events: [] };
     render(() => <Explorer fs={workspace()} log={log} />);
     user.click(row("README.md"));
     await settle();
-    expect(log.events).toEqual(["open README.md"]);
+    expect(log.events).toEqual(["preview README.md"]);
+    user.dblClick(row("README.md"));
+    await settle();
+    expect(log.events).toEqual(["preview README.md", "preview README.md", "open README.md"]);
     row("docs").focus();
     await user.keyboard("{ArrowRight}");
     await settle();
     expect(rows()).toEqual(["docs", "src", "README.md"]);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    await settle();
+    expect(log.events).toHaveLength(3);
+    await user.keyboard("{Enter}");
+    await settle();
+    expect(log.events.at(-1)).toBe("open README.md");
+    row("src").focus();
+    await user.keyboard("{Enter}");
+    await settle();
+    expect(rows()).toEqual(["docs", "src", "lib", "main.toy", "util.toy", "README.md"]);
+    expect(log.events.at(-1)).toBe("open README.md");
   });
 
   test("New file adds a row in the chosen folder, named in place", async () => {

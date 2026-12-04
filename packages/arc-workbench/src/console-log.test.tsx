@@ -283,7 +283,6 @@ const BROWSER: LogEntry[] = [
       { kind: "string", value: "state" },
       {
         kind: "remote",
-        description: "Object",
         preview: {
           kind: "object",
           entries: [{ key: "count", value: { kind: "decimal", value: "1" } }],
@@ -399,9 +398,15 @@ describe("a browser's console", () => {
     await user.click(document.querySelector<HTMLElement>('[data-slot="console-log-open-value"]')!);
     await tick();
     flush();
-    const tree = document.querySelector('[data-slot="console-log-tree"]');
-    expect(tree?.textContent).toContain("count:2");
-    expect(tree?.textContent).toContain("crew:");
+    const tree = document.querySelector(
+      '[data-slot="console-log-message"] [data-slot="value-inspector"]',
+    );
+    // The line is the value's own row, so the tree under it starts at its fields.
+    expect(
+      [...(tree?.querySelectorAll('[role="row"]') ?? [])].map(
+        (row) => row.querySelector('[data-slot="value-inspector-content"]')?.textContent,
+      ),
+    ).toEqual(["count:2", "crew:1 item"]);
 
     const group = document.querySelector('[data-slot="console-log-group"]') as HTMLButtonElement;
     expect(group.getAttribute("aria-expanded")).toBe("false");
@@ -453,7 +458,7 @@ describe("a browser's console", () => {
             args: [
               {
                 kind: "remote",
-                description: "Object",
+                preview: { kind: "object", entries: [], more: true },
                 load: () => Promise.reject(new Error("gone")),
               },
             ],
@@ -465,9 +470,10 @@ describe("a browser's console", () => {
     await user.click(screen.getByRole("button", { name: "Expand" }));
     await tick();
     flush();
-    expect(document.querySelector('[data-slot="console-log-tree"]')?.textContent).toBe(
-      "This object is no longer available",
-    );
+    expect(
+      document.querySelector('[data-slot="console-log-message"] [data-slot="value-inspector"]')
+        ?.textContent,
+    ).toBe("No longer available");
   });
 
   test("context, timestamps, preserve, clear with Ctrl+L, and a prompt with history", async () => {
