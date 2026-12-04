@@ -476,9 +476,13 @@ describe("Workbench parts", () => {
     expect(localStorage.getItem("arc-workbench:toy:panel")).toBe('"problems"');
   });
 
-  test("leaving the page keeps a record of its parts and colours for the next visit's skeleton", async () => {
+  test("leaving the page keeps a record of its parts and colours, once it is laid out", async () => {
     parts({ storageKey: "toy" });
     await settle();
+    const root = slot("workbench") as HTMLElement;
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("arc-workbench:toy:boot")).toBeNull();
+    root.getBoundingClientRect = () => new DOMRect(0, 0, 1024, 640);
     document.documentElement.classList.add("dark");
     window.dispatchEvent(new Event("pagehide"));
     document.documentElement.classList.remove("dark");

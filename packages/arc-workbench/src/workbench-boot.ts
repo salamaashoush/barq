@@ -43,6 +43,9 @@ function stored(key: string): WorkbenchBootRecord | undefined {
 
 /** Measures the workbench under `root` and keeps the record for the next visit. */
 export function saveBootRecord(storageKey: string, root: HTMLElement): void {
+  // A workbench already torn down, or not laid out, measures nothing, and
+  // a record of zeros would draw the next visit's parts folded away.
+  if (!root.isConnected || root.getBoundingClientRect().height === 0) return;
   const key = bootKey(storageKey);
   const style = getComputedStyle(root);
   const scheme = document.documentElement.classList.contains("dark") ? "dark" : "light";
