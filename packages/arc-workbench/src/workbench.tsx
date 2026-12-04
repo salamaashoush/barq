@@ -1,13 +1,15 @@
-import { type Child, For, Show, createSignal, onSettled, untrack } from "@barqjs/core";
+import { type Child, For, Show, createSignal, onCleanup, onSettled, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { isFocusable } from "@barqjs/aria/dom";
 import { focusableWalker } from "@barqjs/aria/focus";
 import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
+import { Ellipsis } from "@barqjs/lucide/icons/ellipsis";
 import { Maximize2 } from "@barqjs/lucide/icons/maximize-2";
 import { Minimize2 } from "@barqjs/lucide/icons/minimize-2";
 import { Search } from "@barqjs/lucide/icons/search";
 import { X } from "@barqjs/lucide/icons/x";
 import { persisted } from "@barqjs/primitives/storage";
+import { isServer } from "@barqjs/web";
 import { Button } from "@barqjs/ui/button";
 import {
   ResizableHandle,
@@ -45,6 +47,7 @@ import {
   type,
 } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
+import { saveBootRecord } from "./workbench-boot.ts";
 
 const WORDS = {
   views: english.views,
@@ -61,9 +64,35 @@ const WORDS = {
   focusNextPart: english.focusNextPart,
   focusPreviousPart: english.focusPreviousPart,
   commandPalette: english.commandPalette,
+  moreActions: english.moreActions,
 };
 
 export type WorkbenchFill = "viewport" | "parent";
+
+/** How the title bar fits its width: which ends' items are behind More, and the trigger's width. */
+interface TitleBarFit {
+  start: boolean;
+  end: boolean;
+  /** The palette trigger's width, or its icon alone; `natural` until measured. */
+  palette: number | "icon" | "natural";
+  startNeed: number;
+  endNeed: number;
+}
+
+/** The title bar's own elements, measured to fit it. */
+interface TitleBarParts {
+  header?: HTMLElement;
+  start?: HTMLElement;
+  end?: HTMLElement;
+}
+
+const WIDE: TitleBarFit = {
+  start: false,
+  end: false,
+  palette: "natural",
+  startNeed: 0,
+  endNeed: 0,
+};
 
 /** One view of the side bar, chosen from the activity bar. */
 export interface WorkbenchView {
@@ -179,18 +208,39 @@ export const workbenchStyles = variants({
       },
     }),
     // Three columns, so the palette's trigger stays in the middle whatever
-    // either end holds, as an editor's command centre does.
+    // either end holds, as an editor's command centre does. The ends' least
+    // widths are measured and set as they change, so the trigger yields
+    // room to them rather than drawing over them.
     titleBar: arc(layout.minZero, bg.sunken, {
       display: "grid",
-      gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+      gridTemplateColumns:
+        "minmax(var(--bar-start, 0px), 1fr) auto minmax(var(--bar-end, 0px), 1fr)",
       alignItems: "center",
       columnGap: space.x2,
       minBlockSize: "2.25rem",
       paddingInline: space.x2,
       paddingBlock: space.x1,
     }),
-    barGroup: arc(layout.row, layout.minZero, gap[1.5]),
+    barGroup: arc(layout.row, layout.minZero, gap[1.5], { position: "relative" }),
     barEnd: arc({ justifyContent: "flex-end" }),
+    // What the caller put at an end: in the row while it fits, else behind a
+    // More button, opened as a column under it.
+    barItems: arc(layout.row, layout.noShrink, gap[1.5], {
+      "&[data-collapsed]:not([data-open])": { display: "none" },
+      "&[data-collapsed][data-open]": {
+        position: "absolute",
+        insetBlockStart: "calc(100% + 0.375rem)",
+        insetInlineEnd: "0px",
+        zIndex: "var(--z-popover, 40)",
+        flexDirection: "column",
+        alignItems: "stretch",
+        padding: space.x1_5,
+        borderRadius: "var(--radius)",
+        border: "1px solid var(--border)",
+        backgroundColor: "var(--popover, var(--background))",
+        boxShadow: "0 8px 24px var(--shadow-color-strong, rgb(0 0 0 / 0.12))",
+      },
+    }),
     brand: arc(layout.row, layout.noShrink, gap[1.5]),
     brandMark: arc(layout.inlineCentre, layout.noShrink, rounded.sm, bg.primary, fg.onPrimary, {
       inlineSize: "1.375rem",
@@ -203,10 +253,15 @@ export const workbenchStyles = variants({
     slash: arc(fg.faint, { userSelect: "none" }),
     project: arc(layout.minZero, { maxInlineSize: "14rem" }),
     projectLabel: arc(truncate),
-    palette: arc(fg.muted, layout.between, bg.page, {
-      inlineSize: "clamp(14rem, 34vw, 34rem)",
+    palette: arc(fg.muted, layout.between, bg.page, layout.minZero, {
+      inlineSize: "var(--palette-size, clamp(14rem, 34vw, 34rem))",
       blockSize: space.x7,
       fontWeight: "var(--font-weight-normal)",
+      // Narrowed to its icon, the words and the keys step aside; its name stays.
+      "&[data-compact]": { inlineSize: space.x7, paddingInline: "0px", justifyContent: "center" },
+      "&[data-compact] [data-slot=workbench-palette-words], &[data-compact] [data-slot=shortcut]": {
+        display: "none",
+      },
     }),
     paletteLabel: arc(layout.row, gap[1.5], layout.minZero, truncate),
   },
@@ -469,11 +524,28 @@ export function Workbench(props: WorkbenchProps) {
   let side: ResizablePanelHandle | null = null;
   let editor: ResizablePanelHandle | null = null;
   let bottom: ResizablePanelHandle | null = null;
+  let workbench: HTMLElement | undefined;
   onSettled(() => {
     if (side !== null) setSideSize(side.getSize().asPercentage);
     if (editor !== null) setEditorSize(editor.getSize().asPercentage);
     if (bottom !== null) setPanelSize(bottom.getSize().asPercentage);
   });
+  if (key !== undefined && !isServer) {
+    // The next visit's boot skeleton is drawn from what the page looked like
+    // as it was left.
+    function save(): void {
+      if (workbench !== undefined && key !== undefined) saveBootRecord(key, workbench);
+    }
+    function hidden(): void {
+      if (document.visibilityState === "hidden") save();
+    }
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", hidden);
+    onCleanup(() => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", hidden);
+    });
+  }
 
   function sideBarOpen(): boolean {
     return hasViews() && (sideSize() ?? 1) > 0;
@@ -641,6 +713,159 @@ export function Workbench(props: WorkbenchProps) {
     );
   }
 
+  // The title bar's fit, measured: the palette's trigger narrows first, to
+  // its icon, then the caller's items at the end and then at the start go
+  // behind a More button. Nothing draws over anything else.
+  const [fit, setFit] = createSignal<TitleBarFit>(WIDE, { ownedWrite: true });
+  const [opened, setOpened] = createSignal<"start" | "end" | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  const bar: TitleBarParts = {};
+  const natural = { start: 0, end: 0 };
+  function measureBar(): void {
+    const { header, start, end } = bar;
+    if (header === undefined || start === undefined || end === undefined) return;
+    const startGroup = start.parentElement;
+    const endGroup = end.parentElement;
+    if (startGroup === null || endGroup === null) return;
+    const now = untrack(fit);
+    if (!now.start) natural.start = start.scrollWidth;
+    if (!now.end) natural.end = end.scrollWidth;
+    const style = getComputedStyle(header);
+    const room =
+      header.clientWidth -
+      (Number.parseFloat(style.paddingInlineStart) || 0) -
+      (Number.parseFloat(style.paddingInlineEnd) || 0) -
+      2 * (Number.parseFloat(style.columnGap) || 0);
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const gapWidth = Number.parseFloat(getComputedStyle(startGroup).columnGap) || 0;
+    const button = 1.75 * rem;
+    const wanted = Math.min(34 * rem, Math.max(14 * rem, 0.34 * window.innerWidth));
+    const least = 10 * rem;
+    // What an end takes now, less its items or its More button: the brand, the project.
+    function own(group: HTMLElement, collapsed: boolean, width: number): number {
+      const items = collapsed ? button : width;
+      return group.scrollWidth - (items === 0 ? 0 : items + gapWidth);
+    }
+    const startOwn = own(startGroup, now.start, natural.start);
+    const endOwn = own(endGroup, now.end, natural.end);
+    function need(base: number, collapsed: boolean, width: number): number {
+      if (width === 0) return Math.ceil(base);
+      return Math.ceil(base + (base > 0 ? gapWidth : 0) + (collapsed ? button : width));
+    }
+    const steps: readonly (readonly [boolean, boolean])[] = [
+      [false, false],
+      [false, true],
+      [true, true],
+    ];
+    let chosen: TitleBarFit | undefined;
+    for (const [collapseStart, collapseEnd] of steps) {
+      const startNeed = need(startOwn, collapseStart, natural.start);
+      const endNeed = need(endOwn, collapseEnd, natural.end);
+      const left = room - startNeed - endNeed;
+      if (left >= least || left >= button || collapseStart) {
+        chosen = {
+          start: collapseStart && natural.start > 0,
+          end: collapseEnd && natural.end > 0,
+          palette: left >= least ? Math.floor(Math.min(wanted, left)) : "icon",
+          startNeed,
+          endNeed,
+        };
+        break;
+      }
+    }
+    if (chosen === undefined) return;
+    if (
+      chosen.start !== now.start ||
+      chosen.end !== now.end ||
+      chosen.palette !== now.palette ||
+      chosen.startNeed !== now.startNeed ||
+      chosen.endNeed !== now.endNeed
+    ) {
+      setFit(chosen);
+    }
+  }
+  if (!isServer) {
+    let observer: ResizeObserver | undefined;
+    onSettled(() => {
+      if (bar.header === undefined || typeof ResizeObserver === "undefined") return;
+      observer = new ResizeObserver(() => measureBar());
+      observer.observe(bar.header);
+      if (bar.start !== undefined) observer.observe(bar.start);
+      if (bar.end !== undefined) observer.observe(bar.end);
+      measureBar();
+    });
+    function outside(event: PointerEvent): void {
+      const which = untrack(opened);
+      if (which === undefined) return;
+      const target = event.target as Node | null;
+      const items = which === "start" ? bar.start : bar.end;
+      const group = items?.parentElement;
+      // Overlays the items open live outside the workbench, and leave it open.
+      if (
+        target === null ||
+        workbench?.contains(target) !== true ||
+        group?.contains(target) === true
+      ) {
+        return;
+      }
+      setOpened(undefined);
+    }
+    function escape(event: KeyboardEvent): void {
+      if (event.key !== "Escape" || untrack(opened) === undefined) return;
+      const which = untrack(opened);
+      setOpened(undefined);
+      (which === "start" ? bar.start : bar.end)?.parentElement
+        ?.querySelector<HTMLElement>("[data-slot=workbench-bar-more]")
+        ?.focus();
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", measureBar);
+    onCleanup(() => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measureBar);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    });
+  }
+
+  function barItems(where: "start" | "end", items: Child) {
+    const id = `${props.id ?? "workbench"}-${where}-items`;
+    function collapsed(): boolean {
+      return where === "start" ? fit().start : fit().end;
+    }
+    return (
+      <>
+        <Show when={collapsed()}>
+          <IconButton
+            label={messages().moreActions}
+            size="sm"
+            slot="workbench-bar-more"
+            tooltipSide="bottom"
+            aria-expanded={opened() === where}
+            aria-controls={id}
+            onPress={() => setOpened(opened() === where ? undefined : where)}
+          >
+            <Ellipsis />
+          </IconButton>
+        </Show>
+        <div
+          ref={(element: HTMLElement) => {
+            bar[where] = element;
+          }}
+          id={id}
+          class={cls().barItems}
+          data-slot={`workbench-bar-${where}-items`}
+          data-collapsed={collapsed() ? "" : undefined}
+          data-open={collapsed() && opened() === where ? "" : undefined}
+        >
+          {items}
+        </div>
+      </>
+    );
+  }
+
   function titleBar() {
     return (
       <>
@@ -685,7 +910,7 @@ export function Workbench(props: WorkbenchProps) {
               </>
             )}
           </Show>
-          {props.barStart}
+          {barItems("start", props.barStart)}
         </div>
         <Show when={palette() !== undefined} fallback={<span />}>
           <Button
@@ -693,17 +918,21 @@ export function Workbench(props: WorkbenchProps) {
             size="sm"
             class={cls().palette}
             data-slot="workbench-palette"
+            data-compact={fit().palette === "icon" ? "" : undefined}
+            aria-label={palette()?.placeholder ?? messages().commandPalette}
             onPress={() => openCommandMenu()}
           >
             <span class={cls().paletteLabel}>
               <Search aria-hidden="true" />
-              {palette()?.placeholder ?? messages().commandPalette}
+              <span data-slot="workbench-palette-words">
+                {palette()?.placeholder ?? messages().commandPalette}
+              </span>
             </span>
             <Shortcut keys="Mod+K" size="sm" />
           </Button>
         </Show>
         <div class={arc(cls().barGroup, cls().barEnd)} data-slot="workbench-bar-end">
-          {props.barEnd}
+          {barItems("end", props.barEnd)}
         </div>
       </>
     );
@@ -904,6 +1133,9 @@ export function Workbench(props: WorkbenchProps) {
 
   return (
     <div
+      ref={(element: HTMLElement) => {
+        workbench = element;
+      }}
       class={arc(cls().root, props.class, props.className)}
       id={props.id}
       data-slot="workbench"
@@ -911,8 +1143,22 @@ export function Workbench(props: WorkbenchProps) {
     >
       <Show when={props.bar !== undefined || standardBar()}>
         <header
+          ref={(element: HTMLElement) => {
+            bar.header = element;
+          }}
           class={arc(cls().bar, props.bar === undefined ? cls().titleBar : undefined)}
           data-slot="workbench-bar"
+          style={
+            props.bar === undefined
+              ? {
+                  "--bar-start": `${String(fit().startNeed)}px`,
+                  "--bar-end": `${String(fit().endNeed)}px`,
+                  ...(typeof fit().palette === "number"
+                    ? { "--palette-size": `${String(fit().palette)}px` }
+                    : {}),
+                }
+              : undefined
+          }
         >
           <Show when={props.bar === undefined} fallback={props.bar}>
             {titleBar()}

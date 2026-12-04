@@ -432,8 +432,7 @@ interface CodeDiffModule {
 const CODE_PACKAGE = "@barqjs/arc-code";
 
 // The diff is CodeMirror's, which workbench never loads up front: it arrives
-// with the first failure that has an expected and an actual value (when
-// optional peer `@barqjs/arc-code` is installed).
+// with the first failure that has an expected and an actual value.
 const [diffView, setDiffView] = createSignal<DiffView | undefined>(undefined, {
   ownedWrite: true,
 });
@@ -447,7 +446,7 @@ function loadDiff(): void {
       if (module.CodeDiff !== undefined) setDiffView(() => module.CodeDiff);
     },
     () => {
-      // `@barqjs/arc-code` is optional; fall back to the plain expected/actual view.
+      // A chunk that did not load leaves the plain expected/actual view.
     },
   );
 }

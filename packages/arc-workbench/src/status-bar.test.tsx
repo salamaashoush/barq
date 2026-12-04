@@ -4,6 +4,7 @@ import { collectCss } from "@barqjs/css";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 import { fg } from "@barqjs/arc/style";
+import type { ClientStatus, ProgressTask } from "@barqjs/arc-code/language";
 
 import { hydrates, settle, wears } from "./test-arc.ts";
 import { StatusBar, StatusBarItem, type StatusTask, statusBarStyles } from "./status-bar.tsx";
@@ -108,6 +109,34 @@ describe("StatusBar", () => {
     setTasks([]);
     flush();
     expect(document.querySelectorAll('[data-slot="status-bar-task"]')).toHaveLength(0);
+  });
+
+  test("a language server says while it starts and once it stopped, and its work is a task", async () => {
+    const [status, setStatus] = createSignal<ClientStatus>("connecting");
+    const [progress, setProgress] = createSignal<ProgressTask[]>([]);
+    let pressed = 0;
+    render(() => (
+      <StatusBar
+        server={{ status, progress }}
+        serverName="Toy language server"
+        onServerClick={() => pressed++}
+      />
+    ));
+    await settle();
+    const starting = screen.getByRole("button", { name: "Starting Toy language server" });
+    expect(starting.getAttribute("data-slot")).toBe("status-bar-server");
+    setStatus("ready");
+    setProgress([
+      { token: 7, title: "Indexing", message: "lib.toy", percentage: 40, cancellable: false },
+    ]);
+    flush();
+    expect(document.querySelector('[data-slot="status-bar-server"]')).toBeNull();
+    expect(slot("status-bar-task").textContent).toContain("Indexing: lib.toy");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
+    setStatus("failed");
+    flush();
+    await user.click(screen.getByRole("button", { name: "Toy language server stopped" }));
+    expect(pressed).toBe(1);
   });
 
   test("with a delay a quick task never shows, and a long one shows once the delay is up", async () => {

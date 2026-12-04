@@ -2,15 +2,48 @@ import { type Child, Show, createSignal, getOwner, onCleanup, untrack } from "@b
 import { variants } from "@barqjs/css";
 import { persisted } from "@barqjs/primitives/storage";
 
-import { type Customisable, ResponsiveTabs, type TabItem, parts } from "@barqjs/arc";
+import {
+  type Customisable,
+  ResponsiveTabs,
+  type SourceLocation,
+  type TabItem,
+  parts,
+} from "@barqjs/arc";
 import { arcLayer as arc, layout } from "@barqjs/arc/style";
 import { type VirtualFs, nameOf } from "./virtual-fs.ts";
+
+/** A span of a document, lines and columns from 1. */
+export type DocumentSpan = Omit<SourceLocation, "uri">;
+
+/** How a document opens. */
+export interface OpenOptions {
+  /** Select this span and scroll it into view once the editor shows the document. */
+  at?: DocumentSpan;
+  /** Move focus into the editor. */
+  focus?: boolean;
+  /**
+   * A preview tab, which the next document opened as one takes the place of,
+   * until it is edited, pressed twice or opened without `preview`.
+   */
+  preview?: boolean;
+}
+
+/**
+ * What the last `open` asked of a document's editor. A new object each time,
+ * so asking for the same place twice moves the caret there twice.
+ */
+export interface DocumentReveal {
+  at?: DocumentSpan;
+  focus: boolean;
+}
 
 /** An open document as its editor receives it. */
 export interface OpenDocument {
   id: string;
   /** Not a file of the workspace: a page, a source the network holds. */
   readOnly: boolean;
+  /** Where the editor puts the caret: give it to `MonacoEditor`'s `reveal`. */
+  reveal: () => DocumentReveal | undefined;
 }
 
 /** A document's tab. */
@@ -35,8 +68,17 @@ export interface DocumentEditor {
 
 /** The documents open in an editor area, in their order, and the one shown. */
 export interface Documents {
-  /** Shows the document, opening a tab after the others when it has none. */
-  open(id: string): void;
+  /**
+   * Shows the document, opening a tab after the others when it has none, or
+   * in the preview tab's place.
+   */
+  open(id: string, options?: OpenOptions): void;
+  /** Makes the preview tab one that stays. */
+  keep(id: string): void;
+  /** The preview tab's document. */
+  preview(): string | undefined;
+  /** What the last `open` asked of the document's editor. */
+  revealed(id: string): DocumentReveal | undefined;
   close(ids: readonly string[]): void;
   active(): string | undefined;
   list(): readonly string[];
@@ -70,7 +112,15 @@ function under(path: string, folder: string): boolean {
  * ```ts
  * const docs = openDocuments({ fs, initial: ["src/main.toy"] });
  * docs.open("README.md");
+ * docs.open("src/util.toy", { at: { line: 12, column: 5 }, focus: true });
+ * docs.open("src/lib.toy", { preview: true });
  * ```
+ *
+ * A document opened with `preview` takes the preview tab's place, as a
+ * search result or a file pressed once in an explorer does, and stays once
+ * its file is written, its tab is pressed twice, or it is opened without
+ * `preview`. `at` and `focus` reach the document's editor through
+ * `OpenDocument`'s `reveal`.
  */
 export function openDocuments(options: OpenDocumentsOptions): Documents {
   const { fs, storageKey, onClose } = options;
@@ -87,18 +137,61 @@ export function openDocuments(options: OpenDocumentsOptions): Documents {
   // tick: the signals only show a write once the scheduler has flushed it.
   let open_ = untrack(list);
   let shown_ = untrack(active);
+  let preview_: string | undefined;
   const files = new Set(open_.filter((id) => fs.entry(id)?.kind === "file"));
+  const [previewed, setPreviewed] = createSignal<string | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  let reveals_: ReadonlyMap<string, DocumentReveal> = new Map();
+  const [reveals, setReveals] = createSignal(reveals_, { ownedWrite: true });
 
+  function setPreview(id: string | undefined): void {
+    preview_ = id;
+    setPreviewed(id);
+  }
   function set(next: readonly string[], shown: string | undefined): void {
     open_ = next;
     shown_ = shown !== undefined && next.includes(shown) ? shown : next[0];
+    if (preview_ !== undefined && !next.includes(preview_)) setPreview(undefined);
     setList(open_);
     setActive(shown_);
   }
-  function open(id: string): void {
+  function setReveal(id: string, reveal: DocumentReveal | undefined): void {
+    const next = new Map(reveals_);
+    if (reveal === undefined) next.delete(id);
+    else next.set(id, reveal);
+    reveals_ = next;
+    setReveals(next);
+  }
+  function forget(ids: Iterable<string>): void {
+    for (const id of ids) if (reveals_.has(id)) setReveal(id, undefined);
+  }
+  function open(id: string, how?: OpenOptions): void {
     if (fs.entry(id)?.kind === "file") files.add(id);
     const now = open_;
-    set(now.includes(id) ? now : [...now, id], id);
+    const replaced = preview_;
+    if (now.includes(id)) {
+      if (how?.preview !== true && id === preview_) setPreview(undefined);
+      set(now, id);
+    } else if (how?.preview === true && replaced !== undefined) {
+      files.delete(replaced);
+      set(
+        now.map((one) => (one === replaced ? id : one)),
+        id,
+      );
+      setPreview(id);
+      forget([replaced]);
+      onClose?.([replaced]);
+    } else {
+      set([...now, id], id);
+      if (how?.preview === true) setPreview(id);
+    }
+    if (how?.at !== undefined || how?.focus === true) {
+      setReveal(id, { at: how.at, focus: how.focus === true });
+    }
+  }
+  function keep(id: string): void {
+    if (preview_ === id) setPreview(undefined);
   }
   function close(ids: readonly string[]): void {
     const shut = new Set(ids);
@@ -118,6 +211,7 @@ export function openDocuments(options: OpenDocumentsOptions): Documents {
     for (const id of shut) files.delete(id);
     set(left, next);
     const closed = now.filter((id) => shut.has(id));
+    forget(closed);
     if (closed.length > 0) onClose?.(closed);
   }
   function setOrder(ids: readonly string[]): void {
@@ -144,7 +238,12 @@ export function openDocuments(options: OpenDocumentsOptions): Documents {
       function moved(id: string): string {
         return carried.get(id) ?? id;
       }
+      const previewing = preview_;
       set(open_.map(moved), shown_ === undefined ? undefined : moved(shown_));
+      if (previewing !== undefined) setPreview(moved(previewing));
+      forget(carried.keys());
+    } else if (change.kind === "write") {
+      keep(change.path);
     } else if (change.kind === "remove") {
       close(open_.filter((id) => files.has(id) && under(id, change.path)));
     } else if (change.kind === "load") {
@@ -155,6 +254,15 @@ export function openDocuments(options: OpenDocumentsOptions): Documents {
 
   return {
     open,
+    keep,
+    preview: () => {
+      previewed();
+      return preview_;
+    },
+    revealed: (id) => {
+      reveals();
+      return reveals_.get(id);
+    },
     close,
     // Tracked through the signals, answered from the last change, so a read
     // right after a call sees it.
@@ -228,7 +336,11 @@ export function DocumentArea(props: DocumentAreaProps) {
     return props.editors.find((one) => one.matches(id));
   }
   function documentOf(id: string): OpenDocument {
-    return { id, readOnly: !props.documents.isFile(id) };
+    return {
+      id,
+      readOnly: !props.documents.isFile(id),
+      reveal: () => props.documents.revealed(id),
+    };
   }
   function items(): TabItem[] {
     return props.documents.list().map((id) => {
@@ -238,6 +350,7 @@ export function DocumentArea(props: DocumentAreaProps) {
         label: named?.label ?? nameOf(id),
         title: named?.title ?? id,
         icon: named?.icon,
+        preview: props.documents.preview() === id,
       };
     });
   }
@@ -272,6 +385,7 @@ export function DocumentArea(props: DocumentAreaProps) {
         onSelectionChange={(id) => props.documents.open(id)}
         onClose={(ids) => props.documents.close(ids)}
         onReorder={(ids) => props.documents.setOrder(ids)}
+        onKeep={(id) => props.documents.keep(id)}
         actions={actions()}
       >
         {(tab) => editorOf(tab.id)?.render(documentOf(tab.id))}

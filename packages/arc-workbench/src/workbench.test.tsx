@@ -240,6 +240,11 @@ interface Held {
   handle: () => WorkbenchHandle;
 }
 
+interface BootRecord extends Record<string, unknown> {
+  views: number;
+  colours: Record<string, Record<string, string>>;
+}
+
 function parts(props: Partial<WorkbenchProps> = {}): Held {
   let held: WorkbenchHandle | undefined;
   render(() => (
@@ -470,6 +475,29 @@ describe("Workbench parts", () => {
     expect(localStorage.getItem("arc-workbench:toy:view")).toBe('"search"');
     expect(localStorage.getItem("arc-workbench:toy:panel")).toBe('"problems"');
   });
+
+  test("leaving the page keeps a record of its parts and colours for the next visit's skeleton", async () => {
+    parts({ storageKey: "toy" });
+    await settle();
+    document.documentElement.classList.add("dark");
+    window.dispatchEvent(new Event("pagehide"));
+    document.documentElement.classList.remove("dark");
+    window.dispatchEvent(new Event("pagehide"));
+    const record = JSON.parse(
+      localStorage.getItem("arc-workbench:toy:boot") ?? "null",
+    ) as BootRecord;
+    expect(record.views).toBe(VIEWS.length);
+    for (const part of ["bar", "activity", "side", "tabs", "panel", "aside", "status"]) {
+      expect(typeof record[part]).toBe("number");
+    }
+    expect(Object.keys(record.colours).toSorted()).toEqual(["dark", "light"]);
+    expect(Object.keys(record.colours.light ?? {})).toEqual([
+      "background",
+      "sunken",
+      "border",
+      "primary",
+    ]);
+  });
 });
 
 describe("Workbench title bar", () => {
@@ -536,5 +564,93 @@ describe("ActivityBar", () => {
     await user.keyboard("{Enter}");
     expect(pressed).toEqual(["search"]);
     expect(await ariaViolations(document.body)).toEqual([]);
+  });
+});
+
+/** A width at each end of the title bar. */
+interface Ends {
+  start: number;
+  end: number;
+}
+
+describe("Workbench title bar at narrow widths", () => {
+  /** Lays the bar out as a browser would: happy-dom measures nothing. */
+  function lay(width: number, own: Ends, items: Ends) {
+    const header = slot("workbench-bar") as HTMLElement;
+    Object.defineProperty(header, "clientWidth", { configurable: true, get: () => width });
+    for (const where of ["start", "end"] as const) {
+      const shown = slot(`workbench-bar-${where}-items`) as HTMLElement;
+      const group = slot(`workbench-bar-${where}`) as HTMLElement;
+      function collapsed(): boolean {
+        return shown.hasAttribute("data-collapsed");
+      }
+      Object.defineProperty(shown, "scrollWidth", {
+        configurable: true,
+        get: () => (collapsed() ? 0 : items[where]),
+      });
+      Object.defineProperty(group, "scrollWidth", {
+        configurable: true,
+        get: () => own[where] + (collapsed() ? 28 : items[where]),
+      });
+    }
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  test("the palette narrows first, then the end's items and then the start's go behind More", async () => {
+    render(() => (
+      <Workbench
+        brand={{ title: "Toy" }}
+        palette
+        barStart={<button type="button">Target</button>}
+        barEnd={
+          <>
+            <button type="button">Preview</button>
+            <button type="button">Deploy</button>
+          </>
+        }
+      >
+        <p>Editor</p>
+      </Workbench>
+    ));
+    await settle();
+    const palette = slot("workbench-palette") as HTMLElement;
+    const own = { start: 200, end: 0 };
+    const items = { start: 100, end: 716 };
+
+    lay(1440, own, items);
+    await settle();
+    expect(palette.hasAttribute("data-compact")).toBe(false);
+    expect(slot("workbench-bar")?.getAttribute("style")).toContain("--palette-size");
+    expect(slot("workbench-bar-end-items")?.hasAttribute("data-collapsed")).toBe(false);
+
+    lay(1100, own, items);
+    await settle();
+    expect(palette.hasAttribute("data-compact")).toBe(true);
+    expect(palette.getAttribute("aria-label")).toBe("Search commands");
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+
+    lay(900, own, items);
+    await settle();
+    expect(slot("workbench-bar-end-items")?.hasAttribute("data-collapsed")).toBe(true);
+    expect(slot("workbench-bar-start-items")?.hasAttribute("data-collapsed")).toBe(false);
+    const more = screen.getByRole("button", { name: "More actions" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    user.click(more);
+    await settle();
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(slot("workbench-bar-end-items")?.hasAttribute("data-open")).toBe(true);
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(slot("workbench-bar-end-items")?.hasAttribute("data-open")).toBe(false);
+
+    lay(300, own, items);
+    await settle();
+    expect(slot("workbench-bar-start-items")?.hasAttribute("data-collapsed")).toBe(true);
+    expect(screen.getAllByRole("button", { name: "More actions" })).toHaveLength(2);
+
+    lay(1440, own, items);
+    await settle();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(palette.hasAttribute("data-compact")).toBe(false);
   });
 });

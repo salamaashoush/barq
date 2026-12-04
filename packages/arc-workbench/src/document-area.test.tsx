@@ -112,6 +112,48 @@ describe("openDocuments", () => {
     expect(docs.list()).toEqual(["README.md", "module://coin"]);
   });
 
+  test("a preview takes the preview tab's place, and stays once written, kept or opened again", () => {
+    const fs = workspace();
+    const closed: string[][] = [];
+    const { docs, dispose } = owned(() =>
+      openDocuments({ fs, initial: ["src/main.toy"], onClose: (ids) => closed.push([...ids]) }),
+    );
+    docs.open("README.md", { preview: true });
+    expect(docs.preview()).toBe("README.md");
+    docs.open("src/util.toy", { preview: true });
+    expect(docs.list()).toEqual(["src/main.toy", "src/util.toy"]);
+    expect(docs.preview()).toBe("src/util.toy");
+    expect(closed).toEqual([["README.md"]]);
+    fs.write("src/util.toy", "let a = 2");
+    expect(docs.preview()).toBeUndefined();
+    docs.open("README.md", { preview: true });
+    docs.keep("README.md");
+    expect(docs.preview()).toBeUndefined();
+    docs.open("src/main.toy", { preview: true });
+    expect(docs.preview()).toBeUndefined();
+    docs.close(["README.md"]);
+    docs.open("README.md", { preview: true });
+    docs.open("README.md");
+    expect(docs.preview()).toBeUndefined();
+    expect(docs.list()).toEqual(["src/main.toy", "src/util.toy", "README.md"]);
+    dispose();
+  });
+
+  test("a place to reveal reaches the document's editor, a new request each time", () => {
+    const docs = openDocuments({ fs: workspace(), initial: ["src/main.toy"] });
+    expect(docs.revealed("src/util.toy")).toBeUndefined();
+    docs.open("src/util.toy", { at: { line: 3, column: 2 }, focus: true });
+    const first = docs.revealed("src/util.toy");
+    expect(first).toEqual({ at: { line: 3, column: 2 }, focus: true });
+    docs.open("src/util.toy", { at: { line: 3, column: 2 } });
+    expect(docs.revealed("src/util.toy")).not.toBe(first);
+    expect(docs.revealed("src/util.toy")?.focus).toBe(false);
+    docs.open("src/main.toy");
+    expect(docs.revealed("src/main.toy")).toBeUndefined();
+    docs.close(["src/util.toy"]);
+    expect(docs.revealed("src/util.toy")).toBeUndefined();
+  });
+
   test("storageKey keeps what is open and what is shown for the next visit", () => {
     const fs = workspace();
     const first = openDocuments({ fs, storageKey: "toy" });
@@ -196,6 +238,69 @@ describe("DocumentArea", () => {
     expect(docs.list()).toEqual([]);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByText("No file open")).toBeDefined();
+  });
+
+  test("the preview tab is marked and kept by a double press; an editor hears where to reveal", async () => {
+    const docs = openDocuments({ fs: workspace(), initial: ["src/main.toy"] });
+    const heard: (number | undefined)[] = [];
+    render(() => (
+      <DocumentArea
+        aria-label="Open files"
+        documents={docs}
+        editors={[
+          {
+            id: "file",
+            matches: () => true,
+            render: (doc) => {
+              heard.push(doc.reveal()?.at?.line);
+              return <p>{doc.id}</p>;
+            },
+          },
+        ]}
+      />
+    ));
+    await settle();
+    docs.open("README.md", { preview: true, at: { line: 4 } });
+    await settle();
+    const tab = screen.getByRole("tab", { name: "README.md, Preview" });
+    expect(tab.hasAttribute("data-preview")).toBe(true);
+    expect(heard).toContain(4);
+    await user.dblClick(tab);
+    await settle();
+    expect(docs.preview()).toBeUndefined();
+    expect(screen.getByRole("tab", { name: "README.md" }).hasAttribute("data-preview")).toBe(false);
+  });
+
+  test("keeping the preview tab or writing a file leaves every editor as it was", async () => {
+    const fs = workspace();
+    const docs = openDocuments({ fs, initial: ["src/main.toy"] });
+    let built = 0;
+    render(() => (
+      <DocumentArea
+        aria-label="Open files"
+        documents={docs}
+        editors={[
+          {
+            id: "file",
+            matches: () => true,
+            render: (doc) => {
+              built++;
+              return <textarea aria-label={doc.id} />;
+            },
+          },
+        ]}
+      />
+    ));
+    await settle();
+    docs.open("README.md", { preview: true });
+    await settle();
+    const before = built;
+    const editor = screen.getByRole("textbox", { name: "README.md" });
+    docs.keep("README.md");
+    fs.write("src/main.toy", "print 2");
+    await settle();
+    expect(built).toBe(before);
+    expect(screen.getByRole("textbox", { name: "README.md" })).toBe(editor);
   });
 
   test("tabs move from the keyboard into the documents' order", async () => {

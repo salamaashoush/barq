@@ -25,6 +25,7 @@ import {
   type,
 } from "@barqjs/arc/style";
 import { useArcMessages } from "@barqjs/arc";
+import type { LanguageServerState } from "./language-sync.ts";
 import { cachedNumberFormat } from "./number-format.ts";
 import { type ProblemCounts, SeverityIcon } from "./problems-panel.tsx";
 import * as english from "@barqjs/arc/english";
@@ -36,6 +37,9 @@ const WORDS = {
   cursorPosition: english.cursorPosition,
   cursorSelected: english.cursorSelected,
   changeLanguage: english.changeLanguage,
+  languageServer: english.languageServer,
+  languageServerStarting: english.languageServerStarting,
+  languageServerStopped: english.languageServerStopped,
 };
 
 /** Work going on in the background: a build, an index, a download. */
@@ -155,6 +159,15 @@ export interface StatusBarProps extends Customisable<Slots> {
   onProblemsClick?: () => void;
   tasks?: readonly StatusTask[];
   /**
+   * A language server: an item while it starts or after it stopped, and the
+   * work it reports among the tasks.
+   */
+  server?: LanguageServerState;
+  /** Names the server: "Pact language server". @default "Language server" */
+  serverName?: string;
+  /** Makes the server's item a button: its status, a restart. */
+  onServerClick?: () => void;
+  /**
    * How long a task runs, in milliseconds, before the bar shows it: work
    * that finishes within a glance never flashes past. @default 0
    */
@@ -176,6 +189,8 @@ export interface StatusBarProps extends Customisable<Slots> {
  * />
  * ```
  *
+ * `server` takes a language client: it says while the server starts and
+ * once it has stopped, and lists the work it reports with the tasks.
  * `start` and `end` take the caller's own `StatusBarItem`s. On a narrow bar,
  * a phone's, the cursor, the language and every `low` item step aside and a
  * task keeps its spinner or bar without its words, which a screen reader
@@ -224,9 +239,28 @@ export function StatusBar(props: StatusBarProps) {
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const tasks = delayedTasks(
-    () => props.tasks ?? [],
+    () => [
+      ...(props.server?.progress() ?? []).map((task): StatusTask => ({
+        id: `server:${String(task.token)}`,
+        label: task.message === undefined ? task.title : `${task.title}: ${task.message}`,
+        ...(task.percentage === undefined ? {} : { progress: task.percentage / 100 }),
+      })),
+      ...(props.tasks ?? []),
+    ],
     () => props.taskDelay ?? 0,
   );
+  function serverStatus(): "starting" | "stopped" | undefined {
+    const status = props.server?.status();
+    if (status === "connecting") return "starting";
+    if (status === "failed") return "stopped";
+    return undefined;
+  }
+  function serverText(): string {
+    const name = props.serverName ?? messages().languageServer;
+    return serverStatus() === "stopped"
+      ? messages().languageServerStopped(name)
+      : messages().languageServerStarting(name);
+  }
   function cls(): Slots {
     return parts(statusBarStyles(), props.classes);
   }
@@ -258,6 +292,23 @@ export function StatusBar(props: StatusBarProps) {
       <div class={cls().bar} data-slot="status-bar-bar">
         <div class={cls().group} data-slot="status-bar-start">
           {props.start}
+          <Show when={serverStatus() !== undefined}>
+            <StatusBarItem
+              slot="status-bar-server"
+              onPress={props.onServerClick}
+              label={serverText()}
+            >
+              <Show
+                when={serverStatus() === "stopped"}
+                fallback={<Spinner class={cls().icon} label={serverText()} />}
+              >
+                <SeverityIcon severity="error" class={cls().icon} />
+              </Show>
+              <span class={cls().label} aria-hidden="true">
+                {serverText()}
+              </span>
+            </StatusBarItem>
+          </Show>
           <Show when={props.problems !== undefined}>
             <StatusBarItem
               slot="status-bar-problems"

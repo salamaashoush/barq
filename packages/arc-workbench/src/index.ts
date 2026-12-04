@@ -156,9 +156,20 @@ export {
   type DocumentAreaProps,
   type DocumentEditor,
   type DocumentLabel,
+  type DocumentReveal,
+  type DocumentSpan,
   type Documents,
   type OpenDocument,
   type OpenDocumentsOptions,
+  type OpenOptions,
   documentAreaStyles,
   openDocuments,
 } from "./document-area.tsx";
+export {
+  type DocumentSync,
+  type LanguageServerState,
+  type SyncDocumentsOptions,
+  type WorkspaceProblemsOptions,
+  syncDocuments,
+  workspaceProblems,
+} from "./language-sync.ts";

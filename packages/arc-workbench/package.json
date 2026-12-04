@@ -81,11 +81,6 @@
     "@barqjs/ui": ">=0.2.0-next.4",
     "@barqjs/web": ">=0.2.0-next.4"
   },
-  "peerDependenciesMeta": {
-    "@barqjs/arc-code": {
-      "optional": true
-    }
-  },
   "engines": {
     "bun": ">=1.1.0"
   }

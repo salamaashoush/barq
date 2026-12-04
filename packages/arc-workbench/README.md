@@ -15,14 +15,10 @@ npm install @barqjs/arc-workbench
 ### Peer Dependencies
 
 ```bash
-bun add @barqjs/arc @barqjs/aria @barqjs/core @barqjs/css @barqjs/lucide @barqjs/primitives @barqjs/ui @barqjs/web
+bun add @barqjs/arc @barqjs/arc-code @barqjs/aria @barqjs/core @barqjs/css @barqjs/lucide @barqjs/primitives @barqjs/ui @barqjs/web
 ```
 
-Optional peer dependency for syntax highlighting in `Repl` and lazy `CodeDiff` rendering of expected vs. actual failures in `TestResults`:
-
-```bash
-bun add @barqjs/arc-code
-```
+`@barqjs/arc-code` owns the language types the workbench shares with both language clients, highlights the `Repl`, and draws `TestResults`' expected and actual values as a `CodeDiff`, loaded with the first failure that has them.
 
 ## Quick Start
 
@@ -83,13 +79,20 @@ export function MiniPlayground() {
 
 ### Layout & Chrome
 
-- **`Workbench`**: Full-screen (`fill="viewport"`) or embedded (`fill="parent"`) application shell with a top bar (`<header>`), bottom `status` (`<footer>` holding a `StatusBar`), and the editor area between. Its parts are data: `views` (an activity bar and a side bar whose views mount when first shown), `panels` (tabs under the editor with counts, each panel's `actions`, maximise and close), and an `aside` beside the editor (a preview). Every part folds by its divider, Mod+B, Mod+J and the View commands it registers through `useCommands`; F6 and Shift+F6 move between the parts. `storageKey` keeps sizes, the shown view and panel and what is folded; `handle` gives a `WorkbenchHandle` to move the layout from outside. `brand`, `project`, `palette` (a command menu and its trigger in the middle), `barStart` and `barEnd` compose the standard title bar; `bar` replaces it. Without parts it renders its children as before.
+- **`Workbench`**: Full-screen (`fill="viewport"`) or embedded (`fill="parent"`) application shell with a top bar (`<header>`), bottom `status` (`<footer>` holding a `StatusBar`), and the editor area between. Its parts are data: `views` (an activity bar and a side bar whose views mount when first shown), `panels` (tabs under the editor with counts, each panel's `actions`, maximise and close), and an `aside` beside the editor (a preview). Every part folds by its divider, Mod+B, Mod+J and the View commands it registers through `useCommands`; F6 and Shift+F6 move between the parts. `storageKey` keeps sizes, the shown view and panel and what is folded; `handle` gives a `WorkbenchHandle` to move the layout from outside. `brand`, `project`, `palette` (a command menu and its trigger in the middle), `barStart` and `barEnd` compose the standard title bar; `bar` replaces it. As the bar narrows, the palette's trigger narrows first, to its icon, then the items at the end and then at the start go behind a More button, so nothing draws over anything else. With `storageKey` the workbench also keeps a record of its parts' sizes and colours as the page is left, which `@barqjs/vite`'s `boot` draws the next visit's first frame from. Without parts it renders its children as before.
 - **`ActivityBar`**: The column of view buttons, one Tab stop with arrows, the shown view marked along its edge, a view's `badge` counted; for a layout that places it outside `Workbench`.
-- **`DocumentArea` & `openDocuments`**: Open documents as editor tabs (`ResponsiveTabs` `variant="editor"`), each shown by the first `DocumentEditor` whose `matches` takes its id: files to a code editor, a page of a module to that page. Editors stay mounted while their tab is open; the shown editor's `actions` sit at the row's end. `openDocuments({ fs })` follows the workspace: a move carries tabs, a removal or a `load` closes them, and `onClose` hears what closed.
+- **`DocumentArea` & `openDocuments`**: Open documents as editor tabs (`ResponsiveTabs` `variant="editor"`), each shown by the first `DocumentEditor` whose `matches` takes its id: files to a code editor, a page of a module to that page. Editors stay mounted while their tab is open; the shown editor's `actions` sit at the row's end. `openDocuments({ fs })` follows the workspace: a move carries tabs, a removal or a `load` closes them, and `onClose` hears what closed. `open(id, { at, focus, preview })` opens a document at a place (its editor reads `OpenDocument.reveal()`, which `MonacoEditor`'s `reveal` takes) and as a preview tab, in italics, which the next preview replaces until the file is written, its tab pressed twice or it is opened again without `preview`.
 - **`Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, & `PaneSummary`**: Composable IDE side bar and drawer building blocks: headers as tall as an editor's tab row on the side bar's own surface, hover-reveal header actions, collapsible sections, and compact summary strips.
-- **`StatusBar` & `StatusBarItem`**: Bottom status strip showing clickable problem counts, background `tasks` (progress bar or spinner), active `cursor`, `language`, and custom `start`/`end` items. Container queries automatically tuck low-priority items aside on narrow viewports without announcing noisy caret changes to screen readers.
+- **`StatusBar` & `StatusBarItem`**: Bottom status strip showing clickable problem counts, background `tasks` (progress bar or spinner), a language `server` (an item while it starts or after it stopped, its work among the tasks), active `cursor`, `language`, and custom `start`/`end` items. Container queries automatically tuck low-priority items aside on narrow viewports without announcing noisy caret changes to screen readers.
 
 ### Files & Workspace State
+
+- **`syncDocuments` & `workspaceProblems`**: A language client kept in step with a workspace (every file of its languages open in the server, writes, moves, removals and loads as they happen) and its diagnostics as `Problem`s, hints included, for `ProblemsPanel` and `StatusBar`. Both take a `DocumentSync`, which arc-code's `languageClient` and arc-monaco's `monacoLanguageClient` both are.
+
+  ```ts
+  syncDocuments(client, fs, { root: "file:///workspace/", languages: { toy: (path) => path.endsWith(".toy") } });
+  const problems = workspaceProblems(client, { root: "file:///workspace/" });
+  ```
 
 - **`FileExplorer`**: Interactive workspace tree over `virtualFs()` built on `@barqjs/arc`'s `TreeView`. Supports inline New file / New folder creation, `F2` rename with validation, `Delete`/`⌘⌫` deletion with `confirm()`, drag-and-drop moves into folders, context menu (`Shift+F10` / right-click / long-press), `activePath` auto-expansion, `dirtyPaths` indicators, and `onCreate`/`onMove`/`onDelete` hooks.
 - **`virtualFs`**: Reactive in-memory filesystem (`list`, `read`, `files`, `toJSON` track changes immediately) with `write`, `mkdir`, `move`, `rename`, `remove`, `load`, typed `VirtualFsError` codes, and path utilities (`parentOf`, `nameOf`, `joinPath`, `isValidName`). Bridges directly into `@barqjs/arc-terminal`'s `virtualFsToShellFS`.
@@ -113,6 +116,7 @@ Entry point: `@barqjs/arc-workbench`
 | Category | Exports |
 | --- | --- |
 | Shell & Panes | `Workbench`, `WorkbenchHandle`, `WorkbenchView`, `WorkbenchPanel`, `WorkbenchAside`, `ActivityBar`, `DocumentArea`, `DocumentEditor`, `openDocuments`, `Pane`, `PaneHeader`, `PaneSection`, `PaneRow`, `PaneSummary`, `StatusBar`, `StatusBarItem` |
+| Language plumbing | `syncDocuments`, `workspaceProblems`, `DocumentSync`, `LanguageServerState` |
 | Files & Virtual FS | `FileExplorer`, `virtualFs`, `VirtualFsError`, `isValidName`, `joinPath`, `nameOf`, `parentOf` |
 | Execution & Logs | `Repl`, `bracketsBalanced`, `ConsoleLogView`, `AnsiText`, `ansiColours`, `ansiSegments`, `stripAnsi`, `LOG_LEVELS`, `PipelineSteps`, `StackTrace` |
 | Diagnostics & Verification | `ProblemsPanel`, `SeverityIcon`, `problemCounts`, `severityName`, `PROBLEM_SEVERITIES`, `TestResults`, `testCounts`, `testDurationText`, `testStatus`, `TEST_STATUSES`, `CheckResults`, `counterexampleText`, `CHECK_VERDICTS`, `AssertionList`, `OutlineView` |
