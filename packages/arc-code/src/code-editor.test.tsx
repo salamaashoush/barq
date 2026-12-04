@@ -374,6 +374,29 @@ describe("CodeEditor", () => {
     expect(container.querySelector(".tok-keyword")?.textContent).toBe("let");
   });
 
+  test("the gutter is painted in the surface's colour, so code scrolled sideways passes under it", async () => {
+    await loadLanguage("typescript");
+    const { container } = render(() => (
+      <CodeEditor
+        label="Code"
+        language="typescript"
+        defaultValue="let x = 1;"
+        lineNumbers
+        readOnly
+      />
+    ));
+    await editorIn(container);
+    const editorRules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("\n");
+    expect(editorRules).toMatch(
+      /\.cm-gutters\s*\{[^}]*background-color:\s*var\(--code-surface, var\(--background\)\)/,
+    );
+    const sheet = collectCss();
+    expect(sheet).toContain("--code-surface:var(--background)");
+    expect(sheet).toMatch(/\[data-readonly\][^{]*\{[^}]*--code-surface:var\(--sunken\)/);
+  });
+
   test("goes with its owner: the view is destroyed and a pending change still reported", async () => {
     const holder = viewHolder();
     const changes: string[] = [];

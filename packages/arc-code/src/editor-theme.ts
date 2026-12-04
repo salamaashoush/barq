@@ -34,7 +34,7 @@ const chrome = EditorView.theme({
   },
   ".cm-line": { padding: "0 var(--code-pad-x)" },
   ".cm-gutters": {
-    backgroundColor: "transparent",
+    backgroundColor: "var(--code-surface, var(--background))",
     color: "var(--faint-foreground)",
     border: "none",
   },

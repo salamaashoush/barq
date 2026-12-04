@@ -1,5 +1,5 @@
 import { arcLayer as arc } from "../layer.ts";
-import { bg, fg } from "./colour.ts";
+import { fg } from "./colour.ts";
 import { focus } from "./focus.ts";
 import { interaction } from "./interaction.ts";
 import { layout } from "./layout.ts";
@@ -209,10 +209,14 @@ export const staticCode = arc(
 );
 
 /** The box an editor sits in with no edge of its own: a pane that already has one. */
-export const codeFlush = arc(layout.relative, layout.column, layout.minZero, bg.page, {
+export const codeFlush = arc(layout.relative, layout.column, layout.minZero, {
+  // The editor's sticky gutter paints this too, so code scrolled sideways
+  // passes under the line numbers instead of showing through them.
+  "--code-surface": "var(--background)",
+  backgroundColor: "var(--code-surface)",
   overflow: "hidden",
   "&[data-readonly]": {
-    backgroundColor: "var(--sunken)",
+    "--code-surface": "var(--sunken)",
   },
   "& > .cm-editor, & > [data-slot=code-editor-host] > .cm-editor": {
     flex: "1 1 auto",
