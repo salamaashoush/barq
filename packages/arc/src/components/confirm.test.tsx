@@ -132,6 +132,25 @@ describe("confirm with a field", () => {
     expect(await answer).toEqual({ value: "   Marked twice" });
   });
 
+  test("a secret field takes a password: hidden, not autofilled, never remembered", async () => {
+    render(() => <ConfirmHost />);
+    const answer = confirm({
+      title: "Unlock the wallet",
+      confirmLabel: "Unlock",
+      field: { kind: "text", label: "Password", secret: true, multiline: true },
+    });
+    await settle();
+    const password = document.querySelector<HTMLInputElement>("input[type=password]");
+    expect(password).not.toBeNull();
+    expect(password?.labels?.[0]?.textContent).toBe("Password");
+    expect(password?.getAttribute("autocomplete")).toBe("off");
+    expect(password?.getAttribute("spellcheck")).toBe("false");
+    expect(document.querySelector("textarea")).toBeNull();
+    await type(password as HTMLInputElement, "hunter2");
+    password?.form?.requestSubmit();
+    expect(await answer).toEqual({ value: "hunter2" });
+  });
+
   test("a choice answers with the value picked", async () => {
     render(() => <ConfirmHost />);
     const answer = confirm({

@@ -112,8 +112,13 @@ export interface ConfirmSelectField {
 export interface ConfirmTextField {
   kind: "text";
   label: Child;
-  /** A text area rather than one line. */
+  /** A text area rather than one line. Not for a secret. */
   multiline?: boolean;
+  /**
+   * A password or key: typed hidden, and kept out of the browser's autofill
+   * and spelling services so nothing remembers it. @default false
+   */
+  secret?: boolean;
   placeholder?: string;
   defaultValue?: string;
   /** Answered without any words at all. @default false, so the button waits for some */
@@ -627,6 +632,9 @@ function FieldFor(props: FieldForProps) {
     const field = props.field;
     return field.kind === "checkbox" ? undefined : field.description;
   }
+  function secret(): boolean {
+    return props.field.kind === "text" && props.field.secret === true;
+  }
   return (
     <Switch>
       <Match when={props.field.kind === "checkbox"}>
@@ -669,10 +677,18 @@ function FieldFor(props: FieldForProps) {
         <Field class={props.cls.field} data-slot="confirm-field">
           <FieldLabel for={props.id}>{props.field.label}</FieldLabel>
           <Show
-            when={(props.field as ConfirmTextField).multiline === true}
+            when={
+              (props.field as ConfirmTextField).multiline === true &&
+              (props.field as ConfirmTextField).secret !== true
+            }
             fallback={
               <Input
                 id={props.id}
+                type={secret() ? "password" : undefined}
+                autoComplete={secret() ? "off" : undefined}
+                autoCapitalize={secret() ? "off" : undefined}
+                spellCheck={secret() ? false : undefined}
+                data-1p-ignore={secret() ? "" : undefined}
                 value={String(props.value)}
                 placeholder={(props.field as ConfirmTextField).placeholder}
                 maxLength={(props.field as ConfirmTextField).maxLength}
