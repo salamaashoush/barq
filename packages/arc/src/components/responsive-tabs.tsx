@@ -33,6 +33,7 @@ import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type SearchParamState, useSearchParam } from "../lib/search-state.ts";
 import {
+  bg,
   control,
   edge,
   fg,
@@ -41,7 +42,9 @@ import {
   interaction,
   layout,
   motion,
+  place,
   rounded,
+  space,
   square,
 } from "../style/index.ts";
 import { Indicator } from "./indicator.tsx";
@@ -86,6 +89,9 @@ export interface TabItem {
   /** What a resting pointer shows: a file's whole path. */
   title?: string;
 }
+
+/** `editor` is an editor's own tabs: flat boxes edge to edge, the open one with an accent along its top. */
+export type ResponsiveTabsVariant = TabsListVariant | "editor";
 
 export const responsiveTabsStyles = variants({
   slots: {
@@ -156,7 +162,51 @@ export const responsiveTabsStyles = variants({
   variants: {
     // A pane's tabs: the row ruled off from what it shows, with no gap between.
     fill: { true: { root: arc({ gap: "0px" }), bar: arc(edge.bottom) }, false: {} },
+    variant: {
+      default: {},
+      line: {},
+      // Boxes on a sunken strip, the open document's on the page. The strip's
+      // rule is a shadow so the open tab's box covers it rather than sitting on it.
+      editor: {
+        root: arc({ gap: "0px" }),
+        bar: arc(bg.sunken, layout.noShrink, {
+          boxSizing: "border-box",
+          blockSize: space.x9,
+          borderBlockEndWidth: "0px",
+          boxShadow: `inset 0 -1px 0 ${tokens.border}`,
+          "& > [data-slot=responsive-tabs-viewport]": {
+            alignSelf: "stretch",
+            display: "flex",
+          },
+        }),
+        list: arc(place.unpadded, layout.rowStretch, {
+          gap: "0px",
+          height: "100%",
+          borderBottomWidth: "0px",
+        }),
+        // Edge to edge, each ruled off from the next.
+        tab: arc(rounded.none, fg.muted, edge.end, {
+          blockSize: "100%",
+          minBlockSize: "0px",
+          paddingInline: space.x3,
+          borderBlockWidth: "0px",
+          borderInlineStartWidth: "0px",
+          "::after": { display: "none" },
+          "[data-selected]": {
+            backgroundColor: tokens.background,
+            color: tokens.foreground,
+            boxShadow: `inset 0 2px 0 ${tokens.primary}`,
+          },
+        }),
+        // Only the open tab, and the one under the pointer or focus, offer to close.
+        close: arc({
+          "[data-slot=responsive-tabs-tab]:not([data-selected], :hover, :focus-visible) > &:not([data-dirty])":
+            { visibility: "hidden" },
+        }),
+      },
+    },
   },
+  defaults: { variant: "line" },
 });
 
 type Slots = ReturnType<typeof responsiveTabsStyles>;
@@ -177,7 +227,7 @@ export interface ResponsiveTabsProps extends Customisable<Slots> {
    */
   overflow?: "menu" | "scroll";
   /** @default "line" */
-  variant?: TabsListVariant;
+  variant?: ResponsiveTabsVariant;
   /** `manual` waits for Enter or Space before a focused tab opens. @default "automatic" */
   keyboardActivation?: "automatic" | "manual";
   /**
@@ -695,7 +745,10 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
     );
   }
   function cls(): Slots {
-    return parts(responsiveTabsStyles({ fill: props.fill === true }), props.classes);
+    return parts(
+      responsiveTabsStyles({ fill: props.fill === true, variant: props.variant }),
+      props.classes,
+    );
   }
   function scrollButton(forward: boolean) {
     return (
@@ -724,7 +777,7 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
         ref={list.set}
         class={cls().list}
         data-slot="responsive-tabs-list"
-        variant={props.variant ?? "line"}
+        variant={props.variant === "editor" ? "line" : (props.variant ?? "line")}
         aria-label={props["aria-label"]}
       >
         {(item: TabItem) => (
@@ -806,6 +859,7 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
       id={props.id}
       data-slot="responsive-tabs"
       data-fill={props.fill === true ? "" : undefined}
+      data-variant={props.variant ?? "line"}
       data-overflow={scrolls() ? "scroll" : "menu"}
       items={shown()}
       getKey={(item: TabItem) => item.id}

@@ -6,9 +6,10 @@ import {
   ARC_CONTRAST_LIGHT,
   ARC_DARK,
   ARC_LIGHT,
-  DENSITIES,
   DENSITY,
   type Density,
+  SCALE,
+  type Scale,
 } from "./tokens.ts";
 
 export {
@@ -18,10 +19,13 @@ export {
   ARC_LIGHT,
   DENSITIES,
   DENSITY,
+  SCALE,
+  SCALES,
   TONES,
   arc,
   tone,
   type Density,
+  type Scale,
   type Tone,
 } from "./tokens.ts";
 
@@ -46,6 +50,12 @@ export interface ArcThemeSelection extends ThemeSelection {
    */
   readonly density?: Density;
   /**
+   * The size of interface text: `ide` for an editor's chrome. A region of its
+   * own takes another with `data-scale="ide"` (or `default`) on any element.
+   * @default "default"
+   */
+  readonly scale?: Scale;
+  /**
    * The high-contrast token set: always (`"high"`), or while the reader's
    * system asks for more contrast (`"system"`). Left out, neither.
    */
@@ -65,6 +75,7 @@ export function arcThemeValues(selection: ArcThemeSelection): ArcThemeValues {
     ...base.light,
     ...ARC_LIGHT,
     ...(selection.density === undefined ? {} : DENSITY[selection.density]),
+    ...(selection.scale === undefined ? {} : SCALE[selection.scale]),
     ...selection.tokens?.light,
     ...(high ? ARC_CONTRAST_LIGHT : {}),
   };
@@ -112,17 +123,27 @@ function eachSelector(list: string, compose: (selector: string) => string): stri
   return selectors.map(compose).join(", ");
 }
 
+/** A rule per value of `attribute` for a region marked with it, under `scope`. */
+function regionCss(
+  attribute: string,
+  table: Readonly<Record<string, ThemeTokens>>,
+  scope: string,
+): string {
+  return Object.entries(table)
+    .map(
+      ([name, tokens]) =>
+        `${scope === ":root" ? `[${attribute}="${name}"]` : eachSelector(scope, (one) => `${one} [${attribute}="${name}"]`)} {\n${block(tokens)}\n}`,
+    )
+    .join("\n");
+}
+
 /**
  * Density as CSS: the scope's own when one is chosen, and a rule per density
  * for a region marked `data-density`, in `@layer barq.theme`.
  */
 export function arcDensityCss(density?: Density, scope = ":root"): string {
   const own = density === undefined ? "" : `${scope} {\n${block(DENSITY[density])}\n}\n`;
-  const regions = DENSITIES.map(
-    (name) =>
-      `${scope === ":root" ? `[data-density="${name}"]` : eachSelector(scope, (one) => `${one} [data-density="${name}"]`)} {\n${block(DENSITY[name])}\n}`,
-  ).join("\n");
-  return `${own}${regions}`;
+  return `${own}${regionCss("data-density", DENSITY, scope)}`;
 }
 
 export function arcThemeCss(selection: ArcThemeSelection): string {
@@ -144,7 +165,7 @@ export function arcThemeCss(selection: ArcThemeSelection): string {
     selection.contrast === "system"
       ? `\n@media (prefers-contrast: more) {\n${scope} {\n${block(ARC_CONTRAST_LIGHT)}\n}\n${inDark(ARC_CONTRAST_DARK)}\n}`
       : "";
-  return `@layer barq.theme {\n${scope} {\n${block(light)}\n}\n${inDark(dark)}\n${arcDensityCss(undefined, scope)}${contrast}\n}`;
+  return `@layer barq.theme {\n${scope} {\n${block(light)}\n}\n${inDark(dark)}\n${arcDensityCss(undefined, scope)}\n${regionCss("data-scale", SCALE, scope)}${contrast}\n}`;
 }
 
 /** Put the theme on the page, replacing one installed before for the same scope. */

@@ -6,8 +6,7 @@ import { isServer } from "@barqjs/web";
 import { ResponsiveTabs, type TabItem } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
-import { bg, fg, gap, layout, place, rounded, space, type } from "@barqjs/arc/style";
-import { tokens } from "@barqjs/ui/theme/tokens";
+import { fg, gap, layout, type } from "@barqjs/arc/style";
 import { CodeBlock } from "./code-block.tsx";
 import type { CodeLanguage } from "./languages.ts";
 import { TerminalBlock } from "./terminal-block.tsx";
@@ -216,46 +215,6 @@ export const editorTabsStyles = variants({
     tab: arc({}),
   },
   variants: {
-    variant: {
-      line: {},
-      // An editor's own tabs: flat boxes edge to edge on a sunken strip, the
-      // open document's on the page with an accent along its top.
-      editor: {
-        root: arc({ gap: "0px" }),
-        bar: arc(bg.sunken, layout.noShrink, {
-          boxSizing: "border-box",
-          blockSize: space.x9,
-          borderBlockEndWidth: "0px",
-          boxShadow: `inset 0 -1px 0 ${tokens.border}`,
-          "& > [data-slot=responsive-tabs-viewport]": {
-            alignSelf: "stretch",
-            display: "flex",
-          },
-        }),
-        list: arc(place.unpadded, {
-          display: "flex",
-          gap: "0px",
-          height: "100%",
-          alignItems: "stretch",
-          borderBottomWidth: "0px",
-        }),
-        tab: arc(rounded.none, fg.muted, {
-          height: "100%",
-          minHeight: "0px",
-          paddingInline: space.x3,
-          borderWidth: "0px",
-          borderInlineEndWidth: "1px",
-          borderInlineEndStyle: "solid",
-          borderInlineEndColor: tokens.border,
-          "::after": { display: "none" },
-          "[data-selected]": {
-            backgroundColor: tokens.background,
-            color: tokens.foreground,
-            boxShadow: `inset 0 2px 0 ${tokens.primary}`,
-          },
-        }),
-      },
-    },
     fill: {
       false: {},
       true: {
@@ -267,7 +226,7 @@ export const editorTabsStyles = variants({
       },
     },
   },
-  defaults: { variant: "editor", fill: false },
+  defaults: { fill: false },
 });
 
 type EditorSlots = ReturnType<typeof editorTabsStyles>;
@@ -325,7 +284,7 @@ export interface EditorTabsProps extends Customisable<EditorSlots> {
  */
 export function EditorTabs(props: EditorTabsProps) {
   function cls(): EditorSlots {
-    return parts(editorTabsStyles({ variant: props.variant, fill: props.fill }), props.classes);
+    return parts(editorTabsStyles({ fill: props.fill }), props.classes);
   }
   function open(): boolean {
     return props.items.some((one) => one.hidden !== true);
@@ -349,6 +308,7 @@ export function EditorTabs(props: EditorTabsProps) {
         onReorder={props.onReorder}
         onPinnedChange={props.onPinnedChange}
         overflow="scroll"
+        variant={props.variant ?? "editor"}
         fill={props.fill === true}
         keepMounted={props.keepMounted ?? true}
         actions={props.actions}

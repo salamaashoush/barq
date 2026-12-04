@@ -85,6 +85,23 @@ export function keyLabel(key: string, apple: boolean): string {
   return (apple ? APPLE[name] : OTHER[name]) ?? NAMED[name] ?? key.toUpperCase();
 }
 
+/** Keys as `shortcut` takes them, written as the reader's keyboard writes them: `⌘K`, `Ctrl+K`, `G P`. */
+export function keysText(keys: string): string {
+  const apple = isAppleDevice();
+  return keys
+    .replace(/\s*\+\s*/g, "+")
+    .trim()
+    .split(/\s+/)
+    .map((step) =>
+      step
+        .split("+")
+        .filter((key) => key !== "")
+        .map((key) => keyLabel(key, apple))
+        .join(apple ? "" : "+"),
+    )
+    .join(" ");
+}
+
 export interface ShortcutProps extends Customisable<Slots> {
   /** The keys pressed together, in order: `["Mod", "K"]`, or `"Mod+K"`. */
   keys: readonly string[] | string;

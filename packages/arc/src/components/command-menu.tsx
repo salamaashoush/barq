@@ -10,7 +10,6 @@ import {
   runWithOwner,
   untrack,
 } from "@barqjs/core";
-import { isAppleDevice } from "@barqjs/aria/platform";
 import { shortcut } from "@barqjs/primitives/keyboard";
 import { persisted } from "@barqjs/primitives/storage";
 import {
@@ -34,7 +33,7 @@ import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, glyph, layout, space, type } from "../style/index.ts";
 import { HighlightMatches, type MatchRange } from "./highlight-matches.tsx";
 import { useArcMessages } from "./messages.ts";
-import { keyLabel } from "./shortcut.tsx";
+import { keysText } from "./shortcut.tsx";
 import {
   type RemotePage,
   type RemoteSearch,
@@ -637,23 +636,6 @@ function ResultItem(props: ResultItemProps) {
       </Show>
     </CommandItem>
   );
-}
-
-/** Keys as `shortcut` takes them, written as the reader's keyboard writes them: `⌘K`, `Ctrl+K`, `G P`. */
-function keysText(keys: string): string {
-  const apple = isAppleDevice();
-  return keys
-    .replace(/\s*\+\s*/g, "+")
-    .trim()
-    .split(/\s+/)
-    .map((step) =>
-      step
-        .split("+")
-        .filter((key) => key !== "")
-        .map((key) => keyLabel(key, apple))
-        .join(apple ? "" : "+"),
-    )
-    .join(" ");
 }
 
 interface ActionItemProps {

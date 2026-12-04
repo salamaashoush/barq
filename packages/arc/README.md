@@ -67,6 +67,17 @@ them tighten together and no component branches on the density in JavaScript.
 so one table can be compact on a comfortable page. A touch target is the
 exception by design: it stays 44px under a coarse pointer at every density.
 
+### Type scale
+
+```ts
+installArcTheme({ base: neutralTheme, density: "compact", scale: "ide" });
+```
+
+`scale: "ide"` sets interface text to 13px on an 18px line, an editor's
+chrome, where the page's default is 14px on 20px; secondary text stays 12px.
+`data-scale="ide"` (or `default`) on any element sets a region's, so a
+workbench embedded in a page can take the editor's scale alone.
+
 ### High contrast
 
 `contrast: "high"` swaps in a token set that pulls every edge and every quiet
@@ -649,6 +660,8 @@ import { Heading, Link, Prose, Text, Truncate } from "@barqjs/arc";
 - `Shortcut`: keys pressed together as the reader's keyboard writes them,
   each a ui `Kbd`: `Mod+K` is ⌘K on an Apple device and Ctrl+K elsewhere. The
   server writes the PC names, which an Apple device swaps after hydrating.
+  `keysText("mod+shift+e")` is the same as one string for a tooltip, and
+  writes a sequence (`"g p"`) as its steps.
 
 ## Dates, times and numbers
 
@@ -720,6 +733,9 @@ import { ResponsiveTabs } from "@barqjs/arc";
   and `shared` names the parameters every tab carries on, such as a window.
   `fill` takes the parent's height and gives the selected panel what is left
   below the tabs: the bottom panel of a `Workbench` (`@barqjs/arc-workbench`).
+  `variant="editor"` draws an editor's own tabs: flat boxes edge to edge on a
+  sunken strip, the open one on the page with an accent along its top, and a
+  close button on the open tab and the one under the pointer only.
   Tabs that are open documents: `onClose` puts a close button on each, and a
   middle click or Delete closes the focused one, its neighbour selected
   first; `onReorder` moves tabs by dragging, by Ctrl+Shift+Page Up and Page

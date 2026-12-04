@@ -1586,6 +1586,19 @@ export const cursorSelected: ArcMessages["cursorSelected"] = (count) =>
   `(${String(count)} selected)`;
 export const changeLanguage: ArcMessages["changeLanguage"] = (language) =>
   `${language}. Change language`;
+export const sideBar: ArcMessages["sideBar"] = "Side bar";
+export const workbenchPanel: ArcMessages["workbenchPanel"] = "Panel";
+export const workbenchCommands: ArcMessages["workbenchCommands"] = "View";
+export const showPart: ArcMessages["showPart"] = (label) => `Show ${label}`;
+export const toggleSideBar: ArcMessages["toggleSideBar"] = "Toggle side bar";
+export const togglePanel: ArcMessages["togglePanel"] = "Toggle panel";
+export const togglePart: ArcMessages["togglePart"] = (label) => `Toggle ${label}`;
+export const maximisePanel: ArcMessages["maximisePanel"] = "Maximise panel";
+export const restorePanel: ArcMessages["restorePanel"] = "Restore panel";
+export const hidePanel: ArcMessages["hidePanel"] = "Close panel";
+export const focusNextPart: ArcMessages["focusNextPart"] = "Focus next part";
+export const focusPreviousPart: ArcMessages["focusPreviousPart"] = "Focus previous part";
+export const commandPalette: ArcMessages["commandPalette"] = "Search commands";
 export const testResults: ArcMessages["testResults"] = "Test results";
 export const testResult: ArcMessages["testResult"] = "Test result";
 export const testStatuses: ArcMessages["testStatuses"] = "Statuses";

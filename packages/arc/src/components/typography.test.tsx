@@ -8,7 +8,7 @@ import { arcLayer } from "../layer.ts";
 import { layout, target } from "../style/index.ts";
 import { hydrates, settle, wears } from "../test-arc.ts";
 import { provideArcMessages } from "./messages.ts";
-import { Shortcut, keyLabel } from "./shortcut.tsx";
+import { Shortcut, keyLabel, keysText } from "./shortcut.tsx";
 import { Link, isExternalHref, linkStyles } from "./text-link.tsx";
 import { Truncate, truncateStyles } from "./truncate.tsx";
 import {
@@ -336,6 +336,12 @@ describe("Shortcut", () => {
     expect(keyLabel("shift", true)).toBe("⇧");
     expect(keyLabel("Enter", false)).toBe("↵");
     expect(keyLabel("k", false)).toBe("K");
+  });
+
+  test("writes a combination and a sequence as the reader's keyboard does", () => {
+    expect(keysText("mod+shift+e")).toBe("Ctrl+Shift+E");
+    expect(keysText("g p")).toBe("G P");
+    expect(keysText("shift + f6")).toBe("Shift+F6");
   });
 
   test("takes a look, a size and a class per part", () => {

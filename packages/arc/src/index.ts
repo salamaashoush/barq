@@ -1076,9 +1076,12 @@ export {
   ARC_LIGHT,
   DENSITIES,
   DENSITY,
+  SCALE,
+  SCALES,
   TONES,
   type ArcThemeSelection,
   type Density,
+  type Scale,
   type Tone,
   arc,
   arcDensityCss,
@@ -1135,7 +1138,13 @@ export {
 } from "./components/typography.tsx";
 export { Link, type LinkProps, isExternalHref, linkStyles } from "./components/text-link.tsx";
 export { Truncate, type TruncateProps, truncateStyles } from "./components/truncate.tsx";
-export { Shortcut, type ShortcutProps, keyLabel, shortcutStyles } from "./components/shortcut.tsx";
+export {
+  Shortcut,
+  type ShortcutProps,
+  keyLabel,
+  keysText,
+  shortcutStyles,
+} from "./components/shortcut.tsx";
 export {
   Bytes,
   type BytesProps,
@@ -1199,6 +1208,7 @@ export { Indicator, type IndicatorProps, indicatorStyles } from "./components/in
 export {
   ResponsiveTabs,
   type ResponsiveTabsProps,
+  type ResponsiveTabsVariant,
   type TabItem,
   responsiveTabsStyles,
 } from "./components/responsive-tabs.tsx";

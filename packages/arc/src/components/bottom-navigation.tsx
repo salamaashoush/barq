@@ -60,7 +60,7 @@ export const bottomNavigationStyles = variants({
       paddingBlockEnd: "env(safe-area-inset-bottom)",
       paddingInline: "env(safe-area-inset-left) env(safe-area-inset-right)",
     }),
-    list: arc(plainList, layout.row, { alignItems: "stretch" }),
+    list: arc(plainList, layout.rowStretch),
     item: arc(layout.grow, layout.minZero, { display: "flex" }),
     link: arc(
       layout.column,

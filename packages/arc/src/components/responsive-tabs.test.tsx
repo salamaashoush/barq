@@ -9,7 +9,7 @@ import { renderRoute } from "@barqjs/testing/router";
 import { hydrates, settle, wears } from "../test-arc.ts";
 import { Indicator, indicatorStyles } from "./indicator.tsx";
 import { provideArcMessages } from "./messages.ts";
-import { ResponsiveTabs, type TabItem } from "./responsive-tabs.tsx";
+import { ResponsiveTabs, type TabItem, responsiveTabsStyles } from "./responsive-tabs.tsx";
 
 function slot(name: string): HTMLElement {
   return document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
@@ -447,5 +447,51 @@ describe("ResponsiveTabs in the address", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Overview note" }).value).toBe(
       "kept",
     );
+  });
+});
+
+describe("ResponsiveTabs as an editor's tabs", () => {
+  test("flat boxes on a sunken strip, the open one on the page with an accent along its top", async () => {
+    render(() => (
+      <ResponsiveTabs
+        aria-label="Open files"
+        variant="editor"
+        items={[
+          { id: "main.toy", label: "main.toy" },
+          { id: "util.toy", label: "util.toy", dirty: true },
+        ]}
+        selectedKey="main.toy"
+        onClose={() => {}}
+      >
+        {(tab) => <p>{tab.label}</p>}
+      </ResponsiveTabs>
+    ));
+    await settle();
+    const look = responsiveTabsStyles({ variant: "editor" });
+    expect(slot("responsive-tabs").getAttribute("data-variant")).toBe("editor");
+    expect(wears(slot("responsive-tabs-bar"), look.bar)).toBe(true);
+    expect(wears(screen.getByRole("tab", { name: "main.toy" }), look.tab)).toBe(true);
+    expect(screen.getByRole("tablist").getAttribute("data-variant")).toBe("line");
+    const css = collectCss();
+    expect(css).toContain("box-shadow:inset 0 2px 0 var(--primary)");
+    expect(css).toContain("visibility:hidden");
+    expect(wears(all("responsive-tabs-close")[0], look.close)).toBe(true);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("the line variant draws none of it", async () => {
+    render(() => (
+      <ResponsiveTabs aria-label="Panel" items={ITEMS}>
+        {(tab) => <p>{tab.label}</p>}
+      </ResponsiveTabs>
+    ));
+    await settle();
+    expect(slot("responsive-tabs").getAttribute("data-variant")).toBe("line");
+    expect(
+      wears(
+        screen.getByRole("tab", { name: "Overview" }),
+        responsiveTabsStyles({ variant: "editor" }).tab,
+      ),
+    ).toBe(false);
   });
 });

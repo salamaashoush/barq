@@ -4,9 +4,9 @@ import { createSignal } from "@barqjs/core";
 import { collectCss } from "@barqjs/css";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
-import type { TabItem } from "@barqjs/arc";
+import { type TabItem, responsiveTabsStyles } from "@barqjs/arc";
 import { hydrates, settle, wears } from "./test-arc.ts";
-import { EditorTabs, editorTabsStyles } from "./code-tabs.tsx";
+import { EditorTabs } from "./code-tabs.tsx";
 
 const entry = JSON.stringify(fileURLToPath(new URL("./index.ts", import.meta.url)));
 
@@ -80,7 +80,7 @@ describe("EditorTabs", () => {
       </>
     ));
     await settle();
-    const boxed = editorTabsStyles({ variant: "editor" }).tab;
+    const boxed = responsiveTabsStyles({ variant: "editor" }).tab;
     expect(wears(screen.getByRole("tab", { name: "a.toy" }), boxed)).toBe(true);
     expect(wears(screen.getByRole("tab", { name: "b.toy" }), boxed)).toBe(false);
   });

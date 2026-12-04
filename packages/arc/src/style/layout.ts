@@ -24,6 +24,8 @@ export const layout = {
   row: arc(flow.flex, flow.row, flow.alignCentre),
   /** Children side by side, aligned at the start of the cross axis. */
   rowStart: arc(flow.flex, flow.row, flow.alignStart),
+  /** Children side by side, each as tall as the row. */
+  rowStretch: arc(flow.flex, flow.row, flow.alignStretch),
   /** The same, inside a line of text. */
   inlineRow: arc(flow.inlineFlex, flow.row, flow.alignCentre),
   column: arc(flow.flex, flow.column),

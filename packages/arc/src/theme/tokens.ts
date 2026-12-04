@@ -141,6 +141,20 @@ export const DENSITY: Readonly<Record<Density, ThemeTokens>> = {
   spacious: { spacing: "0.285rem", "card-spacing": "calc(var(--spacing) * 4)" },
 };
 
+export const SCALES = ["default", "ide"] as const;
+export type Scale = (typeof SCALES)[number];
+
+/**
+ * The size of interface text. `ide` is an editor's chrome: 13px text on an
+ * 18px line where the page uses 14px on 20px, so a tree row, a tab and a
+ * status item fit the same rhythm as the code beside them. Secondary text
+ * stays 12px in both.
+ */
+export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
+  default: { "text-sm": "0.875rem", "text-sm--line-height": "calc(1.25 / 0.875)" },
+  ide: { "text-sm": "0.8125rem", "text-sm--line-height": "calc(1.125 / 0.8125)" },
+};
+
 /**
  * The tokens a high-contrast theme replaces: every edge and every quiet text
  * colour pulled toward the foreground, light and dark, so a border and a hint

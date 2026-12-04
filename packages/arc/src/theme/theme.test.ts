@@ -6,6 +6,8 @@ import {
   ARC_CONTRAST_LIGHT,
   DENSITIES,
   DENSITY,
+  SCALE,
+  SCALES,
   TONES,
   arcThemeCss,
   arcThemeValues,
@@ -89,6 +91,51 @@ describe("density", () => {
       );
       expect(compact).toBe("0.225rem");
       expect(spacious).toBe("0.285rem");
+    } finally {
+      page.remove();
+      style.remove();
+    }
+  });
+});
+
+describe("scale", () => {
+  test("ide sets 13px interface text on an 18px line, and leaves secondary text at 12px", () => {
+    const { light } = arcThemeValues({ base: neutralTheme, scale: "ide" });
+    expect(light["text-sm"]).toBe("0.8125rem");
+    expect(light["text-sm--line-height"]).toBe("calc(1.125 / 0.8125)");
+    expect(light["text-xs"]).toBeUndefined();
+    expect(arcThemeValues({ base: neutralTheme }).light["text-sm"]).toBeUndefined();
+  });
+
+  test("gives way to a token the app names itself", () => {
+    const { light } = arcThemeValues({
+      base: neutralTheme,
+      scale: "ide",
+      tokens: { light: { "text-sm": "0.75rem" } },
+    });
+    expect(light["text-sm"]).toBe("0.75rem");
+  });
+
+  test("a region marked with a scale computes its text size, and its neighbour the other", () => {
+    const css = arcThemeCss({ base: neutralTheme, scale: "ide" });
+    for (const name of SCALES) {
+      expect(css).toContain(`[data-scale="${name}"] {\n  --text-sm: ${SCALE[name]["text-sm"]};`);
+    }
+    expect(arcThemeCss({ base: neutralTheme, scope: ".panel" })).toContain(
+      '.panel [data-scale="ide"] {',
+    );
+    const style = document.createElement("style");
+    style.textContent = css.slice(css.indexOf("\n") + 1, css.lastIndexOf("}"));
+    const page = document.createElement("div");
+    page.innerHTML = '<section data-scale="default"></section><section data-scale="ide"></section>';
+    document.head.append(style);
+    document.body.append(page);
+    try {
+      const [plain, ide] = [...page.children].map((element) =>
+        getComputedStyle(element).getPropertyValue("--text-sm").trim(),
+      );
+      expect(plain).toBe("0.875rem");
+      expect(ide).toBe("0.8125rem");
     } finally {
       page.remove();
       style.remove();

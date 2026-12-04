@@ -1283,6 +1283,23 @@ export interface ArcMessages {
   cursorPosition: (line: number, column: number) => string;
   cursorSelected: (count: number) => string;
   changeLanguage: (language: string) => string;
+  /** A workbench's column of views, beside the editor. */
+  sideBar: string;
+  /** A workbench's tabs of panels, under the editor. */
+  workbenchPanel: string;
+  /** The palette's group of a workbench's own commands. */
+  workbenchCommands: string;
+  showPart: (label: string) => string;
+  toggleSideBar: string;
+  togglePanel: string;
+  togglePart: (label: string) => string;
+  maximisePanel: string;
+  restorePanel: string;
+  hidePanel: string;
+  focusNextPart: string;
+  focusPreviousPart: string;
+  /** The title bar's button that opens the command palette. */
+  commandPalette: string;
   testResults: string;
   testResult: string;
   testStatuses: string;
