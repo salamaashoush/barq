@@ -128,6 +128,27 @@ export function ansiSegments(text: string): AnsiSegment[] {
   return out;
 }
 
+function sgr(open: number, close: number): (text: string) => string {
+  return (text) => `${ESC}[${String(open)}m${text}${ESC}[${String(close)}m`;
+}
+
+/**
+ * Text styled for `AnsiText` and a `Repl`, so no caller writes escape codes:
+ * `ansiStyle.bold(ansiStyle.cyan("MODULES"))`. Styles nest.
+ */
+export const ansiStyle = {
+  bold: sgr(1, 22),
+  dim: sgr(2, 22),
+  italic: sgr(3, 23),
+  underline: sgr(4, 24),
+  red: sgr(31, 39),
+  green: sgr(32, 39),
+  yellow: sgr(33, 39),
+  blue: sgr(34, 39),
+  magenta: sgr(35, 39),
+  cyan: sgr(36, 39),
+};
+
 /** `text` with its ANSI escape sequences taken out. */
 export function stripAnsi(text: string): string {
   return text.replace(SEQUENCE, "");

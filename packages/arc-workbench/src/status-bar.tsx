@@ -7,7 +7,7 @@ import { Spinner } from "@barqjs/ui/spinner";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
-import type { SourcePosition } from "@barqjs/arc";
+import type { SourcePosition, Tone } from "@barqjs/arc";
 import {
   bg,
   control,
@@ -21,6 +21,7 @@ import {
   rounded,
   space,
   target,
+  tone as tones,
   truncate,
   type,
 } from "@barqjs/arc/style";
@@ -75,6 +76,11 @@ export const statusBarStyles = variants({
     low: arc({ display: { default: "none", [on.cqMd]: "inline-flex" } }),
     label: arc(truncate, hiddenWhenCompact),
     icon: arc(layout.inlineCentre, glyph.sm),
+    dot: arc(layout.noShrink, rounded.full, bg.toneSolid, {
+      display: "inline-block",
+      inlineSize: "0.5rem",
+      blockSize: "0.5rem",
+    }),
     count: arc(type.numeric),
     pair: arc(layout.inlineRow, gap[1]),
     problems: arc(gap[2]),
@@ -96,6 +102,8 @@ export interface StatusBarItemProps {
   label?: string;
   /** `low` is left out on a narrow bar, a phone's. @default "high" */
   priority?: "high" | "low";
+  /** A dot in this tone before it: a network that is local, a test one, the main one. */
+  tone?: Tone;
   class?: string;
   /** @default "status-bar-item" */
   slot?: string;
@@ -114,6 +122,12 @@ export function StatusBarItem(props: StatusBarItemProps) {
       props.class,
     );
   }
+  function dot(): Child {
+    const tone = props.tone;
+    return tone === undefined ? undefined : (
+      <span class={arc(cls.dot, tones[tone])} data-tone={tone} aria-hidden="true" />
+    );
+  }
   return (
     <Show
       when={props.onPress !== undefined}
@@ -124,6 +138,7 @@ export function StatusBarItem(props: StatusBarItemProps) {
           aria-label={props.label}
           role={props.label === undefined ? undefined : "group"}
         >
+          {dot()}
           {props.children}
         </span>
       }
@@ -135,6 +150,7 @@ export function StatusBarItem(props: StatusBarItemProps) {
         aria-label={props.label}
         onClick={() => props.onPress?.()}
       >
+        {dot()}
         {props.children}
       </button>
     </Show>

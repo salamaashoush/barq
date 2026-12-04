@@ -215,3 +215,25 @@ describe("a status bar hydrates", () => {
     result.unmount();
   });
 });
+
+describe("StatusBarItem tone", () => {
+  test("a toned item leads with a dot in its tone, hidden from a screen reader", async () => {
+    let pressed = 0;
+    render(() => (
+      <StatusBar
+        start={
+          <StatusBarItem tone="warning" label="Network testnet06" onPress={() => (pressed += 1)}>
+            testnet06
+          </StatusBarItem>
+        }
+      />
+    ));
+    const item = screen.getByRole("button", { name: "Network testnet06" });
+    const dot = item.querySelector("[data-tone]");
+    expect(dot?.getAttribute("data-tone")).toBe("warning");
+    expect(dot?.getAttribute("aria-hidden")).toBe("true");
+    await user.click(item);
+    expect(pressed).toBe(1);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+});

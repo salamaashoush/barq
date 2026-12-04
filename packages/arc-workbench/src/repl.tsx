@@ -20,6 +20,7 @@ import { Spinner } from "@barqjs/ui/spinner";
 import { srOnly } from "@barqjs/ui/sr-only";
 import { isServer } from "@barqjs/web";
 
+import { type TriggerSuggestions, triggerTypeahead } from "@barqjs/aria/trigger-typeahead";
 import { lightHighlightLines } from "@barqjs/arc";
 import { codeSurface } from "@barqjs/arc/style";
 import { arcLayer as arc } from "@barqjs/arc/style";
@@ -37,7 +38,18 @@ import {
   truncate,
   type,
 } from "@barqjs/arc/style";
-import { AnsiText, ansiColours, stripAnsi } from "./console-log.tsx";
+import { AnsiText, ansiColours, ansiStyle, stripAnsi } from "./console-log.tsx";
+import {
+  type ReplCommand,
+  type ReplComplete,
+  type ReplCompletion,
+  type ReplSignature,
+  ReplSignatureHint,
+  type ReplSuggestion,
+  ReplSuggestList,
+  rankSuggestions,
+  replSuggestStyles,
+} from "./repl-completion.tsx";
 import { CopyButton } from "@barqjs/arc";
 import { IconButton } from "@barqjs/arc";
 import { type ArcMessages, useArcMessages } from "@barqjs/arc";
@@ -59,6 +71,13 @@ const WORDS = {
   replResult: english.replResult,
   replStderr: english.replStderr,
   replStdout: english.replStdout,
+  replSuggestions: english.replSuggestions,
+  replCommands: english.replCommands,
+  replHelpSummary: english.replHelpSummary,
+  replClearSummary: english.replClearSummary,
+  replUnknownCommand: english.replUnknownCommand,
+  replUsage: english.replUsage,
+  replStarters: english.replStarters,
 };
 
 export type ReplOutputKind = "result" | "stdout" | "stderr" | "error" | "info";
@@ -140,6 +159,29 @@ export const replStyles = variants({
     }),
     toolbar: arc(layout.row, gap[1], edge.bottom, place.paddedStrip),
     title: arc(type.label, fg.muted, layout.grow, truncate),
+    context: arc(layout.row, layout.noShrink, gap[2], edge.bottom, type.meta, truncate, {
+      alignItems: "center",
+      minBlockSize: "1.625rem",
+      paddingInline: "calc(var(--spacing) * 3)",
+      backgroundColor: "var(--sunken, var(--muted))",
+    }),
+    starters: arc(layout.row, gap[1.5], {
+      flexWrap: "wrap",
+      paddingInline: "calc(var(--spacing) * 3)",
+      paddingBlockEnd: "calc(var(--spacing) * 2)",
+    }),
+    starter: arc(control.bare, layout.inlineRow, gap[1.5], rounded.sm, type.mono, {
+      blockSize: "1.5rem",
+      paddingInline: "calc(var(--spacing) * 2)",
+      fontSize: "var(--text-xs)",
+      border: "1px solid var(--border)",
+      backgroundColor: "var(--background)",
+      color: "var(--foreground)",
+      cursor: "pointer",
+      "&:hover": { backgroundColor: "var(--accent)" },
+      "&:focus-visible": { outline: "2px solid var(--ring)", outlineOffset: "1px" },
+      "&::before": { content: '"\\203A"', color: "var(--muted-foreground)" },
+    }),
     transcript: arc(codeSurface, ansiColours, focus.outline, layout.column, layout.scrollBlock, {
       padding: 0,
       height: "var(--repl-height, 18rem)",
@@ -352,6 +394,30 @@ export interface ReplProps extends Customisable<Slots> {
   flush?: boolean;
   /** More buttons in the toolbar, before Run: run the open file, restart. */
   actions?: Child;
+  /**
+   * `:commands` the REPL runs itself rather than handing to `onSubmit`. With
+   * any (an empty list too), `:help` and `:clear` are built in, `:help`
+   * lists every command with its usage, and an input starting with `:` is a
+   * command, complete on Enter.
+   */
+  commands?: readonly ReplCommand[];
+  /**
+   * Suggestions for the word at the caret, offered as it is typed and on Tab
+   * or Ctrl+Space, with the call the caret is in shown over the input.
+   * `languageCompletion` makes one from a language server. Commands and their
+   * arguments are completed from `commands` without it.
+   */
+  complete?: ReplComplete;
+  /** Inputs offered while the transcript is empty; pressing one runs it. */
+  starters?: readonly string[];
+  /** A strip over the transcript: what the REPL runs against, what it holds. */
+  context?: Child;
+  /**
+   * Closers typed for their openers, `{ "(": ")", '"': '"' }`: typing a
+   * closer before the same one steps over it, and Backspace between a pair
+   * takes both.
+   */
+  closePairs?: Readonly<Record<string, string>>;
   /** Hears every entry as it changes. */
   onEntriesChange?: (entries: ReplEntry[]) => void;
   /** Hands over the `ReplHandle` once the REPL is built. */
@@ -406,27 +472,9 @@ function cssLength(value: string | number): string {
   return typeof value === "number" ? `${String(value)}px` : value;
 }
 
-function kindName(
-  kind: ReplOutputKind,
-  messages: Pick<
-    ArcMessages,
-    | "repl"
-    | "replClear"
-    | "replCopy"
-    | "replEcho"
-    | "replEmpty"
-    | "replError"
-    | "replInfo"
-    | "replInput"
-    | "replResult"
-    | "replRun"
-    | "replRunning"
-    | "replStderr"
-    | "replStdout"
-    | "replStop"
-    | "replStopped"
-  >,
-): string {
+type Words = Pick<ArcMessages, keyof typeof WORDS>;
+
+function kindName(kind: ReplOutputKind, messages: Words): string {
   switch (kind) {
     case "result":
       return messages.replResult;
@@ -600,7 +648,7 @@ export function Repl(props: ReplProps) {
     const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
     told();
     try {
-      await settleReply(entry, props.onSubmit(text, own.signal), own.signal);
+      await settleReply(entry, dispatch(text, own.signal), own.signal);
       entry.status[1](own.signal.aborted ? "stopped" : "done");
     } catch (error) {
       if (own.signal.aborted) entry.status[1]("stopped");
@@ -620,6 +668,218 @@ export function Repl(props: ReplProps) {
     }
   }
 
+  const help: ReplCommand = {
+    name: ":help",
+    usage: ":help [command]",
+    get summary() {
+      return messages().replHelpSummary;
+    },
+    args: (prefix) => commandSuggestions(prefix.startsWith(":") ? prefix : `:${prefix}`),
+    run: (args) => ({ kind: "info", text: helpText(args) }),
+  };
+  const clearAll: ReplCommand = {
+    name: ":clear",
+    get summary() {
+      return messages().replClearSummary;
+    },
+    run: () => {
+      queueMicrotask(clear);
+    },
+  };
+
+  function commands(): readonly ReplCommand[] | undefined {
+    const own = props.commands;
+    return own === undefined ? undefined : [help, clearAll, ...own];
+  }
+  function commandNamed(name: string): ReplCommand | undefined {
+    const wanted = name.startsWith(":") ? name : `:${name}`;
+    return untrack(commands)?.find((one) => one.name === wanted);
+  }
+  function takesArgs(command: ReplCommand): boolean {
+    return command.args !== undefined || (command.usage ?? command.name).trim() !== command.name;
+  }
+  function commandSuggestions(prefix: string): ReplSuggestion[] {
+    return (untrack(commands) ?? [])
+      .filter((one) => one.name.startsWith(prefix.startsWith(":") ? ":" : ""))
+      .map((one) => ({
+        label: one.name,
+        insert: takesArgs(one) ? `${one.name} ` : one.name,
+        kind: "command" as const,
+        detail: one.summary,
+        doc: [one.usage ?? one.name, one.summary, one.doc].filter(Boolean).join("\n\n"),
+      }));
+  }
+  function helpText(args: string): string {
+    const words = untrack(messages);
+    const named = args.trim();
+    if (named !== "") {
+      const command = commandNamed(named);
+      if (command === undefined) return words.replUnknownCommand(named);
+      return [
+        ansiStyle.bold(command.usage ?? command.name),
+        command.summary,
+        ...(command.doc === undefined ? [] : ["", command.doc]),
+      ].join("\n");
+    }
+    const all = untrack(commands) ?? [];
+    const width = Math.max(...all.map((one) => (one.usage ?? one.name).length));
+    return [
+      ansiStyle.bold(words.replCommands),
+      ...all.map(
+        (one) => `  ${ansiStyle.cyan((one.usage ?? one.name).padEnd(width))}  ${one.summary}`,
+      ),
+    ].join("\n");
+  }
+  function dispatch(text: string, signal: AbortSignal): ReplReply {
+    if (!isCommand(text)) return props.onSubmit(text, signal);
+    const trimmed = text.trim();
+    const name = trimmed.split(/\s+/, 1)[0] ?? "";
+    const command = commandNamed(name);
+    if (command === undefined) {
+      return { kind: "error", text: untrack(messages).replUnknownCommand(name) };
+    }
+    return command.run(trimmed.slice(name.length).trim(), signal);
+  }
+
+  function commandCompletion(
+    text: string,
+    caret: number,
+  ): ReplCompletion | Promise<ReplCompletion> | undefined {
+    if (untrack(commands) === undefined) return undefined;
+    const before = text.slice(0, caret);
+    if (before.includes("\n")) return undefined;
+    const typing = /^(\s*)(:[\w-]*)$/.exec(before);
+    if (typing !== null) {
+      return { from: (typing[1] ?? "").length, items: commandSuggestions(":") };
+    }
+    const argument = /^\s*(:[\w-]+)\s+(?:.*\s)?(\S*)$/.exec(before);
+    if (argument === null) return undefined;
+    const command = commandNamed(argument[1] ?? "");
+    const prefix = argument[2] ?? "";
+    const from = caret - prefix.length;
+    if (command?.args === undefined) return { from, items: [] };
+    const items = command.args(prefix);
+    return items instanceof Promise
+      ? items.then((found) => ({ from, items: found }))
+      : { from, items };
+  }
+
+  const completing = untrack(() => props.complete !== undefined || props.commands !== undefined);
+  const [signature, setSignature] = createSignal<ReplSignature | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  const [caretAt, setCaretAt] = createSignal(0, { ownedWrite: true });
+  const [focused, setFocused] = createSignal(false, { ownedWrite: true });
+
+  function completionAt(
+    text: string,
+    caret: number,
+    explicit: boolean,
+  ): ReplCompletion | undefined | Promise<ReplCompletion | undefined> {
+    return commandCompletion(text, caret) ?? untrack(() => props.complete)?.(text, caret, explicit);
+  }
+
+  const typeahead = triggerTypeahead<ReplSuggestion>({
+    suggest: (text, caret, explicit) => {
+      setCaretAt(caret);
+      function shape(
+        answer: ReplCompletion | undefined,
+      ): TriggerSuggestions<ReplSuggestion> | null {
+        setSignature(answer?.signature);
+        if (answer === undefined) return null;
+        const query = text.slice(answer.from, caret);
+        // A name after `.` or `:` is a member or a command's: offer them as
+        // the separator is typed, as an editor's trigger characters do.
+        const member = /[.:]$/.test(text.slice(0, answer.from));
+        if (!explicit && !member && query.trim() === "") return { from: answer.from, options: [] };
+        return { from: answer.from, options: rankSuggestions(answer.items, query) };
+      }
+      const answer = completionAt(text, caret, explicit);
+      return answer instanceof Promise ? answer.then(shape) : shape(answer);
+    },
+    insert: (item) => item.insert ?? item.label,
+    onChange: (next) => {
+      recall = -1;
+      setValue(next, true);
+      const element = field();
+      const caret = element?.selectionStart ?? next.length;
+      if (/[\s.:/]$/.test(next.slice(0, caret))) queueMicrotask(() => typeahead.open());
+    },
+    isDisabled: () => isDisabled() || running(),
+  });
+
+  /** The highlighted suggestion is what is already typed: Enter runs rather than inserts it. */
+  function typedAlready(): boolean {
+    const match = typeahead.match();
+    const item = typeahead.options()[typeahead.active()];
+    return match !== null && item !== undefined && (item.insert ?? item.label) === match.query;
+  }
+  function wordBefore(element: HTMLTextAreaElement): boolean {
+    const caret = element.selectionStart;
+    return caret === element.selectionEnd && /\S$/.test(element.value.slice(0, caret));
+  }
+  function retype(element: HTMLTextAreaElement, written: string, caret: number): void {
+    element.value = written;
+    element.setSelectionRange(caret, caret);
+    element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  }
+  function closePair(event: KeyboardEvent, element: HTMLTextAreaElement): boolean {
+    const pairs = untrack(() => props.closePairs);
+    if (pairs === undefined || event.ctrlKey || event.metaKey || event.altKey) return false;
+    const at = element.selectionStart;
+    if (at !== element.selectionEnd) return false;
+    const text = element.value;
+    const next = text[at] ?? "";
+    if (next !== "" && next === event.key && Object.values(pairs).includes(next)) {
+      event.preventDefault();
+      element.setSelectionRange(at + 1, at + 1);
+      return true;
+    }
+    const closer = pairs[event.key];
+    if (closer !== undefined && (next === "" || /[\s)\]}]/.test(next))) {
+      event.preventDefault();
+      retype(element, text.slice(0, at) + event.key + closer + text.slice(at), at + 1);
+      return true;
+    }
+    if (event.key === "Backspace" && at > 0 && next !== "" && pairs[text[at - 1] ?? ""] === next) {
+      event.preventDefault();
+      retype(element, text.slice(0, at - 1) + text.slice(at + 1), at - 1);
+      return true;
+    }
+    return false;
+  }
+  function onFieldKeyDown(event: KeyboardEvent): void {
+    const element = event.currentTarget as HTMLTextAreaElement;
+    if (closePair(event, element)) return;
+    if (completing) {
+      const bare = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (typeahead.isOpen() && event.key === "Enter" && bare && typedAlready()) {
+        typeahead.close();
+      } else if (!typeahead.isOpen() && event.key === "Tab" && bare && wordBefore(element)) {
+        event.preventDefault();
+        typeahead.open();
+        return;
+      } else {
+        typeaheadHandler("onKeyDown")(event);
+        if (event.defaultPrevented) return;
+      }
+    }
+    keyDown(event, caretOf(element));
+  }
+  function ariaOf(given: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(given).filter(([name]) => name === "role" || name.startsWith("aria-")),
+    );
+  }
+  function typeaheadHandler(
+    name: "onInput" | "onKeyDown" | "onKeyUp" | "onClick",
+  ): (event: Event) => void {
+    return (event) => {
+      if (completing) (typeahead.inputProps[name] as (event: Event) => void)(event);
+    };
+  }
+  const suggestStyles = replSuggestStyles();
+
   function isLoading(): boolean {
     return props.loading === true || props.isLoading === true;
   }
@@ -629,12 +889,18 @@ export function Repl(props: ReplProps) {
   function canRun(): boolean {
     return !untrack(running) && !untrack(isDisabled);
   }
+  function isCommand(text: string): boolean {
+    return untrack(() => props.commands) !== undefined && text.trimStart().startsWith(":");
+  }
   function complete(text: string): boolean {
+    if (isCommand(text) && !text.trim().includes("\n")) return true;
     return (untrack(() => props.isComplete) ?? bracketsBalanced)(text);
   }
   function submit(): void {
     const text = current;
     if (text.trim() === "" || !canRun() || !complete(text)) return;
+    typeahead.close();
+    setSignature(undefined);
     setValue("");
     void execute(text);
   }
@@ -829,6 +1095,11 @@ export function Repl(props: ReplProps) {
           />
         </div>
       </Show>
+      <Show when={props.context !== undefined}>
+        <div class={cls().context} data-slot="repl-context">
+          {props.context}
+        </div>
+      </Show>
       <div
         ref={transcript.set}
         class={cls().transcript}
@@ -865,6 +1136,30 @@ export function Repl(props: ReplProps) {
           >
             {props.empty}
           </Show>
+        </Show>
+        <Show when={entries().length === 0 && (props.starters?.length ?? 0) > 0}>
+          <div
+            class={cls().starters}
+            role="group"
+            aria-label={messages().replStarters}
+            data-slot="repl-starters"
+          >
+            <For each={props.starters ?? []}>
+              {(starter: string) => (
+                <button
+                  type="button"
+                  class={cls().starter}
+                  data-slot="repl-starter"
+                  disabled={isDisabled()}
+                  onClick={() => {
+                    if (canRun()) void execute(starter);
+                  }}
+                >
+                  {starter}
+                </button>
+              )}
+            </For>
+          </div>
         </Show>
         <For each={entries()}>
           {(entry: LiveEntry) => (
@@ -973,17 +1268,44 @@ export function Repl(props: ReplProps) {
             placeholder={
               props.inputPlaceholder ?? (isDisabled() ? "" : "Type an expression and press Enter")
             }
-            aria-keyshortcuts="Enter Shift+Enter ArrowUp ArrowDown Control+C Control+L"
+            aria-keyshortcuts={
+              completing
+                ? "Enter Shift+Enter ArrowUp ArrowDown Tab Control+Space Control+C Control+L"
+                : "Enter Shift+Enter ArrowUp ArrowDown Control+C Control+L"
+            }
+            {...(completing ? ariaOf(typeahead.inputProps) : {})}
             disabled={isDisabled()}
             value={untrack(value)}
             onInput={(event: InputEvent) => {
               recall = -1;
               setValue((event.currentTarget as HTMLTextAreaElement).value, true);
+              typeaheadHandler("onInput")(event);
             }}
-            onKeyDown={(event: KeyboardEvent) => {
-              keyDown(event, caretOf(event.currentTarget as HTMLTextAreaElement));
+            onKeyDown={onFieldKeyDown}
+            onKeyUp={typeaheadHandler("onKeyUp")}
+            onClick={typeaheadHandler("onClick")}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              typeahead.close();
             }}
           />
+          <Show when={completing}>
+            <ReplSuggestList
+              typeahead={typeahead}
+              field={field}
+              label={messages().replSuggestions}
+              classes={suggestStyles}
+            />
+            <ReplSignatureHint
+              signature={() =>
+                focused() && !typeahead.isOpen() && !running() ? signature() : undefined
+              }
+              field={field}
+              caret={caretAt}
+              classes={suggestStyles}
+            />
+          </Show>
         </Show>
         <Show
           when={

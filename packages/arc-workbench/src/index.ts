@@ -42,6 +42,7 @@ export {
   type LogLevel,
   ansiColours,
   ansiSegments,
+  ansiStyle,
   consoleLogStyles,
   stripAnsi,
 } from "./console-log.tsx";
@@ -99,6 +100,53 @@ export {
   bracketsBalanced,
   replStyles,
 } from "./repl.tsx";
+export {
+  type ReplCommand,
+  type ReplComplete,
+  type ReplCompletion,
+  type ReplSignature,
+  type ReplSuggestion,
+  type ReplSuggestionKind,
+  rankSuggestions,
+  replSuggestStyles,
+} from "./repl-completion.tsx";
+export {
+  type LanguageCompletionOptions,
+  type LanguageRequests,
+  languageCompletion,
+  plainDoc,
+} from "./language-completion.ts";
+export {
+  RUN_STATUSES,
+  type RunCost,
+  type RunEntry,
+  RunLog,
+  type RunLogProps,
+  type RunLogStore,
+  type RunLogStoreOptions,
+  type RunReference,
+  type RunStatus,
+  runLogStore,
+  runLogStyles,
+} from "./run-log.tsx";
+export {
+  type TraceKind,
+  type TraceStep,
+  TraceView,
+  type TraceViewProps,
+  traceViewStyles,
+} from "./trace-view.tsx";
+export {
+  type Replaced,
+  type WorkspaceMatch,
+  type WorkspaceQuery,
+  WorkspaceSearch,
+  type WorkspaceSearchProps,
+  matchesIn,
+  replaceIn,
+  searchPattern,
+  workspaceSearchStyles,
+} from "./workspace-search.tsx";
 export {
   StatusBar,
   StatusBarItem,
