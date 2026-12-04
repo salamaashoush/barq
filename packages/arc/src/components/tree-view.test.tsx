@@ -76,6 +76,52 @@ describe("TreeView", () => {
     expect(rows()).toContain("index.ts");
   });
 
+  test("openOn enter: a press selects and previews, Enter or a double press opens, the arrows only select", async () => {
+    const opened: Key[] = [];
+    const previewed: Key[] = [];
+    const selected: string[] = [];
+    render(() => (
+      <TreeView
+        aria-label="Files"
+        items={FILES}
+        openOn="enter"
+        defaultExpandedKeys={["src"]}
+        onAction={(key) => opened.push(key)}
+        onPreview={(key) => previewed.push(key)}
+        onSelectionChange={(keys) => {
+          if (keys !== "all") selected.push([...keys].map(String).join(","));
+        }}
+      />
+    ));
+    function row(label: string): HTMLElement {
+      return screen
+        .getAllByRole("row")
+        .find((one) => one.textContent?.includes(label)) as HTMLElement;
+    }
+    await user.click(row("app.tsx"));
+    flush();
+    expect(selected.at(-1)).toBe("app");
+    expect(previewed).toEqual(["app"]);
+    expect(opened).toEqual([]);
+    await user.click(row("app.tsx"));
+    flush();
+    expect(selected.at(-1)).toBe("app");
+    expect(row("app.tsx").getAttribute("aria-selected")).toBe("true");
+    user.dblClick(row("README.md"));
+    flush();
+    expect(opened).toEqual(["readme"]);
+    expect(previewed).toEqual(["app", "app", "readme"]);
+    await user.keyboard("{ArrowUp}");
+    flush();
+    expect(selected.at(-1)).toBe("docs");
+    expect(previewed).toEqual(["app", "app", "readme"]);
+    await user.keyboard("{Enter}");
+    expect(opened).toEqual(["readme", "docs"]);
+    await user.click(row("src").querySelector('[data-slot="tree-view-expand"]') as HTMLElement);
+    flush();
+    expect(previewed).toEqual(["app", "app", "readme"]);
+  });
+
   test("a checkbox per row when several can be chosen", async () => {
     const seen: string[][] = [];
     render(() => (

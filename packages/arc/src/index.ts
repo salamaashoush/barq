@@ -1375,18 +1375,37 @@ export {
   treeViewStyles,
 } from "./components/tree-view.tsx";
 export {
+  type CallableParam,
+  type CallableSignature,
+  type InvokeArgument,
+  type InvokeArguments,
+  InvokeForm,
+  type InvokeFormProps,
+  type InvokeMode,
+  type InvokeOutcome,
+  type InvokeRaw,
+  type InvokeSource,
+  invokeFormStyles,
+} from "./components/invoke-form.tsx";
+export {
   type InspectedChange,
+  ValueInspector,
+  type ValueInspectorInlineProps,
+  type ValueInspectorProps,
+  type ValueInspectorTreeProps,
+  valueInspectorStyles,
+} from "./components/value-inspector.tsx";
+export {
   type InspectedEntry,
+  type InspectedPair,
   type InspectedStep,
   type InspectedValue,
-  ValueInspector,
-  type ValueInspectorProps,
   inspectJson,
   inspectJsonText,
   inspectedJson,
   inspectedPath,
-  valueInspectorStyles,
-} from "./components/value-inspector.tsx";
+  inspectedSummary,
+} from "./components/inspected.ts";
 export {
   type SchemaFields,
   type SchemaValue,
@@ -1606,10 +1625,9 @@ export {
   HashDisplay,
   type HashDisplayProps,
   type HashDisplaySlots,
-  type HashTruncateMode,
   hashDisplayStyles,
-  shortenHash,
 } from "./components/hash-display.tsx";
+export { type HashTruncateMode, shortenHash } from "./lib/shorten-hash.ts";
 export {
   KeyValueEditor,
   type KeyValueEditorProps,

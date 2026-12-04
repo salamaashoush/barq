@@ -4,12 +4,13 @@ import { ariaViolations, render, screen, tick, user } from "@barqjs/testing";
 
 import {
   type InspectedValue,
-  ValueInspector,
   inspectJson,
   inspectJsonText,
   inspectedJson,
   inspectedPath,
-} from "./value-inspector.tsx";
+  inspectedSummary,
+} from "./inspected.ts";
+import { ValueInspector } from "./value-inspector.tsx";
 
 const written: string[] = [];
 const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -271,5 +272,152 @@ describe("ValueInspector from JSON, bytes and a change", () => {
       { text: 'owner:"alice"Removed', change: "removed" },
     ]);
     expect(await ariaViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("ValueInspector with JavaScript's values", () => {
+  test("inspectJson reads undefined, symbols, functions, errors, maps, sets and cycles", () => {
+    const cycle: Record<string, unknown> = { name: "loop" };
+    cycle["self"] = cycle;
+    class Point {
+      x = 1;
+    }
+    const error = new TypeError("x is undefined", { cause: "late" });
+    const read = inspectJson({
+      none: undefined,
+      id: Symbol("id"),
+      add: function add(a: number, b: number) {
+        return a + b;
+      },
+      Point,
+      point: new Point(),
+      error,
+      map: new Map<unknown, unknown>([[{ id: 1 }, "one"]]),
+      set: new Set([1, 2]),
+      words: new Uint16Array([7]),
+      cycle,
+    });
+    expect(read.kind).toBe("object");
+    function field(key: string): InspectedValue | undefined {
+      return read.kind === "object"
+        ? read.entries.find((entry) => entry.key === key)?.value
+        : undefined;
+    }
+    expect(field("none")).toEqual({ kind: "undefined" });
+    expect(field("id")).toEqual({ kind: "symbol", text: "Symbol(id)" });
+    expect(field("add")).toEqual({ kind: "function", name: "add", params: "a, b" });
+    expect(field("Point")).toEqual({ kind: "function", name: "Point", class: true });
+    expect(field("point")).toEqual({
+      kind: "object",
+      tag: "Point",
+      entries: [{ key: "x", value: { kind: "integer", value: 1n } }],
+    });
+    const thrown = field("error");
+    expect(thrown?.kind === "error" ? [thrown.name, thrown.message] : []).toEqual([
+      "TypeError",
+      "x is undefined",
+    ]);
+    expect(
+      thrown?.kind === "error"
+        ? thrown.entries?.find((entry) => entry.key === "cause")?.value
+        : undefined,
+    ).toEqual({ kind: "string", value: "late" });
+    expect(inspectedSummary(field("map") as InspectedValue)).toBe('Map(1) {{…} => "one"}');
+    expect(inspectedSummary(field("set") as InspectedValue)).toBe("Set(2) {1, 2}");
+    expect(inspectedSummary(field("words") as InspectedValue)).toBe("Uint16Array(1) [7]");
+    expect(inspectedSummary(field("cycle") as InspectedValue)).toBe(
+      '{name: "loop", self: [Circular]}',
+    );
+  });
+
+  test("inline draws the value on one line as a console does", () => {
+    const value: InspectedValue = {
+      kind: "object",
+      entries: [
+        { key: "a", value: { kind: "integer", value: 1n } },
+        {
+          key: "nested",
+          value: { kind: "object", entries: [{ key: "b", value: { kind: "null" } }] },
+        },
+        { key: "list", value: { kind: "list", items: [{ kind: "string", value: "x" }] } },
+        { key: "fn", value: { kind: "function", name: "go", params: "" } },
+        { key: "none", value: { kind: "undefined" } },
+        { key: "extra", value: { kind: "boolean", value: true } },
+      ],
+    };
+    render(() => <ValueInspector inline value={value} />);
+    const line = document.querySelector("[data-slot=value-inspector-inline]");
+    expect(line?.textContent).toBe(
+      "{a: 1, nested: {…}, list: Array(1), fn: ƒ go(), none: undefined, …}",
+    );
+    expect(screen.queryByRole("treegrid")).toBeNull();
+  });
+
+  test("a remote row is read as it opens, and what it holds opens as deep as the reader goes", async () => {
+    let reads = 0;
+    function deep(level: number): InspectedValue {
+      return {
+        kind: "remote",
+        preview: {
+          kind: "object",
+          entries: [{ key: "level", value: { kind: "integer", value: BigInt(level) } }],
+          more: true,
+        },
+        load: () => {
+          reads++;
+          return Promise.resolve({
+            kind: "object",
+            entries: [
+              { key: "level", value: { kind: "integer", value: BigInt(level) } },
+              { key: "child", value: deep(level + 1) },
+            ],
+          });
+        },
+      };
+    }
+    render(() => <ValueInspector aria-label="Logged" value={deep(0)} rootRow={false} />);
+    await settle();
+    expect(reads).toBe(1);
+    expect(rows()).toEqual(["level:0", "child:{level: 1, …}"]);
+    const child = screen.getAllByRole("row")[1] as HTMLElement;
+    await user.click(child.querySelector("[data-slot=value-inspector-expand]") as HTMLElement);
+    await settle();
+    expect(reads).toBe(2);
+    expect(rows()).toEqual(["level:0", "child:{level: 1, …}", "level:1", "child:{level: 2, …}"]);
+    const grandchild = screen.getAllByRole("row")[3] as HTMLElement;
+    await user.click(grandchild.querySelector("[data-slot=value-inspector-expand]") as HTMLElement);
+    await settle();
+    expect(reads).toBe(3);
+    expect(rows().slice(4)).toEqual(["level:2", "child:{level: 3, …}"]);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("a value its realm let go says so, and a map's keys are values", async () => {
+    render(() => (
+      <ValueInspector
+        aria-label="Gone"
+        openLevels={1}
+        value={{
+          kind: "map",
+          entries: [
+            { key: { kind: "string", value: "a" }, value: { kind: "integer", value: 1n } },
+            {
+              key: { kind: "object", entries: [] },
+              value: {
+                kind: "remote",
+                preview: { kind: "object", entries: [], more: true },
+                load: () => Promise.reject(new Error("released")),
+              },
+            },
+          ],
+        }}
+      />
+    ));
+    await settle();
+    expect(rows()).toEqual(['valueMap(2) {"a" => 1, {} => {…}}', '"a" =>1', "{} =>{…}"]);
+    const gone = screen.getAllByRole("row")[2] as HTMLElement;
+    await user.click(gone.querySelector("[data-slot=value-inspector-expand]") as HTMLElement);
+    await settle();
+    expect(rows()[2]).toBe("{} =>{…}No longer available");
   });
 });

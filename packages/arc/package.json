@@ -51,6 +51,11 @@
       "barq": "./src/components/english.ts",
       "bun": "./src/components/english.ts"
     },
+    "./inspected": {
+      "types": "./src/components/inspected.ts",
+      "barq": "./src/components/inspected.ts",
+      "bun": "./src/components/inspected.ts"
+    },
     "./style": {
       "types": "./src/style/index.ts",
       "barq": "./src/style/index.ts",

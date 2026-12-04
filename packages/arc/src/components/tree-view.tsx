@@ -191,8 +191,23 @@ export interface TreeViewProps<T extends TreeNode> extends Customisable<Slots> {
   defaultExpandedKeys?: Iterable<Key>;
   onExpandedChange?: (keys: Set<Key>) => void;
   disabledKeys?: Iterable<Key>;
-  /** Enter, or a press on a row with no selection: open it. */
+  /**
+   * Open the row. With `openOn="press"`, Enter or a press on a row while
+   * nothing is selected; with `openOn="enter"`, Enter or a double press.
+   */
   onAction?: (key: Key) => void;
+  /**
+   * What opens a row. `"enter"` is an explorer's: a press selects it (the
+   * arrows do too) and Enter or a double press runs `onAction`.
+   * @default "press"
+   */
+  openOn?: "press" | "enter";
+  /**
+   * With `openOn="enter"`, a single press of the pointer on a row: show it
+   * without opening it for good, as an editor's preview tab does. The
+   * arrows never call it.
+   */
+  onPreview?: (key: Key) => void;
   /**
    * A row with `hasChildren` and no `children` was opened: load them. The
    * row shows a loading line under it while its id is in `loadingKeys`.
@@ -256,7 +271,9 @@ export interface TreeViewProps<T extends TreeNode> extends Customisable<Slots> {
  * over the focused row's label: Enter or leaving it saves, Escape puts the
  * label back, `validateLabel` keeps it open with a reason, and focus returns
  * to the row. Set `renamingKey` to open it from elsewhere, a menu or a row
- * just added.
+ * just added. With `openOn="enter"` it reads as a file explorer does: a
+ * press selects, Enter or a double press opens, and `onPreview` hears the
+ * single press that shows a row without keeping it.
  */
 export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
   const messages = useArcMessages(WORDS);
@@ -308,7 +325,11 @@ export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
     createEffect(root, (element) => {
       if (element === null) return undefined;
       element.addEventListener("keydown", onKeyDown, true);
-      return () => element.removeEventListener("keydown", onKeyDown, true);
+      element.addEventListener("click", onClick);
+      return () => {
+        element.removeEventListener("keydown", onKeyDown, true);
+        element.removeEventListener("click", onClick);
+      };
     });
   }
   function finish(id: string, label: string | null, refocus: boolean): void {
@@ -330,6 +351,21 @@ export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
     return undefined;
   }
 
+  function opensOnEnter(): boolean {
+    return props.openOn === "enter";
+  }
+  function onClick(event: MouseEvent): void {
+    if (!opensOnEnter() || event.detail !== 1 || event.button !== 0) return;
+    const origin = event.target as Element | null;
+    const row = origin?.closest<HTMLElement>('[role="row"][data-key]');
+    const id = row?.dataset["key"];
+    if (row === null || row === undefined || id === undefined) return;
+    if (row.getAttribute("aria-disabled") === "true") return;
+    const inner = origin?.closest("button, input, a, [role=checkbox]");
+    if (inner !== null && inner !== undefined && row.contains(inner)) return;
+    props.onPreview?.(id);
+  }
+
   const disabledKeysList = createMemo((): Key[] => [
     ...(props.disabledKeys ?? []),
     ...collectDisabled(props.items),
@@ -348,7 +384,9 @@ export function TreeView<T extends TreeNode>(props: TreeViewProps<T>) {
       getTextValue={(row: Row) => (isLoader(row) ? "" : row.label)}
       getChildren={(row: Row) => (isLoader(row) ? undefined : children(row))}
       getType={(row: Row) => (isLoader(row) ? "loader" : "item")}
-      selectionMode={props.selectionMode}
+      selectionMode={props.selectionMode ?? (opensOnEnter() ? "single" : undefined)}
+      selectionBehavior={opensOnEnter() ? "replace" : undefined}
+      disallowEmptySelection={opensOnEnter() ? true : undefined}
       selectedKeys={props.selectedKeys}
       defaultSelectedKeys={props.defaultSelectedKeys}
       onSelectionChange={(keys: "all" | Set<Key>) => props.onSelectionChange?.(keys)}

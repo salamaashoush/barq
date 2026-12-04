@@ -90,7 +90,6 @@ export interface ArcMessages {
   logLibraryFrames: (count: number) => string;
   logOpenValue: string;
   logCloseValue: string;
-  logValueGone: string;
   logIndex: string;
   repl: string;
   replInput: string;
@@ -1407,6 +1406,10 @@ export interface ArcMessages {
   inspectorRemoved: string;
   inspectorChanged: string;
   inspectorWas: (value: string) => string;
+  /** A value inspector's row being read. */
+  inspectorLoading: string;
+  /** A value inspector's row whose value can no longer be read. */
+  inspectorGone: string;
   searchFiles: string;
   replaceFiles: string;
   toggleReplace: string;
@@ -1426,6 +1429,37 @@ export interface ArcMessages {
   pickerFilter: string;
   pickerNothing: string;
   pickerCurrent: string;
+  /** A call form's kind of call. */
+  invokeRead: string;
+  invokeWrite: string;
+  invokeConstructor: string;
+  /** Names a parameter's menu. */
+  invokeOptions: (param: string) => string;
+  /** Switches a parameter to code: `label` is the language's, "a Pact expression". */
+  invokeWriteAs: (label: string) => string;
+  invokeBuild: string;
+  invokeFill: (source: string) => string;
+  invokeInferred: (type: string) => string;
+  invokeAny: string;
+  invokeWholeNumber: string;
+  invokeNumber: string;
+  invokeTime: string;
+  invokeOtherModes: string;
+  invokeFailed: (title: string) => string;
+  invokeShowEntry: string;
+  invokeResult: string;
+  catalogRefresh: string;
+  catalogSearch: string;
+  /** Names a catalogue's switch between where it looks. */
+  catalogScopes: string;
+  catalogLoading: string;
+  catalogFailed: string;
+  catalogEmpty: string;
+  catalogNoMatches: string;
+  symbolOverview: string;
+  /** Names the values a symbol's page keeps in view. */
+  symbolPinned: string;
+  symbolChoose: string;
 }
 
 /** Every message in English, for a translation to start from. A component carries only its own. */

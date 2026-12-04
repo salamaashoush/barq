@@ -1066,7 +1066,9 @@ with `value`, `defaultValue` and `onChange` outside one.
   place: F2 on a row (or `renamingKey`) opens a field over it, Enter or
   leaving it saves, Escape puts it back, `validateLabel` keeps it open with
   the reason, and focus returns to the row. A node's `end` sits at the row's
-  end: a status, unsaved changes.
+  end: a status, unsaved changes. `openOn="enter"` reads as an explorer: a
+  press or the arrows select, Enter or a double press runs `onAction`, and
+  `onPreview` hears the single press that shows a row without keeping it.
 - `KanbanBoard`: columns of cards that move between them, tasks by status
   or leads by stage, each column `@barqjs/aria`'s grid list with its drag
   and drop. A card drags by pointer or touch, or from its drag button by
@@ -1817,6 +1819,7 @@ For full-size visualisations (`ComboChart`, `DonutChart`, `FunnelChart`,
 
 ```tsx
 import {
+  InvokeForm,
   JsonSchemaFields,
   SchemaValueField,
   ShareDialog,
@@ -1838,7 +1841,21 @@ import {
   decode to; `inspectJson(value)` reads a JavaScript or parsed JSON value and
   `inspectJsonText(text)` JSON text with its integers and decimals exact;
   `compare={before}` marks what was added, removed and changed, says what a
-  changed leaf was and opens what holds a change.
+  changed leaf was and opens what holds a change. JavaScript's own values
+  have kinds of their own (`undefined`, `symbol`, `function`, `error`, `map`
+  and `set` with values as keys, a document's `node`), and a `remote` value
+  is read as its row opens, each opening a level deeper, so another realm's
+  object opens as far as the reader goes. `inline` draws the one-line form
+  a console writes (`{a: 1, b: {…}}`, `inspectedSummary` as text), and
+  `rootRow={false}` starts the tree at what the value holds. The values and
+  their text alone are `@barqjs/arc/inspected`, with no rendering.
+- `InvokeForm`: a typed call of a function (`CallableSignature`): a field per
+  parameter from its schema, numbers checked as typed before the call, any
+  field written as code (`raw`) or filled from `sources`, the modes as one
+  button or a split button (read and write told apart), `extras` for
+  signers or witnesses, and the outcome as a `ValueInspector` with its cost,
+  facts and the engine's refusals on the parts they name. `history` keeps
+  each signature's last arguments.
 - `SchemaValueField`: edits a value from a JSON Schema field by field (objects,
   optional properties, reorderable lists, enum segments, boolean switches,
   per-path `partErrors`), standalone or as `field.SchemaValueField` in an arc
