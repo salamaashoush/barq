@@ -63,6 +63,10 @@ interface ChildrenModule {
   got: unknown[];
 }
 
+interface EmptyView extends View {
+  empties: boolean[];
+}
+
 interface HasLength {
   length: number;
 }
@@ -121,6 +125,33 @@ describe("children()", () => {
     expect(view.got).toHaveLength(1);
     expect(typeof view.got[0]).toBe("function");
     expect((view.got[0] as HasLength).length).toBe(1);
+    dispose();
+  });
+
+  test("isEmpty says whether a part given only sometimes draws anything", async () => {
+    const view = await compileModule<EmptyView>(
+      `import { children, createSignal } from "@barqjs/core";
+       const [count, setCount] = createSignal(0);
+       export { setCount };
+       export const empties: boolean[] = [];
+       function Card(props) {
+         const header = children(() => props.header);
+         return <section>{(() => { empties.push(header.isEmpty()); return null; })()}</section>;
+       }
+       export const App = () => (
+         <Card header={count() === 0 ? undefined : count() === 1 ? <h2>one</h2> : count() > 2 && ""} />
+       );`,
+      "children-empty",
+    );
+    const dispose = render(() => view.App({}), host());
+    flush();
+    view.setCount(1);
+    flush();
+    view.setCount(2);
+    flush();
+    view.setCount(3);
+    flush();
+    expect(view.empties).toEqual([true, false, true, true]);
     dispose();
   });
 });

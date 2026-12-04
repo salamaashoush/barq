@@ -230,7 +230,17 @@ export function callSlot(slot: unknown, ...args: unknown[]): unknown {
 /** One child after `children()` has resolved it: never an array, never a function to call. */
 export type ResolvedElement = Exclude<JSXElement, ArrayElement>;
 export type ResolvedChildren = ResolvedElement | ResolvedElement[];
-export type ChildrenReturn = Accessor<ResolvedChildren> & { toArray: () => ResolvedElement[] };
+export type ChildrenReturn = Accessor<ResolvedChildren> & {
+  toArray: () => ResolvedElement[];
+  /**
+   * Whether they draw nothing: no node and no text, only `null`, `undefined`,
+   * booleans and empty strings. A part written conditionally,
+   * `header={user ? <p>{user}</p> : undefined}`, reaches a component as one
+   * Block whichever way the condition goes, so `props.header !== undefined`
+   * cannot tell; this can.
+   */
+  isEmpty: () => boolean;
+};
 
 /**
  * Solid 2.0's `children()`: the children a component was handed, resolved, for
@@ -248,13 +258,19 @@ export type ChildrenReturn = Accessor<ResolvedChildren> & { toArray: () => Resol
  */
 export function children(fn: () => unknown): ChildrenReturn {
   const memo = internalMemo(() => resolveChildren(fn()), { lazy: true });
+  function toArray(): ResolvedElement[] {
+    const value = memo();
+    if (Array.isArray(value)) return value;
+    return value === null || value === undefined ? [] : [value];
+  }
   return Object.assign(memo, {
-    toArray: (): ResolvedElement[] => {
-      const value = memo();
-      if (Array.isArray(value)) return value;
-      return value === null || value === undefined ? [] : [value];
-    },
+    toArray,
+    isEmpty: (): boolean => toArray().every(drawsNothing),
   });
+}
+
+function drawsNothing(child: unknown): boolean {
+  return child === null || child === undefined || typeof child === "boolean" || child === "";
 }
 
 function callChild(value: unknown): unknown {
