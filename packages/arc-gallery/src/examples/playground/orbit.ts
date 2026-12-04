@@ -59,6 +59,7 @@ import { App } from "./App";
 import "./app.css";
 
 const queries = new QueryClient();
+console.info("Orbit %cstarted", "color: green; font-weight: bold", { routes: 4, react: "19.2.0" });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -109,13 +110,27 @@ export function App() {
     pages: {
       "Home.tsx": `import { useEffect, useState } from "react";
 
+import { checkFuel } from "../lib/fuel";
 import { add } from "../math/add";
+
+const mission = {
+  id: 7,
+  crew: ["Ada", "Lin", "Grace"],
+  launch: new Date(Date.UTC(2027, 0, 4, 9, 30)),
+  stages: new Map([
+    ["booster", { burn: 162 }],
+    ["upper", { burn: 397 }],
+  ]),
+};
 
 export function Home() {
   const [count, setCount] = useState(0);
   const [sum, setSum] = useState<number>();
   useEffect(() => {
-    add(2, 40).then(setSum);
+    add(2, 40).then((value) => {
+      console.debug("add.wasm answered", value);
+      setSum(value);
+    });
   }, []);
   return (
     <section>
@@ -124,6 +139,17 @@ export function Home() {
         2 + 40, added by <code>src/math/add.wasm</code>: <output id="wasm">{sum ?? "..."}</output>
       </p>
       <button onClick={() => setCount((value) => value + 1)}>Pressed {count} times</button>
+      <p className="actions">
+        <button
+          onClick={() => {
+            console.log("mission", mission);
+            console.table(mission.crew.map((name, seat) => ({ name, seat })));
+          }}
+        >
+          Log the mission
+        </button>
+        <button onClick={() => checkFuel(count - 1)}>Check the fuel</button>
+      </p>
     </section>
   );
 }
@@ -210,8 +236,16 @@ export function About() {
   for (let candidate = 2; found.length < event.data; candidate++) {
     if (found.every((prime) => candidate % prime !== 0)) found.push(candidate);
   }
+  console.log("primes worker found", found.length, "primes, the last", found.at(-1));
   self.postMessage(found);
 };
+`,
+    },
+    lib: {
+      "fuel.ts": `export function checkFuel(level: number): void {
+  if (level < 0) throw new RangeError(\`Fuel cannot be \${String(level)}\`);
+  console.info("Fuel at", level);
+}
 `,
     },
     math: {
@@ -278,6 +312,11 @@ main {
   display: grid;
   grid-template-columns: repeat(6, 3em);
   gap: 4px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
 }
 `,
   },
