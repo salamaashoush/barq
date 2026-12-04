@@ -1376,3 +1376,72 @@ Left for later: moonproof's adoption (its agent), the preview Console (preview
 phase 3), `CommandMenu` `registered` (above), byte and before-and-after values
 in kadena-rs, which has none today, and Monaco's own F1 palette, which still
 opens inside an editor.
+
+## Phase 4, as built
+
+Items 8, 9 and 10 above, with these changes from the sketches:
+
+- `InvokeForm` takes `invoke(mode, args)`, the arguments by parameter name as
+  `{ value }` (built from the schema) or `{ raw }` (written as code), so an
+  engine reads a field written as code without guessing. `modes` is ordered
+  (the first is the button's) and each carries `tone` and a `note` said beside
+  the button ("Simulated cleanly"), which is how kadena-rs offers Send only
+  after a clean simulation without a flag for it. `CallableParam` gained
+  `type` and `inferred`, the language's own words for the type. `sources` fill
+  a field from its menu, beside "Write as …" for `raw`. Integers, decimals and
+  times are checked before the call; what the engine refuses comes back as
+  `InvokeOutcome.errors` by path (`guard.keys.0`) and shows on that part.
+  `onArgumentsChange` lets `extras` follow the arguments (a capability's
+  parameter defaults to the argument of the same name), and `history` keeps
+  each signature's last arguments.
+- `CatalogView` loads with `load(scope)` and a node's children with
+  `loadChildren`, rather than one `load` returning everything, so a module's
+  members are read only when it opens. Search is the view's own, over labels,
+  descriptions and `keywords`; past two letters it reads the children it
+  needs, at most `searchLimit` (40), the bound kadena-rs had by hand. A
+  `group` node (a namespace) folds on Enter instead of opening. `revision`
+  reads it again after a deploy.
+- `SymbolPage` takes `facts` as an Overview tab and every other tab as a
+  `SymbolSection` in the app's order, either members or `content` (the code,
+  a comparison), rather than members plus a separate `tabs` list. A section
+  whose members have a `body` shows the chosen one beside the list (a call
+  form, a table's rows). `pinned` keeps watched reads over every tab.
+  Sections and members hold JSX, so an app builds them in a memo: built in a
+  plain function they would be created wherever the tabs read them.
+- `TreeView` `openOn="enter"` maps onto aria's `replace` selection, which
+  already ran an action on Enter and on a double press; `onPreview` is the
+  single press of the pointer, so the arrows select without opening. The
+  explorer and the catalogue use it: a press opens a preview tab, Enter or a
+  double press keeps it, as vscode.dev's explorer does. `FileExplorer`'s
+  `onOpen` takes `OpenOptions`, so `onOpen={show}` hands both to the documents.
+- `PipelineSteps` steps and targets carry an `outcome` word beside the status
+  glyph, since a deploy's statuses (planned, refused, deferred) are more than
+  CI's six. Targets open only when they disagree or one failed, the reader's
+  own opening wins and survives a run, and `busyAfter` holds the spinner back.
+
+From the preview's console (preview plan 3.5 and 3.6a), owned here because
+`ValueInspector` is:
+
+- `InspectedValue` gained `undefined`, `symbol`, `function`, `error`, `map`
+  and `set` (keys are values), `node`, and `remote` (`preview` and `load`),
+  read per row as it opens, a level each time. `LogValue` and `RemoteLogValue`
+  are gone: a log line's arguments are `InspectedValue`s, and the preview
+  console makes every object it holds a handle for `remote`, so opening goes
+  as deep as the reader does instead of three levels and a hundred objects.
+- `ValueInspector` `inline` is the one-line form (`{a: 1, b: {…}}`), and
+  `inspectedSummary` the same as text, which the console's search and copy
+  read; there is no second summary in the console. `rootRow={false}` starts
+  the tree at the value's members, as DevTools opens a logged object under its
+  line rather than repeating it as a root row.
+- Long console lines wrap (`pre-wrap`, breaking anywhere) and the source link
+  stays at the end of the line, where before the log scrolled sideways.
+- The values and their text are `@barqjs/arc/inspected`, with no JSX: the
+  console's host is bundled without the compiler in its browser test, and a
+  value import of arc's index pulled every component into it. `shortenHash`
+  moved to a JSX-free module for the same reason.
+
+Not built: hovering a `node` to highlight it in the preview (the hook has no
+`highlight` yet), a map key that is itself an object opening (the hook sends
+map keys as their text), and moonproof's adoption (its agent). kadena-rs keeps
+its Code tab's outline on `TreeView` and its table rows on `DataTable` as
+section bodies.
