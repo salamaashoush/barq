@@ -20,7 +20,6 @@ window.addEventListener("message", (event: MessageEvent<AppReport>) => {
 });
 
 let frame = document.createElement("iframe");
-let loaded = 0;
 
 function host(): () => void {
   return hostPreview({
@@ -29,7 +28,6 @@ function host(): () => void {
     onLocation(url, kind, page) {
       if (page !== frame.contentWindow) return;
       locations.push(`${kind} ${url}`);
-      if (kind === "load") loaded = server.status().revision;
     },
   });
 }
@@ -54,14 +52,6 @@ function remount(): void {
 function navigate(message: NavigateMessage): void {
   frame.contentWindow?.postMessage(message, origin);
 }
-
-setInterval(() => {
-  const revision = server.status().revision;
-  if (loaded > 0 && revision > loaded) {
-    loaded = revision;
-    navigate({ type: "barq-preview:navigate", action: "reload" });
-  }
-}, 20);
 
 document.title = "Host";
 localStorage.setItem("host-secret", "1");

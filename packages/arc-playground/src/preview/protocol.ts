@@ -12,6 +12,20 @@ export const PREVIEW_BOOT = "/preview.html";
  * so that no bundler has to be taught to emit a `.wasm` file as a URL.
  */
 export const PREVIEW_COMPILER = "/esbuild.wasm";
+/**
+ * React Fast Refresh's registration transform, Babel with React's own
+ * plugin, as a classic worker script the host starts from a blob: what
+ * `previewServer`'s `refreshURL` loads.
+ */
+export const PREVIEW_REFRESH = "/preview-refresh.js";
+
+/**
+ * The global a page's hook keeps React Fast Refresh's runtime under, which a
+ * refreshed module's first line reads: `Symbol.for(PREVIEW_REFRESH_KEY)`.
+ */
+export const PREVIEW_REFRESH_KEY = "barq-preview:refresh";
+/** The global a realm's hook keeps `import.meta.hot`'s factory under. */
+export const PREVIEW_HOT_KEY = "barq-preview:hot";
 
 /** The origin's own files, which the worker leaves to the network. */
 export const PREVIEW_RESERVED: readonly string[] = [
@@ -20,6 +34,7 @@ export const PREVIEW_RESERVED: readonly string[] = [
   PREVIEW_WORKER_CLIENT,
   PREVIEW_BOOT,
   PREVIEW_COMPILER,
+  PREVIEW_REFRESH,
 ];
 
 /** One request the preview page or one of its workers made to its own origin. */
@@ -29,6 +44,12 @@ export interface PreviewRequest {
   method: string;
   /** `Request.destination`: `document`, `iframe`, `script`, `worker`, `style`, `image`, or `""` for `fetch`. */
   destination: string;
+  /**
+   * `Request.mode`. A module script is fetched as `cors` and a classic one as
+   * `no-cors`, which is how a script's response knows whether it may use
+   * `import.meta`; absent means a module.
+   */
+  mode?: string;
   headers: Readonly<Record<string, string>>;
   body?: ArrayBuffer;
 }
@@ -83,6 +104,8 @@ export interface HelloMessage {
   type: "barq-preview:hello";
   /** Where the page is: `/about?tab=1`. */
   url: string;
+  /** The build the page was served from; absent on a page the build did not serve. */
+  revision?: number;
 }
 /** The host's answer to `HelloMessage`, carrying the page's console port. */
 export interface ConsolePortMessage {
@@ -214,13 +237,24 @@ export interface ClearEvent {
   type: "clear";
 }
 
+/**
+ * How a realm took a hot update: applied in place, or it needs the page
+ * loaded again, which the host does so that it knows the load was a reload
+ * for a change. A worker cannot take an update in place.
+ */
+export type HotEvent =
+  | { type: "hot"; status: "updated"; revision: number; modules: readonly string[] }
+  | { type: "hot"; status: "failed"; revision: number; message: string }
+  | { type: "hot"; status: "reload"; revision: number; reason: string };
+
 /** What a page or worker's realm sends the host, over its console port. */
 export type ContextEvent =
   | ConsoleEvent
   | ExceptionEvent
   | ClearEvent
   | WorkerContextEvent
-  | ReplyEvent;
+  | ReplyEvent
+  | HotEvent;
 
 export interface RemoteTableRow {
   key: string;
@@ -282,7 +316,33 @@ export interface OverlayCommand {
   content: OverlayContent | undefined;
 }
 
-export type ContextCommand = PropertiesCommand | EvaluateCommand | ReleaseCommand | OverlayCommand;
+/**
+ * A build the page did not load: the files it changed, by URL path
+ * (`/src/App.tsx`), and who imports each module above them, so a realm finds
+ * the modules that accept the change. `reload` says why only loading the page
+ * again can take it: its HTML or its dependencies changed.
+ */
+export interface PreviewUpdate {
+  revision: number;
+  files: readonly string[];
+  /** Every module importing a changed one, directly or not, and the modules importing it. */
+  importers: Readonly<Record<string, readonly string[]>>;
+  /** Modules nothing imports any more. */
+  pruned: readonly string[];
+  reload?: string;
+}
+
+export interface UpdateCommand {
+  type: "update";
+  update: PreviewUpdate;
+}
+
+export type ContextCommand =
+  | PropertiesCommand
+  | EvaluateCommand
+  | ReleaseCommand
+  | OverlayCommand
+  | UpdateCommand;
 
 export interface Typed {
   type: string;

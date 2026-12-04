@@ -30,15 +30,18 @@ export {
   PREVIEW_BOOT,
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
+  PREVIEW_REFRESH,
   PREVIEW_WORKER,
   PREVIEW_WORKER_CLIENT,
   type ContextEvent,
   type EvaluateResult,
+  type HotEvent,
   type RawFrame,
   type RemoteProperties,
   type RemoteValue,
   type PreviewRequest,
   type PreviewResponse,
+  type PreviewUpdate,
 } from "./preview/protocol.ts";
 export { type PackageCache, indexedDbPackageCache, memoryPackageCache } from "./npm/cache.ts";
 export { type NpmOptions } from "./npm/index.ts";

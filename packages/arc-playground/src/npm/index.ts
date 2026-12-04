@@ -61,8 +61,16 @@ export interface DependencySession {
 }
 
 export interface Dependencies {
-  /** A session for a build of the project with this `package.json` and lock file. */
-  session(packageJson: string | undefined, lock: string | undefined): DependencySession;
+  /**
+   * A session for a build of the project with this `package.json` and lock
+   * file. `implied` ranges packages the preview imports itself, for when
+   * `package.json` names none: React Fast Refresh's runtime.
+   */
+  session(
+    packageJson: string | undefined,
+    lock: string | undefined,
+    implied?: Readonly<Record<string, string>>,
+  ): DependencySession;
   /** A file of a package by its path on the preview origin (`@npm/katex@0.16.0/dist/katex.css`). */
   file(path: string): Promise<Uint8Array | undefined>;
 }
@@ -144,6 +152,7 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
   function session(
     packageJson: string | undefined,
     lockText: string | undefined,
+    implied?: Readonly<Record<string, string>>,
   ): DependencySession {
     latestLock = parseLock(lockText);
     const imports: Record<string, string> = {};
@@ -163,7 +172,7 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
 
     let install: Install;
     try {
-      install = new Install(store, registry, hosted, packageJson, lockText);
+      install = new Install(store, registry, hosted, packageJson, lockText, implied);
     } catch (error) {
       const message = `package.json does not parse: ${error instanceof Error ? error.message : String(error)}`;
       return {

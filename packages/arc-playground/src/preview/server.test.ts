@@ -2,12 +2,20 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { type VirtualFs, virtualFs } from "@barqjs/arc-workbench";
 import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 
-import { PREVIEW_CLIENT, PREVIEW_WORKER_CLIENT, type PreviewRequest } from "./protocol.ts";
-import { type PreviewServer, injectHead, previewServer } from "./server.ts";
+import {
+  PREVIEW_CLIENT,
+  PREVIEW_WORKER_CLIENT,
+  type PreviewRequest,
+  type PreviewUpdate,
+} from "./protocol.ts";
+import { type PreviewServer, hotModule, injectHead, previewServer } from "./server.ts";
 
 const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
 
 const REACT = "https://esm.sh/react@19.2.0";
+
+/** What every workspace module starts with: `import.meta.hot`, on its first line. */
+const PRELUDE = hotModule("", [], () => undefined);
 
 function project(): VirtualFs {
   return virtualFs({
@@ -91,7 +99,7 @@ describe("previewServer", () => {
   test("serves the project's own index.html with the page script and import map first", async () => {
     const server = serve(project());
     const html = await text(server, "/", "iframe");
-    expect(html.indexOf(`<script src="${PREVIEW_CLIENT}"></script>`)).toBe(
+    expect(html.indexOf(`<script src="${PREVIEW_CLIENT}" data-revision="1"></script>`)).toBe(
       html.indexOf("<head>") + "<head>".length,
     );
     expect(html).toContain(`"react":"${REACT}"`);
@@ -161,7 +169,9 @@ describe("previewServer", () => {
     await server.build();
     const module = await text(server, "/src/worker.ts", "worker");
     expect(
-      module.startsWith(`import ${JSON.stringify(PREVIEW_WORKER_CLIENT)};// src/worker.ts`),
+      module.startsWith(
+        `import ${JSON.stringify(PREVIEW_WORKER_CLIENT)};${PRELUDE}// src/worker.ts`,
+      ),
     ).toBe(true);
     const map = inlineMap(module);
     const call = module.split("\n").findIndex((line) => line.includes("self.postMessage"));
@@ -177,12 +187,18 @@ describe("previewServer", () => {
 
   test("an asset is its URL to an import and itself to everything else", async () => {
     const server = serve(project());
-    expect(await text(server, "/src/logo.svg", "script")).toBe('export default "/src/logo.svg";');
+    expect(await text(server, "/src/logo.svg", "script")).toBe(
+      `${PRELUDE}export default "/src/logo.svg";`,
+    );
     const svg = await server.respond(get("/src/logo.svg", "image"));
     expect(svg.headers["content-type"]).toBe("image/svg+xml");
     expect(svg.body).toContain("<svg");
-    expect(await text(server, "/src/notes.md?raw", "script")).toBe('export default "# Notes";');
-    expect(await text(server, "/src/App.tsx?url", "script")).toBe('export default "/src/App.tsx";');
+    expect(await text(server, "/src/notes.md?raw", "script")).toBe(
+      `${PRELUDE}export default "# Notes";`,
+    );
+    expect(await text(server, "/src/App.tsx?url", "script")).toBe(
+      `${PRELUDE}export default "/src/App.tsx";`,
+    );
     expect(await text(server, "/src/data.json", "script")).toContain("42");
     expect(await text(server, "/src/data.json")).toBe('{ "answer": 42 }');
   });
@@ -207,7 +223,9 @@ describe("previewServer", () => {
     const wasm = await server.respond(get("/src/add.wasm"));
     expect(wasm.headers["content-type"]).toBe("application/wasm");
     expect(new Uint8Array(wasm.body as ArrayBuffer)).toEqual(WASM);
-    expect(await text(server, "/src/add.wasm", "script")).toBe('export default "/src/add.wasm";');
+    expect(await text(server, "/src/add.wasm", "script")).toBe(
+      `${PRELUDE}export default "/src/add.wasm";`,
+    );
   });
 
   test("keeps serving the last build that compiled while a file does not", async () => {
@@ -237,7 +255,8 @@ describe("previewServer", () => {
     expect(fixed).toEqual({ state: "ready", revision: 2, problems: [] });
     expect(await server.build()).toEqual({ state: "ready", revision: 2, problems: [] });
     expect(await text(server, "/src/math.ts", "script")).toContain("a - b");
-    expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/gone.ts"');
+    // gone.ts is new in revision 2, so its importers point at that version.
+    expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/gone.ts?v=2"');
   });
 
   test("rebuilds once typing pauses", async () => {
@@ -272,6 +291,124 @@ describe("previewServer", () => {
   });
 });
 
+describe("hot updates", () => {
+  function updates(server: PreviewServer): PreviewUpdate[] {
+    const seen: PreviewUpdate[] = [];
+    server.onUpdate((update) => seen.push(update));
+    return seen;
+  }
+
+  test("names the files a build changed and every module above them, which move to its version", async () => {
+    const fs = project();
+    const server = serve(fs);
+    await server.build();
+    const seen = updates(server);
+    const worker = await text(server, "/src/worker.ts", "script");
+    expect(worker).toContain('from "/src/math.ts"');
+
+    fs.write("src/math.ts", "export const add = (a: number, b: number): number => a * b;\n");
+    await server.build();
+    expect(seen).toEqual([
+      {
+        revision: 2,
+        files: ["/src/math.ts"],
+        importers: { "/src/math.ts": ["/src/worker.ts"], "/src/worker.ts": [] },
+        pruned: [],
+      },
+    ]);
+    expect(await text(server, "/src/worker.ts?v=2", "script")).toContain('from "/src/math.ts?v=2"');
+    expect(await text(server, "/src/main.tsx", "script")).toContain('from "/src/App.tsx"');
+
+    fs.write(
+      "src/App.tsx",
+      'import notes from "./notes.md?raw";\nexport const App = () => notes;\n',
+    );
+    await server.build();
+    expect(seen[1]).toMatchObject({
+      revision: 3,
+      files: ["/src/App.tsx"],
+      importers: { "/src/App.tsx": ["/src/main.tsx"], "/src/main.tsx": [] },
+    });
+    expect(seen[1]?.pruned.toSorted()).toEqual([
+      "/src/card.module.css",
+      "/src/data.json",
+      "/src/logo.svg",
+    ]);
+    const main = await text(server, "/src/main.tsx", "script");
+    expect(main).toContain('from "/src/App.tsx?v=3"');
+    expect(await text(server, "/src/App.tsx?v=3", "script")).toContain('from "/src/notes.md?raw"');
+  });
+
+  test("an asset that changed is imported at its version, so its URL changes too", async () => {
+    const fs = project();
+    const server = serve(fs);
+    await server.build();
+    fs.write("src/logo.svg", '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>');
+    await server.build();
+    expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/logo.svg?v=2"');
+    expect(await text(server, "/src/logo.svg?v=2", "script")).toBe(
+      `${PRELUDE}export default "/src/logo.svg?v=2";`,
+    );
+    fs.write("src/notes.md", "# Changed");
+    await server.build();
+    expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/notes.md?v=3&raw"');
+    expect(await text(server, "/src/notes.md?v=3&raw", "script")).toBe(
+      `${PRELUDE}export default "# Changed";`,
+    );
+  });
+
+  test("only a page load can take a change to the page or its dependencies", async () => {
+    const fs = project();
+    fs.write("src/math.ts", 'import "lodash";\n');
+    const server = serve(fs);
+    expect((await server.build()).state).toBe("failed");
+    const seen = updates(server);
+    fs.write("src/math.ts", "export const add = 1;\n");
+    await server.build();
+    expect(seen.at(-1)).toEqual({
+      revision: 1,
+      files: [],
+      importers: {},
+      pruned: [],
+      reload: "the project compiles",
+    });
+    fs.write("index.html", "<!doctype html><title>Other</title>");
+    await server.build();
+    expect(seen.at(-1)?.reload).toBe("index.html changed");
+    fs.write("src/math.ts", "export const add = 1 +;\n");
+    await server.build();
+    expect(seen).toHaveLength(2);
+  });
+
+  test("source answers each version of a module with what the page was sent", async () => {
+    const fs = project();
+    const server = serve(fs);
+    await server.build();
+    const first = await text(server, "/src/math.ts", "script");
+    fs.write("src/math.ts", "export const add = (a: number, b: number): number => a - b;\n");
+    await server.build();
+    const second = await text(server, "/src/math.ts?v=2", "script");
+    expect(second).toContain("a - b");
+    expect(server.source("/src/math.ts")).toBe(first);
+    expect(server.source("/src/math.ts?v=2")).toBe(second);
+  });
+
+  test("a stylesheet takes its own update; a CSS module and a classic script do not", async () => {
+    const fs = project();
+    fs.write("src/legacy.js", "window.legacy = true;\n");
+    const server = serve(fs);
+    await server.build();
+    const style = await text(server, "/src/app.css", "script");
+    expect(style).toContain("import.meta.hot?.accept();");
+    expect(style).toContain("import.meta.hot?.prune(");
+    const scoped = await text(server, "/src/card.module.css", "script");
+    expect(scoped).not.toContain("import.meta.hot?.accept();");
+    const classic = await server.respond({ ...get("/src/legacy.js", "script"), mode: "no-cors" });
+    expect(classic.body).not.toContain("import.meta");
+    expect(await text(server, "/src/legacy.js", "script")).toContain(PRELUDE);
+  });
+});
+
 describe("injectHead", () => {
   test("goes after <head>, or <html>, or the doctype, or first", () => {
     const tag = `<script src="${PREVIEW_CLIENT}"></script>`;
@@ -283,5 +420,20 @@ describe("injectHead", () => {
     );
     expect(injectHead("<p>hi</p>", {})).toBe(`${tag}<p>hi</p>`);
     expect(injectHead("<head>", { a: "/</script>" })).toContain('"a":"/\\u003c/script>"');
+  });
+
+  test("names the build and loads React's refresh runtime before the page's own scripts", () => {
+    const html = injectHead(
+      '<head><script type="module" src="/src/main.tsx"></script>',
+      {
+        "react-refresh/runtime": "/@deps/react-refresh@0.19.0/runtime/index.js",
+      },
+      { revision: 4, refresh: true },
+    );
+    expect(html).toContain(`<script src="${PREVIEW_CLIENT}" data-revision="4"></script>`);
+    const preamble = html.indexOf('import * as runtime from "react-refresh/runtime"');
+    expect(preamble).toBeGreaterThan(html.indexOf("importmap"));
+    expect(preamble).toBeLessThan(html.indexOf("/src/main.tsx"));
+    expect(injectHead("<head>", {}, { revision: 4 })).not.toContain("react-refresh");
   });
 });

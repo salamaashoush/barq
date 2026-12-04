@@ -1,5 +1,6 @@
 import { drawOverlay } from "./page-overlay.ts";
 import { installHook, isConsolePort } from "./hook.ts";
+import { installHot, installRefresh } from "./hot.ts";
 import {
   PREVIEW_WORKER,
   type ConnectMessage,
@@ -15,7 +16,9 @@ import {
  * The first script of every page on the preview origin. It connects the
  * page's service worker to the playground that framed or opened the page,
  * tells that playground where the page is, sends it the page's console, and
- * follows its back, forward, reload and address commands. On the boot page,
+ * follows its back, forward, reload and address commands. It gives every
+ * module `import.meta.hot`, takes the playground's hot updates, and holds
+ * React Fast Refresh's runtime for a React app. On the boot page,
  * which the origin answers while its worker has no playground to ask, it
  * registers the worker, connects it, and reloads into the app.
  */
@@ -23,6 +26,8 @@ import {
 const host: Window | null =
   window.parent === window ? (window.opener as Window | null) : window.parent;
 const booting = document.documentElement.hasAttribute("data-preview-boot");
+/** The build that served the page, which the server writes on this script's tag. */
+const revision = Number((document.currentScript as HTMLScriptElement | null)?.dataset.revision);
 const CONNECT_WITHIN_MS = 10_000;
 const BOOTS_KEY = "barq-preview:boots";
 
@@ -146,17 +151,31 @@ function boot(): void {
     .catch((error: unknown) => say(error instanceof Error ? error.message : String(error)));
 }
 
-/** Asks the playground for a port to send this page's console over. */
+/**
+ * Asks the playground for a port to send this page's console over, which its
+ * hot updates come back on.
+ */
 function sendConsole(): void {
-  const hook = installHook({ overlay: drawOverlay });
-  if (hook === undefined || host === null) return;
+  const hook = installHook({ overlay: drawOverlay, update: (update) => hot?.update(update) });
+  if (hook === undefined) return;
+  const hot = installHot({
+    realm: "page",
+    send: (event) => hook.send(event),
+    clearOverlay: () => drawOverlay(undefined),
+  });
+  installRefresh();
+  if (host === null) return;
   window.addEventListener("message", (event: MessageEvent<unknown>) => {
     const port = event.ports[0];
     if (event.source === host && port !== undefined && isConsolePort(event.data)) {
       hook.connect(port);
     }
   });
-  tell({ type: "barq-preview:hello", url: where() });
+  tell({
+    type: "barq-preview:hello",
+    url: where(),
+    ...(Number.isInteger(revision) ? { revision } : {}),
+  });
 }
 
 if (booting) boot();

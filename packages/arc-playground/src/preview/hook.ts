@@ -6,6 +6,7 @@ import {
   type GroupAction,
   type OverlayContent,
   PREVIEW_CLIENT,
+  type PreviewUpdate,
   PREVIEW_WORKER_CLIENT,
   type RawFrame,
   type RemoteEntry,
@@ -49,11 +50,15 @@ type Level = "log" | "info" | "warn" | "error" | "debug";
 
 export interface Hook {
   connect(port: MessagePort): void;
+  /** Tells the host, as soon as it is connected. */
+  send(event: ContextEvent): void;
 }
 
 export interface HookOptions {
   /** Draws or removes the in-page overlay, for a preview with no playground drawn over it. */
   overlay?: (content: OverlayContent | undefined) => void;
+  /** Takes a build the realm did not load. */
+  update?: (update: PreviewUpdate) => void;
 }
 
 interface ScopeLocation {
@@ -897,6 +902,9 @@ export function installHook(options: HookOptions = {}): Hook | undefined {
       case "overlay":
         options.overlay?.(command.content);
         return;
+      case "update":
+        options.update?.(command.update);
+        return;
     }
   }
 
@@ -908,6 +916,7 @@ export function installHook(options: HookOptions = {}): Hook | undefined {
       next.start();
       for (const [event, transfer] of queue.splice(0)) next.postMessage(event, transfer);
     },
+    send: (event) => send(event),
   };
   scope[HOOKED] = hook;
   return hook;

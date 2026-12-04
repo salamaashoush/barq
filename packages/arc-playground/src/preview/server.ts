@@ -13,13 +13,18 @@ import {
   loadEsbuild,
   styleModule,
 } from "./compile.ts";
+import { parseManifest } from "../npm/package.ts";
 import { codeLoader, contentType, extensionOf, isCssModule, splitUrl, urlOf } from "./files.ts";
 import {
   PREVIEW_CLIENT,
+  PREVIEW_HOT_KEY,
+  PREVIEW_REFRESH_KEY,
   PREVIEW_WORKER_CLIENT,
   type PreviewRequest,
   type PreviewResponse,
+  type PreviewUpdate,
 } from "./protocol.ts";
+import { refreshTransform } from "./refresh.ts";
 
 export interface PreviewServerOptions {
   /** The workspace. Its `index.html` is the page, as on a dev server. */
@@ -35,6 +40,15 @@ export interface PreviewServerOptions {
    * in a browser; the preview origin serves it at `PREVIEW_COMPILER`.
    */
   wasmURL?: string | URL;
+  /**
+   * React Fast Refresh's transform, which the preview origin serves at
+   * `PREVIEW_REFRESH`. With it, and `npm`, a project that depends on `react`
+   * has its components re-rendered in place on an edit, their state kept,
+   * with React's refresh runtime installed from the registry. Without it, an
+   * edit to a component imports its module again, and its importers up to
+   * the first that accepts the change.
+   */
+  refreshURL?: string | URL;
   /** How long typing has to pause before a rebuild. @default 300 */
   idleMs?: number;
   /**
@@ -73,11 +87,18 @@ export interface PreviewServer {
   /** Builds now rather than after the pause. Resolves when this build has finished. */
   build(): Promise<PreviewStatus>;
   /**
-   * The JavaScript the build being served answers a module request for `url`
-   * with, its inline source map included: how a stack frame of the preview
-   * is traced back to the workspace.
+   * The JavaScript a module request for `url` (`/src/App.tsx?v=3`) was last
+   * answered with, else what the build being served answers it with, its
+   * inline source map included: how a stack frame of the preview is traced
+   * back to the workspace, through the version of the module the page runs.
    */
   source(url: string): string | undefined;
+  /**
+   * Hears each build served after another: the files it changed and the
+   * modules above them, which a preview page takes as a hot update. Returns
+   * the way to stop.
+   */
+  onUpdate(listener: (update: PreviewUpdate) => void): () => void;
   dispose(): void;
 }
 
@@ -86,6 +107,8 @@ interface Served {
   bytes?: Uint8Array;
   /** What a module import of the file loads, for files that are not served as their URL. */
   module?: string;
+  /** The workspace files its module imports. */
+  imports?: readonly string[];
 }
 
 interface CacheEntry {
@@ -102,6 +125,15 @@ interface Snapshot {
   files: ReadonlyMap<string, Served>;
   /** The page's import map: the dependencies' entries, then `imports`. */
   imports: Readonly<Record<string, string>>;
+  /** Whether pages load React's refresh runtime before the app. */
+  refresh: boolean;
+}
+
+/** What a page's HTML carries besides the import map. */
+interface PageHead {
+  revision: number;
+  /** Load React's refresh runtime, through the import map, before any script of the page's own. */
+  refresh?: boolean;
 }
 
 const MODULE_DESTINATIONS = new Set(["script", "worker", "sharedworker", "serviceworker"]);
@@ -111,6 +143,10 @@ const NO_STORE = "no-store";
 
 /** Where files of npm packages are served as they are: `/@npm/name@version/path`. */
 const PACKAGE_FILES = "@npm/";
+/** Where the prebundled npm modules are served: `/@deps/react@19.2.0/index.js`. */
+const PREBUNDLED = "@deps/";
+/** Module answers kept for `source(url)`, the oldest let go first. */
+const SERVED_KEPT = 512;
 const TEXT_TYPES = new Set(["js", "mjs", "cjs", "css", "json", "svg", "html", "txt", "xml"]);
 const CODE_TYPES = new Set(["js", "mjs", "cjs"]);
 const decoder = new TextDecoder();
@@ -139,16 +175,32 @@ function escapeHtml(text: string): string {
   );
 }
 
+/** The module React's refresh runtime is installed by, the npm package's entry, before React DOM loads. */
+const REFRESH_RUNTIME = "react-refresh/runtime";
+/** What a project gets when `package.json` does not name React's refresh runtime itself. */
+const REFRESH_RANGE = "^0.19.0";
+
+const REFRESH_PREAMBLE = `<script type="module">import * as runtime from ${JSON.stringify(REFRESH_RUNTIME)};globalThis[Symbol.for(${JSON.stringify(PREVIEW_REFRESH_KEY)})]?.install(runtime);</script>`;
+
 /**
- * `html` with the preview's page script first, and the import map after it,
- * so both come before any script of the page's own.
+ * `html` with the preview's page script first, carrying the build that served
+ * the page, then the import map, then React's refresh runtime when the app
+ * refreshes, so all of them come before any script of the page's own.
  */
-export function injectHead(html: string, imports: Readonly<Record<string, string>>): string {
+export function injectHead(
+  html: string,
+  imports: Readonly<Record<string, string>>,
+  page?: PageHead,
+): string {
   const map =
     Object.keys(imports).length === 0
       ? ""
       : `<script type="importmap">${JSON.stringify({ imports }).replace(/</g, "\\u003c")}</script>`;
-  const head = `<script src="${PREVIEW_CLIENT}"></script>${map}`;
+  const client =
+    page === undefined
+      ? `<script src="${PREVIEW_CLIENT}"></script>`
+      : `<script src="${PREVIEW_CLIENT}" data-revision="${String(page.revision)}"></script>`;
+  const head = `${client}${map}${page?.refresh === true ? REFRESH_PREAMBLE : ""}`;
   for (const tag of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
     const found = tag.exec(html);
     if (found !== null) {
@@ -201,6 +253,90 @@ const HOOK_URL = JSON.stringify(PREVIEW_WORKER_CLIENT);
 export function withWorkerHook(code: string): string {
   if (/^(import|export)[\s{*"']/m.test(code)) return `import ${HOOK_URL};${code}`;
   return `if(!globalThis[Symbol.for("barq-preview:hook")])try{const r=new XMLHttpRequest();r.open("GET",${HOOK_URL},false);r.send();if(/javascript/.test(r.getResponseHeader("content-type")||""))(0,eval)(r.responseText+"\\n//# sourceURL="+new URL(${HOOK_URL},location.href).href)}catch{}${code}`;
+}
+
+const HOT_PRELUDE = `import.meta.hot=globalThis[Symbol.for(${JSON.stringify(PREVIEW_HOT_KEY)})]?.(import.meta.url);`;
+const MODULE_SYNTAX = /^(import|export)[\s{*"']|\bimport\.meta\b/m;
+
+/**
+ * A workspace module as the page gets it: `import.meta.hot` set on its first
+ * line, where esbuild's file comment sits and no mapping does, and each
+ * import of a module a build changed pointing at that build's version
+ * (`/src/Counter.tsx?v=4`), so a module imported again for an update imports
+ * the changed modules below it rather than the ones the page already holds.
+ */
+export function hotModule(
+  code: string,
+  imports: readonly string[],
+  version: (path: string) => number | undefined,
+): string {
+  let out = code;
+  for (const path of imports) {
+    const v = version(path);
+    if (v === undefined) continue;
+    const url = JSON.stringify(urlOf(path)).slice(0, -1);
+    out = out
+      .replaceAll(`${url}?`, `${url}?v=${String(v)}&`)
+      .replaceAll(`${url}"`, `${url}?v=${String(v)}"`);
+  }
+  return HOT_PRELUDE + out;
+}
+
+/** Whether a module without the prelude may be a classic script, which cannot read `import.meta`. */
+function maybeClassic(request: PreviewRequest, code: string): boolean {
+  if (request.destination === "script") return request.mode === "no-cors";
+  return request.destination !== "" && !MODULE_SYNTAX.test(code);
+}
+
+function isWorkspace(path: string): boolean {
+  return !path.startsWith(PACKAGE_FILES) && !path.startsWith(PREBUNDLED);
+}
+
+/** Each module of a build, and the modules importing it. */
+function importersOf(files: ReadonlyMap<string, Served>): Map<string, string[]> {
+  const importers = new Map<string, string[]>();
+  for (const [path, file] of files) {
+    for (const dep of file.imports ?? []) {
+      const list = importers.get(dep);
+      if (list === undefined) importers.set(dep, [path]);
+      else list.push(path);
+    }
+  }
+  return importers;
+}
+
+function sameServed(a: Served | undefined, b: Served | undefined): boolean {
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    a.text === b.text &&
+    a.bytes === b.bytes &&
+    a.module === b.module
+  );
+}
+
+/** Whether two import maps map the same specifiers to the same URLs, in whatever order resolving them ran. */
+function sameImports(
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+function hasReact(packageJson: string | undefined): boolean {
+  if (packageJson === undefined) return false;
+  try {
+    const manifest = parseManifest(packageJson);
+    return [
+      manifest.dependencies,
+      manifest.devDependencies,
+      manifest.peerDependencies,
+      manifest.optionalDependencies,
+    ].some((field) => field?.react !== undefined);
+  } catch {
+    return false;
+  }
 }
 
 function isError(problem: Problem): boolean {
@@ -260,6 +396,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   });
   const cache = new Map<string, CacheEntry>();
   const dependencies = options.npm === undefined ? undefined : npmDependencies(options.npm);
+  const refresh =
+    options.refreshURL === undefined || dependencies === undefined
+      ? undefined
+      : refreshTransform(options.refreshURL);
+  /** The build each module, or a module below it, last changed in: its `?v=`. */
+  const versions = new Map<string, number>();
+  /** What each module URL was last answered with. */
+  const answered = new Map<string, string>();
+  const listeners = new Set<(update: PreviewUpdate) => void>();
   let layout = "";
   let snapshot: Snapshot | undefined;
   let queue: Promise<PreviewStatus> = Promise.resolve(status());
@@ -280,7 +425,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
           ? "json"
           : undefined;
     if (kind === undefined) return undefined;
-    const key = `${kind === "code" ? (context.tsconfig ?? "") : ""}\0${text}`;
+    const key = `${kind === "code" ? `${context.tsconfig ?? ""}\0${String(context.refresh !== undefined)}` : ""}\0${text}`;
     const hit = cache.get(path);
     if (hit?.key === key && (await resolvesAsBefore(hit.compiled, context))) return hit.compiled;
     const result =
@@ -316,15 +461,18 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       layout = nextLayout;
     }
     const known = new Set(read.paths);
+    const refreshes = refresh !== undefined && hasReact(read.packageJson);
     const session: DependencySession | undefined = dependencies?.session(
       read.packageJson,
       read.lock,
+      refreshes ? { "react-refresh": REFRESH_RANGE } : {},
     );
     const context: CompileContext = {
       isFile: (path) => known.has(path),
       imports,
       tsconfig: read.tsconfig,
       resolvePackage: session?.importUrl,
+      refresh: refreshes ? refresh : undefined,
     };
     const problems: Problem[] = [];
     const files = new Map<string, Served>();
@@ -335,13 +483,30 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         if (content.text !== undefined) {
           const result = await compiled(esbuild, path, content.text, context);
           if (result?.problems !== undefined) problems.push(...result.problems);
-          else if (result !== undefined) served.module = result.code;
+          else if (result !== undefined) {
+            served.module = result.code;
+            if (result.files !== undefined) served.imports = result.files;
+          }
         }
         files.set(path, served);
       }),
     );
     let pageImports = imports;
+    let refreshing = false;
     if (session !== undefined && !problems.some(isError)) {
+      if (refreshes) {
+        try {
+          await session.importUrl(REFRESH_RUNTIME);
+          refreshing = true;
+        } catch (error) {
+          problems.push({
+            severity: "warning",
+            message: `React Fast Refresh is off: ${error instanceof Error ? error.message : String(error)}`,
+            location: { uri: "package.json", line: 1, column: 1 },
+            source: "npm",
+          });
+        }
+      }
       const installed = await session.finish(esbuild);
       problems.push(...installed.problems);
       for (const [path, code] of Object.entries(installed.files)) {
@@ -367,14 +532,68 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     const changed =
       snapshot === undefined ||
       !sameFiles(snapshot.files, files) ||
-      JSON.stringify(snapshot.imports) !== JSON.stringify(pageImports);
+      !sameImports(snapshot.imports, pageImports) ||
+      snapshot.refresh !== refreshing;
     const failed = problems.some(isError);
     const next: PreviewStatus = failed
       ? { state: "failed", revision: previous.revision, problems }
       : { state: "ready", revision: previous.revision + (changed ? 1 : 0), problems };
-    if (!failed && changed) snapshot = { files, imports: pageImports };
+    const before = snapshot;
+    if (!failed && changed) snapshot = { files, imports: pageImports, refresh: refreshing };
     setStatus(next);
+    if (!failed && changed && snapshot !== undefined) {
+      const update = updateOf(before, snapshot, next.revision);
+      for (const listener of listeners) listener(update);
+    }
     return next;
+  }
+
+  /**
+   * What a new build changed since the one before, for the pages that loaded
+   * it. Every module importing a changed one, directly or not, moves to this
+   * build's version, so whichever of them a page imports again imports the
+   * new modules below it.
+   */
+  function updateOf(
+    before: Snapshot | undefined,
+    after: Snapshot,
+    revision: number,
+  ): PreviewUpdate {
+    const empty = { revision, files: [], importers: {}, pruned: [] };
+    if (before === undefined) return { ...empty, reload: "the project compiles" };
+    const changed: string[] = [];
+    for (const [path, file] of after.files) {
+      if (!sameServed(before.files.get(path), file)) changed.push(path);
+    }
+    for (const path of before.files.keys()) if (!after.files.has(path)) changed.push(path);
+    if (
+      !sameImports(before.imports, after.imports) ||
+      before.refresh !== after.refresh ||
+      changed.some((path) => !isWorkspace(path))
+    ) {
+      return { ...empty, reload: "the dependencies changed" };
+    }
+    const html = changed.find((path) => ["html", "htm"].includes(extensionOf(path)));
+    if (html !== undefined) return { ...empty, reload: `${html} changed` };
+    const importers = importersOf(after.files);
+    const above = new Set<string>();
+    const pending = [...changed];
+    for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
+      if (above.has(path)) continue;
+      above.add(path);
+      pending.push(...(importers.get(path) ?? []));
+    }
+    for (const path of above) versions.set(path, revision);
+    const formerly = importersOf(before.files);
+    const pruned = [...formerly.keys()].filter((path) => (importers.get(path) ?? []).length === 0);
+    return {
+      revision,
+      files: changed.map(urlOf),
+      importers: Object.fromEntries(
+        [...above].map((path) => [urlOf(path), (importers.get(path) ?? []).map(urlOf)]),
+      ),
+      pruned: pruned.map(urlOf),
+    };
   }
 
   function build(): Promise<PreviewStatus> {
@@ -390,13 +609,14 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     const page = PAGE_DESTINATIONS.has(request.destination);
     if (current === undefined) {
-      const { problems } = untrack(status);
+      const { problems, revision } = untrack(status);
       return page
         ? htmlResponse(
             503,
             injectHead(
               messagePage("The project does not compile yet", problems.map(problemLine)),
               {},
+              { revision },
             ),
           )
         : { status: 503, headers: { "cache-control": NO_STORE }, body: "" };
@@ -418,6 +638,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     return serve(path, file, request, page, query);
   }
 
+  function remember(url: string, code: string): void {
+    answered.delete(url);
+    answered.set(url, code);
+    if (answered.size > SERVED_KEPT) {
+      const oldest = answered.keys().next().value;
+      if (oldest !== undefined) answered.delete(oldest);
+    }
+  }
+
   function serve(
     path: string,
     file: Served,
@@ -426,17 +655,28 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     query: URLSearchParams,
   ): PreviewResponse {
     if (MODULE_DESTINATIONS.has(request.destination) || query.has("import")) {
-      if (query.has("raw"))
-        return moduleResponse(`export default ${JSON.stringify(file.text ?? "")};`);
-      if (query.has("url") || (file.module === undefined && extensionOf(path) !== "css")) {
-        return moduleResponse(`export default ${JSON.stringify(urlOf(path))};`);
+      const version = versions.get(path);
+      let code: string;
+      if (query.has("raw")) code = `export default ${JSON.stringify(file.text ?? "")};`;
+      else if (query.has("url") || (file.module === undefined && extensionOf(path) !== "css")) {
+        const url = version === undefined ? urlOf(path) : `${urlOf(path)}?v=${String(version)}`;
+        code = `export default ${JSON.stringify(url)};`;
+      } else code = file.module ?? styleModule(path, file.text ?? "");
+      if (isWorkspace(path) && !maybeClassic(request, code)) {
+        code = hotModule(code, file.imports ?? [], (one) => versions.get(one));
+        remember(request.url, code);
       }
-      const code = file.module ?? styleModule(path, file.text ?? "");
       return moduleResponse(request.destination === "worker" ? withWorkerHook(code) : code);
     }
     const type = contentType(path);
     if (page && extensionOf(path) === "html") {
-      return htmlResponse(200, injectHead(file.text ?? "", snapshot?.imports ?? imports));
+      return htmlResponse(
+        200,
+        injectHead(file.text ?? "", snapshot?.imports ?? imports, {
+          revision: untrack(status).revision,
+          refresh: snapshot?.refresh === true,
+        }),
+      );
     }
     const body =
       file.text !== undefined ? file.text : (file.bytes ?? new Uint8Array()).slice().buffer;
@@ -474,10 +714,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     },
     build,
     source(url) {
-      return snapshot?.files.get(splitUrl(url).path)?.module;
+      return answered.get(url) ?? snapshot?.files.get(splitUrl(url).path)?.module;
+    },
+    onUpdate(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     dispose() {
       disposed = true;
+      listeners.clear();
       stop();
       if (timer !== undefined) clearTimeout(timer);
     },

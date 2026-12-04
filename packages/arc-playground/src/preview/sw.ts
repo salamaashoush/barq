@@ -149,6 +149,7 @@ async function serve(request: Request, url: URL): Promise<Response> {
       url: url.pathname + url.search,
       method: request.method,
       destination: request.destination,
+      mode: request.mode,
       headers: Object.fromEntries(request.headers),
       ...(hasBody ? { body: await request.arrayBuffer() } : {}),
     },

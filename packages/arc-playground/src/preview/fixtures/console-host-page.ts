@@ -20,7 +20,6 @@ const server = previewServer({
 });
 const log = previewConsole({ server, origin });
 const frame = document.createElement("iframe");
-let loaded = 0;
 
 hostPreview({
   server,
@@ -28,22 +27,11 @@ hostPreview({
   onSession: (session) =>
     log.attach(session, session.page === frame.contentWindow ? "frame" : "tab"),
   onNetwork: (event) => log.record(event),
-  onLocation(_url, kind, page) {
-    if (page === frame.contentWindow && kind === "load") loaded = server.status().revision;
-  },
 });
 
 function navigate(message: NavigateMessage): void {
   frame.contentWindow?.postMessage(message, origin);
 }
-
-setInterval(() => {
-  const revision = server.status().revision;
-  if (loaded > 0 && revision > loaded) {
-    loaded = revision;
-    navigate({ type: "barq-preview:navigate", action: "reload" });
-  }
-}, 20);
 
 frame.sandbox.value = PREVIEW_SANDBOX;
 frame.src = `${origin}/`;

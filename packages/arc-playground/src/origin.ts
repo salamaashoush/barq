@@ -7,6 +7,7 @@ import {
   PREVIEW_BOOT,
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
+  PREVIEW_REFRESH,
   PREVIEW_WORKER,
   PREVIEW_WORKER_CLIENT,
 } from "./preview/protocol.ts";
@@ -77,20 +78,49 @@ async function bundle(entry: string): Promise<string> {
 }
 
 /**
+ * React Fast Refresh's transform: Babel's standalone build, which leaves
+ * `Babel` on the worker's scope, then the worker that runs React's Babel
+ * plugin with it. Babel ships minified and is put first as it is rather than
+ * bundled again. The plugin's hashed signatures need Node's `crypto`, which
+ * the worker never asks for, as it signs in full.
+ */
+async function refreshWorker(): Promise<string> {
+  const esbuild = await import("esbuild-wasm");
+  const require = createRequire(import.meta.url);
+  const [babel, result] = await Promise.all([
+    readFile(require.resolve("@babel/standalone/babel.min.js"), "utf8"),
+    esbuild.build({
+      entryPoints: [fileURLToPath(new URL("../src/preview/refresh-worker.ts", import.meta.url))],
+      bundle: true,
+      write: false,
+      format: "iife",
+      platform: "browser",
+      target: "es2022",
+      minify: true,
+      define: { "process.env.NODE_ENV": JSON.stringify("development") },
+      external: ["crypto"],
+      logLevel: "silent",
+    }),
+  ]);
+  return `${babel}\n${result.outputFiles[0]?.text ?? ""}`;
+}
+
+/**
  * The whole of a preview origin: its service worker, the scripts every page
- * and every worker load first, the boot page, and the compiler the playground
- * loads from it.
+ * and every worker load first, the boot page, and the compiler and React
+ * Fast Refresh transform the playground loads from it.
  * Deploy them at the root of their own origin (a subdomain), answering
  * `preview.html` for every path that is not a file, as a single-page app is
- * served (a preview opened in a new tab boots from it), and `esbuild.wasm`
- * with `Access-Control-Allow-Origin` for the playground.
+ * served (a preview opened in a new tab boots from it), and the files marked
+ * `shared` with `Access-Control-Allow-Origin` for the playground.
  */
 export async function previewOriginFiles(): Promise<PreviewOriginFiles> {
   const require = createRequire(import.meta.url);
-  const [worker, client, workerClient, compiler] = await Promise.all([
+  const [worker, client, workerClient, refresh, compiler] = await Promise.all([
     bundle("sw.ts"),
     bundle("client.ts"),
     bundle("worker-client.ts"),
+    refreshWorker(),
     readFile(require.resolve("esbuild-wasm/esbuild.wasm")),
   ]);
   const script = "text/javascript; charset=utf-8";
@@ -100,6 +130,7 @@ export async function previewOriginFiles(): Promise<PreviewOriginFiles> {
     [PREVIEW_WORKER_CLIENT]: { type: script, body: workerClient },
     [PREVIEW_BOOT]: { type: "text/html; charset=utf-8", body: BOOT_PAGE },
     [PREVIEW_COMPILER]: { type: "application/wasm", body: new Uint8Array(compiler), shared: true },
+    [PREVIEW_REFRESH]: { type: script, body: refresh, shared: true },
   };
 }
 

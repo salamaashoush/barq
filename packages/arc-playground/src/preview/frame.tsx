@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onCleanup, untrack } from "@barqjs/core";
+import { Show, createSignal, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type Customisable, IconButton, type SourceLocation, Status, parts } from "@barqjs/arc";
 import {
@@ -125,9 +125,13 @@ export interface PreviewFrameProps extends Customisable<Slots> {
  *
  * The page is an ordinary page at an ordinary URL on the preview origin, so
  * `history.pushState`, `import.meta.url`, workers, wasm and assets behave as
- * on a dev server, and nothing in it can reach this page. It reloads, at the
- * address it is on, each time the build being served changes; a build that
- * does not compile leaves it as it is, with its errors drawn over it.
+ * on a dev server, and nothing in it can reach this page. Each build the
+ * server serves updates it in place, as Vite's dev server does: a stylesheet
+ * swapped, the changed modules imported again where a module accepts them,
+ * React components refreshed with their state kept; otherwise it reloads at
+ * the address it is on, its console kept. A build that does not compile
+ * leaves it as it is, with its errors drawn over it, and an update that takes
+ * clears the errors drawn.
  *
  * The page's console, its workers' and its uncaught errors go to `console`,
  * and an uncaught error is drawn over the page, its stack traced to the
@@ -146,7 +150,6 @@ export function PreviewFrame(props: PreviewFrameProps) {
     undefined,
   );
   let frame: HTMLIFrameElement | undefined;
-  let loadedRevision = 0;
 
   function cls(): Slots {
     return parts(previewFrameStyles(), props.classes);
@@ -171,26 +174,23 @@ export function PreviewFrame(props: PreviewFrameProps) {
         server: untrack(() => props.server),
         origin,
         onSession(session) {
-          untrack(sink)?.attach(session, session.page === frame?.contentWindow ? "frame" : "tab");
+          const shown = session.page === frame?.contentWindow ? "frame" : "tab";
+          untrack(sink)?.attach(session, shown);
+          if (shown === "frame") {
+            session.listen((event) => {
+              if (event.type === "hot" && event.status === "updated") untrack(sink)?.dismiss();
+            });
+          }
         },
         onNetwork(event) {
           untrack(sink)?.record(event);
         },
-        onLocation(url, kind, page) {
+        onLocation(url, _kind, page) {
           if (page !== frame?.contentWindow) return;
-          if (kind === "load") loadedRevision = untrack(() => props.server.status().revision);
           setAddress(url);
           props.onLocation?.(url);
         },
       }),
-    );
-    createEffect(
-      () => props.server.status().revision,
-      (revision) => {
-        if (revision > loadedRevision && loadedRevision > 0) {
-          tell({ type: "barq-preview:navigate", action: "reload" });
-        }
-      },
     );
   }
 

@@ -24,7 +24,7 @@ import type { PreviewContext, PreviewSession } from "./session.ts";
 import { type StackMapper, stackMapper } from "./stack.ts";
 
 export interface PreviewConsoleMessages {
-  /** The line a reload leaves when the log is preserved. */
+  /** The line a reload leaves when the log is kept. */
   navigated: (url: string) => string;
   cleared: string;
   clearPrevented: string;
@@ -78,7 +78,7 @@ export interface PreviewException {
  * console, its workers' and its uncaught errors as `LogEntry`s for a
  * `ConsoleLogView`, the build's problems among them, and the requests it
  * made. Lines are cleared when the frame's page reloads unless the log is
- * preserved.
+ * preserved, or the page reloaded for an update it could not take in place.
  */
 export interface PreviewConsole {
   /** Reactive. */
@@ -638,7 +638,7 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
     frame = session;
     setExceptions([]);
     if (reload) {
-      if (untrack(preserve)) {
+      if (untrack(preserve) || session.reloaded) {
         push({
           level: "info",
           time: new Date(),

@@ -87,7 +87,7 @@ export function stackMapper(
       return { ...base, filename: decodeURIComponent(url.pathname.slice(1)), inApp: false };
     }
     const path = splitUrl(url.pathname).path;
-    const code = source(url.pathname);
+    const code = source(url.pathname + url.search);
     const map = code === undefined ? undefined : traceMap(code, own + url.pathname);
     if (map === undefined) return { ...base, filename: path, inApp: true };
     const position = originalPositionFor(map, {

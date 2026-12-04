@@ -4,6 +4,7 @@ import {
   type ConsolePortMessage,
   type HelloMessage,
   type LocationMessage,
+  type NavigateMessage,
   type PortMessage,
   type PreviewResponse,
   type RequestMessage,
@@ -78,12 +79,25 @@ export interface PreviewHostOptions {
  * the page makes to its own origin through it. Each page load also asks for a
  * console port, which becomes a `PreviewSession`. Only messages from `origin`
  * are heard. Returns the way to stop, which closes every port.
+ *
+ * Each build the server serves after a page loaded goes to that page as a hot
+ * update. When the page, or one of its workers, cannot take it in place, the
+ * page is loaded again, and its next session is marked `reloaded`; so is a
+ * page that loaded from a build older than the latest.
  */
 export function hostPreview(options: PreviewHostOptions): () => void {
   const origin = new URL(options.origin).origin;
   const ports = new Map<Window, MessagePort>();
   const sessions = new Map<Window, PreviewSession>();
+  /** Pages this host loaded again for an update, whose next session is a reload. */
+  const reloading = new Set<Window>();
   let requests = 0;
+
+  function reload(page: Window): void {
+    reloading.add(page);
+    const message: NavigateMessage = { type: "barq-preview:navigate", action: "reload" };
+    page.postMessage(message, origin);
+  }
 
   function serve(port: MessagePort): void {
     port.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -149,11 +163,17 @@ export function hostPreview(options: PreviewHostOptions): () => void {
         }
       }
       const channel = new MessageChannel();
-      const session = previewSession(channel.port1, page, data.url);
+      const session = previewSession(channel.port1, page, data.url, reloading.delete(page));
       sessions.set(page, session);
+      session.listen((sent) => {
+        if (sent.type === "hot" && sent.status === "reload") reload(page);
+      });
       options.onSession?.(session);
       const reply: ConsolePortMessage = { type: "barq-preview:console" };
       page.postMessage(reply, origin, [channel.port2]);
+      if (data.revision !== undefined && data.revision < options.server.status().revision) {
+        reload(page);
+      }
       return;
     }
     if (isMessage<LocationMessage>(data, "barq-preview:location")) {
@@ -173,9 +193,13 @@ export function hostPreview(options: PreviewHostOptions): () => void {
     sessions.clear();
   }
 
+  const stopUpdates = options.server.onUpdate((update) => {
+    for (const session of sessions.values()) session.update(update);
+  });
   window.addEventListener("message", onMessage);
   window.addEventListener("pagehide", closeAll);
   return () => {
+    stopUpdates();
     window.removeEventListener("message", onMessage);
     window.removeEventListener("pagehide", closeAll);
     closeAll();

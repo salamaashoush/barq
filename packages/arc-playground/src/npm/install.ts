@@ -100,6 +100,7 @@ export class Install {
   readonly #registry: Registry;
   readonly #hosted: ReadonlyMap<string, HostedPackage>;
   readonly #root: Manifest;
+  readonly #implied: Readonly<Record<string, string>>;
   readonly #lock: Lock;
   readonly #choices = new Map<string, Promise<string>>();
   readonly #chosen = new Map<string, Set<string>>();
@@ -116,21 +117,27 @@ export class Install {
     hosted: ReadonlyMap<string, HostedPackage>,
     packageJson: string | undefined,
     lock: string | undefined,
+    implied: Readonly<Record<string, string>> = {},
   ) {
     this.#store = store;
     this.#registry = registry;
     this.#hosted = hosted;
     this.#root = packageJson === undefined ? {} : parseManifest(packageJson);
+    this.#implied = implied;
     this.#lock = parseLock(lock);
   }
 
-  /** The range the project's `package.json` asks for, from any of its dependency fields. */
+  /**
+   * The range the project's `package.json` asks for, from any of its
+   * dependency fields; for a package the preview itself imports, the range it
+   * implies when `package.json` names none.
+   */
   rootRange(name: string): string | undefined {
     for (const field of RANGE_FIELDS) {
       const range = this.#root[field]?.[name];
       if (range !== undefined) return range;
     }
-    return undefined;
+    return this.#implied[name];
   }
 
   /** The project dependency a package was first reached under. */

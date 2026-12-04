@@ -1,10 +1,12 @@
 import { installHook, isConsolePort } from "./hook.ts";
+import { installHot } from "./hot.ts";
 import type { WorkerHelloMessage } from "./protocol.ts";
 
 /**
  * The first script of every worker the preview serves. It asks the page or
  * worker that started it for a console port, which that realm's hook asks the
- * host for, and sends the worker's console over it.
+ * host for, and sends the worker's console over it. Its modules get
+ * `import.meta.hot`; a change to one loads the page again.
  */
 
 interface WorkerScope {
@@ -13,7 +15,11 @@ interface WorkerScope {
 }
 
 const scope = globalThis as unknown as WorkerScope;
-const hook = installHook();
+const hook = installHook({ update: (update) => hot?.update(update) });
+const hot =
+  hook === undefined
+    ? undefined
+    : installHot({ realm: "worker", send: (event) => hook.send(event) });
 
 if (hook !== undefined) {
   scope.addEventListener("message", (event) => {

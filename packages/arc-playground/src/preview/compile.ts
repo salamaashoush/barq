@@ -7,6 +7,7 @@ import {
   extensionOf,
   isCssModule,
   resolveSpecifier,
+  splitUrl,
   urlOf,
 } from "./files.ts";
 
@@ -39,12 +40,21 @@ export interface CompileContext {
   tsconfig?: string | undefined;
   /** A bare import `imports` has no URL for, as the URL of its npm package. Throws why it has none. */
   resolvePackage?: ((specifier: string) => Promise<string>) | undefined;
+  /**
+   * React Fast Refresh's registration for a module that renders JSX: its
+   * components registered and each one's hooks signed, so that an edit
+   * re-renders them in place. Resolves to `undefined` when the module
+   * declares no component.
+   */
+  refresh?: ((path: string, code: string) => Promise<string | undefined>) | undefined;
 }
 
 export interface CompiledCode {
   code: string;
   /** The bare imports `resolvePackage` gave a URL, and the URL. */
   packages?: Readonly<Record<string, string>>;
+  /** The workspace files it imports, by path. */
+  files?: readonly string[];
   problems?: undefined;
 }
 export interface CompileFailure {
@@ -152,13 +162,19 @@ function resolverPlugin(
   path: string,
   context: CompileContext,
   packages: Record<string, string>,
+  files: Set<string>,
 ): Esbuild.Plugin {
   return {
     name: "preview-resolve",
     setup(build) {
       build.onResolve({ filter: /.*/ }, async (args) => {
         const resolved = resolveImport(path, args.path, context);
-        if (!("error" in resolved)) return { path: resolved.url, external: true };
+        if (!("error" in resolved)) {
+          if (args.path.startsWith(".") || args.path.startsWith("/")) {
+            files.add(splitUrl(resolved.url).path);
+          }
+          return { path: resolved.url, external: true };
+        }
         if (context.resolvePackage === undefined || !isBare(args.path)) {
           return { errors: [{ text: resolved.error }] };
         }
@@ -179,6 +195,18 @@ function resolverPlugin(
       });
     },
   };
+}
+
+const JSX_RUNTIME = /^react\/jsx(-dev)?-runtime$/;
+
+/** Whether a module can declare React components: it is JSX, or its JSX became React's runtime calls. */
+function rendersJsx(path: string, packages: Readonly<Record<string, string>>): boolean {
+  const loader = codeLoader(path);
+  return (
+    loader === "jsx" ||
+    loader === "tsx" ||
+    Object.keys(packages).some((one) => JSX_RUNTIME.test(one))
+  );
 }
 
 function nameOf(path: string): string {
@@ -204,6 +232,8 @@ export async function compileModule(
   if (loader === undefined) throw new Error(`not a code file: ${path}`);
   const jsxSet = context.tsconfig !== undefined && /"jsx"\s*:/.test(context.tsconfig);
   const packages: Record<string, string> = {};
+  const files = new Set<string>();
+  let code: string;
   try {
     const result = await esbuild.build({
       stdin: { contents: source, sourcefile: nameOf(path), loader, resolveDir: folderOf(path) },
@@ -218,13 +248,24 @@ export async function compileModule(
       logLevel: "silent",
       ...(context.tsconfig === undefined ? {} : { tsconfigRaw: context.tsconfig }),
       ...(jsxSet ? {} : { jsx: "automatic" as const }),
-      plugins: [resolverPlugin(path, context, packages)],
+      plugins: [resolverPlugin(path, context, packages, files)],
     });
-    const code = result.outputFiles?.[0]?.text ?? "";
-    return Object.keys(packages).length === 0 ? { code } : { code, packages };
+    code = result.outputFiles?.[0]?.text ?? "";
   } catch (error) {
     return { problems: problemsOf(path, error) };
   }
+  if (context.refresh !== undefined && rendersJsx(path, packages)) {
+    try {
+      code = (await context.refresh(path, code)) ?? code;
+    } catch (error) {
+      return { problems: problemsOf(path, error) };
+    }
+  }
+  return {
+    code,
+    ...(Object.keys(packages).length === 0 ? {} : { packages }),
+    ...(files.size === 0 ? {} : { files: [...files].toSorted() }),
+  };
 }
 
 /** A JSON file as a module whose default export is its value. */
@@ -270,20 +311,26 @@ export function absoluteCssUrls(path: string, css: string): string {
 
 /**
  * A module that puts a stylesheet into the page, once per file: imported again
- * after a change, it replaces its own `<style>` rather than adding one. In a
- * worker, which has no document, it does nothing.
+ * after a change, it replaces its own `<style>` rather than adding one, so it
+ * takes a hot update itself, and its `<style>` goes when nothing imports it
+ * any more. In a worker, which has no document, it does nothing.
+ *
+ * A CSS module's class names are its exports, which its importers read, so
+ * it leaves an update to them (`accept: false`), as Vite does.
  */
-export function styleModule(path: string, css: string): string {
+export function styleModule(path: string, css: string, accept = true): string {
   return `const css = ${JSON.stringify(absoluteCssUrls(path, css))};
 if (typeof document !== "undefined") {
   const id = ${JSON.stringify(urlOf(path))};
-  let style = [...document.querySelectorAll("style[data-preview-css]")].find((one) => one.dataset.previewCss === id);
+  const find = () => [...document.querySelectorAll("style[data-preview-css]")].find((one) => one.dataset.previewCss === id);
+  let style = find();
   if (style === undefined) {
     style = document.createElement("style");
     style.dataset.previewCss = id;
     document.head.append(style);
   }
   style.textContent = css;
+  ${accept ? "import.meta.hot?.accept();\n  " : ""}import.meta.hot?.prune(() => find()?.remove());
 }
 `;
 }
@@ -324,7 +371,7 @@ export async function compileCssModule(
     const files = result.outputFiles ?? [];
     const css = files.find((file) => file.path.endsWith(".css"))?.text ?? "";
     const js = files.find((file) => file.path.endsWith(".js"))?.text ?? "";
-    return { code: styleModule(path, css) + js };
+    return { code: styleModule(path, css, false) + js };
   } catch (error) {
     return { problems: problemsOf(path, error) };
   }

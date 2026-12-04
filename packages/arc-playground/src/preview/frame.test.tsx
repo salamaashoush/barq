@@ -5,7 +5,7 @@ import { ariaViolations, render, screen, tick, user } from "@barqjs/testing";
 
 import { PreviewFrame } from "./frame.tsx";
 import { PREVIEW_SANDBOX } from "./host.ts";
-import type { NavigateMessage } from "./protocol.ts";
+import type { ContextEvent, NavigateMessage } from "./protocol.ts";
 import type { PreviewServer, PreviewStatus } from "./server.ts";
 
 const ORIGIN = "http://127.0.0.1:4701";
@@ -28,6 +28,7 @@ function fakeServer() {
     source: () => undefined,
     respond: () => Promise.resolve({ status: 404, headers: {}, body: "" }),
     build: () => Promise.resolve(status()),
+    onUpdate: () => () => {},
     dispose: () => {},
   };
   return { server, setStatus };
@@ -137,9 +138,11 @@ describe("PreviewFrame", () => {
     expect(overlay.textContent).toContain("x");
     expect(overlay.textContent).toContain("const a = ;");
     expect(overlay.textContent).not.toContain("a peer is pinned elsewhere");
+    // A new build reaches the page over its session, as a hot update, rather
+    // than as a reload of the frame.
     setStatus({ state: "ready", revision: 2, problems: [] });
     await settle();
-    expect(sent).toEqual([{ type: "barq-preview:navigate", action: "reload" }]);
+    expect(sent).toEqual([]);
 
     window.open = ((url: string, target: string) => {
       opened.push(`${url} ${target}`);
@@ -147,6 +150,48 @@ describe("PreviewFrame", () => {
     }) as typeof window.open;
     await user.click(screen.getByRole("button", { name: "Open in a new tab" }));
     expect(opened).toEqual([`${ORIGIN}/about _blank`]);
+  });
+
+  test("an update the page took clears the errors drawn over it", async () => {
+    const { server, setStatus } = fakeServer();
+    setStatus({ state: "ready", revision: 1, problems: [] });
+    render(() => <PreviewFrame server={server} origin={ORIGIN} />);
+    await settle();
+    const frame = document.querySelector<HTMLIFrameElement>('[data-slot="preview-page"]')!;
+    const ports: MessagePort[] = [];
+    Object.defineProperty(frame, "contentWindow", {
+      configurable: true,
+      value: {
+        closed: false,
+        postMessage: (_message: unknown, _origin: string, transfer?: Transferable[]) => {
+          ports.push(...((transfer ?? []) as MessagePort[]));
+        },
+      },
+    });
+    fromPage(frame, { type: "barq-preview:hello", url: "/", revision: 1 });
+    await settle();
+    const port = ports[0]!;
+    port.start();
+    const exception: ContextEvent = {
+      type: "exception",
+      time: 0,
+      kind: "error",
+      value: { kind: "string", text: "boom" },
+    };
+    port.postMessage(exception);
+    await Bun.sleep(20);
+    await settle();
+    expect(screen.getByRole("alertdialog", { name: "Uncaught" }).textContent).toContain("boom");
+    const updated: ContextEvent = {
+      type: "hot",
+      status: "updated",
+      revision: 2,
+      modules: ["/src/App.tsx"],
+    };
+    port.postMessage(updated);
+    await Bun.sleep(20);
+    await settle();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   test("draws the page at a device's width", async () => {

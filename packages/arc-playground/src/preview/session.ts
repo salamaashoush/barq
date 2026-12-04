@@ -5,6 +5,7 @@ import type {
   ContextEvent,
   EvaluateResult,
   OverlayContent,
+  PreviewUpdate,
   RemoteProperties,
 } from "./protocol.ts";
 
@@ -24,7 +25,7 @@ export type PreviewSessionListener = (event: ContextEvent, context: PreviewConte
 /**
  * One load of one preview page, from the host's side: the console of the page
  * and of every worker it starts, and the handles each holds. A reload is a new
- * session.
+ * session; a hot update is not.
  */
 export interface PreviewSession {
   readonly id: number;
@@ -32,6 +33,8 @@ export interface PreviewSession {
   readonly page: Window;
   /** Where the page loaded: `/about?tab=1`. */
   readonly url: string;
+  /** The page loaded again because an update could not be taken in place. */
+  readonly reloaded: boolean;
   contexts(): readonly PreviewContext[];
   /** Hears every event from now on; returns the way to stop. */
   listen(listener: PreviewSessionListener): () => void;
@@ -43,6 +46,8 @@ export interface PreviewSession {
   release(context: string, refs?: readonly number[]): void;
   /** Draws an overlay in the page itself, or removes it. */
   overlay(content: OverlayContent | undefined): void;
+  /** Hands a build the page did not load to the page and each of its workers. */
+  update(update: PreviewUpdate): void;
   close(): void;
 }
 
@@ -63,7 +68,12 @@ function fileOf(url: string): string {
 }
 
 /** The host's side of a page's console port, and of each worker port that arrives over it. */
-export function previewSession(port: MessagePort, page: Window, url: string): PreviewSession {
+export function previewSession(
+  port: MessagePort,
+  page: Window,
+  url: string,
+  reloaded = false,
+): PreviewSession {
   const id = ++sessions;
   const ports = new Map<string, MessagePort>();
   const contexts: PreviewContext[] = [];
@@ -133,6 +143,7 @@ export function previewSession(port: MessagePort, page: Window, url: string): Pr
     id,
     page,
     url,
+    reloaded,
     contexts: () => contexts,
     listen(listener) {
       listeners.add(listener);
@@ -158,6 +169,12 @@ export function previewSession(port: MessagePort, page: Window, url: string): Pr
     overlay(content) {
       if (closed) return;
       ports.get("page")?.postMessage({ type: "overlay", content } satisfies ContextCommand);
+    },
+    update(update) {
+      if (closed) return;
+      for (const one of ports.values()) {
+        one.postMessage({ type: "update", update } satisfies ContextCommand, []);
+      }
     },
     close() {
       if (closed) return;
