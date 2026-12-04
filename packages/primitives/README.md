@@ -361,6 +361,42 @@ backoff, because a server restarting behind a proxy answers 502 for a moment.
 Handlers registered with `on` stay bound across every reconnect, and a
 reactive URL moves the stream.
 
+## Workers
+
+```ts
+// engine.worker.ts
+import { serveSession } from "@barqjs/primitives/worker";
+
+const api = {
+  load(files: Files) { engine.load(files); },
+  run(path: string) { return engine.run(path); },
+};
+export type Api = typeof api;
+serveSession(api);
+```
+
+```ts
+// the page
+import { workerSession } from "@barqjs/primitives/worker";
+import type { Api } from "./engine.worker.ts";
+
+const engine = workerSession<Api>(
+  () => new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }),
+  { replay: (session) => session.call("load", [files()]) },
+);
+const result = await engine.call("run", ["main.toy"]); // typed by `Api`
+```
+
+The worker's API is the one contract between page and worker: each call is a
+promise of its function's result, its error rejecting only that call. Given a
+function, the API loads with the worker and calls that come first wait, in
+order. A function's `this` is the call's `signal` and `progress`. An error
+`fatal` names (a WebAssembly trap by default) stops the worker: every call
+waiting rejects with `SessionStopped`, a new worker starts, and `replay`
+hands it what the last one held. After `restartLimit` crashes in a row the
+session waits for the next call. `stop()` ends what runs by starting over,
+and inside an owner the worker ends with it.
+
 ## State in a link
 
 ```ts
@@ -424,6 +460,7 @@ would mean two listeners.
 - `raf`: `raf`, `fps`.
 - `promise`: `until`, `raceTimeout`, `TimeoutError`, `sleep`, `abortOnCleanup`.
 - `bus`: `emitter`, `bus`, `trigger`.
+- `worker`: `workerSession`, `serveSession`, `SessionStopped`.
 - `utils`: `noop`, `trueFn`, `falseFn`, `access`, `asAccessor`, `asArray`, `chain`, `clamp`, `arrayEquals`, `microtask`, `owned`, `tryCleanup`, `shared`, `sharedKeyed`.
 
 ## On the server

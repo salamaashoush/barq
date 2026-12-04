@@ -191,6 +191,11 @@
       "types": "./dist/websocket.d.ts",
       "bun": "./src/websocket.ts",
       "import": "./dist/websocket.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "bun": "./src/worker.ts",
+      "import": "./dist/worker.js"
     }
   },
   "publishConfig": {

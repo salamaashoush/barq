@@ -44,6 +44,7 @@ import * as urlState from "./url-state.ts";
 import * as utils from "./utils.ts";
 import * as virtual from "./virtual.ts";
 import * as websocket from "./websocket.ts";
+import * as worker from "./worker.ts";
 
 const MODULES: Record<string, Record<string, unknown>> = {
   animation,
@@ -76,6 +77,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
   utils,
   virtual,
   websocket,
+  worker,
 };
 
 interface ExportsManifest {

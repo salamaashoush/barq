@@ -32,6 +32,7 @@ const modules = [
   "utils",
   "virtual",
   "websocket",
+  "worker",
 ];
 
 export default defineConfig({

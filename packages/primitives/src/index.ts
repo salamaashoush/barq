@@ -208,3 +208,17 @@ export {
   type SocketState,
   websocket,
 } from "./websocket.ts";
+
+export {
+  type ServeSessionOptions,
+  type SessionApi,
+  type SessionCallContext,
+  type SessionCallOptions,
+  type SessionPort,
+  type SessionStatus,
+  SessionStopped,
+  type WorkerSession,
+  type WorkerSessionOptions,
+  serveSession,
+  workerSession,
+} from "./worker.ts";
