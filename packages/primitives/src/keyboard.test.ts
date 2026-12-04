@@ -257,3 +257,18 @@ describe("shortcut", () => {
     dispose();
   });
 });
+
+describe("shortcut with Alt on macOS", () => {
+  test("a letter held with Option is read from the key it was pressed on", () => {
+    let fired = 0;
+    const clear = shortcut("shift+alt+f", () => {
+      fired += 1;
+    });
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Ï", code: "KeyF", shiftKey: true, altKey: true }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", code: "KeyF", shiftKey: true }));
+    clear();
+    expect(fired).toBe(1);
+  });
+});

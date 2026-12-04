@@ -102,9 +102,20 @@ function steps(combo: string): Combo[] {
     .map(parseCombo);
 }
 
+/**
+ * The key a physical key names without its modifiers: macOS's Option turns
+ * F into Ï, so with Alt held a letter or digit is read from `code`.
+ */
+function keyOf(event: KeyboardEvent): string {
+  const key = event.key.toLowerCase();
+  if (!event.altKey) return key;
+  const physical = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code ?? "");
+  return physical === null ? key : (physical[1] ?? physical[2] ?? key).toLowerCase();
+}
+
 function pressed(event: KeyboardEvent, wanted: Combo): boolean {
   return (
-    event.key.toLowerCase() === wanted.key &&
+    keyOf(event) === wanted.key &&
     event.ctrlKey === wanted.ctrl &&
     event.metaKey === wanted.meta &&
     event.shiftKey === wanted.shift &&
