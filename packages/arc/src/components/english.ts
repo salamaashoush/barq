@@ -69,6 +69,24 @@ export const logEmpty: ArcMessages["logEmpty"] = "Nothing logged";
 export const logNoMatches: ArcMessages["logNoMatches"] = "No lines match";
 export const logMatches: ArcMessages["logMatches"] = (count) =>
   count === 1 ? "1 line matches" : `${String(count)} lines match`;
+export const logClear: ArcMessages["logClear"] = "Clear the console";
+export const logPreserve: ArcMessages["logPreserve"] = "Preserve log";
+export const logTimestamps: ArcMessages["logTimestamps"] = "Timestamps";
+export const logContext: ArcMessages["logContext"] = "Context";
+export const logAllContexts: ArcMessages["logAllContexts"] = "All contexts";
+export const logPrompt: ArcMessages["logPrompt"] = "Expression to run";
+export const logInput: ArcMessages["logInput"] = "input";
+export const logResult: ArcMessages["logResult"] = "result";
+export const logRepeated: ArcMessages["logRepeated"] = (count) => `Repeated ${String(count)} times`;
+export const logOpenLocation: ArcMessages["logOpenLocation"] = (location) => `Open ${location}`;
+export const logShowStack: ArcMessages["logShowStack"] = "Show the stack";
+export const logHideStack: ArcMessages["logHideStack"] = "Hide the stack";
+export const logLibraryFrames: ArcMessages["logLibraryFrames"] = (count) =>
+  count === 1 ? "1 library frame" : `${String(count)} library frames`;
+export const logOpenValue: ArcMessages["logOpenValue"] = "Expand";
+export const logCloseValue: ArcMessages["logCloseValue"] = "Collapse";
+export const logValueGone: ArcMessages["logValueGone"] = "This object is no longer available";
+export const logIndex: ArcMessages["logIndex"] = "(index)";
 export const repl: ArcMessages["repl"] = "Console";
 export const replInput: ArcMessages["replInput"] = "Code to run";
 export const replRun: ArcMessages["replRun"] = "Run";

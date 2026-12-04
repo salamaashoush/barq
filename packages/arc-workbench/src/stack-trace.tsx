@@ -1,11 +1,12 @@
 import { For, Show, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
+import { SquarePen } from "@barqjs/lucide/icons/square-pen";
 import { Badge } from "@barqjs/ui/badge";
 import { Button } from "@barqjs/ui/button";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
-import { CopyButton, type Customisable, EmptyState, parts } from "@barqjs/arc";
+import { CopyButton, type Customisable, EmptyState, IconButton, parts } from "@barqjs/arc";
 import {
   arcLayer as arc,
   bg,
@@ -94,6 +95,8 @@ export interface StackTraceProps extends Customisable<StackTraceSlots> {
   title?: string;
   /** Default filter to show only application (`inApp: true`) frames when both exist. @default false */
   inAppOnlyDefault?: boolean;
+  /** Opens a frame's file at its line: a button on each frame that names both, library frames aside. */
+  onOpenFrame?: (frame: StackFrame) => void;
   id?: string;
 }
 
@@ -222,6 +225,23 @@ export function StackTrace(props: StackTraceProps) {
                       </Show>
                       <Show when={frame.symbolicated === true}>
                         <Badge variant="outline">Mapped</Badge>
+                      </Show>
+                      <Show
+                        when={
+                          props.onOpenFrame !== undefined &&
+                          frame.inApp !== false &&
+                          frame.filename !== undefined &&
+                          frame.lineno !== undefined
+                        }
+                      >
+                        <IconButton
+                          label={`Open ${loc}`}
+                          size="xs"
+                          data-slot="stack-frame-open"
+                          onPress={() => props.onOpenFrame?.(frame)}
+                        >
+                          <SquarePen />
+                        </IconButton>
                       </Show>
                       <CopyButton value={loc} label={`Copy ${loc}`} />
                     </div>

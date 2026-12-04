@@ -4,7 +4,14 @@ import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, tick, user } from "@barqjs/testing";
 
 import { hydrates, settle } from "./test-arc.ts";
-import { ConsoleLogView, type LogEntry, ansiSegments, stripAnsi } from "./console-log.tsx";
+import type { InspectedValue, SourceLocation } from "@barqjs/arc";
+import {
+  ConsoleLogView,
+  type LogEntry,
+  ansiSegments,
+  logQuery,
+  stripAnsi,
+} from "./console-log.tsx";
 
 const ESC = String.fromCharCode(27);
 
@@ -254,5 +261,268 @@ describe("ConsoleLogView", () => {
     `);
     expect(result.container.querySelectorAll('[data-slot="console-log-line"]').length).toBe(3);
     result.unmount();
+  });
+});
+
+const STATE: InspectedValue = {
+  kind: "object",
+  entries: [
+    { key: "count", value: { kind: "decimal", value: "2" } },
+    { key: "crew", value: { kind: "list", items: [{ kind: "string", value: "Ada" }] } },
+  ],
+};
+
+const BROWSER: LogEntry[] = [
+  {
+    id: "a",
+    level: "log",
+    text: "state {count: 1}",
+    context: { id: "page", label: "page" },
+    location: { uri: "src/main.ts", line: 4, column: 9 },
+    args: [
+      { kind: "string", value: "state" },
+      {
+        kind: "remote",
+        description: "Object",
+        preview: {
+          kind: "object",
+          entries: [{ key: "count", value: { kind: "decimal", value: "1" } }],
+        },
+        load: () => Promise.resolve(STATE),
+      },
+    ],
+  },
+  {
+    id: "b",
+    level: "log",
+    text: "outer",
+    group: { depth: 0, collapsed: true },
+    args: [{ kind: "string", value: "outer" }],
+    context: { id: "page", label: "page" },
+  },
+  {
+    id: "c",
+    level: "log",
+    text: "inside",
+    group: { depth: 1 },
+    context: { id: "page", label: "page" },
+  },
+  {
+    id: "d",
+    level: "info",
+    text: "tick",
+    repeat: 3,
+    context: { id: "worker-1", label: "worker.ts" },
+    source: "worker.ts",
+  },
+  {
+    id: "e",
+    level: "error",
+    text: "Uncaught TypeError: x is undefined",
+    context: { id: "page", label: "page" },
+    location: { uri: "src/boom.ts", line: 4, column: 24 },
+    stack: [
+      { fn: "thrower", filename: "src/boom.ts", lineno: 4, colno: 24, inApp: true },
+      {
+        fn: "render",
+        filename: "@deps/react-dom@19.2.0/index.js",
+        lineno: 1,
+        colno: 2,
+        inApp: false,
+      },
+      {
+        fn: "work",
+        filename: "@deps/react-dom@19.2.0/index.js",
+        lineno: 9,
+        colno: 2,
+        inApp: false,
+      },
+      { filename: "src/main.ts", lineno: 40, colno: 18, inApp: true },
+    ],
+  },
+  {
+    id: "f",
+    level: "log",
+    text: "Array(2)",
+    context: { id: "page", label: "page" },
+    table: {
+      columns: ["a", "b"],
+      rows: [
+        {
+          key: "0",
+          cells: { a: { kind: "decimal", value: "1" }, b: { kind: "string", value: "x" } },
+        },
+        { key: "1", cells: { a: { kind: "decimal", value: "2" } } },
+      ],
+    },
+  },
+  { id: "g", kind: "input", text: "state.count", context: { id: "page", label: "page" } },
+  {
+    id: "h",
+    kind: "result",
+    text: "2",
+    args: [{ kind: "decimal", value: "2" }],
+    context: { id: "page", label: "page" },
+  },
+];
+
+const CONTEXTS = [
+  { id: "page", label: "page" },
+  { id: "worker-1", label: "worker.ts" },
+];
+
+describe("a browser's console", () => {
+  test("a query: words, negated words and a regular expression", () => {
+    expect(logQuery("")("anything")).toBe(true);
+    expect(logQuery("fuel LOW")("Fuel is low")).toBe(true);
+    expect(logQuery("fuel -low")("Fuel is low")).toBe(false);
+    expect(logQuery("/^GET .* 404$/")("GET /x.js 404")).toBe(true);
+    expect(logQuery("-/^GET/")("GET /x.js 404")).toBe(false);
+    expect(logQuery("/a b/")("xa by")).toBe(true);
+    expect(logQuery("/[/")("a /[/ b")).toBe(true);
+  });
+
+  test("values inline, opened as they are now; groups fold; repeats count; stacks fold library frames", async () => {
+    const opened: SourceLocation[] = [];
+    render(() => (
+      <ConsoleLogView
+        entries={BROWSER}
+        contexts={CONTEXTS}
+        aria-label="Console"
+        onOpenLocation={(location) => opened.push(location)}
+      />
+    ));
+    await settle();
+    expect(lines()[0]).toBe("state {count: 1}");
+    expect(lines()).not.toContain("inside");
+
+    await user.click(document.querySelector<HTMLElement>('[data-slot="console-log-open-value"]')!);
+    await tick();
+    flush();
+    const tree = document.querySelector('[data-slot="console-log-tree"]');
+    expect(tree?.textContent).toContain("count:2");
+    expect(tree?.textContent).toContain("crew:");
+
+    const group = document.querySelector('[data-slot="console-log-group"]') as HTMLButtonElement;
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    await user.click(group);
+    flush();
+    expect(lines()).toContain("inside");
+    const inside = [
+      ...document.querySelectorAll<HTMLElement>('[data-slot="console-log-line"]'),
+    ].find((row) => row.textContent?.includes("inside"));
+    expect(inside?.style.getPropertyValue("--log-depth")).toBe("1");
+
+    expect(document.querySelector('[data-slot="console-log-repeat"]')?.textContent).toBe("3");
+
+    await user.click(screen.getByRole("button", { name: "main.ts:4" }));
+    expect(opened).toEqual([{ uri: "src/main.ts", line: 4, column: 9 }]);
+    const stack = document.querySelector('[data-slot="console-log-stack"]');
+    expect(stack?.textContent).toContain("at thrower (src/boom.ts:4:24)");
+    expect(stack?.textContent).toContain("2 library frames");
+    expect(stack?.textContent).not.toContain("react-dom");
+    await user.click(screen.getByRole("button", { name: "2 library frames" }));
+    flush();
+    expect(stack?.textContent).toContain("at render (@deps/react-dom@19.2.0/index.js:1:2)");
+    await user.click(screen.getByRole("button", { name: "src/boom.ts:4:24" }));
+    expect(opened.at(-1)).toEqual({ uri: "src/boom.ts", line: 4, column: 24 });
+    await user.click(screen.getByRole("button", { name: "Hide the stack" }));
+    flush();
+    expect(document.querySelector('[data-slot="console-log-stack"]')).toBeNull();
+
+    const table = document.querySelector('[data-slot="console-log-table"]');
+    expect([...(table?.querySelectorAll("th") ?? [])].map((cell) => cell.textContent)).toEqual([
+      "(index)",
+      "a",
+      "b",
+      "0",
+      "1",
+    ]);
+    expect(table?.querySelector("tbody tr td:nth-of-type(2)")?.textContent).toBe('"x"');
+
+    expect(document.querySelector('[data-slot="console-log-kind"]')?.textContent).toBe("input");
+    expect(ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("a value its page let go says so", async () => {
+    render(() => (
+      <ConsoleLogView
+        entries={[
+          {
+            text: "Object",
+            args: [
+              {
+                kind: "remote",
+                description: "Object",
+                load: () => Promise.reject(new Error("gone")),
+              },
+            ],
+          },
+        ]}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Expand" }));
+    await tick();
+    flush();
+    expect(document.querySelector('[data-slot="console-log-tree"]')?.textContent).toBe(
+      "This object is no longer available",
+    );
+  });
+
+  test("context, timestamps, preserve, clear with Ctrl+L, and a prompt with history", async () => {
+    const cleared: number[] = [];
+    const preserved: boolean[] = [];
+    const ran: [string, string | undefined][] = [];
+    const view = render(() => (
+      <ConsoleLogView
+        entries={BROWSER.map((entry) => ({ ...entry, time: 1000 }))}
+        contexts={CONTEXTS}
+        onClear={() => cleared.push(1)}
+        preserveLog={false}
+        onPreserveLogChange={(on) => preserved.push(on)}
+        onEvaluate={(expression, context) => ran.push([expression, context])}
+      />
+    ));
+    await settle();
+    const context = screen.getByRole<HTMLSelectElement>("combobox", { name: "Context" });
+    context.value = "worker-1";
+    context.dispatchEvent(new Event("change", { bubbles: true }));
+    flush();
+    expect(lines()).toEqual(["tick"]);
+
+    expect(document.querySelectorAll('[data-slot="console-log-time"]').length).toBe(1);
+    await user.click(screen.getByRole("button", { name: "Timestamps" }));
+    flush();
+    expect(document.querySelectorAll('[data-slot="console-log-time"]').length).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: "Preserve log" }));
+    expect(preserved).toEqual([true]);
+    await user.click(screen.getByRole("button", { name: "Clear the console" }));
+    view.container.querySelector<HTMLElement>('[role="log"]')?.focus();
+    await user.keyboard("l", { ctrlKey: true });
+    expect(cleared).toEqual([1, 1]);
+
+    const prompt = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Expression to run" });
+    await user.type(prompt, "self.name{Enter}");
+    await user.type(prompt, "1 +");
+    const shifted = new KeyboardEvent("keydown", {
+      key: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    prompt.dispatchEvent(shifted);
+    expect(shifted.defaultPrevented).toBe(false);
+    expect(ran).toHaveLength(1);
+    prompt.value = "1 +\n2";
+    prompt.dispatchEvent(new Event("input", { bubbles: true }));
+    await user.keyboard("{Enter}");
+    expect(ran).toEqual([
+      ["self.name", "worker-1"],
+      ["1 +\n2", "worker-1"],
+    ]);
+    await user.type(prompt, "{ArrowUp}");
+    expect(prompt.value).toBe("1 +\n2");
   });
 });
