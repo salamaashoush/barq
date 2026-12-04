@@ -24,6 +24,7 @@ import { MonitorPlay } from "@barqjs/lucide/icons/monitor-play";
 import { MousePointerClick } from "@barqjs/lucide/icons/mouse-pointer-click";
 import { PanelsTopLeft } from "@barqjs/lucide/icons/panels-top-left";
 import { PanelBottom } from "@barqjs/lucide/icons/panel-bottom";
+import { RefreshCw } from "@barqjs/lucide/icons/refresh-cw";
 import { Palette } from "@barqjs/lucide/icons/palette";
 import { Settings } from "@barqjs/lucide/icons/settings";
 import { Shapes } from "@barqjs/lucide/icons/shapes";
@@ -48,6 +49,7 @@ import { catalog as forms } from "../examples/forms/catalog.ts";
 import { catalog as foundations } from "../examples/foundations/catalog.ts";
 import { catalog as inputs } from "../examples/inputs/catalog.ts";
 import { catalog as layouts } from "../examples/layouts/catalog.ts";
+import { catalog as liveReload } from "../examples/live-reload/catalog.ts";
 import { catalog as media } from "../examples/media/catalog.ts";
 import { catalog as metrics } from "../examples/metrics/catalog.ts";
 import { catalog as navigation } from "../examples/navigation/catalog.ts";
@@ -119,6 +121,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: files, icon: FolderTree },
       { catalog: workbench, icon: PanelBottom },
       { catalog: playground, icon: MonitorPlay },
+      { catalog: liveReload, icon: RefreshCw },
       { catalog: diagram, icon: Shapes },
       { catalog: exampleApp, icon: LayoutDashboard },
     ],

@@ -32,6 +32,7 @@ import { Route as FormsRoute } from "./routes/forms";
 import { Route as FoundationsRoute } from "./routes/foundations";
 import { Route as InputsRoute } from "./routes/inputs";
 import { Route as LayoutsRoute } from "./routes/layouts";
+import { Route as LiveReloadRoute } from "./routes/live-reload";
 import { Route as MediaRoute } from "./routes/media";
 import { Route as MetricsRoute } from "./routes/metrics";
 import { Route as NavigationRoute } from "./routes/navigation";
@@ -106,6 +107,12 @@ export const routeTree: AnyRouteDefinition[] = [
       },
       { ...InputsRoute.options, id: "/inputs", path: "inputs", src: "/src/routes/inputs.tsx" },
       { ...LayoutsRoute.options, id: "/layouts", path: "layouts", src: "/src/routes/layouts.tsx" },
+      {
+        ...LiveReloadRoute.options,
+        id: "/live-reload",
+        path: "live-reload",
+        src: "/src/routes/live-reload.tsx",
+      },
       { ...MediaRoute.options, id: "/media", path: "media", src: "/src/routes/media.tsx" },
       { ...MetricsRoute.options, id: "/metrics", path: "metrics", src: "/src/routes/metrics.tsx" },
       {
@@ -201,6 +208,7 @@ export interface FileRoutesById {
   "/foundations": typeof FoundationsRoute;
   "/inputs": typeof InputsRoute;
   "/layouts": typeof LayoutsRoute;
+  "/live-reload": typeof LiveReloadRoute;
   "/media": typeof MediaRoute;
   "/metrics": typeof MetricsRoute;
   "/navigation": typeof NavigationRoute;
@@ -241,6 +249,7 @@ export interface FileRouteTypes {
     | "/foundations"
     | "/inputs"
     | "/layouts"
+    | "/live-reload"
     | "/media"
     | "/metrics"
     | "/navigation"
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | "/foundations"
     | "/inputs"
     | "/layouts"
+    | "/live-reload"
     | "/media"
     | "/metrics"
     | "/navigation"

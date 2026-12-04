@@ -4,6 +4,7 @@ import { bg, layout, surface } from "@barqjs/arc/style";
 import { CodeEditor } from "@barqjs/arc-code";
 import {
   PREVIEW_COMPILER,
+  PREVIEW_REFRESH,
   PreviewConsoleView,
   PreviewFrame,
   previewConsole,
@@ -41,7 +42,12 @@ export default function PreviewExample() {
   const server =
     isServer || ORIGIN === ""
       ? undefined
-      : previewServer({ fs, wasmURL: ORIGIN + PREVIEW_COMPILER, npm: {} });
+      : previewServer({
+          fs,
+          wasmURL: ORIGIN + PREVIEW_COMPILER,
+          refreshURL: ORIGIN + PREVIEW_REFRESH,
+          npm: {},
+        });
   const log = server === undefined ? undefined : previewConsole({ server, origin: ORIGIN });
   onCleanup(() => {
     log?.dispose();
