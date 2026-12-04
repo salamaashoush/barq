@@ -77,12 +77,19 @@ export function HashDisplay(props: HashDisplayProps) {
       <Show
         when={props.href !== undefined}
         fallback={
-          <code class={arc(cls().code, props.mode === "none" ? whole : undefined)} title={props.value}>
+          <code
+            class={arc(cls().code, props.mode === "none" ? whole : undefined)}
+            title={props.value}
+          >
             {display()}
           </code>
         }
       >
-        <a href={props.href} class={arc(cls().link, props.mode === "none" ? whole : undefined)} title={props.value}>
+        <a
+          href={props.href}
+          class={arc(cls().link, props.mode === "none" ? whole : undefined)}
+          title={props.value}
+        >
           {display()}
         </a>
       </Show>
