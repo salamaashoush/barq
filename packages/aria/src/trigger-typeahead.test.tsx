@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { For, Show, createSignal, flush } from "@barqjs/core";
 import { expectNoAriaViolations, render, screen, user } from "@barqjs/testing";
 
-import { applyTrigger, triggerMatch, triggerTypeahead } from "./trigger-typeahead.ts";
+import {
+  applyTrigger,
+  triggerMatch,
+  triggerPattern,
+  triggerTypeahead,
+} from "./trigger-typeahead.ts";
 
 const NAMES = ["API_TOKEN", "APP_PASSWORD", "BASE_URL"];
 
@@ -14,8 +19,9 @@ interface FieldProps {
 function Field(props: FieldProps) {
   const [value, setValue] = createSignal(props.initial ?? "");
   const typeahead = triggerTypeahead<string>({
-    pattern: /\{\{(\w*)$/,
-    options: (query) => NAMES.filter((name) => name.startsWith(query.toUpperCase())),
+    suggest: triggerPattern(/\{\{(\w*)$/, (query) =>
+      NAMES.filter((name) => name.startsWith(query.toUpperCase())),
+    ),
     insert: (name, _match, after) => (after.startsWith("}}") ? name : `${name}}}`),
     onChange: setValue,
     isDisabled: () => props.disabled === true,
@@ -128,5 +134,82 @@ describe("triggerTypeahead", () => {
     await user.type(field(), "{{");
     flush();
     expect(screen.queryByRole("listbox")).toBeNull();
+  });
+});
+
+interface WordsProps {
+  delays?: number[];
+}
+
+describe("triggerTypeahead with a suggest of its own", () => {
+  const WORDS = ["concat", "contains", "count"];
+
+  function Words(props: WordsProps) {
+    const [value, setValue] = createSignal("");
+    const delays = [...(props.delays ?? [])];
+    const typeahead = triggerTypeahead<string>({
+      suggest: (text, caret, explicit) => {
+        const from = text.slice(0, caret).search(/\w*$/);
+        const word = text.slice(from, caret);
+        if (word === "" && !explicit) return null;
+        const answer = { from, options: WORDS.filter((each) => each.startsWith(word)) };
+        const delay = delays.shift();
+        return delay === undefined
+          ? answer
+          : new Promise((resolve) => setTimeout(() => resolve(answer), delay));
+      },
+      insert: (word) => word,
+      onChange: setValue,
+    });
+    return (
+      <div>
+        <input
+          aria-label="Code"
+          value={value()}
+          {...typeahead.inputProps}
+          onInput={(event: InputEvent) => {
+            setValue((event.currentTarget as HTMLInputElement).value);
+            (typeahead.inputProps.onInput as (event: Event) => void)(event);
+          }}
+        />
+        <Show when={typeahead.isOpen()}>
+          <ul {...typeahead.listProps} aria-label="Words">
+            <For each={typeahead.options()}>
+              {(word, index) => <li {...typeahead.optionProps(index())}>{word}</li>}
+            </For>
+          </ul>
+        </Show>
+      </div>
+    );
+  }
+
+  function code(): HTMLInputElement {
+    return screen.getByRole<HTMLInputElement>("combobox", { name: "Code" });
+  }
+
+  test("Ctrl+Space offers where typing offered nothing, and the choice replaces the word", async () => {
+    render(() => <Words />);
+    await user.type(code(), "(");
+    flush();
+    expect(screen.queryByRole("listbox")).toBeNull();
+    user.keyDown(" ", { ctrlKey: true });
+    flush();
+    expect(screen.getAllByRole("option").map((one) => one.textContent)).toEqual(WORDS);
+    await user.type(code(), "cou");
+    flush();
+    await user.keyboard("{Tab}");
+    flush();
+    expect(code().value).toBe("(count");
+  });
+
+  test("a later answer is shown and one overtaken by typing is dropped", async () => {
+    render(() => <Words delays={[40, 5]} />);
+    await user.type(code(), "con");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    flush();
+    expect(screen.getAllByRole("option").map((one) => one.textContent)).toEqual([
+      "concat",
+      "contains",
+    ]);
   });
 });

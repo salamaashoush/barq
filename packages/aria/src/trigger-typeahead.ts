@@ -1,13 +1,15 @@
 /**
- * Suggestions a text field offers after a trigger it types: the names after
- * `{{`, the people after `@`, the commands after `/`.
+ * Suggestions a text field offers as it is typed in: the names after `{{`,
+ * the people after `@`, a language's words at the caret.
  *
- * The field is a combo box whose text is free: what opens its list is the
- * text just before the caret matching `pattern`,
- * and what a choice does is replace that match. Focus stays in the field:
- * the highlighted option is named with `aria-activedescendant`, Up and Down
- * move it, Enter and Tab choose it, Escape closes the list until the next
- * keystroke. A pointer press on an option keeps focus where it is.
+ * The field is a combo box whose text is free. `suggest` says, for the text
+ * and the caret, where the text a choice replaces starts and what to offer,
+ * now or once it has asked something slower; a choice replaces that text.
+ * Focus stays in the field: the highlighted option is named with
+ * `aria-activedescendant`, Up and Down move it, Enter and Tab choose it,
+ * Escape closes the list until the next keystroke, and Ctrl+Space asks
+ * again where typing offered nothing. A pointer press on an option keeps
+ * focus where it is.
  */
 
 import { type Accessor, createSignal, untrack } from "@barqjs/core";
@@ -30,14 +32,26 @@ export interface TriggerInsert {
   caret: number;
 }
 
+/** What `suggest` offers: the options, and where the text they replace starts. */
+export interface TriggerSuggestions<T> {
+  from: number;
+  options: readonly T[];
+}
+
+export type TriggerSuggest<T> = (
+  text: string,
+  caret: number,
+  explicit: boolean,
+) => TriggerSuggestions<T> | null | Promise<TriggerSuggestions<T> | null>;
+
 export interface TriggerTypeaheadOptions<T> {
   /**
-   * Matched against the text before the caret; the match must end at the
-   * caret, and its first group is the query: `/\{\{(\w*)$/`.
+   * What to offer for the text and the caret, or `null` for nothing.
+   * `explicit` is true when Ctrl+Space or `open()` asked rather than typing.
+   * A promise is answered only if the text and caret have not moved since.
+   * `triggerPattern` builds one from a pattern before the caret.
    */
-  pattern: RegExp;
-  /** What to offer for a query, in order. Empty closes the list. */
-  options: (query: string) => readonly T[];
+  suggest: TriggerSuggest<T>;
   /** The text a chosen option puts in place of the query, given what follows the caret. */
   insert: (option: T, match: TriggerMatch, after: string) => string;
   /** The field's text after a choice changed it, as typing reports it. */
@@ -62,6 +76,8 @@ export interface TriggerTypeahead<T> {
   optionProps: (index: number) => DOMProps;
   choose: (index: number) => void;
   close: () => void;
+  /** Asks `suggest` for the field's text and caret as Ctrl+Space does. */
+  open: () => void;
 }
 
 type TextField = HTMLInputElement | HTMLTextAreaElement;
@@ -82,12 +98,32 @@ export function applyTrigger(text: string, match: TriggerMatch, written: string)
   };
 }
 
+/**
+ * A `suggest` for a trigger typed before the caret: `pattern` must match the
+ * text up to the caret, its first group is the query, and `options` says
+ * what to offer for it.
+ *
+ * ```ts
+ * triggerPattern(/\{\{(\w*)$/, (query) => names.filter((name) => name.startsWith(query)))
+ * ```
+ */
+export function triggerPattern<T>(
+  pattern: RegExp,
+  options: (query: string) => readonly T[],
+): TriggerSuggest<T> {
+  return (text, caret) => {
+    const found = triggerMatch(text, caret, pattern);
+    return found === null ? null : { from: found.from, options: options(found.query) };
+  };
+}
+
 export function triggerTypeahead<T>(options: TriggerTypeaheadOptions<T>): TriggerTypeahead<T> {
   const listId = id();
   const [match, setMatch] = createSignal<TriggerMatch | null>(null);
   const [offered, setOffered] = createSignal<readonly T[]>([]);
   const [active, setActive] = createSignal(0);
   let field: TextField | null = null;
+  let asked = 0;
 
   function isOpen(): boolean {
     return match() !== null && offered().length > 0;
@@ -97,21 +133,51 @@ export function triggerTypeahead<T>(options: TriggerTypeaheadOptions<T>): Trigge
     return `${listId()}-option-${String(index)}`;
   }
 
-  function look(target: TextField): void {
-    field = target;
-    if (options.isDisabled?.() === true) {
-      setMatch(null);
+  function show(answer: TriggerSuggestions<T> | null, caret: number, text: string): void {
+    if (answer === null || answer.from > caret) {
+      close();
       return;
     }
-    const found = triggerMatch(target.value, target.selectionStart ?? 0, options.pattern);
-    setMatch(found);
-    setOffered(found === null ? [] : options.options(found.query));
+    setMatch({ query: text.slice(answer.from, caret), from: answer.from, to: caret });
+    setOffered(answer.options);
     setActive(0);
   }
 
+  function look(target: TextField, explicit: boolean): void {
+    field = target;
+    asked += 1;
+    if (options.isDisabled?.() === true) {
+      close();
+      return;
+    }
+    const text = target.value;
+    const caret = target.selectionStart ?? 0;
+    const answer = options.suggest(text, caret, explicit);
+    if (!(answer instanceof Promise)) {
+      show(answer, caret, text);
+      return;
+    }
+    const mine = asked;
+    void answer.then(
+      (given) => {
+        if (mine !== asked || field === null) return;
+        if (field.value !== text || (field.selectionStart ?? 0) !== caret) return;
+        show(given, caret, text);
+      },
+      () => {
+        if (mine === asked) close();
+      },
+    );
+  }
+
   function close(): void {
+    asked += 1;
     setMatch(null);
     setOffered([]);
+  }
+
+  function open(): void {
+    if (field !== null) look(field, true);
   }
 
   function choose(index: number): void {
@@ -127,6 +193,11 @@ export function triggerTypeahead<T>(options: TriggerTypeaheadOptions<T>): Trigge
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (event.key === " " && event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      look(event.currentTarget as TextField, true);
+      return;
+    }
     if (!untrack(isOpen)) return;
     const count = untrack(offered).length;
     switch (event.key) {
@@ -153,7 +224,7 @@ export function triggerTypeahead<T>(options: TriggerTypeaheadOptions<T>): Trigge
 
   function fromEvent(event: Event): void {
     const target = event.currentTarget as TextField | null;
-    if (target !== null) look(target);
+    if (target !== null) look(target, false);
   }
 
   const inputProps: DOMProps = {
@@ -206,5 +277,6 @@ export function triggerTypeahead<T>(options: TriggerTypeaheadOptions<T>): Trigge
     optionProps,
     choose,
     close,
+    open,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ownerDocument } from "./dom.ts";
+import { ownerDocument, caretRect } from "./dom.ts";
 
 /**
  * A node's document, when the node is not in one yet.
@@ -38,5 +38,19 @@ describe("ownerDocument", () => {
   test("nothing at all is the page's document", () => {
     expect(ownerDocument(null)).toBe(document);
     expect(ownerDocument(undefined)).toBe(document);
+  });
+});
+
+describe("caretRect", () => {
+  test("measures the caret in a copy of the field and leaves nothing behind", () => {
+    const field = document.createElement("textarea");
+    field.value = "(map (+ 1)\n  [1 2 3])";
+    document.body.append(field);
+    const before = document.body.childElementCount;
+    const rect = caretRect(field, 5);
+    expect(document.body.childElementCount).toBe(before);
+    expect(rect.width).toBe(0);
+    expect(Number.isFinite(rect.top) && Number.isFinite(rect.left)).toBe(true);
+    field.remove();
   });
 });

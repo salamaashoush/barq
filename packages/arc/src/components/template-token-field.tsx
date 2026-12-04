@@ -1,7 +1,11 @@
 import { For, Show, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { filter as localeFilter } from "@barqjs/aria/i18n";
-import { type TriggerTypeahead, triggerTypeahead } from "@barqjs/aria/trigger-typeahead";
+import {
+  type TriggerTypeahead,
+  triggerPattern,
+  triggerTypeahead,
+} from "@barqjs/aria/trigger-typeahead";
 import { Lock } from "@barqjs/lucide/icons/lock";
 import { inputVariants } from "@barqjs/ui/input";
 
@@ -159,8 +163,9 @@ export function TemplateTokenField(props: TemplateTokenFieldProps) {
     return of.value() ?? "";
   }
   const typeahead = triggerTypeahead<TemplateToken>({
-    pattern: /\{\{\s*([A-Za-z0-9_.-]*)$/,
-    options: (query) => props.tokens.filter((token) => contains.contains(token.name, query)),
+    suggest: triggerPattern(/\{\{\s*([A-Za-z0-9_.-]*)$/, (query) =>
+      props.tokens.filter((token) => contains.contains(token.name, query)),
+    ),
     insert: (token, _match, after) => (/^\s*\}\}/.test(after) ? token.name : `${token.name}}}`),
     onChange: (value) => of.change(value),
     isDisabled: () => props.isDisabled === true,

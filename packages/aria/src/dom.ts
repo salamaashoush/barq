@@ -708,3 +708,80 @@ export function scrollIntoViewport(
     scrollIntoView(parent as HTMLElement, target as HTMLElement);
   }
 }
+
+const CARET_STYLES = [
+  "boxSizing",
+  "width",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderStyle",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "fontFamily",
+  "fontSize",
+  "fontStyle",
+  "fontVariant",
+  "fontWeight",
+  "fontStretch",
+  "fontFeatureSettings",
+  "lineHeight",
+  "letterSpacing",
+  "wordSpacing",
+  "tabSize",
+  "textIndent",
+  "textTransform",
+  "direction",
+] as const;
+
+/** A box in client coordinates, as `getBoundingClientRect` reports one. */
+export interface CaretRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where a text field draws its caret, or the character at `at`, in client
+ * coordinates: a box one line high and no width, to place a suggestion list
+ * or a hint against, as an editor anchors its own to the cursor.
+ *
+ * A field reports no box for its text, so a copy of it with the same font,
+ * padding and wrapping is laid out off screen up to that point and measured.
+ */
+export function caretRect(
+  field: HTMLInputElement | HTMLTextAreaElement,
+  at: number = field.selectionStart ?? field.value.length,
+): CaretRect {
+  const doc = ownerDocument(field);
+  const view = ownerWindow(field);
+  const box = field.getBoundingClientRect();
+  const style = view.getComputedStyle(field);
+  const mirror = doc.createElement("div");
+  for (const name of CARET_STYLES) mirror.style[name] = style[name];
+  const multiline = field.tagName === "TEXTAREA";
+  mirror.style.position = "absolute";
+  mirror.style.visibility = "hidden";
+  mirror.style.insetBlockStart = "0px";
+  mirror.style.insetInlineStart = "-9999px";
+  mirror.style.whiteSpace = multiline ? "pre-wrap" : "pre";
+  mirror.style.overflowWrap = multiline ? "break-word" : "normal";
+  mirror.textContent = field.value.slice(0, at);
+  const mark = doc.createElement("span");
+  mark.textContent = field.value.slice(at) || ".";
+  mirror.append(mark);
+  doc.body.append(mirror);
+  const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+  const rect = {
+    top: box.top + mark.offsetTop - field.scrollTop,
+    left: box.left + mark.offsetLeft - field.scrollLeft,
+    width: 0,
+    height: Number.isFinite(lineHeight) ? lineHeight : 0,
+  };
+  mirror.remove();
+  return rect;
+}
