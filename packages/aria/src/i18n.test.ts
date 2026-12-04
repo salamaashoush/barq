@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRoot, createSignal, flush, runWithOwner } from "@barqjs/core";
+import { createMemo, createRoot, createSignal, flush, runWithOwner } from "@barqjs/core";
 import {
   NumberParser,
   filter,
@@ -8,6 +8,8 @@ import {
   provideLocale,
   relativeTimeFormatter,
   relativeUnit,
+  StringDictionary,
+  stringFormatter,
   useDirection,
   useLocale,
 } from "./i18n.ts";
@@ -224,4 +226,47 @@ test("formatter caches evict past 256 entries while keeping hot entries cached",
   } finally {
     Intl.NumberFormat = realNumberFormat;
   }
+});
+
+test("a locale loaded on demand reads the fallback until it arrives, then its own", async () => {
+  let arrive: (() => void) | undefined;
+  let fetched = 0;
+  const strings = new StringDictionary({ "en-US": { close: "Close" } }, "en-US", {
+    "de-DE": () => {
+      fetched++;
+      return new Promise((resolve) => {
+        arrive = () => resolve({ close: "Schließen" });
+      });
+    },
+  });
+
+  await createRoot(async (dispose) => {
+    provideLocale("de-AT");
+    const message = stringFormatter(strings);
+    const close = createMemo(() => message().format("close"));
+    expect(close()).toBe("Close");
+    expect(strings.forLocale("de-CH").close).toBe("Close");
+    expect(fetched).toBe(1);
+
+    arrive?.();
+    await strings.load("de-AT");
+    flush();
+    expect(close()).toBe("Schließen");
+    expect(strings.get("close", "de-CH")).toBe("Schließen");
+    expect(fetched).toBe(1);
+    dispose();
+  });
+});
+
+test("a locale with no strings of its own reads the fallback and fetches nothing", async () => {
+  let fetched = 0;
+  const strings = new StringDictionary({ "en-US": { close: "Close" } }, "en-US", {
+    "de-DE": () => {
+      fetched++;
+      return Promise.resolve({ close: "Schließen" });
+    },
+  });
+  await strings.load("ja-JP");
+  expect(strings.get("close", "ja-JP")).toBe("Close");
+  expect(fetched).toBe(0);
 });

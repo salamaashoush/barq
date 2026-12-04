@@ -83,7 +83,7 @@ import {
   useDragAndDropContext,
   dropIndicatorStyle,
 } from "./drag-and-drop.tsx";
-import { afterDropIndicatorTargets, type ItemDropTarget } from "./dnd/index.ts";
+import type { ItemDropTarget } from "./dnd/index.ts";
 import { focusableWalker, focusRing } from "./focus.ts";
 import { collator, StringDictionary, stringFormatter, useLocale } from "./i18n.ts";
 import { gridSelectionAnnouncement, highlightSelectionDescription } from "./grid-selection.ts";
@@ -1490,7 +1490,7 @@ function rowDragAndDrop(list: GridListContextValue, key: Key): RowDragAndDrop | 
   const after = createMemo(() => {
     const items = list.state.collection();
     const node = items.getItem(key);
-    return node === null ? [] : afterDropIndicatorTargets(items, node);
+    return node === null ? [] : (hooks?.afterDropIndicatorTargets?.(items, node) ?? []);
   });
 
   return {

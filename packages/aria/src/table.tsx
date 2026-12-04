@@ -68,12 +68,7 @@ import {
   type MultipleSelectionState,
 } from "./collections.ts";
 import { button, type ButtonOptions } from "./button.tsx";
-import {
-  afterDropIndicatorTargets,
-  type DroppableCollectionActivateEvent,
-  type ItemDropTarget,
-  TreeDropTargetDelegate,
-} from "./dnd/index.ts";
+import type { DroppableCollectionActivateEvent, ItemDropTarget } from "./dnd/index.ts";
 import {
   type CollectionDragAndDrop,
   collectionDragAndDrop,
@@ -2268,7 +2263,9 @@ function tableDragAndDrop(
     }),
     direction,
     dropTargetDelegate: (base) =>
-      new TreeDropTargetDelegate(base, { collection: body, expandedKeys }, direction),
+      hooks.TreeDropTargetDelegate === undefined
+        ? base
+        : new hooks.TreeDropTargetDelegate(base, { collection: body, expandedKeys }, direction),
     // Held over a collapsed row, the drag opens it; a screen reader user may
     // close it again the same way.
     onDropActivate: (event: DroppableCollectionActivateEvent) => {
@@ -2870,7 +2867,9 @@ function rowDragAndDrop(grid: TableContextValue, key: Key): RowDragAndDrop | nul
   const after = createMemo(() => {
     const rows = dropState?.collection() ?? dragState?.collection();
     const node = rows?.getItem(key) ?? null;
-    return rows === undefined || node === null ? [] : afterDropIndicatorTargets(rows, node);
+    return rows === undefined || node === null
+      ? []
+      : (hooks?.afterDropIndicatorTargets?.(rows, node) ?? []);
   });
 
   return {

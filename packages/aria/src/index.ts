@@ -107,6 +107,7 @@ export {
   type Locale,
   LocaleContext,
   type LocalizedString,
+  type LocaleLoader,
   type LocalizedStrings,
   numberFormatter,
   NumberParser,

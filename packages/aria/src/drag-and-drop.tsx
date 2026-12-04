@@ -51,8 +51,10 @@ import {
   type DropTarget,
   type DropTargetDelegate,
   type ItemDropTarget,
+  afterDropIndicatorTargets,
   isVirtualDragging,
   ListDropTargetDelegate,
+  TreeDropTargetDelegate,
 } from "./dnd/index.ts";
 import { focusRing } from "./focus.ts";
 import { hover } from "./interactions/hover.ts";
@@ -120,6 +122,8 @@ export interface DragAndDropHooks {
   renderDropIndicator?: (target: DropTarget) => Child;
   dropTargetDelegate?: DropTargetDelegate;
   ListDropTargetDelegate?: typeof ListDropTargetDelegate;
+  TreeDropTargetDelegate?: typeof TreeDropTargetDelegate;
+  afterDropIndicatorTargets?: typeof afterDropIndicatorTargets;
 }
 
 export interface DragAndDrop {
@@ -188,6 +192,8 @@ export function dragAndDrop<T = unknown>(options: DragAndDropOptions<T>): DragAn
     hooks.renderDropIndicator = options.renderDropIndicator;
     hooks.dropTargetDelegate = options.dropTargetDelegate;
     hooks.ListDropTargetDelegate = ListDropTargetDelegate;
+    hooks.TreeDropTargetDelegate = TreeDropTargetDelegate;
+    hooks.afterDropIndicatorTargets = afterDropIndicatorTargets;
   }
 
   return { dragAndDropHooks: hooks };
@@ -633,20 +639,26 @@ export function collectionDragAndDrop(
       collection: options.collection,
       selectionManager: options.selectionManager,
     });
-    const Delegate = hooks.ListDropTargetDelegate ?? ListDropTargetDelegate;
+    const Delegate = hooks.ListDropTargetDelegate;
     const placed = options.virtual?.layout;
-    const base =
-      hooks.dropTargetDelegate ??
-      (placed?.getDropTargetFromPoint === undefined
-        ? new Delegate(options.collection, options.ref, {
-            layout: options.layout,
-            orientation: options.orientation,
-            direction: options.direction,
-          })
-        : {
-            getDropTargetFromPoint: (x, y, isValid) =>
-              placed.getDropTargetFromPoint?.(x, y, isValid) ?? null,
-          });
+    let base: DropTargetDelegate;
+    if (hooks.dropTargetDelegate !== undefined) base = hooks.dropTargetDelegate;
+    else if (placed?.getDropTargetFromPoint !== undefined) {
+      base = {
+        getDropTargetFromPoint: (x, y, isValid) =>
+          placed.getDropTargetFromPoint?.(x, y, isValid) ?? null,
+      };
+    } else if (Delegate !== undefined) {
+      base = new Delegate(options.collection, options.ref, {
+        layout: options.layout,
+        orientation: options.orientation,
+        direction: options.direction,
+      });
+    } else {
+      throw new Error(
+        "Droppable drag and drop hooks need a dropTargetDelegate or a ListDropTargetDelegate, which dragAndDrop() supplies.",
+      );
+    }
     const result = hooks.droppableCollection?.(
       {
         keyboardDelegate: dropNavigation(

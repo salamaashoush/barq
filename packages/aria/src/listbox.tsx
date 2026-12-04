@@ -50,7 +50,7 @@ import {
   provideDropIndicator,
   useDragAndDropContext,
 } from "./drag-and-drop.tsx";
-import { afterDropIndicatorTargets, type ItemDropTarget } from "./dnd/index.ts";
+import type { ItemDropTarget } from "./dnd/index.ts";
 import { focusRing } from "./focus.ts";
 import { collator, useLocale } from "./i18n.ts";
 import { focused, focusWithin } from "./interactions/focus-events.ts";
@@ -1211,7 +1211,7 @@ function optionDragAndDrop(
   const after = createMemo(() => {
     const items = list.state.collection();
     const node = items.getItem(key);
-    return node === null ? [] : afterDropIndicatorTargets(items, node);
+    return node === null ? [] : (hooks?.afterDropIndicatorTargets?.(items, node) ?? []);
   });
 
   return {

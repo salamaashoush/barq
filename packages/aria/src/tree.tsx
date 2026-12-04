@@ -91,12 +91,7 @@ import {
   scrollParents,
   targetElement,
 } from "./dom.ts";
-import {
-  afterDropIndicatorTargets,
-  type DroppableCollectionActivateEvent,
-  type ItemDropTarget,
-  TreeDropTargetDelegate,
-} from "./dnd/index.ts";
+import type { DroppableCollectionActivateEvent, ItemDropTarget } from "./dnd/index.ts";
 import {
   type CollectionDragAndDrop,
   collectionDragAndDrop,
@@ -1374,7 +1369,13 @@ function treeDragAndDrop(
     }),
     direction,
     dropTargetDelegate: (base) =>
-      new TreeDropTargetDelegate(base, { collection, expandedKeys: state.expandedKeys }, direction),
+      hooks.TreeDropTargetDelegate === undefined
+        ? base
+        : new hooks.TreeDropTargetDelegate(
+            base,
+            { collection, expandedKeys: state.expandedKeys },
+            direction,
+          ),
     // Held over a collapsed row, the drag opens it. A screen reader user,
     // who cannot see the rows, may close it again the same way.
     onDropActivate: (event: DroppableCollectionActivateEvent) => {
@@ -1808,7 +1809,7 @@ function treeRowDragAndDrop(root: TreeContextValue, key: Key): TreeRowDragAndDro
   const after = createMemo(() => {
     const items = root.state.collection() as Collection<unknown>;
     const node = items.getItem(key);
-    return node === null ? [] : afterDropIndicatorTargets(items, node);
+    return node === null ? [] : (hooks?.afterDropIndicatorTargets?.(items, node) ?? []);
   });
 
   return {

@@ -1575,9 +1575,11 @@ describe("TreeDropTargetDelegate", () => {
 });
 
 describe("what drag and drop says, in the page's language", () => {
-  test("every locale has every message, and a plural follows the locale's own rules", () => {
+  test("every locale has every message, and a plural follows the locale's own rules", async () => {
+    const locales = ["ar-AE", "de-DE", "fr-FR", "ja-JP", "ru-RU", "zh-CN"];
+    await dndStrings.load(...locales);
     const keys = Object.keys(dndStrings.forLocale("en-US"));
-    for (const locale of ["ar-AE", "de-DE", "fr-FR", "ja-JP", "ru-RU", "zh-CN"]) {
+    for (const locale of locales) {
       expect(Object.keys(dndStrings.forLocale(locale)).toSorted()).toEqual(keys.toSorted());
     }
     const german = new StringFormatter("de-DE", dndStrings);

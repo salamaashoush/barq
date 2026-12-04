@@ -779,6 +779,13 @@ export type LocalizedStrings<K extends string = string> = Record<
   Record<K, LocalizedString>
 >;
 
+/** Fetches one locale's strings, the first time a page asks for that locale. */
+export type LocaleLoader<K extends string = string> = () => Promise<Record<K, LocalizedString>>;
+
+// Bumped whenever a dictionary finishes loading a locale, so a formatter read
+// before the strings arrived reads them once they have.
+const [localesLoaded, setLocalesLoaded] = createSignal(0);
+
 function languageOf(tag: string): string {
   if (typeof Intl.Locale === "function") return new Intl.Locale(tag).language;
   return tag.split("-")[0] as string;
@@ -800,19 +807,36 @@ function scriptOf(tag: string): string | undefined {
 export class StringDictionary<K extends string = string> {
   #strings: LocalizedStrings<K>;
   #fallback: string;
+  #loaders: Readonly<Record<string, LocaleLoader<K>>>;
+  #loading = new Map<string, Promise<void>>();
 
-  constructor(strings: LocalizedStrings<K>, fallback = "en-US") {
+  /**
+   * `loaders` hold the locales fetched on demand, so a page carries only the
+   * one it reads. Until a locale has arrived its messages are the fallback's.
+   */
+  constructor(
+    strings: LocalizedStrings<K>,
+    fallback = "en-US",
+    loaders: Readonly<Record<string, LocaleLoader<K>>> = {},
+  ) {
     // Entries a locale-pruning build step emptied are dropped, not kept as
     // an empty object that would shadow the fallback.
     this.#strings = Object.fromEntries(Object.entries(strings).filter(([, value]) => value));
     this.#fallback = fallback;
+    this.#loaders = loaders;
   }
 
   forLocale(locale: string): Record<K, LocalizedString> {
     const cached = this.#strings[locale];
     if (cached !== undefined) return cached;
 
-    const resolved = this.#resolve(locale);
+    const fallback = this.#strings[this.#fallback] as Record<K, LocalizedString>;
+    const tag = this.#match(locale);
+    const resolved = tag === undefined ? fallback : this.#strings[tag];
+    if (resolved === undefined) {
+      if (tag !== undefined) void this.#fetch(tag);
+      return fallback;
+    }
     this.#strings[locale] = resolved;
     return resolved;
   }
@@ -825,23 +849,58 @@ export class StringDictionary<K extends string = string> {
     return string;
   }
 
-  #resolve(locale: string): Record<K, LocalizedString> {
+  /** Fetches the strings each of `locales` reads, where they load on demand. */
+  async load(...locales: string[]): Promise<void> {
+    await Promise.all(
+      locales.map((locale) => {
+        const tag = this.#match(locale);
+        return tag === undefined ? Promise.resolve() : this.#fetch(tag);
+      }),
+    );
+  }
+
+  #fetch(tag: string): Promise<void> {
+    if (this.#strings[tag] !== undefined) return Promise.resolve();
+    const load = this.#loaders[tag];
+    if (load === undefined) return Promise.resolve();
+    let pending = this.#loading.get(tag);
+    if (pending === undefined) {
+      pending = load().then(
+        (strings) => {
+          this.#strings[tag] = strings;
+          setLocalesLoaded((count) => count + 1);
+        },
+        (error: unknown) => {
+          // A failed fetch may be tried again by the next read.
+          this.#loading.delete(tag);
+          throw error;
+        },
+      );
+      this.#loading.set(tag, pending);
+    }
+    return pending;
+  }
+
+  #has(tag: string): boolean {
+    return this.#strings[tag] !== undefined || this.#loaders[tag] !== undefined;
+  }
+
+  /** The tag whose strings `locale` reads, loaded or not; `undefined` for the fallback. */
+  #match(locale: string): string | undefined {
+    if (this.#has(locale)) return locale;
+
     const language = languageOf(locale);
 
     const script = scriptOf(locale);
-    if (script !== undefined) {
-      const withScript = this.#strings[`${language}-${script}`];
-      if (withScript !== undefined) return withScript;
+    if (script !== undefined && this.#has(`${language}-${script}`)) return `${language}-${script}`;
+
+    if (this.#has(language)) return language;
+
+    for (const key of [...Object.keys(this.#strings), ...Object.keys(this.#loaders)]) {
+      if (key.startsWith(`${language}-`)) return key;
     }
 
-    const byLanguage = this.#strings[language];
-    if (byLanguage !== undefined) return byLanguage;
-
-    for (const key in this.#strings) {
-      if (key.startsWith(`${language}-`)) return this.#strings[key] as Record<K, LocalizedString>;
-    }
-
-    return this.#strings[this.#fallback] as Record<K, LocalizedString>;
+    return undefined;
   }
 }
 
@@ -911,6 +970,7 @@ export function stringFormatter<K extends string>(
 
   return () => {
     const tag = locale().locale;
+    localesLoaded();
     let byLocale = formatterCache.get(strings);
     if (byLocale === undefined) {
       byLocale = new Map();
