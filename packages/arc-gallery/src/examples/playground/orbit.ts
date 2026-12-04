@@ -1,16 +1,5 @@
 import type { VirtualFsTree } from "@barqjs/arc-workbench";
 
-/**
- * Bare imports to pinned esm.sh builds that share one React: every package
- * names the same `react@19.2.0` module, so hooks see one dispatcher.
- */
-export const ORBIT_IMPORTS: Readonly<Record<string, string>> = {
-  react: "https://esm.sh/react@19.2.0",
-  "react/jsx-runtime": "https://esm.sh/react@19.2.0/jsx-runtime",
-  "react-dom/client": "https://esm.sh/react-dom@19.2.0/client?deps=react@19.2.0",
-  "react-router": "https://esm.sh/react-router@7.9.4?deps=react@19.2.0,react-dom@19.2.0",
-};
-
 /** `add(a, b)` for two i32s, as a compiled `.wasm` file. */
 const ADD_WASM = new Uint8Array([
   0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01,
@@ -18,7 +7,11 @@ const ADD_WASM = new Uint8Array([
   0x01, 0x07, 0x00, 0x20, 0x00, 0x20, 0x01, 0x6a, 0x0b,
 ]);
 
-/** A small React app: routes, a worker, a `.wasm` file, an SVG and a stylesheet. */
+/**
+ * A small React app: routes, a worker, a `.wasm` file, an SVG, a stylesheet,
+ * and npm packages at pinned versions, react-query among them, which only
+ * renders when it shares the app's one React.
+ */
 export const ORBIT: VirtualFsTree = {
   "index.html": `<!doctype html>
 <html lang="en">
@@ -38,6 +31,8 @@ export const ORBIT: VirtualFsTree = {
   "private": true,
   "type": "module",
   "dependencies": {
+    "@tanstack/react-query": "5.59.0",
+    "date-fns": "3.6.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-router": "7.9.4"
@@ -57,16 +52,21 @@ export const ORBIT: VirtualFsTree = {
   src: {
     "main.tsx": `import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
 
 import { App } from "./App";
 import "./app.css";
 
+const queries = new QueryClient();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <QueryClientProvider client={queries}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );
 `,
@@ -75,6 +75,7 @@ createRoot(document.getElementById("root")!).render(
 import logo from "./logo.svg";
 import { About } from "./pages/About";
 import { Home } from "./pages/Home";
+import { Launches } from "./pages/Launches";
 import { Primes } from "./pages/Primes";
 
 export function App() {
@@ -88,6 +89,7 @@ export function App() {
             Home
           </NavLink>
           <NavLink to="/primes">Primes</NavLink>
+          <NavLink to="/launches">Launches</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
       </header>
@@ -95,6 +97,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/primes" element={<Primes />} />
+          <Route path="/launches" element={<Launches />} />
           <Route path="/about" element={<About />} />
           <Route path="*" element={<p>Nothing lives at {location.pathname}.</p>} />
         </Routes>
@@ -146,6 +149,34 @@ export function Primes() {
           <li key={prime}>{prime}</li>
         ))}
       </ol>
+    </section>
+  );
+}
+`,
+      "Launches.tsx": `import { useQuery } from "@tanstack/react-query";
+import { addDays, format } from "date-fns";
+
+async function launches(): Promise<Date[]> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const first = new Date(2027, 0, 4);
+  return [0, 9, 23, 40].map((days) => addDays(first, days));
+}
+
+export function Launches() {
+  const { data, isPending } = useQuery({ queryKey: ["launches"], queryFn: launches });
+  return (
+    <section>
+      <h1>Launches</h1>
+      <p>
+        Fetched with <code>@tanstack/react-query</code>, dated with <code>date-fns</code>.
+      </p>
+      {isPending ? (
+        <p>Loading</p>
+      ) : (
+        <ul id="launches">
+          {data?.map((day) => <li key={day.toISOString()}>{format(day, "EEE d MMM yyyy")}</li>)}
+        </ul>
+      )}
     </section>
   );
 }

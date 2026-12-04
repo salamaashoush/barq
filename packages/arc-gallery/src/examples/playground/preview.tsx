@@ -8,7 +8,7 @@ import { layer } from "@barqjs/css";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 import { isServer } from "@barqjs/web";
 
-import { ORBIT, ORBIT_IMPORTS } from "./orbit.ts";
+import { ORBIT } from "./orbit.ts";
 
 const demo = layer("demo");
 const frame = demo(bg.page, surface.bordered, layout.clip, { height: "40rem" });
@@ -25,7 +25,7 @@ export default function PreviewExample() {
   const server =
     isServer || ORIGIN === ""
       ? undefined
-      : previewServer({ fs, imports: ORBIT_IMPORTS, wasmURL: ORIGIN + PREVIEW_COMPILER });
+      : previewServer({ fs, wasmURL: ORIGIN + PREVIEW_COMPILER, npm: {} });
   onCleanup(() => server?.dispose());
   const [active, setActive] = createSignal("src/App.tsx");
 
