@@ -15,8 +15,10 @@ npm install @barqjs/arc-monaco
 ### Peer Dependencies
 
 ```bash
-bun add @barqjs/arc @barqjs/core @barqjs/css @barqjs/ui @barqjs/web
+bun add @barqjs/arc @barqjs/arc-code @barqjs/core @barqjs/css @barqjs/ui @barqjs/web
 ```
+
+`@barqjs/arc-code` owns the language types both language clients share (`ClientStatus`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `LanguageDefinition`), imported from its CodeMirror-free `@barqjs/arc-code/language` entry, so a Monaco page loads no CodeMirror.
 
 `monaco-editor` and `vscode-languageserver-protocol` are installed as direct dependencies.
 
@@ -92,12 +94,37 @@ export function LspEditor(props: {
 }
 ```
 
+### A language of your own, and TOML
+
+`defineMonacoLanguage` takes the same `LanguageDefinition` arc-code's `defineLanguage` takes (keywords, types, constants, builtins, operators, strings, comments, brackets) and registers its Monarch grammar, its comments, brackets and the pairs that close themselves, and the files that are in it. Called again for the same name it replaces the grammar, so a list known only later (the builtins a server reports) joins the highlighting then. TOML, which Monaco does not ship, is registered when `loadMonaco` loads it.
+
+```ts
+const monaco = await loadMonaco();
+defineMonacoLanguage(monaco, {
+  name: "toy",
+  label: "Toy",
+  extensions: [".toy"],
+  keywords: ["let", "fn", "if", "else"],
+  comments: { line: "#" },
+});
+```
+
+`MonacoEditor` with a `uri` and no `language` takes the language Monaco knows that file's ending by, and `languageOfPath` and `languageLabel` from `@barqjs/arc-code/language` name it in a status bar.
+
+### The editor's commands in the palette
+
+`editorCommands(editor)` puts Format document (Mod+S), Rename symbol (F2), Go to definition (F12), Peek references (Shift+F12) and Go to symbol in file (Mod+Shift+O) in the command menu for the editor in front, for as long as the calling component lives.
+
+### Revealing a place
+
+`MonacoEditor`'s `reveal` selects a span (lines and columns from 1) and scrolls it into view, and takes focus with `focus`, each time a new object is given: what `DocumentArea`'s `OpenDocument.reveal()` hands an editor when a document opens at a place.
+
 ## Components & Capabilities
 
 - **`MonacoEditor`**: Full standalone Monaco editor integrated with Arc's CSS tokens (`codeSurface`, `codeFrame`, `codeFlush`, `codeVars`). Supports controlled `value` and uncontrolled `defaultValue`, reference-counted `uri` models for multi-file tab switching, live `lsp` attachment, line `marks` in Arc tones, per-line trailing `inlineAnnotations` with optional markdown hover, `onCursorChange` (`line`, `column`, `selected`), `Mod+Enter` `onSubmit`, `onEditor` escape hatch with cleanup return, `readOnly`, `lineNumbers`, `wrap`, `folding`, `minimap`, `tabSize`, `flush`, and arbitrary `options`.
 - **`MonacoDiff`**: Side-by-side or inline (`sideBySide={false}`) Monaco diff editor synced to Arc's live theme or any built-in/custom preset.
 - **Themes & Live Arc Token Sync**: Defaults to `"arc"`, which reads live Arc CSS variables (converting `oklch()`, `oklab()`, and `color-mix()` via `cssColorToHex`) and re-syncs automatically when dark mode or tokens change (`syncMonacoTheme`, `syncArcMonacoTheme`). Ships 16 built-in themes (`MONACO_THEMES`): `arc`, `arc-dark`, `arc-light`, `tokyo-night`, `tokyo-day`, `catppuccin-mocha`, `catppuccin-latte`, `github-dark`, `github-light`, `one-dark`, `one-light`, `vesper`, `rose-pine`, `rose-pine-dawn`, `nord`, and `kanagawa`, plus `registerMonacoTheme` for custom palettes.
-- **Reactive LSP Client (`monacoLanguageClient`)**: Exposes Barq signals for `diagnostics()`, `progress()`, `status()`, and `symbols(uri)`, alongside `open`, `update`, `close`, `attachEditor`, `navigate`, `format`, `findReferences`, `applyWorkspaceEdit`, `request`, `notify`, and `dispose`.
+- **Reactive LSP Client (`monacoLanguageClient`)**: Exposes Barq signals for `diagnostics()`, `progress()`, `status()`, and `symbols(uri)`, alongside `open`, `update`, `close`, `attachEditor`, `navigate`, `format`, `findReferences`, `applyWorkspaceEdit`, `request`, `notify`, and `dispose`. A server that sends `SERVER_STOPPED` (as `serveWasmLanguageServer` does after a WebAssembly trap) is started again, up to three times in a row. The client satisfies arc-workbench's `DocumentSync`, so `syncDocuments`, `workspaceProblems` and `StatusBar`'s `server` take it as it is.
 
 ## Exports & Subpaths
 
@@ -106,11 +133,12 @@ Entry point: `@barqjs/arc-monaco`
 | Category | Exports |
 | --- | --- |
 | Components | `MonacoEditor`, `MonacoDiff` |
+| Languages & Commands | `defineMonacoLanguage`, `editorCommands` |
 | LSP Client & Converters | `monacoLanguageClient`, `applySemanticTokensDelta`, `applyTextEditsToString`, `flattenWorkspaceEdit`, `lspMarkupToMarkdown`, `lspToMonacoCompletionKind`, `lspToMonacoHighlightKind`, `lspToMonacoPosition`, `lspToMonacoRange`, `lspToMonacoSeverity`, `lspToMonacoSymbolKind`, `monacoToLspPosition`, `monacoToLspRange` |
 | Themes | `ARC_MONACO_THEME`, `MONACO_THEMES`, `applyArcMonacoTheme`, `applyMonacoTheme`, `buildMonacoThemeData`, `cssColorToHex`, `getMonacoThemeData`, `registerMonacoTheme`, `syncArcMonacoTheme`, `syncMonacoTheme` |
 | Loader & Workers | `loadMonaco`, `ensureMonacoWorkers` |
 | Slot Styles | `monacoEditorStyles`, `monacoDiffStyles` |
-| Types | `monaco` namespace, `MonacoCursor`, `MonacoEditorProps`, `MonacoInlineAnnotation`, `MonacoDiffProps`, `ClientStatus`, `LspCommandInvocation`, `MonacoLanguageClient`, `MonacoLanguageClientOptions`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `TransportSource`, `FlattenedFileEdits`, `MonacoMarkdownString`, `MonacoPositionLike`, `MonacoRangeLike`, `BuiltinMonacoThemeId`, `MonacoThemeAppearance`, `MonacoThemeMeta`, `MonacoThemeName`, `MonacoThemePalette`, `MonacoThemePreview` |
+| Types | `monaco` namespace, `MonacoCursor`, `MonacoEditorProps`, `MonacoInlineAnnotation`, `MonacoReveal`, `MonacoSpan`, `MonacoDiffProps`, `LspCommandInvocation`, `MonacoLanguageClient`, `MonacoLanguageClientOptions`, `FlattenedFileEdits`, `MonacoMarkdownString`, `MonacoPositionLike`, `MonacoRangeLike`, `BuiltinMonacoThemeId`, `MonacoThemeAppearance`, `MonacoThemeMeta`, `MonacoThemeName`, `MonacoThemePalette`, `MonacoThemePreview` |
 
 ## Documentation & Links
 

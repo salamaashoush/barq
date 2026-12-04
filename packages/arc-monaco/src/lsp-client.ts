@@ -2,42 +2,15 @@ import { createSignal, untrack } from "@barqjs/core";
 import type * as monaco from "monaco-editor";
 import type * as lsp from "vscode-languageserver-protocol";
 
-/** JSON-RPC transport shape, structurally compatible with `@barqjs/arc-code`'s `Transport`. */
-export interface Transport {
-  send(message: string): void;
-  subscribe(handler: (value: string) => void): void;
-  unsubscribe(handler: (value: string) => void): void;
-}
-
-export type TransportSource =
-  | Transport
-  | Promise<Transport>
-  | (() => Transport | Promise<Transport>);
-
-export type ClientStatus = "idle" | "connecting" | "ready" | "failed" | "closed";
-
-/** A message the server wants the user to see. */
-export interface ServerMessage {
-  type: "error" | "warning" | "info" | "log";
-  message: string;
-}
-
-/** Work the server reports while it runs: an index, a build. */
-export interface ProgressTask {
-  token: lsp.ProgressToken;
-  title: string;
-  message?: string;
-  /** From 0 to 100, when the server knows how far along it is. */
-  percentage?: number;
-  cancellable: boolean;
-}
-
-/** Diagnostics a server published for one file, at the version they describe. */
-export interface PublishedDiagnostics {
-  uri: string;
-  version: number | null;
-  diagnostics: readonly lsp.Diagnostic[];
-}
+import {
+  type ClientStatus,
+  type ProgressTask,
+  type PublishedDiagnostics,
+  SERVER_STOPPED,
+  type ServerMessage,
+  type Transport,
+  type TransportSource,
+} from "@barqjs/arc-code/language";
 import {
   applySemanticTokensDelta,
   applyTextEditsToString,
@@ -498,7 +471,7 @@ export function monacoLanguageClient(options: MonacoLanguageClientOptions): Mona
       return;
     }
 
-    if (msg.method === "$/pact/stopped") {
+    if (msg.method === SERVER_STOPPED) {
       setStatus("failed");
       restart();
     }

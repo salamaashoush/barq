@@ -5,19 +5,17 @@ export {
   MonacoEditor,
   type MonacoEditorProps,
   type MonacoInlineAnnotation,
+  type MonacoReveal,
+  type MonacoSpan,
   monacoEditorStyles,
 } from "./monaco-editor.tsx";
+export { defineMonacoLanguage } from "./define-language.ts";
+export { editorCommands } from "./editor-commands.ts";
 export { MonacoDiff, type MonacoDiffProps, monacoDiffStyles } from "./monaco-diff.tsx";
 export {
-  type ClientStatus,
   type LspCommandInvocation,
   type MonacoLanguageClient,
   type MonacoLanguageClientOptions,
-  type ProgressTask,
-  type PublishedDiagnostics,
-  type ServerMessage,
-  type Transport,
-  type TransportSource,
   monacoLanguageClient,
 } from "./lsp-client.ts";
 export {

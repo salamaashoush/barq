@@ -88,6 +88,20 @@ export interface MonacoInlineAnnotation {
   hover?: string;
 }
 
+/** A span of the document, lines and columns from 1. */
+export interface MonacoSpan {
+  line: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
+}
+
+/** Where to put the caret, and whether to take focus. */
+export interface MonacoReveal {
+  at?: MonacoSpan;
+  focus?: boolean;
+}
+
 export interface MonacoCursor {
   line: number;
   column: number;
@@ -101,7 +115,10 @@ export interface MonacoEditorProps extends Customisable<Slots> {
   defaultValue?: string;
   /** Fired whenever the user edits the document. */
   onChange?: (value: string) => void;
-  /** Monaco language ID (e.g. `"pact"`, `"toml"`, `"typescript"`). */
+  /**
+   * Monaco language ID (e.g. `"pact"`, `"toml"`, `"typescript"`).
+   * @default the language Monaco knows `uri`'s ending by, else plain text
+   */
   language?: string;
   /** Model URI (`file:///workspace/foo.pact`). Shared models enable cross-file LSP navigation. */
   uri?: string;
@@ -137,6 +154,11 @@ export interface MonacoEditorProps extends Customisable<Slots> {
   invalid?: boolean;
   /** Extra Monaco standalone editor options merged in. */
   options?: monaco.editor.IStandaloneEditorConstructionOptions;
+  /**
+   * Selects `at` and scrolls it into view, and takes focus with `focus`, each
+   * time a new object is given: what `DocumentArea`'s `reveal` passes on.
+   */
+  reveal?: MonacoReveal;
   /** Called on Mod+Enter with the current document text. */
   onSubmit?: (value: string) => void;
   /** Called whenever the cursor position or selection changes. */
@@ -195,7 +217,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
     m: typeof monaco,
     uriStr: string | undefined,
     initialValue: string,
-    lang: string,
+    lang: string | undefined,
     tabSize: number,
   ): monaco.editor.ITextModel {
     let model: monaco.editor.ITextModel;
@@ -213,7 +235,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
             suppressing = false;
           }
         }
-        if (existing.getLanguageId() !== lang) {
+        if (lang !== undefined && existing.getLanguageId() !== lang) {
           m.editor.setModelLanguage(existing, lang);
         }
       } else {
@@ -223,7 +245,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
       modelRefs.set(key, (modelRefs.get(key) ?? 0) + 1);
       ownedAnonModel = false;
     } else {
-      model = m.editor.createModel(initialValue, lang);
+      model = m.editor.createModel(initialValue, lang ?? "plaintext");
       ownedAnonModel = true;
     }
     model.updateOptions({ tabSize, insertSpaces: true });
@@ -304,7 +326,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
         monacoApi,
         nextUri,
         untrack(() => props.value ?? props.defaultValue ?? ""),
-        untrack(() => props.language ?? "plaintext"),
+        untrack(() => props.language),
         untrack(() => props.tabSize ?? 2),
       );
       editor.setModel(nextModel);
@@ -366,12 +388,32 @@ export function MonacoEditor(props: MonacoEditorProps) {
 
   // Live language updates.
   createEffect(
-    () => props.language ?? "plaintext",
+    () => props.language,
     (lang) => {
       const model = editor?.getModel();
-      if (monacoApi && model && model.getLanguageId() !== lang) {
+      if (lang !== undefined && monacoApi && model && model.getLanguageId() !== lang) {
         monacoApi.editor.setModelLanguage(model, lang);
       }
+    },
+  );
+
+  createEffect(
+    () => [mounted(), props.reveal] as const,
+    ([isMounted, reveal]) => {
+      if (!isMounted || reveal === undefined || !editor || !monacoApi) return;
+      const { at } = reveal;
+      if (at !== undefined) {
+        const column = at.column ?? 1;
+        const range = new monacoApi.Range(
+          at.line,
+          column,
+          at.endLine ?? at.line,
+          at.endColumn ?? column,
+        );
+        editor.setSelection(range);
+        editor.revealRangeInCenterIfOutsideViewport(range);
+      }
+      if (reveal.focus === true) editor.focus();
     },
   );
 
@@ -396,7 +438,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
         untrack(() => props.theme ?? extraOptions?.theme),
       );
       const initialValue = untrack(() => props.value ?? props.defaultValue ?? "");
-      const lang = untrack(() => props.language ?? "plaintext");
+      const lang = untrack(() => props.language);
       const uriStr = untrack(() => props.uri);
       const tabSize = untrack(() => props.tabSize ?? 2);
       const model = acquireModel(m, uriStr, initialValue, lang, tabSize);

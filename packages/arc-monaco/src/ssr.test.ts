@@ -6,7 +6,8 @@ import { flush } from "@barqjs/core";
 import { Glob } from "bun";
 import type * as monaco from "monaco-editor";
 
-import { type ServerMessage, type Transport, monacoLanguageClient } from "./lsp-client.ts";
+import type { ServerMessage, Transport } from "@barqjs/arc-code/language";
+import { monacoLanguageClient } from "./lsp-client.ts";
 import { serverProcess } from "./ssr-harness.ts";
 import { hydrates } from "./test-arc.ts";
 import {
