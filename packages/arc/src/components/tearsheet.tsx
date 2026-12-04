@@ -13,6 +13,7 @@ import {
 } from "@barqjs/ui/dialog";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
 import {
@@ -195,9 +196,11 @@ export function Tearsheet(props: TearsheetProps) {
           fallback={
             <DialogHeader class={cls().header}>
               <DialogTitle class={cls().title}>{props.heading}</DialogTitle>
-              <Show when={props.description !== undefined}>
-                <DialogDescription class={cls().description}>{props.description}</DialogDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <DialogDescription class={cls().description}>{description()}</DialogDescription>
+                )}
+              </Given>
             </DialogHeader>
           }
         >
@@ -213,11 +216,13 @@ export function Tearsheet(props: TearsheetProps) {
             </DialogClose>
             <div class={cls().heading} data-slot="tearsheet-heading">
               <DialogTitle class={arc(cls().title, cls().barTitle)}>{props.heading}</DialogTitle>
-              <Show when={props.description !== undefined}>
-                <DialogDescription class={arc(cls().description, cls().barTitle)}>
-                  {props.description}
-                </DialogDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <DialogDescription class={arc(cls().description, cls().barTitle)}>
+                    {description()}
+                  </DialogDescription>
+                )}
+              </Given>
             </div>
             <div class={cls().actions} data-slot="tearsheet-actions">
               {props.actions}
@@ -228,15 +233,17 @@ export function Tearsheet(props: TearsheetProps) {
           <div class={cls().body} data-slot="tearsheet-body">
             {props.children}
           </div>
-          <Show when={props.influencer !== undefined}>
-            <aside class={cls().influencer} data-slot="tearsheet-influencer">
-              {props.influencer}
-            </aside>
-          </Show>
+          <Given part={props.influencer}>
+            {(influencer) => (
+              <aside class={cls().influencer} data-slot="tearsheet-influencer">
+                {influencer()}
+              </aside>
+            )}
+          </Given>
         </div>
-        <Show when={props.footer !== undefined}>
-          <DialogFooter class={cls().footer}>{props.footer}</DialogFooter>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => <DialogFooter class={cls().footer}>{footer()}</DialogFooter>}
+        </Given>
       </DialogContent>
     </Dialog>
   );

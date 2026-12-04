@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user, waitFor } from "@barqjs/testing";
 import { renderRoute } from "@barqjs/testing/router";
@@ -139,6 +139,31 @@ describe("ResponsiveOverlay", () => {
     expect(by("dialog-description")?.classList.contains("d")).toBe(true);
     expect(by("responsive-overlay-body")?.classList.contains("b")).toBe(true);
     expect(by("dialog-footer")?.classList.contains("f")).toBe(true);
+  });
+
+  test("a description or footer given only sometimes draws no part while it is absent", async () => {
+    screenIs(false);
+    const [count, setCount] = createSignal<number | undefined>(undefined);
+    render(() => (
+      <ResponsiveOverlay
+        heading="Filters"
+        description={count() === undefined ? undefined : <span>{count()} applied</span>}
+        footer={count() === undefined ? undefined : <button type="button">Clear</button>}
+        open
+        breakpoint="sm"
+      >
+        <p>Body</p>
+      </ResponsiveOverlay>
+    ));
+    await settle();
+    const root = overlay() as HTMLElement;
+    expect(root.querySelector('[data-slot="dialog-description"]')).toBeNull();
+    expect(root.querySelector('[data-slot="dialog-footer"]')).toBeNull();
+
+    setCount(2);
+    await settle();
+    expect(root.querySelector('[data-slot="dialog-description"]')?.textContent).toBe("2 applied");
+    expect(root.querySelector('[data-slot="dialog-footer"]')).not.toBeNull();
   });
 
   test("hydrates the wide presentation the server wrote", async () => {

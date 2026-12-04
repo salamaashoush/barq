@@ -16,6 +16,7 @@ import { controllable } from "@barqjs/aria/utils";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   fg,
@@ -233,11 +234,13 @@ export function Coachmark(props: CoachmarkProps) {
         <Heading slot="title" class={cls().title} data-slot="coachmark-title">
           {props.title}
         </Heading>
-        <Show when={props.children !== undefined}>
-          <div class={cls().body} data-slot="coachmark-body">
-            {props.children}
-          </div>
-        </Show>
+        <Given part={props.children}>
+          {(body) => (
+            <div class={cls().body} data-slot="coachmark-body">
+              {body()}
+            </div>
+          )}
+        </Given>
         <div class={cls().footer} data-slot="coachmark-footer">
           <span class={cls().progress} data-slot="coachmark-progress">
             {props.step !== undefined && props.total !== undefined

@@ -14,6 +14,7 @@ import {
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Classes, type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
 import { edge, focus, gap, layout, panel, space } from "../style/index.ts";
@@ -151,9 +152,11 @@ export function DetailSheet(props: DetailSheetProps) {
           <div class={cls().heading} data-slot="detail-sheet-heading">
             <div class={cls().text} data-slot="detail-sheet-text">
               <SheetTitle class={cls().title}>{props.heading}</SheetTitle>
-              <Show when={props.description}>
-                <SheetDescription class={cls().description}>{props.description}</SheetDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <SheetDescription class={cls().description}>{description()}</SheetDescription>
+                )}
+              </Given>
             </div>
             <Show when={props.steps !== undefined}>
               <RecordPager
@@ -179,9 +182,9 @@ export function DetailSheet(props: DetailSheetProps) {
         >
           {props.children}
         </div>
-        <Show when={props.footer}>
-          <SheetFooter class={cls().footer}>{props.footer}</SheetFooter>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => <SheetFooter class={cls().footer}>{footer()}</SheetFooter>}
+        </Given>
       </SheetContent>
     </Sheet>
   );

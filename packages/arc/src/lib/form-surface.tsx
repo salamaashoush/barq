@@ -1,4 +1,4 @@
-import { type Accessor, type Child, For, Show } from "@barqjs/core";
+import { type Accessor, type Child, For, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type AnyFormApi, useSelector } from "@barqjs/form";
 import { Skeleton } from "@barqjs/ui/skeleton";
@@ -104,12 +104,13 @@ export interface FormLoadingProps {
 /** A form's body while its record loads, or why it did not. */
 export function FormLoading(props: FormLoadingProps) {
   const cls = formLoadingStyles();
+  const error = children(() => props.error);
   return (
     <Show
-      when={props.error === undefined}
+      when={error.isEmpty()}
       fallback={
         <InlineAlert tone="danger" title={props.messages.recordNotLoaded}>
-          {props.error}
+          {error()}
         </InlineAlert>
       }
     >

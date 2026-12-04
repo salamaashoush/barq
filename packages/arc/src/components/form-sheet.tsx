@@ -4,6 +4,7 @@ import type { AnyFormApi } from "@barqjs/form";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { FormLoading, formSurface } from "../lib/form-surface.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
@@ -135,11 +136,13 @@ export function FormSheet(props: FormSheetProps) {
         data-slot="form-sheet"
         footer={
           <>
-            <Show when={props.status !== undefined}>
-              <span class={cls().status} aria-live="polite" data-slot="form-sheet-status">
-                {props.status}
-              </span>
-            </Show>
+            <Given part={props.status}>
+              {(status) => (
+                <span class={cls().status} aria-live="polite" data-slot="form-sheet-status">
+                  {status()}
+                </span>
+              )}
+            </Given>
             <Button
               variant="outline"
               isDisabled={state().isSubmitting}

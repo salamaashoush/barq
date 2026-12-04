@@ -49,6 +49,28 @@ describe("DetailSheet", () => {
     expect(changes).toEqual([false]);
   });
 
+  test("a description or footer given only sometimes draws no strip while it is absent", async () => {
+    const [sent, setSent] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <DetailSheet
+        open
+        heading="INV-001"
+        description={sent() === undefined ? undefined : <span>Sent on {sent()}</span>}
+        footer={sent() === undefined ? undefined : <button type="button">Send again</button>}
+      />
+    ));
+    await settle();
+    expect(sheet().querySelector('[data-slot="sheet-description"]')).toBeNull();
+    expect(sheet().querySelector('[data-slot="sheet-footer"]')).toBeNull();
+
+    setSent("3 March");
+    await settle();
+    expect(sheet().querySelector('[data-slot="sheet-description"]')?.textContent).toBe(
+      "Sent on 3 March",
+    );
+    expect(screen.getByRole("button", { name: "Send again" })).toBeDefined();
+  });
+
   test("holds its own state from defaultOpen, and its close button closes it", async () => {
     render(() => (
       <DetailSheet defaultOpen heading="Details" closeLabel="Close the details">

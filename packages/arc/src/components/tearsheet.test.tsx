@@ -35,6 +35,31 @@ describe("Tearsheet", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("parts given only sometimes draw no wrapper while they are absent", async () => {
+    const [step, setStep] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <Tearsheet
+        defaultOpen
+        heading="New campaign"
+        description={step() === undefined ? undefined : <span>Step {step()}</span>}
+        influencer={step() === undefined ? undefined : <p>Steps</p>}
+        footer={step() === undefined ? undefined : <button type="button">Create</button>}
+      >
+        <input aria-label="Name" />
+      </Tearsheet>
+    ));
+    await settle();
+    for (const slot of ["dialog-description", "tearsheet-influencer", "dialog-footer"]) {
+      expect(sheet().querySelector(`[data-slot="${slot}"]`)).toBeNull();
+    }
+
+    setStep("two");
+    await settle();
+    expect(sheet().querySelector('[data-slot="dialog-description"]')?.textContent).toBe("Step two");
+    expect(sheet().querySelector('[data-slot="tearsheet-influencer"]')?.textContent).toBe("Steps");
+    expect(sheet().querySelector('[data-slot="dialog-footer"]')?.textContent).toBe("Create");
+  });
+
   test("Escape closes it, a press outside does not, and focus starts inside", async () => {
     const changes: boolean[] = [];
     render(() => (

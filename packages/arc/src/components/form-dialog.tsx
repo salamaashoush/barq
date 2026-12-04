@@ -5,6 +5,7 @@ import type { Breakpoint } from "@barqjs/ui/conditions";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { FormLoading, formSurface } from "../lib/form-surface.tsx";
 import { type Classes, type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
@@ -159,11 +160,13 @@ export function FormDialog(props: FormDialogProps) {
           </Button>
         }
       >
-        <Show when={props.status !== undefined}>
-          <span class={cls().status} aria-live="polite" data-slot="form-dialog-status">
-            {props.status}
-          </span>
-        </Show>
+        <Given part={props.status}>
+          {(status) => (
+            <span class={cls().status} aria-live="polite" data-slot="form-dialog-status">
+              {status()}
+            </span>
+          )}
+        </Given>
         <Button
           variant="outline"
           isDisabled={state().isSubmitting}

@@ -237,7 +237,8 @@ export type ChildrenReturn = Accessor<ResolvedChildren> & {
    * booleans and empty strings. A part written conditionally,
    * `header={user ? <p>{user}</p> : undefined}`, reaches a component as one
    * Block whichever way the condition goes, so `props.header !== undefined`
-   * cannot tell; this can.
+   * cannot tell; this can. It builds the children to know, so read it while
+   * hydrating only where their nodes come next.
    */
   isEmpty: () => boolean;
 };

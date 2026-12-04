@@ -16,6 +16,10 @@ export interface GivenProps {
  * resolved here, where it is drawn, so it is built under the dialog, sheet or
  * popover around this spot and reads their context.
  *
+ * Only for a part the server does not render, such as an overlay's content:
+ * the part is built to learn whether it draws anything before the wrapper
+ * exists, and while hydrating that build claims the server's nodes out of order.
+ *
  * ```tsx
  * <Given part={props.footer}>{(footer) => <SheetFooter>{footer()}</SheetFooter>}</Given>
  * ```

@@ -30,6 +30,7 @@ import {
 } from "@barqjs/ui/popover";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { openState } from "../lib/search-state.ts";
 import { gap, layout, space } from "../style/index.ts";
@@ -170,14 +171,16 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
           <DrawerContent class={root()} data-slot="responsive-overlay" data-presentation="sheet">
             <DrawerHeader class={cls().header}>
               <DrawerTitle class={cls().title}>{props.heading}</DrawerTitle>
-              <Show when={props.description !== undefined}>
-                <DrawerDescription class={cls().description}>{props.description}</DrawerDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <DrawerDescription class={cls().description}>{description()}</DrawerDescription>
+                )}
+              </Given>
             </DrawerHeader>
             {body()}
-            <Show when={props.footer !== undefined}>
-              <DrawerFooter class={cls().footer}>{props.footer}</DrawerFooter>
-            </Show>
+            <Given part={props.footer}>
+              {(footer) => <DrawerFooter class={cls().footer}>{footer()}</DrawerFooter>}
+            </Given>
           </DrawerContent>
         </Drawer>
       </Match>
@@ -194,18 +197,20 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
           >
             <PopoverHeader class={cls().header}>
               <PopoverTitle class={cls().title}>{props.heading}</PopoverTitle>
-              <Show when={props.description !== undefined}>
-                <PopoverDescription class={cls().description}>
-                  {props.description}
-                </PopoverDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <PopoverDescription class={cls().description}>{description()}</PopoverDescription>
+                )}
+              </Given>
             </PopoverHeader>
             {body()}
-            <Show when={props.footer !== undefined}>
-              <div class={cls().footer} data-slot="responsive-overlay-footer">
-                {props.footer}
-              </div>
-            </Show>
+            <Given part={props.footer}>
+              {(footer) => (
+                <div class={cls().footer} data-slot="responsive-overlay-footer">
+                  {footer()}
+                </div>
+              )}
+            </Given>
           </PopoverContent>
         </Popover>
       </Match>
@@ -222,14 +227,16 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
           >
             <DialogHeader class={cls().header}>
               <DialogTitle class={cls().title}>{props.heading}</DialogTitle>
-              <Show when={props.description !== undefined}>
-                <DialogDescription class={cls().description}>{props.description}</DialogDescription>
-              </Show>
+              <Given part={props.description}>
+                {(description) => (
+                  <DialogDescription class={cls().description}>{description()}</DialogDescription>
+                )}
+              </Given>
             </DialogHeader>
             {body()}
-            <Show when={props.footer !== undefined}>
-              <DialogFooter class={cls().footer}>{props.footer}</DialogFooter>
-            </Show>
+            <Given part={props.footer}>
+              {(footer) => <DialogFooter class={cls().footer}>{footer()}</DialogFooter>}
+            </Given>
           </DialogContent>
         </Dialog>
       </Match>
