@@ -7,7 +7,6 @@ import { fg, focus, gap, layout, rounded, type } from "../style/index.ts";
 import { type HashTruncateMode, shortenHash } from "../lib/shorten-hash.ts";
 import { CopyButton } from "./copy-button.tsx";
 
-
 export const hashDisplayStyles = variants({
   slots: {
     root: arc(layout.inlineRow, gap[1], layout.minZero),

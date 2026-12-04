@@ -34,15 +34,10 @@ import {
 } from "../style/index.ts";
 import { shortenHash } from "../lib/shorten-hash.ts";
 import {
-  type InspectedEntry,
-  type InspectedPair,
   type InspectedStep,
   type InspectedValue,
-  type Piece,
   type Tone,
   hex,
-  inspectJson,
-  inspectJsonText,
   inspectedJson,
   inspectedPath,
   inspectedSummary,
@@ -195,7 +190,6 @@ interface Row {
   before?: InspectedValue;
   pair?: boolean;
 }
-
 
 interface Member {
   key: string;

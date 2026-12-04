@@ -429,4 +429,3 @@ export function inspectedSummary(value: InspectedValue): string {
     .map((piece) => piece.text)
     .join("");
 }
-
