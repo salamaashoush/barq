@@ -583,7 +583,10 @@ interface ReplCommand {
   usage?: string;                       // ":describe <module>"
   summary: string;
   doc?: string;
-  args?: (prefix: string) => readonly ReplSuggestion[] | Promise<readonly ReplSuggestion[]>;
+  args?: (
+    prefix: string,
+    argument: { index: number; previous: readonly string[] }, // `:codegen rust co`: 1, ["rust"]
+  ) => readonly ReplSuggestion[] | Promise<readonly ReplSuggestion[]>;
   run: (args: string, signal: AbortSignal) => ReplReply;
 }
 

@@ -88,6 +88,14 @@ export type ReplComplete = (
   explicit: boolean,
 ) => ReplCompletion | undefined | Promise<ReplCompletion | undefined>;
 
+/** Which of a command's arguments the caret is in. */
+export interface ReplArgument {
+  /** From 0: in `:codegen rust co`, `co` is argument 1. */
+  index: number;
+  /** The arguments written before it: `["rust"]`. */
+  previous: readonly string[];
+}
+
 /** A `:command` the REPL runs itself rather than handing to `onSubmit`. */
 export interface ReplCommand {
   /** With its colon: `":describe"`. */
@@ -98,8 +106,11 @@ export interface ReplCommand {
   summary: string;
   /** What `:help <name>` adds after the usage. */
   doc?: string;
-  /** Suggestions for the argument being typed. */
-  args?: (prefix: string) => readonly ReplSuggestion[] | Promise<readonly ReplSuggestion[]>;
+  /** Suggestions for the argument being typed, from what is typed of it. */
+  args?: (
+    prefix: string,
+    argument: ReplArgument,
+  ) => readonly ReplSuggestion[] | Promise<readonly ReplSuggestion[]>;
   /** Runs it with what was written after its name, trimmed. */
   run: (args: string, signal: AbortSignal) => ReplReply;
 }

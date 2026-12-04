@@ -216,6 +216,36 @@ describe("Repl completion", () => {
     expect(ran).toEqual([":ledger()"]);
   });
 
+  test("a command's args are told which argument is typed and the ones before it", async () => {
+    const asked: string[] = [];
+    const commands: ReplCommand[] = [
+      {
+        name: ":codegen",
+        usage: ":codegen <lang> [contract]",
+        summary: "Write bindings",
+        args: (prefix, argument) => {
+          asked.push(`${String(argument.index)}:${argument.previous.join(",")}:${prefix}`);
+          return argument.index === 0
+            ? [{ label: "rust", kind: "value" }]
+            : [{ label: `counter.${argument.previous[0] ?? ""}`, kind: "file" }];
+        },
+        run: () => undefined,
+      },
+    ];
+    render(() => <Repl commands={commands} onSubmit={() => undefined} />);
+    typeIn(":codegen ru");
+    await flushRun();
+    expect(suggestions()).toEqual(["rust"]);
+    expect(asked.at(-1)).toBe("0::ru");
+    await user.keyboard("{Tab}");
+    await flushRun();
+    expect(field().value).toBe(":codegen rust");
+    typeIn(":codegen rust  co");
+    await flushRun();
+    expect(suggestions()).toEqual(["counter.rust"]);
+    expect(asked.at(-1)).toBe("1:rust:co");
+  });
+
   test("the call the caret is in shows its signature while no list is open", async () => {
     render(() => <Repl complete={complete} onSubmit={() => undefined} />);
     typeIn('(format "{}" ');

@@ -108,6 +108,7 @@ export {
   replStyles,
 } from "./repl.tsx";
 export {
+  type ReplArgument,
   type ReplCommand,
   type ReplComplete,
   type ReplCompletion,

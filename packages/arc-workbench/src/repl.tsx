@@ -752,13 +752,15 @@ export function Repl(props: ReplProps) {
     if (typing !== null) {
       return { from: (typing[1] ?? "").length, items: commandSuggestions(":") };
     }
-    const argument = /^\s*(:[\w-]+)\s+(?:.*\s)?(\S*)$/.exec(before);
+    const argument = /^\s*(:[\w-]+)\s+(.*)$/.exec(before);
     if (argument === null) return undefined;
     const command = commandNamed(argument[1] ?? "");
-    const prefix = argument[2] ?? "";
+    const words = (argument[2] ?? "").split(/\s+/);
+    const prefix = words.pop() ?? "";
+    const previous = words.filter((word) => word !== "");
     const from = caret - prefix.length;
     if (command?.args === undefined) return { from, items: [] };
-    const items = command.args(prefix);
+    const items = command.args(prefix, { index: previous.length, previous });
     return items instanceof Promise
       ? items.then((found) => ({ from, items: found }))
       : { from, items };
