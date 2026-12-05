@@ -256,6 +256,24 @@ describe("shortcut", () => {
     input.remove();
     dispose();
   });
+  test("a bare key is left to an EditContext editor, which is not contenteditable", () => {
+    const editor = document.createElement("div");
+    Object.defineProperty(editor, "editContext", { value: {} });
+    document.body.append(editor);
+    let calls = 0;
+    const dispose = createRoot((d) => {
+      shortcut("g p", () => calls++);
+      return d;
+    });
+    const typed = new KeyboardEvent("keydown", { key: "g", bubbles: true, cancelable: true });
+    editor.dispatchEvent(typed);
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
+    flush();
+    expect(typed.defaultPrevented).toBe(false);
+    expect(calls).toBe(0);
+    editor.remove();
+    dispose();
+  });
 });
 
 describe("shortcut with Alt on macOS", () => {

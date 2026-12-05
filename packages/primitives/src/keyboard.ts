@@ -86,9 +86,20 @@ export interface ShortcutOptions {
 
 const TYPING = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
+/** An element that may hold an EditContext, which this TypeScript's DOM types do not name yet. */
+interface EditableElement extends HTMLElement {
+  editContext?: object | null;
+}
+
 function isTyping(target: EventTarget | null): boolean {
   if (target === null || !(target instanceof Element)) return false;
-  return TYPING.has(target.tagName) || (target as HTMLElement).isContentEditable;
+  const element = target as EditableElement;
+  // An EditContext element (Monaco's input in Chrome) takes text without being contenteditable.
+  return (
+    TYPING.has(target.tagName) ||
+    element.isContentEditable ||
+    (element.editContext ?? null) !== null
+  );
 }
 
 const MODIFIERS = new Set(["shift", "control", "alt", "meta", "os"]);
