@@ -17,6 +17,7 @@ import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
 import { CodeXml } from "@barqjs/lucide/icons/code-xml";
 import { on } from "@barqjs/ui/conditions";
 
+import { useSettings } from "./settings.ts";
 import type { Demo, Demos, ExampleInfo, GroupCatalog } from "./types.ts";
 
 const gallery = layer("gallery");
@@ -43,6 +44,13 @@ const preview = gallery(layout.container, edge.top, {
 const code = gallery(edge.top, bg.sunken, { padding: space.x3 });
 
 const covers = gallery(layout.row, layout.wrap, gap[1]);
+
+// A demo sized for a card reads `--gallery-demo-height`, which fills the window here.
+const soloFrame = gallery(layout.column, layout.grow, layout.minZeroBlock, {
+  "--gallery-demo-height": "100%",
+  padding: space.x6,
+  "&[data-fill]": { padding: "0px" },
+});
 
 interface ExampleCardProps {
   info: ExampleInfo;
@@ -125,14 +133,39 @@ export interface GroupPageProps {
   demos: Demos;
 }
 
-/** A group's page: its heading, then every example in the catalog's order. */
+/** A group's page: its heading, then every example in the catalog's order, or the one `?solo=` names. */
 export function GroupPage(props: GroupPageProps) {
+  const settings = useSettings().settings;
   return (
-    <Stack gap={8}>
-      <PageHeader heading={props.catalog.title} description={props.catalog.description} />
-      <For each={props.catalog.examples}>
-        {(info: ExampleInfo) => <ExampleCard info={info} demo={props.demos[info.id]} />}
-      </For>
-    </Stack>
+    <Show
+      when={settings().solo === undefined}
+      fallback={<Solo demo={props.demos[settings().solo ?? ""]} />}
+    >
+      <Stack gap={8}>
+        <PageHeader heading={props.catalog.title} description={props.catalog.description} />
+        <For each={props.catalog.examples}>
+          {(info: ExampleInfo) => <ExampleCard info={info} demo={props.demos[info.id]} />}
+        </For>
+      </Stack>
+    </Show>
+  );
+}
+
+interface SoloProps {
+  demo: Demo | undefined;
+}
+
+function Solo(props: SoloProps) {
+  const Component = untrack(() => props.demo?.component);
+  return (
+    <div class={soloFrame} data-slot="gallery-solo" data-fill={props.demo?.fill ? "" : undefined}>
+      {Component === undefined ? (
+        <InlineAlert tone="danger" title="Missing example">
+          No demo is registered under this name.
+        </InlineAlert>
+      ) : (
+        <Component />
+      )}
+    </div>
   );
 }

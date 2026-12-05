@@ -53,6 +53,8 @@ const page = gallery(layout.container, {
   width: "100%",
 });
 
+const solo = gallery(layout.column, { height: "100dvh" });
+
 /** What the address asks for, on the server from the request and in the page from `location`. */
 function addressed(): URLSearchParams {
   let url: string | undefined;
@@ -152,9 +154,9 @@ function Gallery() {
       locale={localeOf(settings().dir)}
     >
       <Show
-        when={!settings().embedded}
+        when={!settings().embedded && settings().solo === undefined}
         fallback={
-          <main class={page}>
+          <main class={settings().solo === undefined ? page : solo}>
             <Outlet />
           </main>
         }

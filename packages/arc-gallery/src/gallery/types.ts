@@ -21,6 +21,8 @@ export interface GroupCatalog {
 export interface Demo {
   readonly component: () => JSXElement;
   readonly code: string;
+  /** Alone (`?solo=`), it fills the window edge to edge rather than sitting in a margin. */
+  readonly fill?: boolean;
 }
 
 export type Demos = Readonly<Record<string, Demo>>;

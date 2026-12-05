@@ -10,7 +10,9 @@ import { calcTests, evaluate, run } from "./calc.ts";
 import { RATES, SCRATCH } from "./projects.ts";
 
 const demo = layer("demo");
-const frame = demo(bg.page, surface.bordered, layout.clip, { height: "52rem" });
+const frame = demo(bg.page, surface.bordered, layout.clip, {
+  height: "var(--gallery-demo-height, 52rem)",
+});
 
 const ORIGIN = import.meta.env.VITE_PREVIEW_ORIGIN ?? "";
 
@@ -104,7 +106,7 @@ export default function ToyPlayground() {
   });
 
   return (
-    <div class={frame}>
+    <div class={frame} data-scale="ide">
       <playground.App
         brand={{ mark: <Calculator />, title: "Calc" }}
         aria-label="Calc playground"

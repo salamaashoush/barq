@@ -1,0 +1,4 @@
+/* The dev server's diagnostics pill counts notes from every module it built, so it is not the page's. */
+#barq-diagnostics {
+  display: none !important;
+}

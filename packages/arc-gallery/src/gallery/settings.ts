@@ -133,6 +133,8 @@ export interface Settings {
   readonly viewport: Viewport;
   /** The page inside the viewport frame, drawn without the shell. */
   readonly embedded: boolean;
+  /** One example's demo alone, filling the window, for screenshots and measurements. */
+  readonly solo: string | undefined;
 }
 
 function pick<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
@@ -152,6 +154,7 @@ export function readSettings(search: URLSearchParams): Settings {
       "desktop",
     ),
     embedded: search.get("embed") === "1",
+    solo: search.get("solo") ?? undefined,
   };
 }
 

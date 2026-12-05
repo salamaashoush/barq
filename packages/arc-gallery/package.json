@@ -14,7 +14,9 @@
     "build:rsbuild": "rsbuild build",
     "preview": "PORT=4700 bun dist/server/serve.js",
     "typecheck": "tsc --noEmit",
-    "test": "bun test --timeout 300000"
+    "test": "bun test --timeout 300000",
+    "visual": "cd visual && ferridriver test --no-inherit",
+    "visual:update": "cd visual && ferridriver test --no-inherit --update-snapshots all"
   },
   "dependencies": {
     "@barqjs/arc": "workspace:*",
