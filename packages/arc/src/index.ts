@@ -854,6 +854,7 @@ export {
 } from "./components/form.tsx";
 export { ArcProvider, type ArcProviderProps } from "./components/provider.tsx";
 export {
+  ISLAND_PARTS,
   type IslandHandle,
   type IslandOptions,
   type IslandScheme,
@@ -1120,18 +1121,12 @@ export {
   SCALE,
   SCALES,
   TONES,
-  type ArcThemeSelection,
   type Density,
   type Scale,
   type Tone,
   arc,
-  arcDensityCss,
-  arcThemeCss,
-  arcThemeValues,
-  installArcDensity,
-  installArcTheme,
   tone,
-} from "./theme/index.ts";
+} from "./theme/tokens.ts";
 export {
   type ArcMessages,
   ENGLISH,

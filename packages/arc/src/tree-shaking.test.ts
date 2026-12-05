@@ -159,3 +159,24 @@ describe("what a part fetches when it is first used", () => {
     expect(carried(out.all, ENCODER)).toEqual(ENCODER);
   });
 });
+
+/** ui's scale, which `@barqjs/ui/theme` registers on import. */
+const SCALE = ["@layer barq.base{"];
+
+describe("the theme", () => {
+  test("a component from the barrel carries none of it", async () => {
+    const out = await bundle(`
+      import { Meter, TONES } from "<arc>";
+      globalThis.probe = [Meter, TONES];
+    `);
+    expect(carried(out, SCALE)).toEqual([]);
+  });
+
+  test("the provider brings the scale with what it installs", async () => {
+    const out = await bundle(`
+      import { ArcProvider } from "<arc>";
+      globalThis.probe = ArcProvider;
+    `);
+    expect(carried(out, SCALE)).toEqual(SCALE);
+  });
+});

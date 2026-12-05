@@ -1,5 +1,4 @@
 import {
-  type ArcThemeSelection,
   type Density,
   type ThemeDefinition,
   findTheme,
@@ -7,6 +6,7 @@ import {
   orangeTheme,
   stoneTheme,
 } from "@barqjs/arc";
+import type { ArcThemeSelection } from "@barqjs/arc/theme";
 import { useRouter, useSearchParams } from "@barqjs/router";
 
 export type Direction = "ltr" | "rtl";
