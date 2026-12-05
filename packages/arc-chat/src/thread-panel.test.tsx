@@ -98,8 +98,7 @@ describe("ThreadPanel", () => {
     screenIs(true);
     let closed = 0;
     render(() => inPanels(() => closed++));
-    await settle();
-    const sheet = screen.getByRole("dialog", { name: "Thread" });
+    const sheet = await screen.findByRole("dialog", { name: "Thread" });
     expect(within(sheet).getByRole("textbox", { name: "Reply" })).toBeDefined();
     expect(slot("thread-panel")).not.toBeNull();
     user.keyboard("{Escape}");
