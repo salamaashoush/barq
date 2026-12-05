@@ -47,7 +47,6 @@ export const meterStyles = variants({
     fill: arc(bg.toneSolid, rounded.full, motion.transform, {
       inlineSize: "100%",
       blockSize: "100%",
-      flexShrink: "0",
       transitionProperty: "transform",
     }),
   },
@@ -175,11 +174,7 @@ export function Meter(props: MeterProps) {
         </Show>
       </div>
       <div {...progressBarProps} class={cls().track} data-slot="meter-track">
-        <span
-          class={cls().fill}
-          data-slot="meter-fill"
-          style={{ transform: fill() }}
-        />
+        <span class={cls().fill} data-slot="meter-fill" style={{ transform: fill() }} />
       </div>
     </div>
   );
