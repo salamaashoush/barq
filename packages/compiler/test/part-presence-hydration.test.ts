@@ -139,6 +139,31 @@ const CASES: Record<string, Case> = {
       [true, "<div><aside><b>note</b></aside><i>end</i></div>"],
     ],
   },
+  "children chosen by a ternary that the compiler lowers to a branch": {
+    source: `
+      import { Show, children, createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(true);
+      export const set = setX;
+      function Note(props) {
+        const content = children(() => props.children);
+        return (
+          <div>
+            <Show when={!content.isEmpty()}>
+              <aside>{content()}</aside>
+            </Show>
+            <i>end</i>
+          </div>
+        );
+      }
+      export default function Page() {
+        return <Note>{x() ? <b>note</b> : undefined}</Note>;
+      }`,
+    served: "<div><aside><b>note</b></aside><i>end</i></div>",
+    steps: [
+      [false, "<div><i>end</i></div>"],
+      [true, "<div><aside><b>note</b></aside><i>end</i></div>"],
+    ],
+  },
 };
 
 describe("a part's presence is read without building it, so hydration claims in order", () => {

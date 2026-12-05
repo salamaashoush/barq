@@ -101,6 +101,7 @@ pub fn run<'a>(
             untracks: !options.ssr,
             depth: 0,
             built_once: FxHashSet::default(),
+            lowered_presence: FxHashMap::default(),
             tag_reads,
         };
         for root in roots.iter_mut() {
@@ -206,6 +207,11 @@ pub(super) struct Shaper<'a, 'm> {
     /// Span starts of component elements written as another component's
     /// children. Those become a Block, which its consumer builds untracked.
     built_once: FxHashSet<u32>,
+    /// The presence probe of a children slot whose conditional was lowered to
+    /// a branch region, made from the children as written, by the slot's span
+    /// start. The string backend does not lower, so without it the two sides
+    /// would answer differently for the same children.
+    pub(super) lowered_presence: FxHashMap<u32, Expression<'a>>,
 }
 
 /// What a tag resolves to. `Intrinsic` keeps its JSX and goes down the
@@ -536,10 +542,17 @@ impl<'a> Shaper<'a, '_> {
         span: Span,
         body: bool,
     ) -> (Expression<'a>, bool) {
+        let presence = self.children_presence(&kids, span);
+        let mut lowered = false;
         for kid in kids.iter_mut() {
-            if !super::flow::try_lower_conditional(self, kid) {
+            if super::flow::try_lower_conditional(self, kid) {
+                lowered = true;
+            } else {
                 super::flow::diagnose_non_boolean_and(self, kid);
             }
+        }
+        if lowered && let Some(presence) = presence {
+            self.lowered_presence.insert(span.start, presence);
         }
         let builds = kids.iter().any(|kid| self.builds_dom(kid));
         let live = builds || body;
@@ -1181,7 +1194,8 @@ impl<'a> Shaper<'a, '_> {
         {
             self.retarget.push((index, span));
         }
-        let presence = self.presence(&value, span);
+        let presence =
+            self.presence(&value, span).or_else(|| self.lowered_presence.remove(&span.start));
         let arrow = self.thunk(value, span, None);
         let callee = self.helper(Helper::Block, span);
         let arguments = ArenaVec::from_iter_in(

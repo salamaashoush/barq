@@ -44,15 +44,27 @@ impl<'a> Shaper<'a, '_> {
             return None;
         }
         let probe = self.probe(value)?;
-        if let Expression::ArrayExpression(array) = &probe
-            && array
-                .elements
-                .iter()
-                .all(|element| matches!(element, ArrayExpressionElement::NumericLiteral(_)))
-        {
+        if always_draws(&probe) {
             return None;
         }
         Some(self.thunk(probe, span, None))
+    }
+
+    /// The probe for children as written, before a conditional among them is
+    /// lowered to a branch region whose choice the probe can no longer read.
+    pub(super) fn children_presence(
+        &self,
+        kids: &[Expression<'a>],
+        span: Span,
+    ) -> Option<Expression<'a>> {
+        if let [kid] = kids {
+            return self.presence(kid, span);
+        }
+        let elements = ArenaVec::from_iter_in(
+            kids.iter().map(|kid| ArrayExpressionElement::from(kid.clone_in(self.allocator))),
+            &self.allocator,
+        );
+        self.presence(&Expression::new_array_expression(span, elements, &self.ast), span)
     }
 
     fn probe(&self, value: &Expression<'a>) -> Option<Expression<'a>> {
@@ -207,6 +219,24 @@ impl<'a> Shaper<'a, '_> {
             }
             _ => false,
         }
+    }
+}
+
+/// Whether a probe draws whichever way it goes, so carrying it would only
+/// cost a closure.
+fn always_draws(probe: &Expression<'_>) -> bool {
+    match probe {
+        Expression::NumericLiteral(_) => true,
+        Expression::ConditionalExpression(choice) => {
+            always_draws(&choice.consequent) && always_draws(&choice.alternate)
+        }
+        Expression::SequenceExpression(sequence) => {
+            sequence.expressions.last().is_some_and(always_draws)
+        }
+        Expression::ArrayExpression(array) => {
+            array.elements.iter().any(|element| element.as_expression().is_some_and(always_draws))
+        }
+        _ => false,
     }
 }
 
