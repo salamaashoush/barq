@@ -581,6 +581,22 @@ describe("Workbench parts", () => {
     await user.keyboard("{Escape}");
   });
 
+  test("a pointer on the palette's trigger hands focus back, so closing the palette returns to the editor", async () => {
+    parts({ palette: true });
+    await settle();
+    const editor = screen.getByRole("textbox", { name: "Editor" });
+    await user.click(editor);
+    expect(document.activeElement).toBe(editor);
+    await user.click(slot("workbench-palette") as HTMLElement);
+    await settle();
+    expect(document.querySelector("[data-slot=command-input]")).not.toBeNull();
+    await user.keyboard("{Escape}");
+    await settle();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.querySelector("[data-slot=command-input]")).toBeNull();
+    expect(document.activeElement).toBe(editor);
+  });
+
   test("showing a view by its command moves focus into it, as an editor's Show Search does", async () => {
     parts({ palette: true });
     await settle();

@@ -12,6 +12,7 @@ import {
 } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { isFocusable } from "@barqjs/aria/dom";
+import type { PressEvent } from "@barqjs/aria/interactions";
 import { focusableWalker } from "@barqjs/aria/focus";
 import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
 import { Ellipsis } from "@barqjs/lucide/icons/ellipsis";
@@ -657,9 +658,25 @@ export function Workbench(props: WorkbenchProps) {
     panel: null,
   };
   const last = new WeakMap<HTMLElement, HTMLElement>();
+  let lastPart: HTMLElement | undefined;
   function remember(event: FocusEvent): void {
     const part = event.currentTarget as HTMLElement;
-    if (event.target instanceof HTMLElement) last.set(part, event.target);
+    if (event.target instanceof HTMLElement) {
+      last.set(part, event.target);
+      lastPart = part;
+    }
+  }
+  // A pointer on the palette's trigger takes focus from the part being worked
+  // in. Handing it back before the palette opens makes that part what the
+  // palette returns to, rather than the trigger with a focus ring the pointer
+  // never asked for.
+  function openPalette(event: PressEvent): void {
+    if (event.pointerType !== "keyboard" && event.pointerType !== "virtual") {
+      const before = lastPart === undefined ? undefined : last.get(lastPart);
+      if (lastPart !== undefined && canFocus(before, lastPart)) before.focus();
+      else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+    openCommandMenu();
   }
   function shownParts(): HTMLElement[] {
     const order: [HTMLElement | null, boolean][] = [
@@ -1034,7 +1051,7 @@ export function Workbench(props: WorkbenchProps) {
             data-slot="workbench-palette"
             data-compact={fit().palette === "icon" ? "" : undefined}
             aria-label={palette()?.placeholder ?? messages().commandPalette}
-            onPress={() => openCommandMenu()}
+            onPress={openPalette}
           >
             <span class={cls().paletteLabel}>
               <Search aria-hidden="true" />
