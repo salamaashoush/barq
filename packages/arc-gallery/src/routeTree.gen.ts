@@ -21,6 +21,7 @@ import { Route as ChartsRoute } from "./routes/charts";
 import { Route as ChatRoute } from "./routes/chat";
 import { Route as CodeRoute } from "./routes/code";
 import { Route as CollaborationRoute } from "./routes/collaboration";
+import { Route as ComposedRoute } from "./routes/composed";
 import { Route as DataRoute } from "./routes/data";
 import { Route as DiagramRoute } from "./routes/diagram";
 import { Route as EditorRoute } from "./routes/editor";
@@ -76,6 +77,12 @@ export const routeTree: AnyRouteDefinition[] = [
         id: "/collaboration",
         path: "collaboration",
         src: "/src/routes/collaboration.tsx",
+      },
+      {
+        ...ComposedRoute.options,
+        id: "/composed",
+        path: "composed",
+        src: "/src/routes/composed.tsx",
       },
       { ...DataRoute.options, id: "/data", path: "data", src: "/src/routes/data.tsx" },
       { ...DiagramRoute.options, id: "/diagram", path: "diagram", src: "/src/routes/diagram.tsx" },
@@ -199,6 +206,7 @@ export interface FileRoutesById {
   "/chat": typeof ChatRoute;
   "/code": typeof CodeRoute;
   "/collaboration": typeof CollaborationRoute;
+  "/composed": typeof ComposedRoute;
   "/data": typeof DataRoute;
   "/diagram": typeof DiagramRoute;
   "/editor": typeof EditorRoute;
@@ -241,6 +249,7 @@ export interface FileRouteTypes {
     | "/chat"
     | "/code"
     | "/collaboration"
+    | "/composed"
     | "/data"
     | "/diagram"
     | "/editor"
@@ -279,6 +288,7 @@ export interface FileRouteTypes {
     | "/chat"
     | "/code"
     | "/collaboration"
+    | "/composed"
     | "/data"
     | "/diagram"
     | "/editor"

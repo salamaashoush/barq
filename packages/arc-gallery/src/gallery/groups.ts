@@ -1,4 +1,5 @@
 import type { NavGroup, NavIcon } from "@barqjs/arc";
+import { AppWindow } from "@barqjs/lucide/icons/app-window";
 import { Bell } from "@barqjs/lucide/icons/bell";
 import { ChartColumn } from "@barqjs/lucide/icons/chart-column";
 import { ClipboardList } from "@barqjs/lucide/icons/clipboard-list";
@@ -39,6 +40,7 @@ import { catalog as charts } from "../examples/charts/catalog.ts";
 import { catalog as chat } from "../examples/chat/catalog.ts";
 import { catalog as code } from "../examples/code/catalog.ts";
 import { catalog as collaboration } from "../examples/collaboration/catalog.ts";
+import { catalog as composed } from "../examples/composed/catalog.ts";
 import { catalog as data } from "../examples/data/catalog.ts";
 import { catalog as diagram } from "../examples/diagram/catalog.ts";
 import { catalog as editor } from "../examples/editor/catalog.ts";
@@ -125,6 +127,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: playground, icon: MonitorPlay },
       { catalog: liveReload, icon: RefreshCw },
       { catalog: bridges, icon: Plug },
+      { catalog: composed, icon: AppWindow },
       { catalog: diagram, icon: Shapes },
       { catalog: exampleApp, icon: LayoutDashboard },
     ],
