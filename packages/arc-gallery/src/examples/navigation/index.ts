@@ -9,6 +9,8 @@ import SideNavigation from "./side-nav.tsx";
 import sideNav from "./side-nav.tsx?raw";
 import Steppers from "./stepper.tsx";
 import stepper from "./stepper.tsx?raw";
+import SwipePager from "./swipe-pager.tsx";
+import swipePager from "./swipe-pager.tsx?raw";
 import Contents from "./table-of-contents.tsx";
 import tableOfContents from "./table-of-contents.tsx?raw";
 import TabSets from "./tabs.tsx";
@@ -21,6 +23,7 @@ export const demos: Demos = {
   tabs: { component: TabSets, code: tabs },
   stepper: { component: Steppers, code: stepper },
   pager: { component: Pagers, code: pager },
+  "swipe-pager": { component: SwipePager, code: swipePager },
   "table-of-contents": { component: Contents, code: tableOfContents },
   "side-nav": { component: SideNavigation, code: sideNav },
   menus: { component: NavigationMenus, code: menus },

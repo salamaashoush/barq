@@ -35,6 +35,13 @@ export const catalog: GroupCatalog = {
       covers: ["Pager", "pageWindow", "Pagination"],
     },
     {
+      id: "swipe-pager",
+      title: "Swipe pager",
+      description:
+        "Pages turned by a pan and carried by a spring that keeps the finger's speed, so a flick turns a page a slow drag of the same length does not. Arrow keys and buttons turn it too.",
+      covers: ["pan", "createSpring"],
+    },
+    {
       id: "table-of-contents",
       title: "Table of contents",
       description: "A long page's sections, the one being read marked as the page scrolls.",
