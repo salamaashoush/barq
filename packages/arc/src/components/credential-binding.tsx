@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { KeyRound } from "@barqjs/lucide/icons/key-round";
 import { Input } from "@barqjs/ui/input";
@@ -196,6 +196,7 @@ export interface CredentialBindingListProps
  * still lacks one says so once the field is touched or the form submitted.
  */
 export function CredentialBindingList(props: CredentialBindingListProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<CredentialBindings>(props, {});
   const submitted = useSubmitted(of as Binding<unknown>);
@@ -400,7 +401,7 @@ export function CredentialBindingList(props: CredentialBindingListProps) {
         class={cls().list}
         data-slot="credential-binding-items"
         aria-labelledby={of.ids.label}
-        aria-describedby={wiring.describedBy(props.description !== undefined)}
+        aria-describedby={wiring.describedBy(!description.isEmpty())}
       >
         <For each={props.credentials}>
           {(credential: RequiredCredential) => <Row credential={credential} />}

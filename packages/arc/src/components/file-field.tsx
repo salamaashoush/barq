@@ -1,4 +1,4 @@
-import { For, Show, createEffect, untrack } from "@barqjs/core";
+import { For, Show, children, createEffect, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import type { AnyFieldApi } from "@barqjs/form";
@@ -102,6 +102,7 @@ export interface FileFieldProps
  * listed with Retry.
  */
 export function FileField(props: FileFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<readonly StoredFile[]>(props, []);
@@ -162,7 +163,7 @@ export function FileField(props: FileFieldProps) {
         data-slot="file-field-body"
         role="group"
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         aria-busy={pending() ? true : undefined}
       >
         <Show when={files().length > 0}>

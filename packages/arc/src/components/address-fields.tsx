@@ -1,4 +1,4 @@
-import { For, createMemo, createUniqueId, untrack } from "@barqjs/core";
+import { For, children, createMemo, createUniqueId, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import {
@@ -231,6 +231,7 @@ interface CountryOption {
  * page stay apart.
  */
 export function AddressFields(props: AddressFieldsProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<Address>(props, EMPTY);
@@ -279,7 +280,7 @@ export function AddressFields(props: AddressFieldsProps) {
         data-slot="address-fields-body"
         role="group"
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
       >
         <Field class={cls().part} data-slot="address-part">
           <FieldLabel id={`${idOf("country")}-label`} for={idOf("country")}>

@@ -1,4 +1,4 @@
-import { For, Show, untrack } from "@barqjs/core";
+import { For, Show, children, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { controllable } from "@barqjs/aria/utils";
@@ -328,6 +328,7 @@ export interface SegmentedFieldProps extends ArcFieldProps, FieldValueProps<stri
  * or as `field.SegmentedField` in an arc form.
  */
 export function SegmentedField(props: SegmentedFieldProps) {
+  const description = children(() => props.description);
   const of = bindField<string>(
     props,
     untrack(() => first(props.items)),
@@ -347,7 +348,7 @@ export function SegmentedField(props: SegmentedFieldProps) {
         size={props.size}
         fullWidth={props.fullWidth}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         isInvalid={of.isInvalid()}
         isDisabled={props.isDisabled}
         name={of.name()}
@@ -368,6 +369,7 @@ export interface MultiSegmentedFieldProps extends ArcFieldProps, FieldValueProps
 
 /** A `MultiSegmentedControl` with its label, description and error, or `field.MultiSegmentedField`. */
 export function MultiSegmentedField(props: MultiSegmentedFieldProps) {
+  const description = children(() => props.description);
   const of = bindField<string[]>(props, []);
   return (
     <Frame
@@ -383,7 +385,7 @@ export function MultiSegmentedField(props: MultiSegmentedFieldProps) {
         items={props.items}
         size={props.size}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         isInvalid={of.isInvalid()}
         isDisabled={props.isDisabled}
         name={of.name()}

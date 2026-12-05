@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, untrack } from "@barqjs/core";
+import { For, Show, children, createMemo, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@barqjs/ui/select";
@@ -150,6 +150,7 @@ interface RegionEntry {
  * number too short or too long to dial says so when the field is left.
  */
 export function PhoneField(props: PhoneFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<string | null>(props, null);
@@ -279,7 +280,7 @@ export function PhoneField(props: PhoneFieldProps) {
           disabled={props.isDisabled}
           aria-invalid={isInvalid() ? true : undefined}
           aria-required={props.isRequired === true ? true : undefined}
-          aria-describedby={wiring.describedBy(props.description !== undefined)}
+          aria-describedby={wiring.describedBy(!description.isEmpty())}
           onInput={(event: Event) => {
             const text = (event.currentTarget as HTMLInputElement).value;
             // The country shown is the one being typed in, even once the

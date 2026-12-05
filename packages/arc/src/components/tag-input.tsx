@@ -1,4 +1,4 @@
-import { For, createMemo, createSignal, untrack } from "@barqjs/core";
+import { For, children, createMemo, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { announce } from "@barqjs/aria/live";
 import { Input } from "@barqjs/ui/input";
@@ -175,6 +175,7 @@ function admit(
  * where a second Backspace removes it.
  */
 export function TagInput(props: TagInputProps) {
+  const description = children(() => props.description);
   if (untrack(() => props.line) === true) return <TagLine {...props} />;
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
@@ -322,7 +323,7 @@ export function TagInput(props: TagInputProps) {
           autocomplete="off"
           aria-invalid={isInvalid() ? true : undefined}
           aria-required={props.isRequired === true ? true : undefined}
-          aria-describedby={wiring.describedBy(props.description !== undefined)}
+          aria-describedby={wiring.describedBy(!description.isEmpty())}
           ref={(element: HTMLInputElement) => (input = element)}
           onKeyDown={onKeyDown}
           onInput={onInput}
@@ -342,6 +343,7 @@ export function TagInput(props: TagInputProps) {
 
 /** `TagInput` as one line of text: what `line` draws. */
 function TagLine(props: TagInputProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
   const [rejected, setRejected] = createSignal<string[]>([]);
@@ -395,7 +397,7 @@ function TagLine(props: TagInputProps) {
         autoComplete="off"
         spellCheck={false}
         aria-invalid={wiring.isInvalid() ? true : undefined}
-        aria-describedby={wiring.describedBy(props.description !== undefined)}
+        aria-describedby={wiring.describedBy(!description.isEmpty())}
         onInput={(event: Event) => {
           setTyped((event.currentTarget as HTMLInputElement).value);
           if (untrack(rejected).length > 0) setRejected([]);

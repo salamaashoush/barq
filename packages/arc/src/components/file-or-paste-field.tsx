@@ -1,4 +1,4 @@
-import { type Child, createSignal, untrack } from "@barqjs/core";
+import { type Child, children, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type DropEvent, drop, isFileDropItem, isTextDropItem } from "@barqjs/aria/dnd";
 import { FileTrigger } from "@barqjs/aria/file-trigger";
@@ -94,6 +94,7 @@ export interface FileOrPasteFieldProps
  * `maxSize` refuses is not read, and the reason is said under the field.
  */
 export function FileOrPasteField(props: FileOrPasteFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   const of = bindField<string>(props, "");
@@ -191,7 +192,7 @@ export function FileOrPasteField(props: FileOrPasteFieldProps) {
           disabled={props.isDisabled}
           required={props.isRequired}
           aria-invalid={wiring.isInvalid() ? true : undefined}
-          aria-describedby={wiring.describedBy(props.description !== undefined)}
+          aria-describedby={wiring.describedBy(!description.isEmpty())}
           ref={area.set}
           onInput={(event: Event) => {
             setSource(null);

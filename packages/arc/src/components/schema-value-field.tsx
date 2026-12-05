@@ -1,4 +1,4 @@
-import { type Child, For, Show, createUniqueId, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createUniqueId, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ArrowDown } from "@barqjs/lucide/icons/arrow-down";
 import { ArrowUp } from "@barqjs/lucide/icons/arrow-up";
@@ -575,6 +575,7 @@ function LeafPart(props: PartProps) {
  * names what it refused.
  */
 export function SchemaValueField(props: SchemaValueFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<SchemaValue>(props, schemaValueDefault(untrack(() => props.schema)));
   const base = createUniqueId();
@@ -593,7 +594,7 @@ export function SchemaValueField(props: SchemaValueFieldProps) {
       <div
         class={cls().body}
         data-slot="schema-value-body"
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
       >
         <Part
           schema={props.schema}

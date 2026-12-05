@@ -1,4 +1,4 @@
-import { For, createMemo } from "@barqjs/core";
+import { For, children, createMemo } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Time, type TimeValue } from "@barqjs/aria/date";
 import { TimeField as AriaTimeField } from "@barqjs/aria/datefield";
@@ -51,6 +51,7 @@ export interface TimeFieldProps extends ArcFieldProps, FieldValueProps<Time | nu
  * ```
  */
 export function TimeField(props: TimeFieldProps) {
+  const description = children(() => props.description);
   const of = bindField<Time | null>(props, null);
   return (
     <Frame
@@ -65,7 +66,7 @@ export function TimeField(props: TimeFieldProps) {
         class={arc(control.segmented, props.classes?.control)}
         data-slot="time-field-control"
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={of.value()}
         granularity={props.granularity ?? "minute"}
         hourCycle={props.hourCycle}
@@ -139,6 +140,7 @@ export function timesBetween(step: number, min?: Time | null, max?: Time | null)
  * own clock, `2:30 PM` or `14:30`.
  */
 export function TimePicker(props: TimePickerProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<Time | null>(props, null);
   const locale = useLocale();
@@ -187,7 +189,7 @@ export function TimePicker(props: TimePickerProps) {
           class={cls().segments}
           data-slot="time-picker-segments"
           aria-labelledby={of.ids.label}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           value={of.value()}
           granularity={props.granularity ?? "minute"}
           hourCycle={props.hourCycle}

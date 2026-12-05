@@ -1,4 +1,4 @@
-import { createMemo } from "@barqjs/core";
+import { children, createMemo } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { Slider } from "@barqjs/ui/slider";
@@ -77,6 +77,7 @@ export interface RangeSliderProps
  * reading direction's start.
  */
 export function RangeSlider(props: RangeSliderProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
   function min(): number {
@@ -120,7 +121,7 @@ export function RangeSlider(props: RangeSliderProps) {
         data-slot="range-slider-control"
         data-invalid={of.isInvalid() ? "" : undefined}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={[...of.value()]}
         minValue={min()}
         maxValue={max()}

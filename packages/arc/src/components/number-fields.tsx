@@ -1,3 +1,4 @@
+import { children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { NumberField as AriaNumberField } from "@barqjs/aria/numberfield";
 import { Minus } from "@barqjs/lucide/icons/minus";
@@ -67,6 +68,7 @@ interface BodyProps extends FormattedFieldProps {
 
 /** aria's number field, formatted, in the field frame: what the three fields here are. */
 function FormattedField(props: BodyProps) {
+  const description = children(() => props.description);
   const of = bindField<number | null>(props, null);
   function cls() {
     return parts(
@@ -91,7 +93,7 @@ function FormattedField(props: BodyProps) {
         decrementIcon={<Minus aria-hidden="true" />}
         data-slot={`${props.slot}-control`}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={of.value()}
         minValue={props.minValue}
         maxValue={props.maxValue}

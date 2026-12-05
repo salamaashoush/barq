@@ -1,4 +1,4 @@
-import { For, Show, createUniqueId } from "@barqjs/core";
+import { For, Show, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { filter as localeFilter } from "@barqjs/aria/i18n";
 import {
@@ -152,6 +152,7 @@ export interface TemplateTokenFieldProps
  * not stop a submit: the name may be defined somewhere this form cannot see.
  */
 export function TemplateTokenField(props: TemplateTokenFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   const unknownId = createUniqueId();
@@ -177,7 +178,7 @@ export function TemplateTokenField(props: TemplateTokenFieldProps) {
   }
   function describedBy(): string | undefined {
     const ids = [
-      of.describedBy(props.description !== undefined),
+      of.describedBy(!description.isEmpty()),
       unknown().length > 0 ? unknownId : undefined,
     ].filter((one) => one !== undefined && one !== "");
     return ids.length === 0 ? undefined : ids.join(" ");

@@ -1,4 +1,4 @@
-import { Show } from "@barqjs/core";
+import { Show, children } from "@barqjs/core";
 import type { DateRange } from "@barqjs/aria/calendar";
 import type { CalendarDate } from "@barqjs/aria/date";
 import { DateRangePicker, type DateRangePreset } from "@barqjs/ui/date-picker";
@@ -60,6 +60,7 @@ export function commonRangePresets(
  * posts the range as an ISO interval, `2026-03-01/2026-03-07`.
  */
 export function DateRangeField(props: DateRangeFieldProps) {
+  const description = children(() => props.description);
   const messages = useArcMessages(WORDS);
   const of = bindField<DateRange | null>(props, null);
   function presets(): readonly DateRangePreset[] | undefined {
@@ -90,7 +91,7 @@ export function DateRangeField(props: DateRangeFieldProps) {
         placeholder={props.placeholder ?? messages().pickDates}
         aria-label={messages().chooseDates}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         isInvalid={of.isInvalid()}
         isDisabled={props.isDisabled}
         minValue={props.minValue}
