@@ -99,7 +99,12 @@ export const symbolPageStyles = variants({
     description: arc(type.body, fg.muted, { margin: "0px" }),
     actions: arc(layout.row, gap[1], layout.noShrink, layout.pushEnd),
     tabs: arc(layout.grow, layout.minZeroBlock),
-    panel: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
+    // A tab that has only something to say says it on the page's inset.
+    panel: arc(layout.column, layout.minZero, {
+      blockSize: "100%",
+      minBlockSize: "0px",
+      "& > [data-slot=empty-state]": { paddingInline: rhythm.inset, paddingBlock: space.x2 },
+    }),
     // A tab's own content and the aside's column at its end.
     // Stretched, so a tab's content starts at the top beside the aside: a row
     // that centred its children put a one-row list in the middle of the tab.

@@ -126,8 +126,8 @@ describe("PipelineSteps in a narrow side bar", () => {
     expect(wears(cost, layout.noShrink)).toBe(true);
     expect(wears(cost, truncate)).toBe(false);
 
-    // The detail and the cost are a line of their own under the name, which
-    // the row stacks once the list is narrower than its container step.
+    // The name, the detail and the cost stay on the step's one line at every
+    // width, each a cell of the list's own columns.
     const text = step?.querySelector('[data-slot="pipeline-step-text"]');
     const meta = text?.querySelector('[data-slot="pipeline-step-meta"]');
     expect(text?.firstElementChild?.textContent).toBe("namespace free");

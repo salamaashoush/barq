@@ -1,11 +1,11 @@
 import { type Child, For, Show, createEffect, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
+import { on } from "@barqjs/ui/conditions";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
 import { CircleDashed } from "@barqjs/lucide/icons/circle-dashed";
 import { CircleSlash } from "@barqjs/lucide/icons/circle-slash";
 import { CircleX } from "@barqjs/lucide/icons/circle-x";
-import { on } from "@barqjs/ui/conditions";
 import { Spinner } from "@barqjs/ui/spinner";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
@@ -36,7 +36,6 @@ import {
   rhythm,
   rounded,
   space,
-  square,
   surface,
   tone,
   truncate,
@@ -91,6 +90,14 @@ export interface PipelineStep {
   targets?: readonly PipelineTarget[];
 }
 
+/** A row of the list's own columns: a step, its button, what it opens to and each target in it. */
+const ROW = arc({
+  display: "grid",
+  gridColumn: "1 / -1",
+  gridTemplateColumns: "subgrid",
+  alignItems: "center",
+});
+
 export const pipelineStepsStyles = variants({
   slots: {
     root: arc(surface.card, layout.column, { overflow: "hidden" }),
@@ -104,11 +111,18 @@ export const pipelineStepsStyles = variants({
       place.paddedBar,
     ),
     title: arc(type.label),
-    list: arc(plainList, layout.column, layout.container),
-    step: arc(layout.column, { "& + &": { borderBlockStart: `1px solid ${tokens.border}` } }),
+    // One set of columns for every step and everything a step opens to: the
+    // chevron, the status, the number, the icon, the name, its detail, the
+    // cost and the outcome. A name is as wide as the widest, up to most of the
+    // list, the detail takes what is left and is cut first, and the
+    // costs and the outcomes each end on one edge down the whole list.
+    list: arc(plainList, layout.container, {
+      display: "grid",
+      gridTemplateColumns: "auto auto auto auto fit-content(70%) minmax(0, 1fr) auto auto auto",
+    }),
+    step: arc(ROW, { "& + &": { borderBlockStart: `1px solid ${tokens.border}` } }),
     trigger: arc(
-      layout.row,
-      gap[2],
+      ROW,
       bg.transparent,
       edge.none,
       focus.inset,
@@ -122,25 +136,34 @@ export const pipelineStepsStyles = variants({
       },
     ),
     chevron: arc(expandChevron, layout.noShrink, fg.muted, {
+      gridColumn: "1",
       inlineSize: rhythm.icon,
       blockSize: rhythm.icon,
     }),
-    statusIcon: arc(layout.noShrink, glyph.md, fg.tone),
-    stepIndex: arc(type.meta, type.numeric, layout.noShrink),
-    // A narrow side bar gives up the name's and the detail's width, never a
-    // number's: under the container's `md` step the detail and the cost move
-    // to a line of their own under the name.
-    text: arc(layout.row, gap[2], layout.grow, layout.minZero, {
-      [on.cqBelowMd]: { flexDirection: "column", alignItems: "stretch", gap: "0px" },
+    statusIcon: arc(layout.inlineCentre, layout.noShrink, glyph.md, fg.tone, {
+      gridColumn: "2",
+      marginInlineStart: rhythm.gap,
     }),
+    stepIndex: arc(type.meta, type.numeric, layout.noShrink, {
+      gridColumn: "3",
+      marginInlineStart: rhythm.gap,
+    }),
+    // The name, the detail and the cost are the row's own cells, so the two
+    // wrappers around them draw no box.
+    text: arc({ display: "contents" }),
     stepName: arc(type.label, truncate, layout.minZero, {
-      flex: "1 1 auto",
-      minInlineSize: "min(12ch, 40%)",
-      [on.cqBelowMd]: { minInlineSize: "0px" },
+      gridColumn: "5",
+      paddingInlineStart: space.x1_5,
     }),
-    meta: arc(layout.row, gap[2], layout.minZero, { flex: "0 1000 auto" }),
-    duration: arc(type.meta, type.numeric, layout.noShrink),
-    logPane: arc(surface.sunken, edge.top, layout.column, { maxHeight: "22rem" }),
+    meta: arc({ display: "contents" }),
+    duration: arc(type.meta, type.numeric, layout.noShrink, {
+      gridColumn: "9",
+      paddingInlineStart: space.x2,
+    }),
+    logPane: arc(surface.sunken, edge.top, layout.column, {
+      gridColumn: "1 / -1",
+      maxHeight: "22rem",
+    }),
     logToolbar: arc(layout.row, layout.between, edge.bottom, place.paddedStrip),
     logScroll: arc(layout.scrollBlock, type.mono, type.xs, ansiColours, {
       paddingBlock: space.x2,
@@ -153,31 +176,48 @@ export const pipelineStepsStyles = variants({
       userSelect: "none",
     }),
     lineText: arc(type.written, layout.minZero),
-    stepIcon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm),
+    stepIcon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm, {
+      gridColumn: "4",
+      marginInlineStart: rhythm.gap,
+    }),
+    // Left out of a narrow side bar, where the room after the names would
+    // show a letter or two of it: it is still the row's title there.
     detail: arc(type.meta, fg.muted, truncate, layout.minZero, {
-      flex: "0 1 auto",
-      [on.cqBelowMd]: { flexGrow: "1" },
+      gridColumn: "6",
+      paddingInlineStart: space.x2,
+      [on.cqBelowMd]: { display: "none" },
     }),
-    cost: arc(type.meta, type.numeric, fg.muted, layout.noShrink, layout.nowrap),
-    outcome: arc(type.meta, layout.noShrink, layout.nowrap),
-    targets: arc(plainList, layout.column, { paddingBlockEnd: space.x1 }),
-    target: arc(layout.row, gap[2], {
+    cost: arc(type.meta, type.numeric, fg.muted, layout.noShrink, layout.nowrap, {
+      gridColumn: "7",
+      justifySelf: "end",
+      paddingInlineStart: space.x2,
+    }),
+    outcome: arc(type.meta, layout.nowrap, {
+      gridColumn: "8",
+      justifySelf: "end",
+      paddingInlineStart: space.x2,
+    }),
+    targets: arc(plainList, ROW, { paddingBlockEnd: space.x1 }),
+    // A target is a row of the same columns: its status under the step's, its
+    // label under the step's name, its cost and outcome under the step's.
+    target: arc(ROW, {
       minBlockSize: rhythm.row,
-      paddingInlineStart: "calc(var(--spacing) * 12)",
-      paddingInlineEnd: space.x3,
-      [on.cqBelowMd]: { flexWrap: "wrap", rowGap: "0px" },
+      paddingInline: space.x4,
     }),
-    // Under the label, past its glyph, once the row is too narrow for both.
-    targetNote: arc(layout.row, gap[2], layout.grow, layout.minZero, {
-      flexBasis: "0px",
-      [on.cqBelowMd]: {
-        order: "1",
-        flexBasis: "100%",
-        paddingInlineStart: `calc(${space.x3_5} + ${space.x2})`,
-      },
+    targetNote: arc(layout.row, gap[2], layout.minZero, {
+      gridColumn: "6",
+      paddingInlineStart: space.x2,
+      [on.cqBelowMd]: { display: "none" },
+      "& > [data-slot=pipeline-target-detail]": { paddingInlineStart: "0px" },
     }),
-    targetIcon: arc(layout.inlineCentre, layout.noShrink, glyph.sm, fg.tone),
-    targetLabel: arc(type.meta, layout.noShrink, { minInlineSize: "4.5rem" }),
+    targetIcon: arc(layout.inlineCentre, layout.noShrink, glyph.md, fg.tone, {
+      gridColumn: "2",
+      marginInlineStart: rhythm.gap,
+    }),
+    targetLabel: arc(type.meta, truncate, layout.minZero, {
+      gridColumn: "5",
+      paddingInlineStart: space.x1_5,
+    }),
     location: arc(
       control.bare,
       type.meta,
@@ -186,6 +226,8 @@ export const pipelineStepsStyles = variants({
       focus.visible,
       interaction.hoverText,
       {
+        gridColumn: "5 / -1",
+        justifySelf: "start",
         textDecorationLine: "underline",
         textDecorationColor: "color-mix(in oklab, currentColor 40%, transparent)",
         flexShrink: "0",
@@ -200,15 +242,11 @@ export const pipelineStepsStyles = variants({
         root: arc(edge.none, { borderRadius: "0px", boxShadow: "none" }),
         step: arc({ "& + &": { borderBlockStartWidth: "0px" } }),
         trigger: arc({
-          gap: rhythm.gap,
           minBlockSize: rhythm.row,
           paddingInline: rhythm.inset,
           paddingBlock: "0px",
         }),
-        target: arc({
-          paddingInlineStart: `calc(${rhythm.inset} + (${rhythm.icon} + ${rhythm.gap}) * 2)`,
-          paddingInlineEnd: rhythm.inset,
-        }),
+        target: arc({ paddingInline: rhythm.inset }),
       },
       false: {},
     },
@@ -455,7 +493,7 @@ export function PipelineSteps(props: PipelineStepsProps) {
                   >
                     <Show
                       when={opens()}
-                      fallback={<span class={arc(layout.noShrink, square.x4)} aria-hidden="true" />}
+                      fallback={<span class={rowCls().chevron} aria-hidden="true" />}
                     >
                       <ChevronRight class={rowCls().chevron} aria-hidden="true" />
                     </Show>
@@ -532,7 +570,11 @@ export function PipelineSteps(props: PipelineStepsProps) {
                               </span>
                               <span class={targetCls().targetLabel}>{target().label}</span>
                               <span class={targetCls().targetNote} data-slot="pipeline-target-note">
-                                <span class={targetCls().detail} title={target().detail}>
+                                <span
+                                  class={targetCls().detail}
+                                  data-slot="pipeline-target-detail"
+                                  title={target().detail}
+                                >
                                   {target().detail ?? ""}
                                 </span>
                                 <Show when={target().location}>
