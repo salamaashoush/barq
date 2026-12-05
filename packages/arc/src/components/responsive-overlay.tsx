@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  type DialogSize,
   DialogTitle,
   DialogTrigger,
 } from "@barqjs/ui/dialog";
@@ -88,6 +89,8 @@ export interface ResponsiveOverlayProps extends Customisable<Slots> {
   trigger?: Child;
   /** What it is on a wide screen with a fine pointer. @default "dialog" */
   desktop?: "dialog" | "popover";
+  /** How wide the dialog may grow. A popover and a sheet keep their own width. @default "sm" */
+  size?: DialogSize;
   /**
    * Below this viewport step, or under a coarse pointer whatever the width,
    * it is a sheet from the bottom. @default "md"
@@ -224,6 +227,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
             class={root()}
             data-slot="responsive-overlay"
             data-presentation="dialog"
+            size={props.size}
             closeLabel={props.closeLabel ?? messages().close}
           >
             <DialogHeader class={cls().header}>

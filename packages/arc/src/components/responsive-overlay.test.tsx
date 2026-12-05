@@ -141,6 +141,23 @@ describe("ResponsiveOverlay", () => {
     expect(by("dialog-footer")?.classList.contains("f")).toBe(true);
   });
 
+  test("a dialog takes the size it is given, and keeps the default without one", async () => {
+    screenIs(false);
+    const [size, setSize] = createSignal<"lg" | undefined>("lg");
+    render(() => (
+      <ResponsiveOverlay heading="Filters" size={size()} open breakpoint="sm">
+        <p>Body</p>
+      </ResponsiveOverlay>
+    ));
+    await settle();
+    const root = overlay() as HTMLElement;
+    expect(root.getAttribute("data-size")).toBe("lg");
+
+    setSize(undefined);
+    await settle();
+    expect(root.getAttribute("data-size")).toBe("sm");
+  });
+
   test("a description or footer given only sometimes draws no part while it is absent", async () => {
     screenIs(false);
     const [count, setCount] = createSignal<number | undefined>(undefined);
