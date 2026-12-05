@@ -15,7 +15,7 @@
 import { flush, createRoot, createSignal, runWithOwner } from "@barqjs/core";
 import { isServer } from "@barqjs/web";
 
-import { cubicBezier, easing, spring, tween } from "./animation.ts";
+import { createSpring, cubicBezier, easing, spring, springEasing, tween } from "./animation.ts";
 import {
   devicePixelRatio,
   documentTitle,
@@ -201,6 +201,12 @@ const probe = runWithOwner(null, () =>
       easing: [easing.linear(0.5), cubicBezier(0.4, 0, 0.2, 1)(1)],
       tween: tween(source, { duration: 1 })(),
       spring: spring(points)(),
+      createSpring: (() => {
+        const motion = createSpring(3);
+        motion.to(9, 400);
+        return [motion.value(), motion.velocity(), motion.moving()];
+      })(),
+      springEasing: springEasing().duration,
       now: typeof now(1)() === "number",
       elapsed: elapsed(1)(),
       aborted: abort.aborted,

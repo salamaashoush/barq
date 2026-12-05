@@ -254,15 +254,50 @@ idea applied to property paths.
 ## Motion
 
 ```ts
-import { cubicBezier, easing, spring, tween } from "@barqjs/primitives";
+import { createSpring, cubicBezier, easing, spring, springEasing, tween } from "@barqjs/primitives";
 
 const x = tween(target, { duration: 200, easing: easing.cubicOut });
 const position = spring(point); // number, or a list of them
 ```
 
 Both retarget mid-flight, both stop their loop once they arrive, and both jump
-straight to the target when the user has asked for reduced motion. The spring
-integrates at a fixed timestep, so it looks the same at 60Hz and 144Hz.
+straight to the target when the user has asked for reduced motion (the system
+setting, or `data-motion="reduced"` on the root element).
+
+A spring is in physical units, solved in closed form: `stiffness` (default
+170) in s^-2 and `damping` (default 26) in s^-1 at a `mass` of 1, the units
+motion, react-spring and SwiftUI use, so a value copied from any of them means
+the same here. The defaults are critically damped and take about 700ms.
+Velocity is in the animated units per second, px/s for a position. A retarget
+or a change of physics carries the current position and velocity through, and
+a long frame lands exactly where it should. It settles once the distance is
+under `precision` (default 0.01) and the speed under ten times that per second;
+a position in pixels wants 0.5.
+
+`createSpring` is the one to drive by hand, as under a finger:
+
+```ts
+const offset = createSpring(0, { stiffness: 300, damping: 30, precision: 0.5 });
+offset.jump(dragged);              // held where the pointer is, no motion
+offset.to(0, releaseVelocity);     // let go, from the speed the pointer had
+offset.value();                    // where it is now; a read tracks
+```
+
+`options` may be an accessor, so the physics can follow a setting. Under
+reduced motion `to` is a jump, and a spring already moving jumps to its target.
+
+`springEasing` writes the same spring as a CSS `linear()` easing and its
+duration in milliseconds, for a transition the compositor runs:
+
+```ts
+const { easing, duration } = springEasing({ stiffness: 300, damping: 30 }, { velocity, distance });
+element.style.transition = `transform ${duration}ms ${easing}`;
+```
+
+`release` continues a flick rather than starting from rest: the speed toward
+the target and the distance still to go, px/s and px. It is a pure function, so
+it cannot see reduced motion: write the transition under a condition that stops
+it there, as ui's `on.reducedMotion` and `on.reducedMotionRoot` do.
 
 ## Async
 
@@ -462,7 +497,7 @@ would mean two listeners.
 - `virtual`: `virtual`.
 - `machine`: `machine`.
 - `history`: `history`.
-- `animation`: `tween`, `spring`, `easing`, `cubicBezier`.
+- `animation`: `tween`, `spring`, `createSpring`, `springEasing`, `easing`, `cubicBezier`.
 - `websocket`: `websocket`.
 - `event-source`: `eventSource`.
 - `timer`: `timeout`, `interval`, `now`, `elapsed`.

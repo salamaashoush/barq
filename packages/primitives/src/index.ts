@@ -12,11 +12,17 @@
 export {
   type Animatable,
   type Easing,
+  type Spring,
+  type SpringEasing,
   type SpringOptions,
+  type SpringPhysics,
+  type SpringRelease,
   type TweenOptions,
+  createSpring,
   cubicBezier,
   easing,
   spring,
+  springEasing,
   tween,
 } from "./animation.ts";
 

@@ -70,6 +70,8 @@ interface Probe {
   easing: [number, number];
   tween: number;
   spring: number[];
+  createSpring: [number, number, boolean];
+  springEasing: number;
   now: boolean;
   elapsed: number;
   aborted: boolean;
@@ -190,6 +192,11 @@ describe("with no DOM in the process", () => {
   test("motion settles on the source value instead of animating to it", () => {
     expect(probed.tween).toBe(1);
     expect(probed.spring).toEqual([0, 0]);
+    expect(probed.createSpring).toEqual([9, 0, false]);
+  });
+
+  test("a spring's easing is pure, so it is the same on a server", () => {
+    expect(probed.springEasing).toBe(710);
   });
 
   test("the clock reads the render's own moment and does not move", () => {
