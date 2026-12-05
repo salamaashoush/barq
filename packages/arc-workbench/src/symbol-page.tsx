@@ -101,7 +101,9 @@ export const symbolPageStyles = variants({
     tabs: arc(layout.grow, layout.minZeroBlock),
     panel: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
     // A tab's own content and the aside's column at its end.
-    page: arc(layout.row, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
+    // Stretched, so a tab's content starts at the top beside the aside: a row
+    // that centred its children put a one-row list in the middle of the tab.
+    page: arc(layout.rowStretch, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
     main: arc(layout.column, layout.grow, layout.minZero, { minBlockSize: "0px" }),
     aside: arc(layout.column, layout.noShrink, gap[4], layout.scrollBlock, edge.start, {
       inlineSize: "16rem",
@@ -117,6 +119,8 @@ export const symbolPageStyles = variants({
       gridTemplateColumns: "7.5rem minmax(0, 1fr) auto",
       [on.cqBelowSm]: { gridTemplateColumns: "7.5rem minmax(0, 1fr) auto" },
     }),
+    // A member's two lines, its name over its signature, from the page's inset.
+    member: arc({ paddingInline: rhythm.inset, paddingBlock: rhythm.gap }),
     name: arc(type.mono),
     signature: arc(truncate, layout.minZero, { display: "block" }),
     code: arc(type.mono, type.meta, fg.default),
@@ -258,7 +262,8 @@ export function SymbolPage(props: SymbolPageProps) {
       >
         {(member: SymbolMember) => (
           <ListItem
-            size="sm"
+            size="2xs"
+            classes={{ item: c.member }}
             title={<span class={c.name}>{member.name}</span>}
             description={
               <span class={c.signature} title={memberLine(member)}>

@@ -298,8 +298,10 @@ export const workbenchStyles = variants({
 
 type Slots = ReturnType<typeof workbenchStyles>;
 
-/** An activity bar button: the bar's width less 4px each side. */
-const ITEM = `calc(${rhythm.header} - 8px)`;
+/** An activity bar button: a bar tall and wide, as a tab is, so the chrome keeps to three control heights. */
+const ITEM = rhythm.bar;
+/** From the bar's edge to a button, which is centred in it. */
+const ITEM_INSET = `calc((${rhythm.header} - ${rhythm.bar}) / 2)`;
 
 export const activityBarStyles = variants({
   slots: {
@@ -309,8 +311,8 @@ export const activityBarStyles = variants({
       justifyContent: "flex-start",
       boxSizing: "border-box",
       inlineSize: rhythm.header,
-      paddingBlock: "4px",
-      gap: "2px",
+      paddingBlock: ITEM_INSET,
+      gap: "0px",
     }),
     item: arc(fg.muted, {
       position: "relative",
@@ -323,8 +325,8 @@ export const activityBarStyles = variants({
       '&[aria-pressed="true"]::before': {
         content: '""',
         position: "absolute",
-        insetInlineStart: "-4px",
-        insetBlock: "4px",
+        insetInlineStart: `calc(${ITEM_INSET} * -1)`,
+        insetBlock: "6px",
         inlineSize: "2px",
         borderRadius: "9999px",
         backgroundColor: "var(--primary)",
@@ -334,7 +336,7 @@ export const activityBarStyles = variants({
     // Pinned to the bar's foot, as an editor's Manage gear is, its buttons drawn as the views' are.
     end: arc(layout.column, {
       alignItems: "center",
-      gap: "2px",
+      gap: "0px",
       marginBlockStart: "auto",
       "& button": { inlineSize: ITEM, blockSize: ITEM, color: "var(--muted-foreground)" },
       "& button svg:not([class*='size-'])": { width: "1rem", height: "1rem" },
