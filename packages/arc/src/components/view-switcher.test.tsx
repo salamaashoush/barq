@@ -202,3 +202,23 @@ describe("DataViews and ViewSwitcher", () => {
     result.unmount();
   });
 });
+
+describe("data views' toolbar on the server", () => {
+  test("a server's views with a toolbar given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { DataViews } from "<arc>";
+      export function Page() {
+        return (
+          <DataViews
+            aria-label="Tasks"
+            toolbar={true ? <input aria-label="Search" /> : undefined}
+            views={[{ id: "list", label: "List", content: () => <p>list</p> }]}
+          />
+        );
+      }
+    `);
+    const toolbar = result.container.querySelector('[data-slot="data-views-toolbar"]');
+    expect(toolbar?.querySelector("input")).not.toBeNull();
+    result.unmount();
+  });
+});

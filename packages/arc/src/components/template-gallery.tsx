@@ -1,4 +1,4 @@
-import { type Child, For, Show, createUniqueId, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createUniqueId, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { controllable } from "@barqjs/aria/utils";
 import { FilePlus2 } from "@barqjs/lucide/icons/file-plus-2";
@@ -397,6 +397,7 @@ export interface SaveTemplateDialogProps {
  */
 export function SaveTemplateDialog(props: SaveTemplateDialogProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
   const form = useArcForm(() => ({
     defaultValues: {
       name: untrack(() => props.defaultName) ?? "",
@@ -421,7 +422,7 @@ export function SaveTemplateDialog(props: SaveTemplateDialogProps) {
   return (
     <FormDialog
       form={form}
-      heading={props.heading ?? messages().saveAsTemplate}
+      heading={heading.isEmpty() ? messages().saveAsTemplate : props.heading}
       description={props.description}
       trigger={props.trigger}
       open={props.open}

@@ -1,4 +1,4 @@
-import { type Child, Match, Show, Switch } from "@barqjs/core";
+import { type Child, Match, Show, Switch, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Compass } from "@barqjs/lucide/icons/compass";
 import { FileX } from "@barqjs/lucide/icons/file-x";
@@ -65,9 +65,10 @@ interface StatusIconProps {
 }
 
 function StatusIcon(props: StatusIconProps) {
+  const icon = children(() => props.icon);
   return (
     <Switch>
-      <Match when={props.icon !== undefined}>{props.icon}</Match>
+      <Match when={!icon.isEmpty()}>{icon()}</Match>
       <Match when={props.kind === "not-found"}>
         <Compass />
       </Match>
@@ -195,14 +196,19 @@ export interface StatusPageProps extends Customisable<Slots> {
  */
 export function StatusPage(props: StatusPageProps) {
   const messages = useArcMessages(WORDS);
+  const ownCode = children(() => props.code);
+  const heading = children(() => props.heading);
+  const description = children(() => props.description);
+  const actions = children(() => props.actions);
+  const details = children(() => props.details);
   function kind(): ServerErrorKind {
     return props.kind ?? "failed";
   }
   function cls(): Slots {
     return parts(statusPageStyles(), props.classes);
   }
-  function code(): Child | null | undefined {
-    return props.code === undefined ? CODES[kind()] : props.code;
+  function code(): Child {
+    return ownCode.isEmpty() ? CODES[kind()] : ownCode();
   }
   return (
     <div
@@ -210,7 +216,7 @@ export function StatusPage(props: StatusPageProps) {
       data-slot="status-page"
       data-kind={kind()}
     >
-      <Show when={code() !== undefined && code() !== null}>
+      <Show when={props.code !== null && (!ownCode.isEmpty() || CODES[kind()] !== undefined)}>
         <p class={cls().code} data-slot="status-page-code">
           {code()}
         </p>
@@ -219,21 +225,23 @@ export function StatusPage(props: StatusPageProps) {
         class={cls().state}
         classes={{ title: cls().title }}
         icon={<StatusIcon kind={kind()} icon={props.icon} />}
-        heading={props.heading ?? messages().statusHeading(kind())}
-        description={props.description ?? messages().statusDescription(kind())}
+        heading={heading.isEmpty() ? messages().statusHeading(kind()) : props.heading}
+        description={
+          description.isEmpty() ? messages().statusDescription(kind()) : props.description
+        }
         headingLevel={props.headingLevel ?? 1}
-        actions={props.actions ?? <StatusActions {...props} kind={kind()} />}
+        actions={actions.isEmpty() ? <StatusActions {...props} kind={kind()} /> : props.actions}
       >
-        <Show when={props.problemCode !== undefined || props.details !== undefined}>
+        <Show when={props.problemCode !== undefined || !details.isEmpty()}>
           <Show when={props.problemCode !== undefined}>
             <p class={cls().problem} data-slot="status-page-problem" translate="no">
               {props.problemCode}
             </p>
           </Show>
-          <Show when={props.details !== undefined}>
+          <Show when={!details.isEmpty()}>
             <details class={cls().details} data-slot="status-page-details">
               <summary class={cls().summary}>{messages().errorDetails}</summary>
-              <pre class={cls().message}>{props.details}</pre>
+              <pre class={cls().message}>{details()}</pre>
             </details>
           </Show>
         </Show>
@@ -267,11 +275,12 @@ export interface ErrorPageProps extends Omit<StatusPageProps, "kind" | "onRetry"
  */
 export function ErrorPage(props: ErrorPageProps) {
   const router = maybeRouter();
+  const ownDetails = children(() => props.details);
   function kind(): ServerErrorKind {
     return serverErrorKind(props.error);
   }
   function details(): Child | undefined {
-    if (props.details !== undefined) return props.details;
+    if (!ownDetails.isEmpty()) return props.details;
     if (kind() !== "failed") return undefined;
     return serverProblem(props.error).message;
   }

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key } from "@barqjs/aria/collections";
 import { History } from "@barqjs/lucide/icons/history";
@@ -139,6 +139,7 @@ export interface VersionHistoryProps extends Customisable<Slots> {
  */
 export function VersionHistory(props: VersionHistoryProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): Slots {
     return parts(versionHistoryStyles(), props.classes);
   }
@@ -256,7 +257,11 @@ export function VersionHistory(props: VersionHistoryProps) {
               onLoadMore={props.onLoadMore}
               isLoadingMore={props.isLoadingMore}
               empty={
-                props.empty ?? <EmptyState icon={<History />} heading={messages().noVersions} />
+                empty.isEmpty() ? (
+                  <EmptyState icon={<History />} heading={messages().noVersions} />
+                ) : (
+                  props.empty
+                )
               }
             >
               {(version: VersionEntry) => (

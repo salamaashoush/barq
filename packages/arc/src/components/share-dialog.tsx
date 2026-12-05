@@ -1,4 +1,4 @@
-import { type Child, Show, createEffect, createSignal, untrack } from "@barqjs/core";
+import { type Child, Show, children, createEffect, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { controllable } from "@barqjs/aria/utils";
@@ -90,6 +90,8 @@ interface Made {
 export function ShareDialog(props: ShareDialogProps) {
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
+  const heading = children(() => props.heading);
+  const description = children(() => props.description);
   function cls(): Slots {
     return parts(shareDialogStyles(), props.classes);
   }
@@ -142,8 +144,8 @@ export function ShareDialog(props: ShareDialogProps) {
   return (
     <ResponsiveOverlay
       class={arc(cls().root, props.class, props.className)}
-      heading={props.heading ?? messages().share}
-      description={props.description ?? messages().shareDescription}
+      heading={heading.isEmpty() ? messages().share : props.heading}
+      description={description.isEmpty() ? messages().shareDescription : props.description}
       trigger={props.trigger}
       open={isOpen()}
       onOpenChange={setOpen}

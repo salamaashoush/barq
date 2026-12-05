@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { Check } from "@barqjs/lucide/icons/check";
@@ -10,6 +10,7 @@ import { Progress } from "@barqjs/ui/progress";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -169,6 +170,7 @@ function isSettled(step: SetupGuideStep): boolean {
 export function SetupGuide(props: SetupGuideProps) {
   const format = numberFormatter();
   const headingId = createUniqueId();
+  const finishedText = children(() => props.finishedText);
   const [expanded, setExpanded] = createSignal<string | undefined>(props.defaultExpanded, {
     ownedWrite: true,
   });
@@ -224,10 +226,10 @@ export function SetupGuide(props: SetupGuideProps) {
             </h2>
             <p class={baseCls().progressText}>
               <Show
-                when={complete() && props.finishedText !== undefined}
+                when={complete() && !finishedText.isEmpty()}
                 fallback={`${format().format(settledCount())} of ${format().format(props.steps.length)} completed`}
               >
-                {props.finishedText}
+                {finishedText()}
               </Show>
             </p>
           </div>
@@ -328,11 +330,13 @@ export function SetupGuide(props: SetupGuideProps) {
         </For>
       </ol>
 
-      <Show when={props.children !== undefined}>
-        <div class={baseCls().footer} data-slot="setup-guide-footer">
-          {props.children}
-        </div>
-      </Show>
+      <Given part={props.children}>
+        {(footer) => (
+          <div class={baseCls().footer} data-slot="setup-guide-footer">
+            {footer()}
+          </div>
+        )}
+      </Given>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import {
   type Child,
   Show,
+  children,
   createEffect,
   createSignal,
   createUniqueId,
@@ -38,6 +39,7 @@ import {
   fieldStyles,
   withOwnErrors,
 } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { textDirection } from "../lib/text-direction.ts";
 import { fg, gap, layout, type } from "../style/index.ts";
@@ -137,6 +139,7 @@ export interface IdentifierFieldProps
 export function IdentifierField(props: IdentifierFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
+  const ownRule = children(() => props.rule);
   let told = false;
   function cls() {
     return parts({ ...fieldStyles(), ...identifierFieldStyles() }, props.classes);
@@ -145,7 +148,7 @@ export function IdentifierField(props: IdentifierFieldProps) {
     return props.rewrite?.(text) ?? toIdentifier(text, props.convention);
   }
   function rule(): Child {
-    return props.rule ?? ruleOf(props.convention, messages());
+    return ownRule.isEmpty() ? ruleOf(props.convention, messages()) : ownRule();
   }
   function onInput(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
@@ -168,7 +171,7 @@ export function IdentifierField(props: IdentifierFieldProps) {
       label={props.label}
       description={
         <>
-          <Show when={props.description !== undefined}>{props.description} </Show>
+          <Given part={props.description}>{(description) => <>{description()} </>}</Given>
           {rule()}
         </>
       }
@@ -286,6 +289,7 @@ export function SlugField(props: SlugFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
   const summaryId = createUniqueId();
+  const description = children(() => props.description);
   let input: HTMLInputElement | undefined;
   function cls() {
     return parts({ ...fieldStyles(), ...slugFieldStyles() }, props.classes);
@@ -415,7 +419,7 @@ export function SlugField(props: SlugFieldProps) {
               disabled={props.isDisabled}
               required={props.isRequired}
               aria-invalid={wiring.isInvalid() ? true : undefined}
-              aria-describedby={wiring.describedBy(props.description !== undefined)}
+              aria-describedby={wiring.describedBy(!description.isEmpty())}
               ref={(element: HTMLInputElement) => {
                 input = element;
               }}
@@ -490,6 +494,7 @@ export interface SuggestionFieldProps
 export function SuggestionField(props: SuggestionFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
+  const description = children(() => props.description);
   function cls() {
     return parts({ ...fieldStyles(), ...suggestionFieldStyles() }, props.classes);
   }
@@ -534,7 +539,7 @@ export function SuggestionField(props: SuggestionFieldProps) {
           required={props.isRequired}
           triggerLabel={messages().showSuggestions}
           aria-invalid={of.isInvalid() ? true : undefined}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
         />
         <ComboboxContent>
           <ComboboxEmpty>{messages().noSuggestions}</ComboboxEmpty>

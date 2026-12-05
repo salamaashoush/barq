@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { type ParentProps, flush } from "@barqjs/core";
+import { type ParentProps, createSignal, flush } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { decodeUrlState } from "@barqjs/primitives/url-state";
 import { Button } from "@barqjs/ui/button";
@@ -169,5 +169,27 @@ describe("a share dialog hydrates", () => {
     `);
     expect(result.container.textContent).toContain("Share");
     result.unmount();
+  });
+});
+
+describe("a share dialog's words given only sometimes", () => {
+  test("its own heading and description stand in while the caller's are absent", async () => {
+    const [named, setNamed] = createSignal(false);
+    render(() => (
+      <ShareDialog
+        state={WORKSPACE}
+        defaultOpen
+        heading={named() ? <span>Share the playground</span> : undefined}
+        description={named() ? <span>Opens as it is now.</span> : undefined}
+      />
+    ));
+    await settle();
+    const dialog = screen.getByRole("dialog", { name: "Share" });
+    expect(within(dialog).getByText("Anyone with the link opens this as it is now.")).toBeDefined();
+
+    setNamed(true);
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Share the playground" })).toBeDefined();
+    expect(screen.getByText("Opens as it is now.")).toBeDefined();
   });
 });

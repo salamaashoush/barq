@@ -205,3 +205,25 @@ describe("Tearsheet", () => {
     view.unmount();
   });
 });
+
+describe("a tearsheet's actions given only sometimes", () => {
+  test("the header and its close button stand while the actions are absent", async () => {
+    const [editing, setEditing] = createSignal(false);
+    render(() => (
+      <Tearsheet
+        defaultOpen
+        heading="Puzzle"
+        actions={editing() ? <Button>Save</Button> : undefined}
+      >
+        <p>Canvas</p>
+      </Tearsheet>
+    ));
+    await settle();
+    expect(sheet().querySelector('[data-slot="tearsheet-bar"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDefined();
+
+    setEditing(true);
+    await settle();
+    expect(sheet().querySelector('[data-slot="tearsheet-actions"]')?.textContent).toBe("Save");
+  });
+});

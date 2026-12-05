@@ -230,3 +230,21 @@ describe("Wizard", () => {
     result.unmount();
   });
 });
+
+describe("a wizard's submit label on the server", () => {
+  test("a server's wizard with its submit label given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Wizard, useArcForm } from "<arc>";
+      export function Page() {
+        const form = useArcForm(() => ({ defaultValues: { name: "" } }));
+        return (
+          <Wizard form={form} steps={[{ id: "a", label: "One" }]} submitLabel={true ? <span>Create</span> : undefined}>
+            {(step) => <p>{step.label}</p>}
+          </Wizard>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="wizard-next"]')?.textContent).toBe("Create");
+    result.unmount();
+  });
+});

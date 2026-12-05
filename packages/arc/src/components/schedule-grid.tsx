@@ -6,6 +6,7 @@ import { Plus } from "@barqjs/lucide/icons/plus";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -278,7 +279,7 @@ export function MonthCalendarGrid(props: MonthCalendarGridProps) {
       <header class={baseCls().header}>
         <h2 class={baseCls().headerTitle}>{title()}</h2>
         <div class={baseCls().navGroup}>
-          <Show when={props.actions !== undefined}>{props.actions}</Show>
+          {props.actions}
           <Show when={props.onToday !== undefined}>
             <Button type="button" variant="outline" size="sm" onPress={() => props.onToday?.()}>
               Today
@@ -449,9 +450,9 @@ export function WeekScheduleGrid(props: WeekScheduleGridProps) {
     >
       <header class={baseCls().header}>
         <h2 class={baseCls().headerTitle}>{props.label}</h2>
-        <Show when={props.headerActions !== undefined}>
-          <div class={baseCls().navGroup}>{props.headerActions}</div>
-        </Show>
+        <Given part={props.headerActions}>
+          {(headerActions) => <div class={baseCls().navGroup}>{headerActions()}</div>}
+        </Given>
       </header>
 
       <div class={baseCls().weekWrap}>

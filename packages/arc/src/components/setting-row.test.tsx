@@ -253,3 +253,26 @@ describe("PlanGate", () => {
     expect(screen.queryByText("IP allowlists are on the Business plan")).toBeNull();
   });
 });
+
+describe("a setting row's parts on the server", () => {
+  test("a server's row with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { SettingRow } from "<arc>";
+      export function Page() {
+        return (
+          <SettingRow
+            label="Digest"
+            description={true ? <span>Monday mornings.</span> : undefined}
+            note={true ? <span>Sent at nine.</span> : undefined}
+          />
+        );
+      }
+    `);
+    const description = result.container.querySelector('[data-slot="setting-row-description"]');
+    expect(description?.textContent).toBe("Monday mornings.");
+    expect(result.container.querySelector('[data-slot="setting-row-note"]')?.textContent).toBe(
+      "Sent at nine.",
+    );
+    result.unmount();
+  });
+});

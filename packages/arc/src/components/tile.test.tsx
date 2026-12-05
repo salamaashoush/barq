@@ -145,6 +145,31 @@ describe("Tile", () => {
     );
   });
 
+  test("parts given only sometimes draw no wrapper while they are absent", async () => {
+    const [owner, setOwner] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <Tile
+        title="Northwind"
+        eyebrow={owner() === undefined ? undefined : <b>{owner()}</b>}
+        description={owner() === undefined ? undefined : <span>Owned by {owner()}</span>}
+        media={owner() === undefined ? undefined : <img src="/cover.png" alt="" />}
+        footer={owner() === undefined ? undefined : <span>Updated today</span>}
+        actions={owner() === undefined ? undefined : <button type="button">Star</button>}
+      />
+    ));
+    for (const name of ["eyebrow", "description", "media", "footer", "actions"]) {
+      expect(slot(`tile-${name}`)).toBeNull();
+    }
+
+    setOwner("salama");
+    await settle();
+    expect(slot("tile-eyebrow").textContent).toBe("salama");
+    expect(slot("tile-description").textContent).toBe("Owned by salama");
+    expect(slot("tile-media").querySelector("img")).not.toBeNull();
+    expect(slot("tile-footer").textContent).toBe("Updated today");
+    expect(slot("tile-actions").textContent).toBe("Star");
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { Tile } from "<arc>";
@@ -158,6 +183,30 @@ describe("Tile", () => {
       }
     `);
     expect(result.container.querySelector("a")?.getAttribute("href")).toBe("/one");
+    result.unmount();
+  });
+});
+
+describe("a tile's parts on the server", () => {
+  test("a server's tile with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Tile } from "<arc>";
+      export function Page() {
+        return (
+          <Tile
+            title="Northwind"
+            eyebrow={true ? <b>salama</b> : undefined}
+            description={true ? <span>Owned by salama</span> : undefined}
+            media={true ? <img src="/cover.png" alt="" /> : undefined}
+            footer={true ? <span>Updated today</span> : undefined}
+            actions={true ? <button type="button">Star</button> : undefined}
+          />
+        );
+      }
+    `);
+    for (const name of ["eyebrow", "description", "media", "footer", "actions"]) {
+      expect(result.container.querySelector(`[data-slot="tile-${name}"]`)).not.toBeNull();
+    }
     result.unmount();
   });
 });

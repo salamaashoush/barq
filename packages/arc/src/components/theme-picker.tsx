@@ -1,4 +1,4 @@
-import { type Child, Show, createMemo } from "@barqjs/core";
+import { type Child, Show, children, createMemo } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Monitor } from "@barqjs/lucide/icons/monitor";
 import { Moon } from "@barqjs/lucide/icons/moon";
@@ -138,6 +138,7 @@ export interface ThemePickerProps extends Customisable<Slots> {
 export function ThemePicker(props: ThemePickerProps) {
   const scheme = useColorScheme();
   const messages = useArcMessages(WORDS);
+  const label = children(() => props.label);
   function text(name: keyof ThemeToggleLabels & keyof ArcMessages): string {
     return props.labels?.[name] ?? messages()[name];
   }
@@ -158,7 +159,7 @@ export function ThemePicker(props: ThemePickerProps) {
       when={props.variant === "segmented"}
       fallback={
         <RadioCards
-          label={props.label ?? text("theme")}
+          label={label.isEmpty() ? text("theme") : props.label}
           description={props.description}
           options={cards()}
           minCardWidth="12rem"

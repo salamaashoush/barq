@@ -1,10 +1,11 @@
-import { type Child, Show, cells } from "@barqjs/core";
+import { type Child, cells } from "@barqjs/core";
 import { keyframes, variants } from "@barqjs/css";
 import { on } from "@barqjs/ui/conditions";
 import type { UiProps } from "@barqjs/ui/props";
 import { uiProps } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -113,9 +114,7 @@ export function Status(props: StatusProps) {
         data-pulse={props.pulse ? "" : undefined}
         aria-hidden="true"
       />
-      <Show when={props.children !== undefined}>
-        <span>{props.children}</span>
-      </Show>
+      <Given part={props.children}>{(label) => <span>{label()}</span>}</Given>
     </span>
   );
 }

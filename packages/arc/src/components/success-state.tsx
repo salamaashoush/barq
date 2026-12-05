@@ -1,4 +1,4 @@
-import { type Child, For, Show } from "@barqjs/core";
+import { type Child, For, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -62,6 +62,8 @@ export interface SuccessStateProps extends Customisable<Slots> {
  */
 export function SuccessState(props: SuccessStateProps) {
   const messages = useArcMessages(WORDS);
+  const actions = children(() => props.actions);
+  const help = children(() => props.help);
   function cls(): Slots {
     return parts(successStateStyles(), props.classes);
   }
@@ -78,16 +80,16 @@ export function SuccessState(props: SuccessStateProps) {
       class={arc(cls().root, props.class, props.className)}
       classes={{ title: cls().title }}
       actions={
-        props.actions !== undefined || props.help !== undefined ? (
+        actions.isEmpty() && help.isEmpty() ? undefined : (
           <>
-            {props.actions}
-            <Show when={props.help !== undefined}>
+            {actions()}
+            <Show when={!help.isEmpty()}>
               <p class={cls().help} data-slot="success-state-help">
-                {props.help}
+                {help()}
               </p>
             </Show>
           </>
-        ) : undefined
+        )
       }
     >
       <Show when={(props.tips?.length ?? 0) > 0}>

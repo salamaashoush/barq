@@ -84,3 +84,18 @@ describe("Value", () => {
     result.unmount();
   });
 });
+
+describe("a value's own absence on the server", () => {
+  test("a server's value with its absence given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Value } from "<arc>";
+      export function Page() {
+        return <Value value={null} absentText={true ? <span>No guardian</span> : undefined} />;
+      }
+    `);
+    const value = result.container.querySelector('[data-slot="value"]');
+    expect(value?.getAttribute("data-state")).toBe("absent");
+    expect(value?.textContent).toBe("No guardian");
+    result.unmount();
+  });
+});

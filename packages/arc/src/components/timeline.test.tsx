@@ -298,3 +298,24 @@ describe("an activity timeline hydrates", () => {
     result.unmount();
   });
 });
+
+describe("a timeline's empty words on the server", () => {
+  test("a server's empty timeline with its words given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Timeline } from "<arc>";
+      export function Page() {
+        return (
+          <Timeline
+            aria-label="Activity"
+            empty={true ? <span>Nothing happened yet</span> : undefined}
+            events={[]}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="timeline-empty"]')?.textContent).toBe(
+      "Nothing happened yet",
+    );
+    result.unmount();
+  });
+});

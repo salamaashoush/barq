@@ -1,4 +1,4 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { srOnly } from "@barqjs/ui/sr-only";
 
@@ -92,17 +92,18 @@ function isAbsent(value: unknown): boolean {
  */
 export function Value<T>(props: ValueProps<T>) {
   const messages = useArcMessages(WORDS);
+  const absentText = children(() => props.absentText);
   function cls(): Slots {
     return parts(valueStyles(), props.classes);
   }
   function state(): "present" | "absent" | "unrecorded" | "notApplicable" {
     if (props.notApplicable === true) return "notApplicable";
     if (!isAbsent(props.value)) return "present";
-    return props.absent === undefined && props.absentText === undefined ? "unrecorded" : "absent";
+    return props.absent === undefined && absentText.isEmpty() ? "unrecorded" : "absent";
   }
   function absence(): Child {
     const word = props.absent;
-    return word === undefined ? props.absentText : ABSENCES[word](messages());
+    return word === undefined ? absentText() : ABSENCES[word](messages());
   }
   function present(): Child {
     const value = props.value as T;

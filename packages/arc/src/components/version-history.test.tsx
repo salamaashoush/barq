@@ -202,3 +202,16 @@ describe("VersionHistory", () => {
     result.unmount();
   });
 });
+
+describe("a version history's empty state on the server", () => {
+  test("a server's empty history with its own empty state given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { VersionHistory } from "${HERE}/version-history.tsx";
+      export function Page() {
+        return <VersionHistory versions={[]} empty={true ? <p>Never saved</p> : undefined} />;
+      }
+    `);
+    expect(result.container.textContent).toContain("Never saved");
+    result.unmount();
+  });
+});

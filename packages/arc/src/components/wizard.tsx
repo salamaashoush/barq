@@ -1,4 +1,13 @@
-import { type Child, For, Show, createEffect, createSignal, provide, untrack } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  children,
+  createEffect,
+  createSignal,
+  provide,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type AnyFormApi, useSelector } from "@barqjs/form";
 import { ref as makeRef } from "@barqjs/primitives/refs";
@@ -152,6 +161,7 @@ function valueAt(values: unknown, path: string): unknown {
  */
 export function Wizard(props: WizardProps) {
   const messages = useArcMessages(WORDS);
+  const submitLabel = children(() => props.submitLabel);
   function cls(): Slots {
     return parts(wizardStyles(), props.classes);
   }
@@ -414,7 +424,11 @@ export function Wizard(props: WizardProps) {
             </Button>
           </Show>
           <Button type="submit" isPending={isLast() && isSubmitting()} data-slot="wizard-next">
-            {isLast() ? (props.submitLabel ?? messages().finish) : messages().next}
+            {isLast()
+              ? submitLabel.isEmpty()
+                ? messages().finish
+                : submitLabel()
+              : messages().next}
           </Button>
         </div>
       </form>

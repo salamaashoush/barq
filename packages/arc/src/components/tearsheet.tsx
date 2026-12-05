@@ -1,4 +1,4 @@
-import { type Child, Show, untrack } from "@barqjs/core";
+import { type Child, Show, children, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { X } from "@barqjs/lucide/icons/x";
 import { on } from "@barqjs/ui/conditions";
@@ -171,6 +171,7 @@ export interface TearsheetProps extends Customisable<Slots> {
  */
 export function Tearsheet(props: TearsheetProps) {
   const messages = useArcMessages(WORDS);
+  const actions = children(() => props.actions);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     also: untrack(() => props.clearParams),
@@ -185,14 +186,14 @@ export function Tearsheet(props: TearsheetProps) {
     <Dialog isOpen={isOpen()} onOpenChange={setOpen}>
       <DialogContent
         isDismissable={props.isDismissable === true}
-        showCloseButton={props.actions === undefined}
+        showCloseButton={actions.isEmpty()}
         closeLabel={props.closeLabel ?? messages().close}
         data-slot="tearsheet"
         data-size={props.size ?? "wide"}
         class={arc(cls().root, props.class, props.className)}
       >
         <Show
-          when={props.actions !== undefined}
+          when={!actions.isEmpty()}
           fallback={
             <DialogHeader class={cls().header}>
               <DialogTitle class={cls().title}>{props.heading}</DialogTitle>

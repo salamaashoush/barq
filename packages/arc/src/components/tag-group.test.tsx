@@ -221,3 +221,27 @@ describe("TagGroup", () => {
     result.unmount();
   });
 });
+
+describe("a tag group's parts on the server", () => {
+  test("a server's empty group with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { TagGroup } from "<arc>";
+      export function Page() {
+        return (
+          <TagGroup
+            label={true ? <span>Cities</span> : undefined}
+            description={true ? <span>Where the team works.</span> : undefined}
+            empty={true ? <span>No cities</span> : undefined}
+            items={[]}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="tag-group-empty"]')?.textContent).toBe(
+      "No cities",
+    );
+    expect(result.container.querySelector('[data-slot="tag-group-field"]')).not.toBeNull();
+    expect(result.container.textContent).toContain("Where the team works.");
+    result.unmount();
+  });
+});

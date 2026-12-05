@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user, waitFor, within } from "@barqjs/testing";
 
@@ -167,5 +167,23 @@ describe("SaveTemplateDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save template" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toEqual({ name: "Weekly letter", description: "Home news", category: null });
+  });
+});
+
+describe("SaveTemplateDialog's heading given only sometimes", () => {
+  test("its own heading stands in while the caller's is absent", async () => {
+    const [named, setNamed] = createSignal(false);
+    render(() => (
+      <SaveTemplateDialog
+        defaultOpen
+        heading={named() ? <span>Keep this letter</span> : undefined}
+        onSave={() => {}}
+      />
+    ));
+    await waitFor(() => screen.getByRole("dialog", { name: "Save as a template" }));
+
+    setNamed(true);
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Keep this letter" })).toBeDefined();
   });
 });

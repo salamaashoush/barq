@@ -1,4 +1,12 @@
-import { type Child, For, Show, createMemo, createSignal, createUniqueId } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  children,
+  createMemo,
+  createSignal,
+  createUniqueId,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { listFormatter } from "@barqjs/aria/i18n";
 import { announce } from "@barqjs/aria/live";
@@ -115,6 +123,9 @@ export function SettingRow(props: SettingRowProps) {
   const messages = useArcMessages(WORDS);
   const id = createUniqueId();
   const ids: SettingRowIds = { label: `${id}-label`, description: `${id}-description` };
+  const description = children(() => props.description);
+  const note = children(() => props.note);
+  const statusReason = children(() => props.statusReason);
   const [own, setOwn] = controllable<boolean>(
     () => props.checked,
     () => props.defaultChecked ?? false,
@@ -130,7 +141,7 @@ export function SettingRow(props: SettingRowProps) {
     return optimistic() ?? own();
   }
   function described(): string | undefined {
-    return props.description !== undefined || props.locked !== undefined || props.note !== undefined
+    return !description.isEmpty() || props.locked !== undefined || !note.isEmpty()
       ? ids.description
       : undefined;
   }
@@ -188,14 +199,14 @@ export function SettingRow(props: SettingRowProps) {
           </Show>
         </div>
         <div id={ids.description} class={arc(layout.column, gap[1])}>
-          <Show when={props.description !== undefined}>
+          <Show when={!description.isEmpty()}>
             <p class={cls().description} data-slot="setting-row-description">
-              {props.description}
+              {description()}
             </p>
           </Show>
-          <Show when={props.note !== undefined}>
+          <Show when={!note.isEmpty()}>
             <p class={cls().note} data-slot="setting-row-note">
-              {props.note}
+              {note()}
             </p>
           </Show>
           <Show when={props.locked !== undefined}>
@@ -213,7 +224,10 @@ export function SettingRow(props: SettingRowProps) {
           </div>
         </Show>
         <Show when={status() !== "idle"}>
-          <SaveStatus state={status()} reason={props.statusReason ?? reason()} />
+          <SaveStatus
+            state={status()}
+            reason={statusReason.isEmpty() ? reason() : props.statusReason}
+          />
         </Show>
       </div>
       <div class={cls().control} data-slot="setting-row-control">

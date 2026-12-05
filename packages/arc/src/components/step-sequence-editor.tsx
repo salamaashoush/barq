@@ -1,4 +1,13 @@
-import { type Accessor, type Child, For, Show, createSignal, flush, untrack } from "@barqjs/core";
+import {
+  type Accessor,
+  type Child,
+  For,
+  Show,
+  children,
+  createSignal,
+  flush,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { announce } from "@barqjs/aria/live";
@@ -21,6 +30,7 @@ import {
   bindField,
   fieldStyles,
 } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -151,6 +161,7 @@ export function StepSequenceEditor<T>(props: StepSequenceEditorProps<T>) {
   const of = bindField<readonly T[]>(props, []);
   const array = arrayFieldOf(of);
   const number = numberFormatter();
+  const description = children(() => props.description);
   const [open, setOpen] = createSignal<readonly boolean[]>(
     untrack(() => (of.value() ?? []).map((_, index) => opensAt(index))),
   );
@@ -281,18 +292,20 @@ export function StepSequenceEditor<T>(props: StepSequenceEditorProps<T>) {
       <Show
         when={steps().length > 0}
         fallback={
-          <Show when={props.emptyLabel !== undefined}>
-            <p class={cls().empty} data-slot="step-sequence-empty">
-              {props.emptyLabel}
-            </p>
-          </Show>
+          <Given part={props.emptyLabel}>
+            {(emptyLabel) => (
+              <p class={cls().empty} data-slot="step-sequence-empty">
+                {emptyLabel()}
+              </p>
+            )}
+          </Given>
         }
       >
         <ol
           class={cls().list}
           data-slot="step-sequence-list"
           aria-labelledby={of.ids.label}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           ref={(element: HTMLElement) => {
             list = element;
           }}

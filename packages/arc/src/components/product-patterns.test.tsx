@@ -527,3 +527,75 @@ describe("extracted product patterns", () => {
     result.unmount();
   });
 });
+
+describe("product patterns' parts on the server", () => {
+  test("a server's setup guide and schedules with parts given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { MonthCalendarGrid, SetupGuide, WeekScheduleGrid } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <SetupGuide
+              title="Setup"
+              steps={[{ id: "1", title: "First", done: true }]}
+              finishedText={true ? <span>All set</span> : undefined}
+            >
+              {true ? <a href="/docs">Read the docs</a> : undefined}
+            </SetupGuide>
+            <MonthCalendarGrid
+              year={2026}
+              month={11}
+              events={[]}
+              actions={true ? <button type="button">Export</button> : undefined}
+            />
+            <WeekScheduleGrid
+              label="Week"
+              columns={[{ id: "m", label: "Mon" }]}
+              slots={[{ id: "s1", label: "AM" }]}
+              entries={[]}
+              headerActions={true ? <button type="button">Swap</button> : undefined}
+            />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("All set");
+    const footer = result.container.querySelector('[data-slot="setup-guide-footer"]');
+    expect(footer?.querySelector('a[href="/docs"]')).not.toBeNull();
+    const buttons = [...result.container.querySelectorAll("header button")];
+    expect(buttons.map((one) => one.textContent)).toEqual(["Export", "Swap"]);
+    result.unmount();
+  });
+
+  test("VersionCompare waits on a saved version given only once it has loaded", async () => {
+    const [loaded, setLoaded] = createSignal(false);
+    const screen = render(() => (
+      <VersionCompare
+        open
+        onOpenChange={() => {}}
+        reason="stale"
+        mine={<p>Mine</p>}
+        saved={loaded() ? <p>Saved copy</p> : null}
+        onKeepMine={() => {}}
+        onKeepSaved={() => {}}
+      />
+    ));
+    await settle();
+    function keep(): HTMLButtonElement {
+      return [...document.querySelectorAll("button")].find(
+        (one) => one.textContent === "Keep saved version",
+      ) as HTMLButtonElement;
+    }
+    function pane(): Element | null {
+      return document.querySelector('[data-slot="version-compare-saved"]');
+    }
+    expect(keep().hasAttribute("disabled")).toBe(true);
+    expect(pane()?.textContent).not.toContain("Saved copy");
+
+    setLoaded(true);
+    await settle();
+    expect(keep().hasAttribute("disabled")).toBe(false);
+    expect(pane()?.textContent).toContain("Saved copy");
+    screen.unmount();
+  });
+});

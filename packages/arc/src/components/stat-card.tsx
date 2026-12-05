@@ -1,4 +1,4 @@
-import { type Child, Show, cells, createUniqueId } from "@barqjs/core";
+import { type Child, Show, cells, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Button as AriaButton } from "@barqjs/aria/button";
 import { Link as AriaLink } from "@barqjs/aria/link";
@@ -11,6 +11,7 @@ import { Skeleton } from "@barqjs/ui/skeleton";
 import { type RenderPart, uiProps } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import {
   bg,
@@ -161,6 +162,7 @@ export interface StatCardProps extends Omit<UiProps, "class" | "className">, Cus
  */
 export function StatCard(props: StatCardProps) {
   const labelId = createUniqueId();
+  const description = children(() => props.description);
   function valueTone(): "warning" | "danger" | undefined {
     if (props.valueTone !== undefined) return props.valueTone;
     if (props.rating === "fair" || props.rating === "poor") {
@@ -198,9 +200,7 @@ export function StatCard(props: StatCardProps) {
     return props.label;
   }
   function hasFooter(): boolean {
-    return (
-      props.delta !== undefined || props.description !== undefined || props.rating !== undefined
-    );
+    return props.delta !== undefined || !description.isEmpty() || props.rating !== undefined;
   }
   return (
     <div
@@ -243,11 +243,13 @@ export function StatCard(props: StatCardProps) {
               props.value,
             )
           )}
-          <Show when={props.aside !== undefined}>
-            <div class={cls().aside} data-slot="stat-card-aside">
-              {props.aside}
-            </div>
-          </Show>
+          <Given part={props.aside}>
+            {(aside) => (
+              <div class={cls().aside} data-slot="stat-card-aside">
+                {aside()}
+              </div>
+            )}
+          </Given>
         </div>
         <Show when={props.meter}>
           {(meter: () => StatMeter) => (
@@ -292,7 +294,7 @@ export function StatCard(props: StatCardProps) {
                 </span>
               </Show>
             </Show>
-            <Show when={props.description}>
+            <Show when={!description.isEmpty()}>
               <span
                 class={arc(
                   cls().description,
@@ -308,7 +310,7 @@ export function StatCard(props: StatCardProps) {
                     aria-hidden="true"
                   />
                 </Show>
-                {props.description}
+                {description()}
               </span>
             </Show>
           </div>

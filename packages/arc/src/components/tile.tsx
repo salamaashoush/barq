@@ -9,6 +9,7 @@ import { contrast } from "@barqjs/ui/shared-contrast";
 import type { RenderPart } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import {
   bg,
@@ -191,19 +192,23 @@ export function Tile(props: TileProps) {
         setSelected(!selected());
       }}
     >
-      <Show when={props.media !== undefined}>
-        <div class={cls().media} data-slot="tile-media">
-          {props.media}
-        </div>
-      </Show>
+      <Given part={props.media}>
+        {(media) => (
+          <div class={cls().media} data-slot="tile-media">
+            {media()}
+          </div>
+        )}
+      </Given>
       <div class={cls().body} data-slot="tile-body">
         <div class={cls().header} data-slot="tile-header">
           <div class={cls().heading} data-slot="tile-heading">
-            <Show when={props.eyebrow !== undefined}>
-              <span class={cls().eyebrow} data-slot="tile-eyebrow">
-                {props.eyebrow}
-              </span>
-            </Show>
+            <Given part={props.eyebrow}>
+              {(eyebrow) => (
+                <span class={cls().eyebrow} data-slot="tile-eyebrow">
+                  {eyebrow()}
+                </span>
+              )}
+            </Given>
             {props.renders?.title === undefined ? (
               <p class={cls().title} id={titleId} data-slot="tile-title">
                 {titleContent()}
@@ -216,11 +221,13 @@ export function Tile(props: TileProps) {
               )
             )}
           </div>
-          <Show when={props.actions !== undefined}>
-            <div class={cls().actions} data-slot="tile-actions">
-              {props.actions}
-            </div>
-          </Show>
+          <Given part={props.actions}>
+            {(actions) => (
+              <div class={cls().actions} data-slot="tile-actions">
+                {actions()}
+              </div>
+            )}
+          </Given>
           <Show when={selectable()}>
             <span class={cls().check} data-slot="tile-check">
               <Checkbox
@@ -232,16 +239,20 @@ export function Tile(props: TileProps) {
             </span>
           </Show>
         </div>
-        <Show when={props.description !== undefined}>
-          <p class={cls().description} data-slot="tile-description">
-            {props.description}
-          </p>
-        </Show>
-        <Show when={props.footer !== undefined}>
-          <div class={cls().footer} data-slot="tile-footer">
-            {props.footer}
-          </div>
-        </Show>
+        <Given part={props.description}>
+          {(description) => (
+            <p class={cls().description} data-slot="tile-description">
+              {description()}
+            </p>
+          )}
+        </Given>
+        <Given part={props.footer}>
+          {(footer) => (
+            <div class={cls().footer} data-slot="tile-footer">
+              {footer()}
+            </div>
+          )}
+        </Given>
       </div>
     </article>
   );

@@ -369,3 +369,33 @@ describe("text fields on the server", () => {
     result.unmount();
   });
 });
+
+describe("text fields' descriptions on the server", () => {
+  test("a server's fields with descriptions given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { IdentifierField, SlugField, SuggestionField } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <IdentifierField
+              label="Name"
+              convention="upper-snake"
+              description={true ? <span>Read by the build.</span> : undefined}
+              rule={true ? <span>Capitals only.</span> : undefined}
+            />
+            <SlugField label="Address" source="Acme" description={true ? <span>Public.</span> : undefined} />
+            <SuggestionField label="Group" suggestions={["API"]} description={true ? <span>Any group.</span> : undefined} />
+          </div>
+        );
+      }
+    `);
+    const text = result.container.textContent ?? "";
+    for (const words of ["Read by the build.", "Capitals only.", "Public.", "Any group."]) {
+      expect(text).toContain(words);
+    }
+    for (const input of result.container.querySelectorAll("input[id]")) {
+      expect(input.getAttribute("aria-describedby")).toContain("description");
+    }
+    result.unmount();
+  });
+});

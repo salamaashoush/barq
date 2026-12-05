@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Button } from "@barqjs/ui/button";
 import { on } from "@barqjs/ui/conditions";
@@ -67,6 +67,7 @@ export interface VersionCompareProps extends Customisable<VersionCompareSlots> {
  */
 export function VersionCompare(props: VersionCompareProps) {
   const [shown, setShown] = createSignal<Side>("mine", { ownedWrite: true });
+  const saved = children(() => props.saved);
 
   function cls(): VersionCompareSlots {
     return parts(versionCompareStyles(), props.classes);
@@ -102,7 +103,7 @@ export function VersionCompare(props: VersionCompareProps) {
           <Button
             type="button"
             variant="outline"
-            disabled={props.pending === true || props.saved === null}
+            disabled={props.pending === true || saved.isEmpty()}
             onPress={() => props.onKeepSaved()}
           >
             {props.keepSavedLabel ?? "Keep saved version"}
@@ -149,7 +150,7 @@ export function VersionCompare(props: VersionCompareProps) {
             <h3 class={cls().paneHeading}>{savedLabel()}</h3>
             <div class={cls().paneBody}>
               <Show
-                when={props.saved !== null}
+                when={!saved.isEmpty()}
                 fallback={
                   <div class={cls().loading}>
                     <Spinner />

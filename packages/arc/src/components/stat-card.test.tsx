@@ -177,3 +177,26 @@ describe("StatGroup", () => {
     expect(cards.map((one) => one.getAttribute("aria-busy"))).toEqual(["true", null, "true"]);
   });
 });
+
+describe("a stat card's parts on the server", () => {
+  test("a server's card with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { StatCard } from "<arc>";
+      export function Page() {
+        return (
+          <StatCard
+            label="Seats"
+            value="38"
+            description={true ? <span>of 40</span> : undefined}
+            aside={true ? <span>Team plan</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="stat-card-aside"]')?.textContent).toBe(
+      "Team plan",
+    );
+    expect(result.container.textContent).toContain("of 40");
+    result.unmount();
+  });
+});

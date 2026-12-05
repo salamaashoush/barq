@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createContext,
   createEffect,
   createSignal,
@@ -21,6 +22,7 @@ import { on } from "@barqjs/ui/conditions";
 import { icon } from "@barqjs/ui/shared-icon";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, glyph, layout, place, space, surface, tone, type } from "../style/index.ts";
 import type { NavGroup } from "./app-shell.tsx";
@@ -246,6 +248,9 @@ export function SettingsSection(props: SettingsSectionProps) {
     return parts(settingsStyles(), props.classes);
   }
   const headingId = `${props.id ?? "settings"}-heading`;
+  const ownReadOnly = children(() => props.readOnly);
+  const submitLabel = children(() => props.submitLabel);
+  const footer = children(() => props.footer);
   const form = untrack(() => props.form);
   const hasRouter = maybeRouter() !== undefined;
   const [saved, setSaved] = createSignal(false);
@@ -273,7 +278,7 @@ export function SettingsSection(props: SettingsSectionProps) {
     );
   }
   function readOnly(): boolean {
-    return props.readOnly !== undefined;
+    return !ownReadOnly.isEmpty();
   }
   async function submit(event: Event): Promise<void> {
     event.preventDefault();
@@ -311,7 +316,7 @@ export function SettingsSection(props: SettingsSectionProps) {
             isDisabled={state?.().isDirty !== true || !state().canSubmit}
             data-slot="settings-section-submit"
           >
-            {props.submitLabel ?? messages().save}
+            {submitLabel.isEmpty() ? messages().save : props.submitLabel}
           </Button>
         </Show>
       </div>
@@ -325,31 +330,37 @@ export function SettingsSection(props: SettingsSectionProps) {
           <h2 id={headingId} class={cls().heading} data-slot="settings-section-heading">
             {props.heading}
           </h2>
-          <Show when={props.description !== undefined}>
-            <p class={cls().description} data-slot="settings-section-description">
-              {props.description}
-            </p>
-          </Show>
+          <Given part={props.description}>
+            {(description) => (
+              <p class={cls().description} data-slot="settings-section-description">
+                {description()}
+              </p>
+            )}
+          </Given>
         </header>
-        <Show when={props.list !== undefined}>
-          <div class={cls().list} data-slot="settings-section-list">
-            {props.list}
-          </div>
-        </Show>
-        <Show when={props.children !== undefined}>
-          <div class={cls().body} data-slot="settings-section-body">
-            <Show when={form !== undefined} fallback={props.children}>
-              <fieldset
-                class={cls().fields}
-                disabled={readOnly()}
-                data-slot="settings-section-fields"
-              >
-                {props.children}
-              </fieldset>
-            </Show>
-          </div>
-        </Show>
-        <Show when={form !== undefined || props.footer !== undefined || readOnly()}>{bar()}</Show>
+        <Given part={props.list}>
+          {(list) => (
+            <div class={cls().list} data-slot="settings-section-list">
+              {list()}
+            </div>
+          )}
+        </Given>
+        <Given part={props.children}>
+          {(body) => (
+            <div class={cls().body} data-slot="settings-section-body">
+              <Show when={form !== undefined} fallback={body()}>
+                <fieldset
+                  class={cls().fields}
+                  disabled={readOnly()}
+                  data-slot="settings-section-fields"
+                >
+                  {body()}
+                </fieldset>
+              </Show>
+            </div>
+          )}
+        </Given>
+        <Show when={form !== undefined || !footer.isEmpty() || readOnly()}>{bar()}</Show>
       </>
     );
   }
@@ -403,6 +414,7 @@ export function DangerZone(props: DangerZoneProps) {
   function cls(): Slots {
     return parts(settingsStyles(), props.classes);
   }
+  const heading = children(() => props.heading);
   const [running, setRunning] = createSignal<string | null>(null);
   const [failed, setFailed] = createSignal<string | null>(null);
   async function run(action: DangerAction): Promise<void> {
@@ -426,7 +438,7 @@ export function DangerZone(props: DangerZoneProps) {
     >
       <header class={cls().header}>
         <h2 id="arc-danger-zone" class={arc(cls().heading, cls().dangerHeading)}>
-          {props.heading ?? messages().dangerZone}
+          {heading.isEmpty() ? messages().dangerZone : heading()}
         </h2>
       </header>
       <div>

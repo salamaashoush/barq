@@ -502,3 +502,19 @@ describe("choice fields on the server", () => {
     result.unmount();
   });
 });
+
+describe("a theme picker's label on the server", () => {
+  test("a server's picker with a label given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { colorScheme } from "@barqjs/primitives/color-scheme";
+      import { ThemePicker } from "<arc>";
+      export function Page() {
+        colorScheme();
+        return <ThemePicker label={true ? <span>Appearance</span> : undefined} />;
+      }
+    `);
+    expect(result.container.textContent).toContain("Appearance");
+    expect(result.container.textContent).not.toContain("Theme");
+    result.unmount();
+  });
+});

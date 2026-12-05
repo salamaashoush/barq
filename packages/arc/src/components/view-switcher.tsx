@@ -1,10 +1,11 @@
-import { type Child, For, Show, untrack } from "@barqjs/core";
+import { type Child, For, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useSearchParams } from "@barqjs/router";
 import { srOnly } from "@barqjs/ui/sr-only";
 import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bound } from "../lib/search-state.ts";
 import { gap, glyph, layout } from "../style/index.ts";
@@ -193,11 +194,13 @@ export function DataViews(props: DataViewsProps) {
       aria-label={props["aria-label"]}
     >
       <div class={cls().header} data-slot="data-views-header">
-        <Show when={props.toolbar !== undefined}>
-          <div class={cls().toolbar} data-slot="data-views-toolbar">
-            {props.toolbar}
-          </div>
-        </Show>
+        <Given part={props.toolbar}>
+          {(toolbar) => (
+            <div class={cls().toolbar} data-slot="data-views-toolbar">
+              {toolbar()}
+            </div>
+          )}
+        </Given>
         <Switcher
           views={props.views}
           classes={props.classes}

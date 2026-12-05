@@ -403,3 +403,40 @@ describe("SettingsSection's states", () => {
     ).toBeTruthy();
   });
 });
+
+describe("a settings section's parts on the server", () => {
+  test("a server's sections with their parts given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { DangerZone, SettingsSection } from "<arc>";
+      export function Page() {
+        return (
+          <>
+            <SettingsSection
+              heading="Profile"
+              description={true ? <span>How others see you.</span> : undefined}
+              list={true ? <p>Rows</p> : undefined}
+              footer={true ? <button type="button">Export</button> : undefined}
+            >
+              {true ? <p>Fields</p> : undefined}
+            </SettingsSection>
+            <SettingsSection heading="Billing" readOnly={true ? <span>Owners only</span> : undefined} />
+            <DangerZone
+              heading={true ? <span>Irreversible</span> : undefined}
+              actions={[{ id: "x", title: "Leave", label: "Leave", confirm: { title: "Leave?" }, onAction: () => {} }]}
+            />
+          </>
+        );
+      }
+    `);
+    function written(name: string): NodeListOf<Element> {
+      return result.container.querySelectorAll(`[data-slot="${name}"]`);
+    }
+    expect(written("settings-section-description")[0]?.textContent).toBe("How others see you.");
+    expect(written("settings-section-list")[0]?.textContent).toBe("Rows");
+    expect(written("settings-section-body")[0]?.textContent).toBe("Fields");
+    expect(written("settings-section-footer")).toHaveLength(2);
+    expect(written("settings-section-read-only")[0]?.textContent).toBe("Owners only");
+    expect(result.container.textContent).toContain("Irreversible");
+    result.unmount();
+  });
+});

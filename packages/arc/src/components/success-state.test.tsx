@@ -82,3 +82,25 @@ describe("SuccessState", () => {
     result.unmount();
   });
 });
+
+describe("a success state's parts on the server", () => {
+  test("a server's success state with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { SuccessState } from "<arc>";
+      export function Page() {
+        return (
+          <SuccessState
+            heading="Subscribed"
+            actions={true ? <a href="/inbox">Open inbox</a> : undefined}
+            help={true ? <span>Nothing came?</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="success-state-help"]')?.textContent).toBe(
+      "Nothing came?",
+    );
+    expect(result.container.querySelector('a[href="/inbox"]')).not.toBeNull();
+    result.unmount();
+  });
+});

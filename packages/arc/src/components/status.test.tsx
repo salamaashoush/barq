@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ariaViolations, render, screen } from "@barqjs/testing";
 
+import { hydrates } from "../test-arc.ts";
 import { Status } from "./status.tsx";
 
 describe("Status", () => {
@@ -46,5 +47,18 @@ describe("Status", () => {
     expect(down.getAttribute("data-variant")).toBe("subtle");
     expect(unknown.getAttribute("data-tone")).toBe("neutral");
     expect(down.className).not.toBe(unknown.className);
+  });
+});
+
+describe("a status's label on the server", () => {
+  test("a server's status with a label given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Status } from "<arc>";
+      export function Page() {
+        return <Status tone="success">{true ? <b>Online</b> : undefined}</Status>;
+      }
+    `);
+    expect(result.container.querySelector("span > span > b")?.textContent).toBe("Online");
+    result.unmount();
   });
 });

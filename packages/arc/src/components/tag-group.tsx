@@ -1,4 +1,4 @@
-import { type Child, Show, createMemo, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createMemo, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key, SelectionMode } from "@barqjs/aria/collections";
 import { Tag, TagGroup as AriaTagGroup } from "@barqjs/aria/tag";
@@ -7,6 +7,7 @@ import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type ArcFieldProps, Frame, errorsOf, fieldWiring } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { focus, gap, layout, space, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
@@ -114,6 +115,8 @@ function textOf(item: unknown): string {
 export function TagGroup<T>(props: TagGroupProps<T>) {
   const messages = useArcMessages(WORDS);
   const [expanded, setExpanded] = createSignal(false);
+  const label = children(() => props.label);
+  const description = children(() => props.description);
   function errors(): string[] {
     return errorsOf(props.errorMessage);
   }
@@ -149,10 +152,7 @@ export function TagGroup<T>(props: TagGroupProps<T>) {
   function group() {
     return (
       <div
-        class={arc(
-          cls().root,
-          props.label === undefined ? arc(props.class, props.className) : undefined,
-        )}
+        class={arc(cls().root, label.isEmpty() ? arc(props.class, props.className) : undefined)}
         data-slot="tag-group-root"
       >
         <AriaTagGroup<T>
@@ -162,8 +162,8 @@ export function TagGroup<T>(props: TagGroupProps<T>) {
           getKey={props.getKey}
           getTextValue={text}
           aria-label={props["aria-label"]}
-          aria-labelledby={props.label === undefined ? props["aria-labelledby"] : of.ids.label}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-labelledby={label.isEmpty() ? props["aria-labelledby"] : of.ids.label}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           selectionMode={props.selectionMode}
           selectedKeys={props.selectedKeys}
           defaultSelectedKeys={props.defaultSelectedKeys}
@@ -186,10 +186,14 @@ export function TagGroup<T>(props: TagGroupProps<T>) {
             </Tag>
           )}
         </AriaTagGroup>
-        <Show when={props.items.length === 0 && props.empty !== undefined}>
-          <div class={cls().empty} data-slot="tag-group-empty">
-            {props.empty}
-          </div>
+        <Show when={props.items.length === 0}>
+          <Given part={props.empty}>
+            {(empty) => (
+              <div class={cls().empty} data-slot="tag-group-empty">
+                {empty()}
+              </div>
+            )}
+          </Given>
         </Show>
         <Show when={hidden() > 0 || (props.onClearAll !== undefined && props.items.length > 0)}>
           <div class={cls().footer} data-slot="tag-group-footer">
@@ -230,7 +234,7 @@ export function TagGroup<T>(props: TagGroupProps<T>) {
   }
 
   return (
-    <Show when={props.label !== undefined} fallback={group()}>
+    <Show when={!label.isEmpty()} fallback={group()}>
       <Frame
         of={of}
         field={{

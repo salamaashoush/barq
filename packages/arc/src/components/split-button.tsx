@@ -11,6 +11,7 @@ import {
 } from "@barqjs/ui/dropdown-menu";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { gap, glyph, layout } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
@@ -100,11 +101,13 @@ export function SplitButton(props: SplitButtonProps) {
         type={props.type ?? "button"}
         onPress={() => props.onPress?.()}
       >
-        <Show when={props.icon !== undefined}>
-          <span class={cls().icon} data-slot="split-button-icon" aria-hidden="true">
-            {props.icon}
-          </span>
-        </Show>
+        <Given part={props.icon}>
+          {(icon) => (
+            <span class={cls().icon} data-slot="split-button-icon" aria-hidden="true">
+              {icon()}
+            </span>
+          )}
+        </Given>
         {props.children}
       </Button>
       <DropdownMenu>

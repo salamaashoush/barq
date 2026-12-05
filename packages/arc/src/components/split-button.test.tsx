@@ -100,3 +100,25 @@ describe("SplitButton", () => {
     result.unmount();
   });
 });
+
+describe("a split button's icon on the server", () => {
+  test("a server's button with an icon given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { SplitButton } from "<arc>";
+      export function Page() {
+        return (
+          <SplitButton
+            onPress={() => {}}
+            icon={true ? <svg data-icon="" /> : undefined}
+            actions={[{ id: "a", label: "A", onAction: () => {} }]}
+          >
+            Go
+          </SplitButton>
+        );
+      }
+    `);
+    const icon = result.container.querySelector('[data-slot="split-button-icon"]');
+    expect(icon?.querySelector("svg")).not.toBeNull();
+    result.unmount();
+  });
+});

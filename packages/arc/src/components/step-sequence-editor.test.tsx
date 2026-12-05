@@ -265,3 +265,29 @@ describe("a step sequence editor hydrates", () => {
     result.unmount();
   });
 });
+
+describe("a step sequence editor's parts on the server", () => {
+  test("a server's empty editor with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { StepSequenceEditor } from "<arc>";
+      export function Page() {
+        return (
+          <StepSequenceEditor
+            label="Requests"
+            description={true ? <span>Run in order.</span> : undefined}
+            emptyLabel={true ? <span>No steps yet</span> : undefined}
+            defaultValue={[]}
+            newStep={() => ({ url: "" })}
+          >
+            {(row) => <p>{row.value().url}</p>}
+          </StepSequenceEditor>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="step-sequence-empty"]')?.textContent).toBe(
+      "No steps yet",
+    );
+    expect(result.container.textContent).toContain("Run in order.");
+    result.unmount();
+  });
+});

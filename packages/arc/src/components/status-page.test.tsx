@@ -123,3 +123,37 @@ describe("ErrorPage", () => {
     result.unmount();
   });
 });
+
+describe("a status page's parts on the server", () => {
+  test("a server's pages with their parts given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ErrorPage, StatusPage } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <StatusPage
+              kind="not-found"
+              code={true ? <span>E404</span> : undefined}
+              heading={true ? <span>No such check</span> : undefined}
+              description={true ? <span>It was deleted.</span> : undefined}
+              actions={true ? <a href="/checks">All checks</a> : undefined}
+              details={true ? <span>trace 7</span> : undefined}
+            />
+            <ErrorPage error={new Error("boom")} details={true ? <span>trace 8</span> : undefined} />
+          </div>
+        );
+      }
+    `);
+    const codes = result.container.querySelectorAll('[data-slot="status-page-code"]');
+    expect(codes[0]?.textContent).toBe("E404");
+    expect(result.container.textContent).toContain("No such check");
+    expect(result.container.textContent).toContain("It was deleted.");
+    expect(result.container.querySelector('a[href="/checks"]')).not.toBeNull();
+    const details = result.container.querySelectorAll('[data-slot="status-page-details"]');
+    expect([...details].map((one) => one.querySelector("pre")?.textContent?.trim())).toEqual([
+      "trace 7",
+      "trace 8",
+    ]);
+    result.unmount();
+  });
+});

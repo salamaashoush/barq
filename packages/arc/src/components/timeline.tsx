@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { controllable } from "@barqjs/aria/utils";
 import { Star } from "@barqjs/lucide/icons/star";
@@ -244,6 +244,7 @@ export function Timeline(props: TimelineProps) {
     return parts(timelineStyles({ density: props.density }), props.classes);
   }
   const shared: Shared = { props, cls };
+  const empty = children(() => props.empty);
   const [chosen, setChosen] = controllable<readonly string[]>(
     () => props.kindFilter,
     () => props.defaultKindFilter ?? [],
@@ -313,9 +314,9 @@ export function Timeline(props: TimelineProps) {
       <Show
         when={shown().length > 0}
         fallback={
-          <Show when={props.empty !== undefined || chosen().length > 0}>
+          <Show when={!empty.isEmpty() || chosen().length > 0}>
             <p class={cls().empty} data-slot="timeline-empty">
-              {props.empty ?? messages().noMatchingEvents}
+              {empty.isEmpty() ? messages().noMatchingEvents : empty()}
             </p>
           </Show>
         }
