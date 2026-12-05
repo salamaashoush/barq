@@ -211,10 +211,8 @@ describe("a page with a second provider in a shadow root", () => {
       title: "Choose network",
       groups: [{ id: "all", label: "Networks", options: [{ id: "dev", label: "development" }] }],
     });
-    flush();
-    await tick();
-    flush();
-    const dialogs = screen.getAllByRole("dialog", { name: "Choose network" });
+    // The dialog's module arrives on the first question, so wait for it.
+    const dialogs = await screen.findAllByRole("dialog", { name: "Choose network" });
     expect(dialogs).toHaveLength(1);
     expect(locked(dialogs[0] as Element)).toBe(false);
     await user.keyboard("{Escape}");
