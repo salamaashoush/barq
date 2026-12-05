@@ -1,4 +1,12 @@
-import { type Child, Show, createEffect, createSignal, untrack } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  createEffect,
+  createSignal,
+  createUniqueId,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import {
   ActionMenu,
@@ -16,13 +24,20 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  TemplateGallery,
-  type TemplateItem,
   SlugField,
   confirm,
   parts,
 } from "@barqjs/arc";
-import { arcLayer as arc, gap, layout, space, type } from "@barqjs/arc/style";
+import {
+  arcLayer as arc,
+  gap,
+  layout,
+  rhythm,
+  rounded,
+  space,
+  truncate,
+  type,
+} from "@barqjs/arc/style";
 import type { VirtualFsTree } from "@barqjs/arc-workbench";
 import { Copy } from "@barqjs/lucide/icons/copy";
 import { Download } from "@barqjs/lucide/icons/download";
@@ -31,6 +46,7 @@ import { FolderOpen } from "@barqjs/lucide/icons/folder-open";
 import { Pencil } from "@barqjs/lucide/icons/pencil";
 import { Share2 } from "@barqjs/lucide/icons/share-2";
 import { Trash2 } from "@barqjs/lucide/icons/trash-2";
+import { RadioGroup, RadioGroupItem } from "@barqjs/ui/radio-group";
 
 import type { ProjectStore, ProjectSummary } from "./store.ts";
 import { readProjectFiles } from "./zip.ts";
@@ -41,8 +57,15 @@ export interface ProjectTemplate {
   id: string;
   label: string;
   description?: string;
-  /** A drawing across the top of its card. */
-  thumbnail?: Child;
+}
+
+/** One row of the New tab: a template or an example, keyed apart by its kind. */
+interface TemplateRow {
+  key: string;
+  kind: "templates" | "examples";
+  id: string;
+  name: string;
+  description?: string;
 }
 
 export type ProjectsTab = "new" | "projects" | "import";
@@ -116,8 +139,26 @@ export const PROJECTS_ENGLISH: ProjectsMessages = {
 
 export const projectsDialogStyles = variants({
   slots: {
-    body: arc(layout.column, gap[4], { minBlockSize: "26rem" }),
+    body: arc(layout.column, gap[3], { minBlockSize: "20rem" }),
     panel: arc(layout.column, gap[3], { paddingBlockStart: space.x3 }),
+    // The ways to start, as rows: a name and what it is on one line each, so
+    // a dozen fit the dialog and none wraps into a card.
+    templates: arc(layout.column, gap[2]),
+    group: arc(layout.column),
+    groupLabel: arc(type.section, layout.row, { minBlockSize: rhythm.row }),
+    template: arc(layout.row, gap[2], rounded.sm, {
+      minBlockSize: rhythm.row,
+      paddingInline: space.x2,
+      marginInline: `calc(${space.x2} * -1)`,
+      cursor: "pointer",
+      "@media (hover: hover)": {
+        ":hover": { backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)" },
+      },
+      "&:has([data-selected])": { backgroundColor: "var(--muted)" },
+    }),
+    templateName: arc(type.sm, layout.noShrink, layout.nowrap),
+    templateDescription: arc(type.meta, truncate, layout.minZero, layout.grow),
+    foot: arc(layout.row, layout.end, gap[2]),
     row: arc(layout.row, layout.wrap, gap[2]),
     meta: arc(type.meta),
   },
@@ -157,6 +198,40 @@ export interface ProjectsDialogProps extends Customisable<Slots> {
   /** What the name field starts as. @default "my-project" */
   defaultName?: string;
   messages?: Partial<ProjectsMessages>;
+}
+
+interface TemplateProps {
+  row: TemplateRow;
+  classes: Slots;
+}
+
+/** One way to start: a radio, its name, and what it is, the whole row its press target. */
+function Template(props: TemplateProps) {
+  const id = createUniqueId();
+  return (
+    <label class={props.classes.template} for={id} data-slot="projects-template">
+      <RadioGroupItem
+        id={id}
+        value={props.row.key}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={props.row.description === undefined ? undefined : `${id}-description`}
+      />
+      <span class={props.classes.templateName} id={`${id}-name`}>
+        {props.row.name}
+      </span>
+      <Show when={props.row.description}>
+        {(description: () => string) => (
+          <span
+            class={props.classes.templateDescription}
+            id={`${id}-description`}
+            title={description()}
+          >
+            {description()}
+          </span>
+        )}
+      </Show>
+    </label>
+  );
 }
 
 function why(error: unknown): string {
@@ -218,25 +293,26 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
     return given.trim() === "" ? messages().nameHint : undefined;
   }
 
-  // Each kind keys its cards apart, so a template and an example of one id stay two cards.
-  function templates(kind: "templates" | "examples"): TemplateItem[] {
+  // Each kind keys its rows apart, so a template and an example of one id stay two rows.
+  function templates(kind: "templates" | "examples"): TemplateRow[] {
     return ((kind === "templates" ? props.templates : props.examples) ?? []).map((one) => ({
       key: `${kind}/${one.id}`,
+      kind,
+      id: one.id,
       name: one.label,
       ...(one.description === undefined ? {} : { description: one.description }),
-      category: kind,
-      ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
     }));
   }
 
-  function idOf(template: TemplateItem): string {
-    return template.key.slice(`${template.category ?? ""}/`.length);
+  function chosenRow(): TemplateRow | undefined {
+    const key = chosen();
+    return [...templates("templates"), ...templates("examples")].find((one) => one.key === key);
   }
 
-  function start(template: TemplateItem | null): void {
-    if (template === null) return;
-    if (template.category === "examples") {
-      props.onOpenExample?.(idOf(template));
+  function start(template: TemplateRow | undefined): void {
+    if (template === undefined) return;
+    if (template.kind === "examples") {
+      props.onOpenExample?.(template.id);
       props.onOpenChange(false);
       return;
     }
@@ -246,7 +322,7 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
       setError(problem);
       return;
     }
-    void attempt(() => props.onCreate(idOf(template), given));
+    void attempt(() => props.onCreate(template.id, given));
   }
 
   async function bring(list: FileList | readonly File[]): Promise<void> {
@@ -366,7 +442,7 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
       onOpenChange={props.onOpenChange}
       heading={messages().heading}
       description={messages().description}
-      size="xl"
+      size="lg"
       class={arc(props.class, props.className)}
     >
       <div class={cls().body} data-slot="projects-dialog">
@@ -394,28 +470,34 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
                 error() !== undefined && error() === nameProblem(name()) ? error() : undefined
               }
             />
-            <TemplateGallery
-              label={messages().heading}
-              cardsLabel={messages().templates}
-              templates={[...templates("templates"), ...templates("examples")]}
-              categories={[
-                ...(templates("templates").length === 0
-                  ? []
-                  : [{ key: "templates", label: messages().templates }]),
-                ...(templates("examples").length === 0
-                  ? []
-                  : [{ key: "examples", label: messages().examples }]),
-              ]}
-              selected={chosen()}
-              onSelectedChange={setChosen}
-              startLabel={
-                chosen()?.startsWith("examples/") === true
-                  ? messages().openExample
-                  : messages().create
-              }
-              onStart={start}
-              minCardWidth="11rem"
-            />
+            <RadioGroup
+              class={cls().templates}
+              aria-label={messages().templates}
+              value={chosen() ?? ""}
+              onChange={(key: string) => setChosen(key)}
+            >
+              <For each={["templates", "examples"] as const}>
+                {(kind: "templates" | "examples") => (
+                  <Show when={templates(kind).length > 0}>
+                    <div class={cls().group} data-slot="projects-templates" data-kind={kind}>
+                      <div class={cls().groupLabel}>{messages()[kind]}</div>
+                      <For each={templates(kind)} keyed={(one: TemplateRow) => one.key}>
+                        {(one: () => TemplateRow) => <Template row={one()} classes={cls()} />}
+                      </For>
+                    </div>
+                  </Show>
+                )}
+              </For>
+            </RadioGroup>
+            <div class={cls().foot}>
+              <Button
+                size="sm"
+                isDisabled={chosenRow() === undefined || busy()}
+                onPress={() => start(chosenRow())}
+              >
+                {chosenRow()?.kind === "examples" ? messages().openExample : messages().create}
+              </Button>
+            </div>
           </TabsContent>
           <TabsContent value="projects" class={cls().panel}>
             <Show when={props.onDownload !== undefined || props.onShare !== undefined}>

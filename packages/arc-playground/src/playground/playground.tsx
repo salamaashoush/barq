@@ -26,12 +26,13 @@ import {
 } from "@barqjs/arc";
 import {
   arcLayer as arc,
+  type as typography,
   gap,
   layout as arrange,
+  panel,
   place,
   space,
   surface,
-  type as typography,
 } from "@barqjs/arc/style";
 import { type TransportSource, languageLabel, languageOfPath } from "@barqjs/arc-code/language";
 import {
@@ -555,12 +556,14 @@ function BinaryFile(props: BinaryFileProps): JSXElement {
     <Show
       when={url()}
       fallback={
-        <EmptyState
-          placement="section"
-          icon={<FileCode />}
-          heading={nameOf(props.path)}
-          description={props.messages.binary(nameOf(props.path), size())}
-        />
+        <div class={panel.padded}>
+          <EmptyState
+            placement="section"
+            icon={<FileCode />}
+            heading={nameOf(props.path)}
+            description={props.messages.binary(nameOf(props.path), size())}
+          />
+        </div>
       }
     >
       {(source: () => string) => (
@@ -1474,24 +1477,26 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                     <Show
                       when={present() ? preview() : undefined}
                       fallback={
-                        <EmptyState
-                          placement="section"
-                          icon={<Globe />}
-                          heading={
-                            previewOptions.origin === ""
-                              ? messages.previewOff
-                              : !present()
-                                ? messages.noPage
-                                : messages.previewStarting
-                          }
-                          description={
-                            previewOptions.origin === ""
-                              ? messages.previewOffHint
-                              : !present()
-                                ? messages.noPageHint
-                                : messages.previewStartingHint
-                          }
-                        />
+                        <div class={panel.padded}>
+                          <EmptyState
+                            placement="section"
+                            icon={<Globe />}
+                            heading={
+                              previewOptions.origin === ""
+                                ? messages.previewOff
+                                : !present()
+                                  ? messages.noPage
+                                  : messages.previewStarting
+                            }
+                            description={
+                              previewOptions.origin === ""
+                                ? messages.previewOffHint
+                                : !present()
+                                  ? messages.noPageHint
+                                  : messages.previewStartingHint
+                            }
+                          />
+                        </div>
                       }
                     >
                       {(running: () => PlaygroundPreviewRunning) => (

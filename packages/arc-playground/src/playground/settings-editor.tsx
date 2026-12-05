@@ -47,7 +47,7 @@ const styles = {
     paddingInline: space.x3,
     paddingBlock: space.x2,
   }),
-  search: arc(control.filter, { flex: "1 1 auto", maxInlineSize: "60rem" }),
+  search: arc(control.filter, { flex: "1 1 auto" }),
   body: arc(layout.row, layout.grow, layout.minZeroBlock, { alignItems: "stretch" }),
   contents: arc(layout.noShrink, layout.scrollBlock, edge.end, {
     display: { default: "none", [on.cqLg]: "block" },

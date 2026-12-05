@@ -8,6 +8,8 @@ import {
   edge,
   gap,
   layout,
+  panel,
+  rhythm,
   space,
   surface,
   type,
@@ -65,14 +67,15 @@ export const PREVIEW_WIDTHS: readonly number[] = [390, 768, 1280];
 export const previewFrameStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, layout.minZeroBlock, bg.page, { height: "100%" }),
-    bar: arc(layout.row, gap[1], edge.bottom, surface.sunken, {
-      boxSizing: "border-box",
-      minBlockSize: "2.25rem",
-      paddingInline: space.x2,
+    // The editor's tab strip beside it is this tall and this colour, so the
+    // two bars read as one line across the split.
+    bar: arc(panel.bar, surface.sunken, {
+      gap: rhythm.gap,
+      paddingInline: rhythm.edge,
     }),
-    address: arc(control.filter, type.sm, { height: space.x6 }),
+    address: arc(control.filter, type.sm),
     device: arc(layout.noShrink),
-    status: arc(layout.row, gap[1], layout.noShrink, type.sm, { paddingInline: space.x2 }),
+    status: arc(layout.row, gap[1], layout.noShrink, type.meta, { paddingInline: space.x1 }),
     stage: arc(
       layout.grow,
       layout.minZeroBlock,
