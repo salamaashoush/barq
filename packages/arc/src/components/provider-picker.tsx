@@ -6,11 +6,14 @@ import { RefreshCw } from "@barqjs/lucide/icons/refresh-cw";
 import { Badge } from "@barqjs/ui/badge";
 import { Button } from "@barqjs/ui/button";
 import { Spinner } from "@barqjs/ui/spinner";
+import { Plus } from "@barqjs/lucide/icons/plus";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
+import { HashDisplay } from "./hash-display.tsx";
 import { fg, gap, layout, place, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
+import { AccountAvatar } from "./account-avatar.tsx";
 import { InlineAlert } from "./alert.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { List, ListItem } from "./item-list.tsx";
@@ -33,6 +36,8 @@ const WORDS = {
   providerNone: english.providerNone,
   providerFailed: english.providerFailed,
   providerUse: english.providerUse,
+  providerAccounts: english.providerAccounts,
+  providerNewAccount: english.providerNewAccount,
   retry: english.retry,
   cancel: english.cancel,
   goBack: english.goBack,
@@ -55,6 +60,23 @@ export interface ProviderOption {
   readyLabel?: string;
   /** Connected now. */
   connected?: boolean;
+  /**
+   * The accounts it holds. Given, choosing the provider lists them, and the
+   * account chosen there is the one connected.
+   */
+  accounts?: readonly ProviderAccount[];
+}
+
+/** One account a provider holds, such as a vault's. */
+export interface ProviderAccount {
+  id: string;
+  name: string;
+  /** Shown short, and the seed of the avatar. */
+  address?: string;
+  /** Under the name when there is no address. */
+  description?: string;
+  /** The one connected now. */
+  active?: boolean;
 }
 
 /** Why a connection failed, in the reader's words. */
@@ -86,8 +108,13 @@ export interface ProviderPickerProps extends Customisable<Slots> {
   description?: Child;
   /** What was found, or `undefined` while it is still looking. */
   providers: readonly ProviderOption[] | undefined;
-  /** Connects one; the picker closes once it resolves, and shows why once it rejects. */
-  connect: (id: string) => Promise<unknown>;
+  /**
+   * Connects a provider, with the account chosen when it lists accounts; the
+   * picker closes once it resolves, and shows why once it rejects.
+   */
+  connect: (id: string, account?: string) => Promise<unknown>;
+  /** Makes a new account in a provider that lists accounts and connects it, from a row under them. */
+  createAccount?: (id: string) => Promise<unknown>;
   /** Puts a failure in words; left out, the error's own message under "Could not connect to …". */
   failure?: (error: unknown, provider: ProviderOption) => ProviderFailure;
   /** Stops a connection while it runs, for a provider that can be stopped. */
@@ -99,8 +126,15 @@ export interface ProviderPickerProps extends Customisable<Slots> {
   footer?: Child;
 }
 
+interface Attempt {
+  provider: string;
+  /** The account chosen, or `null` for a new one. */
+  account?: string | null;
+}
+
 interface Failed extends ProviderFailure {
   provider: ProviderOption;
+  attempt: Attempt;
 }
 
 /**
@@ -124,20 +158,24 @@ interface Failed extends ProviderFailure {
  */
 export function ProviderPicker(props: ProviderPickerProps) {
   const messages = useArcMessages(WORDS);
-  const [connecting, setConnecting] = createSignal<string | undefined>(undefined, {
+  const [connecting, setConnecting] = createSignal<Attempt | undefined>(undefined, {
     ownedWrite: true,
   });
+  const [listing, setListing] = createSignal<string | undefined>(undefined, { ownedWrite: true });
   const [failed, setFailed] = createSignal<Failed | undefined>(undefined, { ownedWrite: true });
   function cls(): Slots {
     return parts(providerPickerStyles(), props.classes);
   }
   // Resolved here: a detail written conditionally reaches the picker as one part either way.
   const detail = children(() => props.detail);
+  const heading = children(() => props.heading);
 
   createEffect(
     () => props.open,
     (open) => {
-      if (open) setFailed(undefined);
+      if (!open) return;
+      setFailed(undefined);
+      setListing(undefined);
     },
   );
 
@@ -148,10 +186,11 @@ export function ProviderPicker(props: ProviderPickerProps) {
     return (props.providers ?? []).filter((one) => !one.available);
   }
 
-  function described(error: unknown, provider: ProviderOption): Failed {
+  function described(error: unknown, provider: ProviderOption, tried: Attempt): Failed {
     const own = props.failure?.(error, provider);
     return {
       provider,
+      attempt: tried,
       ...(own ?? {
         title: messages().providerFailed(provider.name),
         detail: serverMessage(error, messages().somethingWentWrong),
@@ -159,19 +198,39 @@ export function ProviderPicker(props: ProviderPickerProps) {
     };
   }
 
-  async function choose(id: string): Promise<void> {
-    const provider = props.providers?.find((one) => one.id === id);
+  function find(id: string | undefined): ProviderOption | undefined {
+    return id === undefined ? undefined : props.providers?.find((one) => one.id === id);
+  }
+
+  function choose(id: string): void {
+    const provider = find(id);
+    if (provider?.accounts !== undefined) {
+      setFailed(undefined);
+      setListing(provider.id);
+      return;
+    }
+    void attempt({ provider: id });
+  }
+
+  async function attempt(next: Attempt): Promise<void> {
+    const provider = find(next.provider);
     if (provider === undefined || !provider.available || connecting() !== undefined) return;
     setFailed(undefined);
-    setConnecting(id);
+    setConnecting(next);
     try {
-      await props.connect(id);
+      if (next.account === null) await props.createAccount?.(next.provider);
+      else await props.connect(next.provider, next.account);
       props.onOpenChange(false);
     } catch (error) {
-      setFailed(described(error, provider));
+      setFailed(described(error, provider, next));
     } finally {
       setConnecting(undefined);
     }
+  }
+
+  function connectingTo(provider: string, account?: string | null): boolean {
+    const now = connecting();
+    return now?.provider === provider && (account === undefined || now.account === account);
   }
 
   function icon(provider: ProviderOption): Child {
@@ -181,7 +240,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
   }
 
   function state(provider: ProviderOption): Child {
-    if (connecting() === provider.id) {
+    if (connectingTo(provider.id)) {
       return (
         <Status tone="info" pulse>
           {messages().providerConnecting}
@@ -220,7 +279,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
               getKey={(provider) => provider.id}
               getTextValue={(provider) => provider.name}
               disabledKeys={connecting() === undefined ? [] : available().map((one) => one.id)}
-              onAction={(key) => void choose(String(key))}
+              onAction={(key) => choose(String(key))}
               section={() => ({ id: "available", label: messages().providerAvailable })}
             >
               {(provider) => (
@@ -231,7 +290,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
                   mediaVariant="image"
                   meta={state(provider)}
                   actions={
-                    connecting() === provider.id && props.onCancel !== undefined ? (
+                    connectingTo(provider.id) && props.onCancel !== undefined ? (
                       <Button
                         size="xs"
                         variant="ghost"
@@ -285,11 +344,81 @@ export function ProviderPicker(props: ProviderPickerProps) {
     );
   }
 
+  function accounts(provider: () => ProviderOption): Child {
+    function key(account: ProviderAccount | null): string {
+      return account === null ? "new" : `account:${account.id}`;
+    }
+    function rows(): readonly (ProviderAccount | null)[] {
+      return [...(provider().accounts ?? []), ...(props.createAccount === undefined ? [] : [null])];
+    }
+    return (
+      <>
+        <Button size="xs" variant="ghost" class={cls().back} onPress={() => setListing(undefined)}>
+          <ArrowLeft aria-hidden="true" />
+          {messages().goBack}
+        </Button>
+        <List
+          aria-label={messages().providerAccounts(provider().name)}
+          items={rows()}
+          getKey={key}
+          getTextValue={(account) => account?.name ?? messages().providerNewAccount}
+          disabledKeys={connecting() === undefined ? [] : rows().map(key)}
+          onAction={(id) => {
+            const chosen = String(id);
+            void attempt({
+              provider: provider().id,
+              account: chosen.startsWith("account:") ? chosen.slice("account:".length) : null,
+            });
+          }}
+          section={() => ({ id: "accounts", label: messages().providerAccounts(provider().name) })}
+        >
+          {(account) =>
+            account === null ? (
+              <ListItem
+                title={messages().providerNewAccount}
+                media={<Plus aria-hidden="true" />}
+                meta={
+                  connectingTo(provider().id, null) ? (
+                    <Status tone="info" pulse>
+                      {messages().providerConnecting}
+                    </Status>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ListItem
+                title={account.name}
+                description={
+                  account.address === undefined ? (
+                    account.description
+                  ) : (
+                    <HashDisplay value={account.address} chars={6} copyable={false} />
+                  )
+                }
+                media={<AccountAvatar seed={account.address ?? account.id} />}
+                mediaVariant="image"
+                meta={
+                  connectingTo(provider().id, account.id) ? (
+                    <Status tone="info" pulse>
+                      {messages().providerConnecting}
+                    </Status>
+                  ) : account.active === true ? (
+                    <Status tone="success">{messages().providerConnected}</Status>
+                  ) : undefined
+                }
+              />
+            )
+          }
+        </List>
+      </>
+    );
+  }
+
   return (
     <ResponsiveOverlay
       open={props.open}
       onOpenChange={props.onOpenChange}
-      heading={props.heading ?? messages().providerHeading}
+      heading={heading.isEmpty() ? messages().providerHeading : props.heading}
       description={props.description}
       class={arc(props.class, props.className)}
       footer={props.footer}
@@ -307,7 +436,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
                     size="xs"
                     variant="outline"
                     isDisabled={connecting() !== undefined}
-                    onPress={() => void choose(failure().provider.id)}
+                    onPress={() => void attempt(failure().attempt)}
                   >
                     <RefreshCw aria-hidden="true" />
                     {messages().retry}
@@ -317,7 +446,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
                       <Button
                         size="xs"
                         isDisabled={connecting() !== undefined}
-                        onPress={() => void choose(other().id)}
+                        onPress={() => choose(other().id)}
                       >
                         {messages().providerUse(other().name)}
                       </Button>
@@ -330,7 +459,14 @@ export function ProviderPicker(props: ProviderPickerProps) {
             </InlineAlert>
           )}
         </Show>
-        <Show when={!detail.isEmpty()} fallback={list()}>
+        <Show
+          when={!detail.isEmpty()}
+          fallback={
+            <Show when={find(listing())} fallback={list()}>
+              {(provider: () => ProviderOption) => accounts(provider)}
+            </Show>
+          }
+        >
           <Show when={props.onBack !== undefined}>
             <Button size="xs" variant="ghost" class={cls().back} onPress={() => props.onBack?.()}>
               <ArrowLeft aria-hidden="true" />

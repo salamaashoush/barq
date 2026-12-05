@@ -1,4 +1,4 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -73,9 +73,11 @@ export function AccountCard(props: AccountCardProps) {
   function cls(): Slots {
     return parts(accountCardStyles({ variant: props.variant ?? "plain" }), props.classes);
   }
+  const own = children(() => (props.avatar === false ? undefined : props.avatar));
+  const detail = children(() => props.detail);
   function avatar(): Child {
     if (props.avatar === false) return undefined;
-    if (props.avatar !== undefined) return props.avatar;
+    if (!own.isEmpty()) return own();
     return <AccountAvatar seed={props.address ?? props.name} />;
   }
   return (
@@ -100,7 +102,7 @@ export function AccountCard(props: AccountCardProps) {
           </Show>
         </div>
       </div>
-      <Show when={props.balance !== undefined || props.detail !== undefined}>
+      <Show when={props.balance !== undefined || !detail.isEmpty()}>
         <div class={cls().balance}>
           <Show when={props.balance}>
             {(balance: () => string) => (
@@ -118,9 +120,9 @@ export function AccountCard(props: AccountCardProps) {
               </span>
             )}
           </Show>
-          <Given part={props.detail}>
-            {(detail) => <span class={cls().detail}>{detail()}</span>}
-          </Given>
+          <Show when={!detail.isEmpty()}>
+            <span class={cls().detail}>{detail()}</span>
+          </Show>
         </div>
       </Show>
       <Given part={props.actions}>

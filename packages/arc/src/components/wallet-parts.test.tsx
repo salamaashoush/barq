@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createSignal } from "@barqjs/core";
 import { render, screen, user, waitFor } from "@barqjs/testing";
 
-import { settle } from "../test-arc.ts";
+import { hydrates, settle } from "../test-arc.ts";
 import { AccountAvatar, accountColours } from "./account-avatar.tsx";
 import { AccountCard } from "./account-card.tsx";
 import { type ApprovalGroup, ApprovalReview, requestApproval } from "./approval-review.tsx";
@@ -44,6 +44,54 @@ describe("AccountCard", () => {
     expect(view.container.querySelector('[title="12345.678901 KDA"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Copy address" })).toBeDefined();
     view.unmount();
+  });
+
+  test("an avatar or detail given only sometimes leaves the default and no empty line while absent", async () => {
+    const [own, setOwn] = createSignal(false);
+    const view = render(() => (
+      <AccountCard
+        name="alice"
+        address="k:5b4c"
+        avatar={own() ? <img alt="" data-own="" /> : undefined}
+        detail={own() ? <span>Chain 0</span> : undefined}
+      />
+    ));
+    await settle();
+    expect(view.container.querySelector('[data-slot="account-avatar"]')).not.toBeNull();
+    expect(view.container.querySelector("[data-own]")).toBeNull();
+    expect(view.container.textContent).not.toContain("Chain 0");
+    expect(view.container.querySelector("section > div + div")).toBeNull();
+    setOwn(true);
+    await settle();
+    expect(view.container.querySelector("[data-own]")).not.toBeNull();
+    expect(view.container.querySelector('[data-slot="account-avatar"]')).toBeNull();
+    expect(view.container.textContent).toContain("Chain 0");
+    view.unmount();
+  });
+
+  test("hydrates an avatar, status, detail and actions given as parts", async () => {
+    const result = await hydrates(`
+      import { AccountCard } from "<arc>";
+      export function Page() {
+        return (
+          <AccountCard
+            name="alice"
+            address="k:5b4c"
+            avatar={true ? <img alt="" data-own="" /> : undefined}
+            status={true ? <span>Local</span> : undefined}
+            balance="12"
+            detail={true ? <span>Chain 0</span> : undefined}
+            actions={true ? <button type="button">Send</button> : undefined}
+          />
+        );
+      }
+    `);
+    const text = result.container.textContent ?? "";
+    expect(text).toContain("Local");
+    expect(text).toContain("Chain 0");
+    expect(result.container.querySelector("[data-own]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDefined();
+    result.unmount();
   });
 });
 
@@ -122,6 +170,90 @@ describe("ProviderPicker", () => {
     expect(screen.getByText("Development wallet")).toBeDefined();
   });
 
+  test("a provider with accounts lists them; one chosen connects, and Back returns to the list", async () => {
+    const tried: [string, string | undefined][] = [];
+    const made: string[] = [];
+    const [open, setOpen] = createSignal(true);
+    const vault: ProviderOption = {
+      id: "vault",
+      name: "In-app vault",
+      available: true,
+      accounts: [
+        { id: "a1", name: "Main", address: "mn_addr_test1qqq5b4c3a2e1f0d9", active: true },
+        { id: "a2", name: "Savings", description: "Not opened yet" },
+      ],
+    };
+    render(() => (
+      <ProviderPicker
+        open={open()}
+        onOpenChange={setOpen}
+        providers={[vault, ...FOUND]}
+        connect={async (id, account) => {
+          tried.push([id, account]);
+          if (account === "a2") throw new Error("locked");
+        }}
+        createAccount={async (id) => {
+          made.push(id);
+        }}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByText("In-app vault"));
+    await settle();
+    expect(screen.getByRole("grid", { name: "Accounts in In-app vault" })).toBeDefined();
+    expect(screen.getByText("Connected")).toBeDefined();
+    expect(screen.getByText("Not opened yet")).toBeDefined();
+    expect(tried).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    await settle();
+    expect(screen.getByText("eckoWALLET")).toBeDefined();
+
+    await user.click(screen.getByText("In-app vault"));
+    await settle();
+    await user.click(screen.getByText("Savings"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Locked"));
+    expect(open()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(tried).toEqual([
+        ["vault", "a2"],
+        ["vault", "a2"],
+      ]),
+    );
+
+    await user.click(screen.getByText("Main"));
+    await waitFor(() => expect(open()).toBe(false));
+    expect(tried.at(-1)).toEqual(["vault", "a1"]);
+
+    setOpen(true);
+    await settle();
+    expect(screen.getByText("eckoWALLET")).toBeDefined();
+    await user.click(screen.getByText("In-app vault"));
+    await settle();
+    await user.click(screen.getByText("New account"));
+    await waitFor(() => expect(open()).toBe(false));
+    expect(made).toEqual(["vault"]);
+  });
+
+  test("a heading given only sometimes leaves the default while it is absent", async () => {
+    const [own, setOwn] = createSignal(false);
+    render(() => (
+      <ProviderPicker
+        open
+        onOpenChange={() => {}}
+        providers={FOUND}
+        connect={async () => {}}
+        heading={own() ? <span>Sign in to Acme</span> : undefined}
+      />
+    ));
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Connect a wallet" })).toBeDefined();
+    setOwn(true);
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Sign in to Acme" })).toBeDefined();
+  });
+
   test("says it is looking while nothing is found yet", async () => {
     render(() => (
       <ProviderPicker open onOpenChange={() => {}} providers={undefined} connect={async () => {}} />
@@ -164,6 +296,71 @@ describe("ApprovalReview's choices", () => {
     expect(screen.queryByRole("checkbox", { name: "Chain 1" })).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("mainnet01 is never signed");
     expect(screen.getByText("Session")).toBeDefined();
+  });
+
+  test("a summary, refusal, content or body given only sometimes draws no empty part while absent", async () => {
+    const [shown, setShown] = createSignal(false);
+    function groups(): ApprovalGroup[] {
+      return [
+        {
+          id: "tx-0",
+          title: "Chain 0",
+          items: [],
+          onSelectedChange: () => {},
+          refusal: shown() ? <span>mainnet01 is never signed</span> : undefined,
+          content: shown() ? <pre>(coin.details "a")</pre> : undefined,
+        },
+      ];
+    }
+    const view = render(() => (
+      <ApprovalReview
+        requester={{ name: "Acme" }}
+        summary={shown() ? <span>Approve a transfer</span> : undefined}
+        groups={groups()}
+        onApprove={() => {}}
+        onDeny={() => {}}
+      >
+        {shown() ? <p>Message data</p> : undefined}
+      </ApprovalReview>
+    ));
+    await settle();
+    expect(view.container.querySelector("header p")).toBeNull();
+    expect(view.container.querySelector("[data-refused]")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Chain 0" })).toBeDefined();
+    expect(view.container.querySelector("pre")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    setShown(true);
+    await settle();
+    expect(view.container.querySelector("header p")?.textContent).toBe("Approve a transfer");
+    expect(view.container.querySelector("[data-refused]")).not.toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Chain 0" })).toBeNull();
+    expect(view.container.querySelector("pre")?.textContent).toContain("coin.details");
+    expect(screen.getByText("Message data")).toBeDefined();
+    view.unmount();
+  });
+
+  test("hydrates a summary, a body and options given as parts", async () => {
+    const result = await hydrates(`
+      import { ApprovalReview } from "<arc>";
+      export function Page() {
+        return (
+          <ApprovalReview
+            requester={{ name: "Acme" }}
+            summary={true ? <span>Approve a transfer</span> : undefined}
+            options={true ? <span>Session</span> : undefined}
+            onApprove={() => {}}
+            onDeny={() => {}}
+          >
+            {true ? <p>Message data</p> : undefined}
+          </ApprovalReview>
+        );
+      }
+    `);
+    const text = result.container.textContent ?? "";
+    expect(text).toContain("Approve a transfer");
+    expect(text).toContain("Message data");
+    expect(text).toContain("Session");
+    result.unmount();
   });
 
   test("requestApproval resolves with the answer, and a second request answers the first false", async () => {

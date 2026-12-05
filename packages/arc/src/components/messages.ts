@@ -1474,6 +1474,9 @@ export interface ArcMessages {
   providerNone: string;
   providerFailed: (name: string) => string;
   providerUse: (name: string) => string;
+  /** Names a provider's accounts, listed to choose one. */
+  providerAccounts: (name: string) => string;
+  providerNewAccount: string;
   approvalRefused: string;
 }
 

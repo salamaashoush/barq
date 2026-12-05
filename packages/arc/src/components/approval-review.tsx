@@ -1,4 +1,4 @@
-import { type Child, For, Show, createUniqueId, onCleanup, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createUniqueId, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ShieldCheck } from "@barqjs/lucide/icons/shield-check";
 import { Badge } from "@barqjs/ui/badge";
@@ -218,9 +218,7 @@ export function ApprovalReview(props: ApprovalReviewProps) {
               {props.requester.origin}
             </span>
           </Show>
-          <Show when={props.summary !== undefined}>
-            <p class={type.body}>{props.summary}</p>
-          </Show>
+          <Given part={props.summary}>{(summary) => <p class={type.body}>{summary()}</p>}</Given>
         </div>
       </header>
 
@@ -246,14 +244,15 @@ export function ApprovalReview(props: ApprovalReviewProps) {
         <For each={props.groups ?? []}>
           {(group) => {
             const titleId = createUniqueId();
+            const refusal = children(() => group.refusal);
             function choosable(): boolean {
-              return group.onSelectedChange !== undefined && group.refusal === undefined;
+              return group.onSelectedChange !== undefined && refusal.isEmpty();
             }
             return (
               <div
-                class={arc(cls().group, group.refusal !== undefined ? cls().refused : undefined)}
+                class={arc(cls().group, refusal.isEmpty() ? undefined : cls().refused)}
                 data-slot="approval-review-group"
-                data-refused={group.refusal !== undefined ? "" : undefined}
+                data-refused={refusal.isEmpty() ? undefined : ""}
               >
                 <div class={cls().groupHeader}>
                   <div class={cls().groupChoice}>
@@ -298,10 +297,10 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                   </Show>
                 </div>
 
-                <Show when={group.refusal !== undefined}>
+                <Show when={!refusal.isEmpty()}>
                   <div class={cls().groupWarn}>
                     <InlineAlert tone="danger" title={messages().approvalRefused}>
-                      {group.refusal}
+                      {refusal()}
                     </InlineAlert>
                   </div>
                 </Show>
@@ -331,7 +330,7 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                                   onChange={(on: boolean) => item.onSelectedChange?.(on)}
                                 />
                               </Show>
-                              <Show when={item.media !== undefined}>{item.media}</Show>
+                              {item.media}
                               <span
                                 id={labelId}
                                 class={item.mono === true ? cls().itemMono : cls().itemLabel}
@@ -339,9 +338,9 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                                 {item.label}
                               </span>
                             </span>
-                            <Show when={item.detail !== undefined}>
-                              <span class={cls().itemDetail}>{item.detail}</span>
-                            </Show>
+                            <Given part={item.detail}>
+                              {(detail) => <span class={cls().itemDetail}>{detail()}</span>}
+                            </Given>
                           </li>
                         );
                       }}
@@ -355,15 +354,15 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                   </div>
                 </Show>
 
-                <Show when={group.content !== undefined}>
-                  <div class={cls().groupContent}>{group.content}</div>
-                </Show>
+                <Given part={group.content}>
+                  {(content) => <div class={cls().groupContent}>{content()}</div>}
+                </Given>
               </div>
             );
           }}
         </For>
 
-        <Show when={props.children !== undefined}>{props.children}</Show>
+        {props.children}
       </div>
 
       <footer class={cls().footer} data-slot="approval-review-footer">

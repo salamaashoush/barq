@@ -1779,4 +1779,6 @@ export const providerNone: ArcMessages["providerNone"] = "No wallets found";
 export const providerFailed: ArcMessages["providerFailed"] = (name) =>
   `Could not connect to ${name}`;
 export const providerUse: ArcMessages["providerUse"] = (name) => `Use ${name}`;
+export const providerAccounts: ArcMessages["providerAccounts"] = (name) => `Accounts in ${name}`;
+export const providerNewAccount: ArcMessages["providerNewAccount"] = "New account";
 export const approvalRefused: ArcMessages["approvalRefused"] = "Refused";
