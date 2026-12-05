@@ -3,7 +3,7 @@ import { createRoot, flush } from "@barqjs/core";
 import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 
 import { responsiveTabsStyles } from "@barqjs/arc";
-import { settle, wears } from "./test-arc.ts";
+import { hydrates, settle, wears } from "./test-arc.ts";
 import {
   DocumentArea,
   type DocumentEditor,
@@ -229,6 +229,34 @@ describe("DocumentArea", () => {
     await settle();
     expect(screen.getByRole("button", { name: "Run README.md" })).toBeDefined();
     expect(built).toEqual(["src/main.toy", "README.md"]);
+  });
+
+  test("hydrates the shown editor's actions in place", async () => {
+    const result = await hydrates(`
+      import { DocumentArea, openDocuments, virtualFs } from "<arc>";
+      const fs = virtualFs({ "rates.calc": "let r = 1", "notes.md": "# Notes" });
+      const docs = openDocuments({ fs, initial: ["rates.calc"] });
+      export function Page() {
+        return (
+          <DocumentArea
+            aria-label="Open files"
+            documents={docs}
+            editors={[
+              {
+                id: "calc",
+                matches: () => true,
+                actions: () => <button type="button">Run</button>,
+                render: (doc) => <p>{doc.id}</p>,
+              },
+            ]}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="responsive-tabs-actions"] button')?.textContent,
+    ).toBe("Run");
+    result.unmount();
   });
 
   test("a file is editable and a document of no file is read-only", async () => {

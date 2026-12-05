@@ -1,12 +1,4 @@
-import {
-  type Child,
-  Show,
-  createMemo,
-  createSignal,
-  getOwner,
-  onCleanup,
-  untrack,
-} from "@barqjs/core";
+import { type Child, Show, createSignal, getOwner, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { persisted } from "@barqjs/primitives/storage";
 
@@ -362,12 +354,14 @@ export function DocumentArea(props: DocumentAreaProps) {
       };
     });
   }
-  // Built once per shown document: the tab strip reads its actions twice,
-  // whether there are any and then to draw them.
-  const actions = createMemo((): Child => {
+  function shownEditor(): DocumentEditor | undefined {
+    const id = props.documents.active();
+    return id === undefined ? undefined : editorOf(id);
+  }
+  function actions(): Child {
     const id = props.documents.active();
     return id === undefined ? undefined : editorOf(id)?.actions?.(documentOf(id));
-  });
+  }
   return (
     <Show
       when={props.documents.list().length > 0}
@@ -396,7 +390,10 @@ export function DocumentArea(props: DocumentAreaProps) {
         onClose={(ids) => props.documents.close(ids)}
         onReorder={(ids) => props.documents.setOrder(ids)}
         onKeep={(id) => props.documents.keep(id)}
-        actions={actions()}
+        // Whether there are actions is the editor's to say, so the strip asks
+        // without building them, and builds them once, where they are drawn:
+        // built ahead, they claimed a hydrating page's nodes out of order.
+        actions={shownEditor()?.actions === undefined ? undefined : <>{actions()}</>}
       >
         {(tab) => editorOf(tab.id)?.render(documentOf(tab.id))}
       </ResponsiveTabs>
