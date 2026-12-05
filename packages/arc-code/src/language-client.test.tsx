@@ -253,6 +253,23 @@ describe("connecting", () => {
     expect(client.status()).toBe("closed");
   });
 
+  test("disposing ends the transport once the server has been told to exit", async () => {
+    const server = toyServer();
+    let ended = 0;
+    const client = languageClient({
+      transport: { ...server.transport, close: () => (ended += 1) },
+      languageId: "toy",
+    });
+    client.open(MAIN, "let a = 1\n");
+    await waitFor(() => {
+      if (client.status() !== "ready") throw new Error(client.status());
+    });
+    client.dispose();
+    await waitFor(() => {
+      if (ended !== 1) throw new Error("still open");
+    });
+  });
+
   test("a transport that fails leaves the client failed, and every feature quiet", async () => {
     const errors: unknown[] = [];
     const client = languageClient({

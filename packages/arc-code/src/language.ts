@@ -1,7 +1,12 @@
 import type * as lsp from "vscode-languageserver-protocol";
 
 export type * as lsp from "vscode-languageserver-protocol";
-export { type MessagePortLike, portTransport } from "./lsp-transport.ts";
+export {
+  type MessagePortLike,
+  type StdioStreams,
+  portTransport,
+  streamTransport,
+} from "./lsp-transport.ts";
 
 /** A kind of string literal: where it opens and closes, and how a quote inside is escaped. */
 export interface StringRule {
@@ -107,6 +112,8 @@ export interface Transport {
   send(message: string): void;
   subscribe(handler: (value: string) => void): void;
   unsubscribe(handler: (value: string) => void): void;
+  /** Ends the connection: the worker terminated, the process's stdin closed. A client calls it as it stops. */
+  close?(): void;
 }
 
 /** Where a client's server is: connected now, once a promise settles, or on first use. */

@@ -15,6 +15,7 @@ import {
   type PublishedDiagnostics,
   SERVER_STOPPED,
   type ServerMessage,
+  type Transport as ServerTransport,
   type TransportSource,
 } from "./language.ts";
 import { type ClientContext, clampedOffset, clientContext, refreshEffect } from "./lsp-context.ts";
@@ -345,6 +346,7 @@ export function languageClient(options: LanguageClientOptions): LanguageClient {
   let tasks: readonly ProgressTask[] = [];
   let connecting = false;
   let closed = false;
+  let connection: ServerTransport | undefined;
   const asked = new Set<string>();
   const symbolTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const views = new Set<EditorView>();
@@ -517,7 +519,11 @@ export function languageClient(options: LanguageClientOptions): LanguageClient {
     const source = options.transport;
     Promise.resolve(typeof source === "function" ? source() : source).then(
       (transport) => {
-        if (closed) return;
+        if (closed) {
+          transport.close?.();
+          return;
+        }
+        connection = transport;
         client.connect(answering(transport, answer));
         client.initializing.then(
           () => {
@@ -660,11 +666,15 @@ export function languageClient(options: LanguageClientOptions): LanguageClient {
     client,
     dispose: () => {
       for (const timer of symbolTimers.values()) clearTimeout(timer);
+      const ending = connection;
       if (client.connected) {
         void client.request("shutdown", null).finally(() => {
           client.notification("exit", null);
           client.disconnect();
+          ending?.close?.();
         });
+      } else {
+        ending?.close?.();
       }
       closed = true;
       setStatus("closed");

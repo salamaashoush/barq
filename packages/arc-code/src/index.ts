@@ -33,6 +33,7 @@ export {
   type ProgressTask,
   type PublishedDiagnostics,
   type ServerMessage,
+  type StdioStreams,
   type StringRule,
   type Transport,
   type TransportSource,
@@ -41,6 +42,7 @@ export {
   languageOfPath,
   portTransport,
   registerLanguageFiles,
+  streamTransport,
 } from "./language.ts";
 export {
   type LanguageClient,
