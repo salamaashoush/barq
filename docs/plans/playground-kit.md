@@ -1445,3 +1445,55 @@ Not built: hovering a `node` to highlight it in the preview (the hook has no
 map keys as their text), and moonproof's adoption (its agent). kadena-rs keeps
 its Code tab's outline on `TreeView` and its table rows on `DataTable` as
 section bodies.
+
+## Phase 6, as built
+
+Item 15 above, with these changes from the sketch:
+
+- The shadow island is `mountIsland(container, props, view, options)` and
+  `defineIsland(tag, view, options)` rather than a prop of `ArcProvider`: the
+  island creates the shadow root, its own `ArcProvider`, and the portal target
+  its dialogs, menus and toasts draw in. `styles` is the compiled stylesheet
+  for a page without barq's (its `:root` rules land on `:host`); left out, the
+  document's styles are mirrored. `theme` and `scheme` are read from the
+  island's props, and the scheme follows the page's `<html>` (a `dark` or
+  `light` class, `data-theme`, `color-scheme`) and the system's.
+- `ProviderPicker` is a `ResponsiveOverlay` (a sheet on a phone) that runs the
+  connection itself: `connect(id)` closes it once it resolves, and a rejection
+  shows `failure(error, provider)` with Try again and, through `alternative`,
+  another provider to use. `detail` with `onBack` is the pairing view. Accounts
+  listed under a provider, which moonproof's in-app vault shows, are left to
+  its adoption.
+- `AccountCard` (name, status, address, balance shown short with the exact
+  value on hover, a line under it, actions; `variant="strip"` across the top of
+  a panel) and `AccountAvatar` (two colours from the address) are new: the
+  account summary was drawn three times in kadena-rs (the picker's header, the
+  wallet panel's head, the dApp account popover). The dApp account picker is
+  `ContextPicker` with `AccountCard` as its header.
+- `ApprovalReview` gained what a signing review needs: per group `facts`,
+  `content`, `refusal` and a box to tick (`selected`), per item `media` and a
+  box, a notice's `actions`, and `options` in the foot. `requestApproval`
+  draws it in a dialog and, as `confirm()` does, answers an open request
+  `false` when another arrives: stacked approval dialogs fought over focus,
+  and a page re-asking to connect is common. kadena-rs's TypeScript reading of Pact code (the
+  single-call detection, the "Transfer KDA" headline, the managed amount of
+  `coin.TRANSFER`) is gone with `approval.tsx`'s old body: the review shows
+  what Rust's `review` returns, the code, the message data and each
+  capability as Pact prints it.
+- Found on the way: a `FormDialog` holding a form whose submission the server
+  refused as a whole kept Save disabled until a field changed. A form-level
+  server error now answers the submission, not the values: the submit stays
+  free and the next submission takes the error off (`FormDialog`,
+  `FormSheet`, `FormPage`, `SettingsSection`, `Wizard`, `SubmitButton`).
+  kadena-rs's send dialog also placed no `FormError`, which is why a transfer
+  that failed on chain showed nothing.
+- `FormattedNumber` takes a decimal's text and formats it exactly, for
+  balances past a float's precision.
+
+kadena-rs's wallet-ui keeps the registry and dev wallet adapters, the Kadena
+failure words, its theme presets as data (the palettes they name are the only
+ones bundled) and the brand icons. The production entry grew from 685 KB to
+798 KB (164 to 192 KB gzipped): `ContextPicker`'s filter and the phone sheet,
+less the palettes the old theme bundled by name. Not built: a QR code for a
+WalletConnect pairing (the URI is shown to copy, as before), and moonproof's
+adoption.
