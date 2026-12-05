@@ -191,6 +191,26 @@ describe("a workbench hydrates", () => {
     result.unmount();
   });
 
+  test("an activity bar's end, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { Workbench } from "<arc>";
+      export function Page() {
+        return (
+          <Workbench
+            views={[{ id: "files", label: "Explorer", icon: <b>F</b>, content: () => <p>Files</p> }]}
+            activityEnd={true ? <button type="button">Settings</button> : undefined}
+          >
+            <pre>print 1</pre>
+          </Workbench>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="activity-bar-end"]')?.textContent).toBe(
+      "Settings",
+    );
+    result.unmount();
+  });
+
   test("a title bar's mark and ends and a status, given only sometimes", async () => {
     const result = await hydrates(`
       import { Workbench } from "<arc>";
@@ -338,6 +358,34 @@ describe("Workbench parts", () => {
     const bar = screen.getByRole("toolbar", { name: "Views" });
     expect(bar.textContent).toContain("3");
     expect(wears(activity("Explorer"), activityBarStyles().item)).toBe(true);
+  });
+
+  test("the activity bar's end sits under the views, in the same Tab stop", async () => {
+    let pressed = 0;
+    parts({
+      activityEnd: (
+        <button type="button" onClick={() => (pressed += 1)}>
+          Settings
+        </button>
+      ),
+    });
+    await settle();
+    const end = slot("activity-bar-end") as HTMLElement;
+    expect(wears(end, activityBarStyles().end)).toBe(true);
+    expect(end.parentElement).toBe(screen.getByRole("toolbar", { name: "Views" }));
+    expect(end.previousElementSibling?.contains(activity("Search"))).toBe(true);
+    activity("Search").focus();
+    user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(activity("Settings"));
+    user.click(activity("Settings"));
+    expect(pressed).toBe(1);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("no end, no end group", async () => {
+    parts();
+    await settle();
+    expect(slot("activity-bar-end")).toBeNull();
   });
 
   test("a panel's content is built once, though the panels are listed again with new counts", async () => {

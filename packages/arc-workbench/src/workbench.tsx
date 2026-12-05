@@ -317,6 +317,15 @@ export const activityBarStyles = variants({
       },
     }),
     badge: arc({}),
+    // Pinned to the bar's foot, as an editor's Manage gear is, its buttons drawn as the views' are.
+    end: arc(layout.column, {
+      alignItems: "center",
+      gap: space.x0_5,
+      marginBlockStart: "auto",
+      "& button": { inlineSize: "2.25rem", blockSize: "2.25rem", color: "var(--muted-foreground)" },
+      "& button svg": { inlineSize: "1.25rem", blockSize: "1.25rem" },
+      "& button:hover": { color: "var(--foreground)", backgroundColor: "transparent" },
+    }),
   },
 });
 
@@ -327,6 +336,8 @@ export interface ActivityBarProps extends Customisable<ActivitySlots> {
   /** The view shown in the side bar, pressed; `undefined` while the side bar is folded. */
   active?: string;
   onPress: (id: string) => void;
+  /** At the bar's foot, under the views: a Settings gear, an account. */
+  end?: Child;
   /** @default "Views" */
   "aria-label"?: string;
   id?: string;
@@ -370,6 +381,13 @@ export function ActivityBar(props: ActivityBarProps) {
           </Indicator>
         )}
       </For>
+      <Given part={props.end}>
+        {(end) => (
+          <div class={cls().end} data-slot="activity-bar-end">
+            {end()}
+          </div>
+        )}
+      </Given>
     </Toolbar>
   );
 }
@@ -397,6 +415,8 @@ export interface WorkbenchProps extends Customisable<Slots> {
   id?: string;
   /** The side bar's views, each a button of the activity bar. */
   views?: readonly WorkbenchView[];
+  /** At the activity bar's foot, under the views: a Settings gear. Drawn while there are views. */
+  activityEnd?: Child;
   /** The shown view. Left out, the workbench keeps its own. */
   view?: string;
   onViewChange?: (id: string) => void;
@@ -1187,6 +1207,7 @@ export function Workbench(props: WorkbenchProps) {
             views={views()}
             active={sideBarOpen() ? activeView() : undefined}
             onPress={pressView}
+            end={props.activityEnd}
           />
         </Show>
         <ResizablePanelGroup
