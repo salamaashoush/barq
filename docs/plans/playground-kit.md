@@ -1511,6 +1511,44 @@ the `@barqjs/vite` client disposing the root on HMR (kadena-rs's `main.tsx`
 keeps its teardown), and moving a browser's saved projects from kadena-rs's
 old IndexedDB store, which stays where it was.
 
+## Phase 5, after moonproof's adoption
+
+moonproof moving its playground onto `createPlayground`, after kadena-rs,
+found what the composition still left to each app:
+
+- The language server was `worker: () => Worker`, so moonproof's
+  `moonproof lsp`, a process on stdio in its WebAssembly machine, needed a
+  worker in between. It is `transport`, any `TransportSource`, with
+  arc-code's `streamTransport` framing stdio as the protocol's base layer
+  does; `Transport.close` ends a worker or a process when the client goes.
+- No build: each app wired its own command, keys, problems and busy flag.
+  `build` is a task as an editor's Run Build Task is: Mod+Shift+B and the
+  palette, its steps as the status bar's task, its problems in Problems
+  until the next build or another project, a new build aborting the one
+  running (`signal`), and `build()` and `building()` for the app's buttons.
+- The preview started only for a page, so a project of contracts and
+  tests could not run them, and moonproof called its tests a page. It
+  starts for `isTestFile` files too; the pane opens only for a page
+  (`hasPage`, the rule `previewServer` serves by), and a project without
+  one shows "No page to preview" there, never the server's 404.
+- `ProjectsDialog` keyed templates and examples in one space; they are
+  `templates` and `examples`. Renaming the open project goes through
+  `onRename`, so the title follows. A shared link's hash is cleared
+  (`clearUrlState`) when another project opens. The lock is hidden as the
+  preview plan's 3.3 says. `downloadFile` is the download; the store, the
+  ZIP and it are `@barqjs/arc-playground/projects` without JSX, and
+  `@barqjs/arc-playground/preload` is the `bun test` preload for an app.
+- Found on the way: `ProjectsDialog` read `props.store` in its effect's
+  callback, which evaluated the playground's spread props there and read
+  the project untracked (a `STRICT_READ_UNTRACKED` warning); and a preview
+  whose compiler did not load rejected under `void` and stayed `building`.
+- Islands name their parts for `::part()` (`ISLAND_PARTS`: `dialog`,
+  `footer`, `trigger`, `popover`, the wallet widgets' names), exported
+  through `exportparts` from inside another shadow root.
+
+Not done: under happy-dom a playground whose first example has an `entry`
+never settles (Chrome does), so its suite opens examples without one.
+
 ## Phase 6, as built
 
 Item 15 above, with these changes from the sketch:

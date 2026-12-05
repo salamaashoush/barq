@@ -338,6 +338,15 @@ option (`src/npm/` in `@barqjs/arc-playground`).
   commenting an import out does not shrink it. Its text is written with
   sorted keys, so equal locks are equal text and a rebuild that resolves
   the same writes nothing.
+  Where it lives follows an editor's `.git` rather than npm's
+  `package-lock.json`: it is the playground's record, not a file the reader
+  edits, so it stays a workspace file (saved with the project, in its ZIP
+  and its share link, so the project resolves the same wherever it opens)
+  while `createPlayground` leaves `.playground/` out of the Explorer and
+  Search, as `files.exclude` hides `.git`. npm's own hidden lock,
+  `node_modules/.package-lock.json`, is the same idea; it is not kept
+  under `node_modules` here because nothing is laid out on disk and a
+  folder named that is left out of an imported archive.
 - Invalidation: each compiled module records the URL each of its bare
   imports resolved to; a cached module is reused only while they all
   still resolve the same. A range or lock change therefore recompiles
