@@ -75,7 +75,16 @@ export const previewFrameStyles = variants({
     }),
     address: arc(control.filter, type.sm),
     device: arc(layout.noShrink),
-    status: arc(layout.row, gap[1], layout.noShrink, type.meta, { paddingInline: space.x1 }),
+    // The dot says how the preview is; its word stays in the bar's quiet text
+    // rather than a second thing in the status's colour.
+    status: arc(layout.row, gap[1], layout.noShrink, type.meta, {
+      paddingInline: space.x1,
+      "& [data-slot=status]": {
+        color: "inherit",
+        fontSize: "inherit",
+        fontWeight: "var(--font-weight-normal)",
+      },
+    }),
     stage: arc(
       layout.grow,
       layout.minZeroBlock,
