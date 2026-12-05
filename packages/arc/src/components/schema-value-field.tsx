@@ -412,7 +412,7 @@ function ListPart(props: PartProps) {
                 put(copy);
               }}
               actions={
-                <Show when={movable(i) || removable(i)}>
+                movable(i) || removable(i) ? (
                   <span class={props.classes.actions}>
                     <Show when={movable(i)}>
                       <IconButton
@@ -448,7 +448,7 @@ function ListPart(props: PartProps) {
                       </IconButton>
                     </Show>
                   </span>
-                </Show>
+                ) : undefined
               }
             />
           );
