@@ -165,6 +165,9 @@ const root = ui({
       transitionDuration: "0s",
     },
   },
+  ':where([data-motion="reduced"] *)': {
+    transitionDuration: "0s",
+  },
 });
 
 const content = ui({

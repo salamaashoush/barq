@@ -275,6 +275,10 @@ const shell = ui({
       animationDuration: "0s",
     },
   },
+  ':where([data-motion="reduced"] *)': {
+    transitionDuration: "0s",
+    animationDuration: "0s",
+  },
 });
 
 /** What a toast looks like, which one drawn by `toast.custom` does not get. */

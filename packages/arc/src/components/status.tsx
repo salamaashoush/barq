@@ -56,6 +56,9 @@ export const statusVariants = variants({
       [on.reducedMotion]: {
         "&[data-pulse]::after": { animationName: "none" },
       },
+      [on.reducedMotionRoot]: {
+        "&[data-pulse]::after": { animationName: "none" },
+      },
     }),
   },
   variants: {

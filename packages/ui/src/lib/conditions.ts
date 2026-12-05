@@ -77,6 +77,12 @@ export const on = defineConditions({
   /** A pointer that can rest on something, so a hover style is not stuck after a tap. */
   hover: "@media (hover: hover)",
   reducedMotion: "@media (prefers-reduced-motion: reduce)",
+  /**
+   * The same choice made by the page: `data-motion="reduced"` on the root, for
+   * a kiosk with no system setting to read. A media query and a selector cannot
+   * be one condition, so a style that stops motion writes both.
+   */
+  reducedMotionRoot: ':where([data-motion="reduced"] *)',
   motion: "@media (prefers-reduced-motion: no-preference)",
   moreContrast: "@media (prefers-contrast: more)",
   forcedColors: "@media (forced-colors: active)",

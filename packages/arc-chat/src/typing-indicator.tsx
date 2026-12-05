@@ -48,6 +48,7 @@ export const typingIndicatorStyles = variants({
       ":nth-child(2)": { animationDelay: "0.15s" },
       ":nth-child(3)": { animationDelay: "0.3s" },
       [on.reducedMotion]: { animationName: "none" },
+      [on.reducedMotionRoot]: { animationName: "none" },
     }),
     text: arc(layout.clip, layout.nowrap, layout.minZero),
   },

@@ -12,8 +12,9 @@
  * colour chosen for it. `--shimmer-color` replaces the derived highlight when
  * one is wanted.
  *
- * Under `prefers-reduced-motion` the gradient goes with the animation. A sweep
- * frozen mid-way would leave part of the sentence at a fifth of its contrast.
+ * Under `prefers-reduced-motion`, or `data-motion="reduced"` on the root, the
+ * gradient goes with the animation. A sweep frozen mid-way would leave part of
+ * the sentence at a fifth of its contrast.
  */
 
 import { css, globalCss } from "@barqjs/css";
@@ -81,6 +82,12 @@ export const shimmer = css`
     }
 
     @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      background-image: none;
+      -webkit-text-fill-color: currentColor;
+    }
+
+    &:where([data-motion="reduced"] *) {
       animation: none;
       background-image: none;
       -webkit-text-fill-color: currentColor;

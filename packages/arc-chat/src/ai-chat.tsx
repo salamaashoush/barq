@@ -152,6 +152,7 @@ const streamingDot = arc(rounded.full, {
   animationTimingFunction: "ease-in-out",
   animationIterationCount: "infinite",
   [on.reducedMotion]: { animationName: "none", opacity: 0.7 },
+  [on.reducedMotionRoot]: { animationName: "none", opacity: 0.7 },
 });
 
 const toolChevron = arc(motion.transform, {

@@ -4,6 +4,8 @@ import { box } from "@barqjs/ui/shared-box";
 import { ring } from "@barqjs/ui/shared-ring";
 import { text } from "@barqjs/ui/shared-text";
 
+import { layerBody } from "../../../css/src/test-layer.ts";
+import { reducedMotionGaps } from "../../../ui/src/test-motion.ts";
 import { arcLayer } from "../layer.ts";
 import {
   bg,
@@ -66,6 +68,11 @@ describe("arc's style", () => {
       expect(rules).toContain(`.${one}{background-color:var(--meter-track, var(--border))}`);
       expect(rules).not.toMatch(new RegExp(`\\.dark[^{]*\\.${one}`));
     }
+  });
+
+  test('a page\'s data-motion="reduced" stops what the system setting stops', async () => {
+    await import("../index.ts");
+    expect(reducedMotionGaps(layerBody(collectCss(), "barq.arc"))).toEqual([]);
   });
 
   test("a box of segments is an input's height, its own height replacing a target's", () => {

@@ -136,6 +136,9 @@ const panel = ui({
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",
   },
+  ':where([data-motion="reduced"] *)': {
+    transition: "none",
+  },
 });
 
 export interface AccordionProps<T> extends DisclosureGroupComponentProps<T> {

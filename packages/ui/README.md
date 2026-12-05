@@ -137,10 +137,10 @@ same width written twice is two conditions with two places in the cascade.
 `on.sm` to `on["2xl"]` start at Tailwind's widths and hold from there up;
 `on.smOnly` and the other ranges end where the next step starts, for a value
 per step; `on.cqSm` to `on.cqXl` read the nearest query container. Beside them
-are `coarse`, `fine`, `hover`, `reducedMotion`, `moreContrast`,
-`forcedColors`, `print`, `dark` and `rtl`. The widths are the `breakpoints`
-and `containers` tokens, which `breakpointQuery` turns into a media query for
-code that asks in JavaScript, `useIsMobile` among it.
+are `coarse`, `fine`, `hover`, `reducedMotion`, `reducedMotionRoot`,
+`moreContrast`, `forcedColors`, `print`, `dark` and `rtl`. The widths are the
+`breakpoints` and `containers` tokens, which `breakpointQuery` turns into a
+media query for code that asks in JavaScript, `useIsMobile` among it.
 
 ## Touch, contrast and direction
 
@@ -150,6 +150,12 @@ code that asks in JavaScript, `useIsMobile` among it.
   the switch grow the press area they already draw past their paint
   (`touch.hitArea`), so the 16px box stays 16px. A fine pointer sees the sizes
   it always did.
+- **Motion.** What stops under `prefers-reduced-motion: reduce` also stops
+  under `data-motion="reduced"` on the root element, which is how a page with
+  no system setting to read (a kiosk) asks. `prefersReducedMotion()` in
+  `@barqjs/primitives` reads both, so CSS and JavaScript motion agree. A style
+  of your own writes both conditions, `on.reducedMotion` and
+  `on.reducedMotionRoot`.
 - **Press.** A button moves down `--press-nudge` (1px) while pressed, unless
   it opens something it anchors. Set the token to `0` on a page, a region or
   one button that draws its own press.
