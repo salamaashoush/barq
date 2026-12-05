@@ -274,6 +274,22 @@ const ALLOWED: Record<string, string> = {
     "uses a 20px (`calc(var(--spacing) * 5)`) track with 2px padding and a 14px thumb instead of 18.4px/16px so the thumb sits optically centered with a crisp border",
   "switch:switch-thumb:width": "as above",
   "switch:switch-thumb:height": "as above",
+  "button:button:transition-property":
+    "names what a press changes (colours, border, shadow, opacity, translate) " +
+    "rather than `transition-all`, which ran a paint transition on every " +
+    "property that differed and cost every frame on a small board",
+  "toggle:toggle:transition-property": "as above",
+  "badge:badge:transition-property": "as above",
+  "switch:switch:transition-property": "as above",
+  "input-otp:input-otp-slot:transition-property": "as above",
+  "accordion:accordion-trigger:transition-property": "as above",
+  "tabs:tabs-trigger:transition-property": "as above",
+  "navigation-menu:navigation-menu-link:transition-property": "as above",
+  "sidebar:sidebar-rail:transition-property": "as above, its background and translate",
+  "progress:progress-indicator:transition-property": "as above, `transform`, which moves the fill",
+  "button:button:--ui-translate-y":
+    "reads `var(--press-nudge, 1px)`, so a page or a key that draws its own " +
+    "press sets the token to 0 rather than out-specifying `:active`",
 };
 
 /** The literal whose declarations cover most of what the spec asks for. */
