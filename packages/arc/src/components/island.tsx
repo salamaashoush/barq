@@ -22,7 +22,25 @@ export interface IslandOptions<P> {
   theme?: (props: P) => ArcThemeSelection | undefined;
   /** @default "host" */
   scheme?: (props: P) => IslandScheme | undefined;
+  /**
+   * Parts a host page styles with `::part(name)`, each the elements a
+   * selector finds inside the island, added to `ISLAND_PARTS`.
+   */
+  parts?: Readonly<Record<string, string>>;
 }
+
+/**
+ * The parts every island names, as the wallet widgets always have: `dialog`
+ * (a `ResponsiveOverlay` such as `ProviderPicker`), its `footer`, and a
+ * `ContextPicker`'s `trigger` and `popover`.
+ */
+export const ISLAND_PARTS: Readonly<Record<string, string>> = {
+  dialog: '[data-slot="responsive-overlay"]',
+  footer:
+    '[data-slot="responsive-overlay"] :is([data-slot="dialog-footer"], [data-slot="drawer-footer"], [data-slot="responsive-overlay-footer"])',
+  trigger: '[data-slot="context-picker"]',
+  popover: '[data-slot="context-picker-content"]',
+};
 
 /** Unmounts the island; `update` changes its props without closing what it has open. */
 export type IslandHandle<P> = (() => void) & {
@@ -30,6 +48,46 @@ export type IslandHandle<P> = (() => void) & {
 };
 
 const SHELL = "arc-island";
+
+function tokens(value: string | null): string[] {
+  return value === null ? [] : value.split(/[\s,]+/).filter((one) => one !== "");
+}
+
+/**
+ * Names the island's parts as they come and go. A shadow tree's `part` is
+ * the only thing `::part()` reaches, and the components draw by `data-slot`;
+ * an island inside another shadow root exports its names a level up, so the
+ * page's `::part()` on the outer host reaches them too.
+ */
+function nameParts(
+  host: HTMLElement,
+  root: ShadowRoot,
+  parts: Readonly<Record<string, string>>,
+): () => void {
+  const named = Object.entries(parts);
+  function mark(): void {
+    for (const [name, selector] of named) {
+      for (const element of root.querySelectorAll(selector)) {
+        const now = tokens(element.getAttribute("part"));
+        if (!now.includes(name)) element.setAttribute("part", [...now, name].join(" "));
+      }
+    }
+  }
+  if (host.getRootNode() instanceof ShadowRoot) {
+    const exported = tokens(host.getAttribute("exportparts"));
+    const missing = named.map(([name]) => name).filter((name) => !exported.includes(name));
+    if (missing.length > 0) host.setAttribute("exportparts", [...exported, ...missing].join(", "));
+  }
+  mark();
+  const observer = new MutationObserver(mark);
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-slot"],
+  });
+  return () => observer.disconnect();
+}
 
 // `:root` matches nothing inside a shadow root, so the tokens a stylesheet
 // declares there are declared on the island's host instead.
@@ -81,7 +139,9 @@ function followHost(doc: Document): () => boolean {
  * The island has its own `ArcProvider`: its theme, written for its shadow
  * root alone, and its dialogs, menus and toasts drawn inside it. Its scheme
  * follows the page's `<html>` (a `dark` or `light` class, `data-theme`, or
- * `color-scheme`) and the system's, unless `scheme` names one.
+ * `color-scheme`) and the system's, unless `scheme` names one. Its parts
+ * (`ISLAND_PARTS` and `parts`) carry `part` names, so the page styles them
+ * as `#slot::part(dialog)`.
  */
 export function mountIsland<P extends object>(
   container: HTMLElement | undefined,
@@ -123,6 +183,8 @@ export function mountIsland<P extends object>(
     return held().props;
   }
 
+  const stopParts = nameParts(host, root, { ...ISLAND_PARTS, ...options.parts });
+
   const dispose = render(() => {
     const hostDark = followHost(doc);
     const base = themeSheet.textContent ?? "";
@@ -152,6 +214,7 @@ export function mountIsland<P extends object>(
   }, content);
 
   const handle = (() => {
+    stopParts();
     dispose();
     stopMirror?.();
     for (const element of own) element.remove();

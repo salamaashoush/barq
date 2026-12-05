@@ -9,4 +9,13 @@
  */
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
+// The runtime's own WebSocket, which the compiler's Chrome driver reaches CDP
+// with: happy-dom's replacement rejects a URL with a path, as every CDP
+// endpoint has.
+interface NativeSocketHolder {
+  __barqNativeWebSocket?: typeof WebSocket;
+}
+
+(globalThis as NativeSocketHolder).__barqNativeWebSocket = WebSocket;
+
 GlobalRegistrator.register();

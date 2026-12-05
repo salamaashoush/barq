@@ -6,6 +6,7 @@ import { hydrates, settle } from "../test-arc.ts";
 import { AccountAvatar, accountColours } from "./account-avatar.tsx";
 import { AccountCard } from "./account-card.tsx";
 import { type ApprovalGroup, ApprovalReview, requestApproval } from "./approval-review.tsx";
+import { ContextPicker } from "./context-picker.tsx";
 import { mountIsland } from "./island.tsx";
 import { ModalHost } from "./modals.tsx";
 import { type ProviderOption, ProviderPicker } from "./provider-picker.tsx";
@@ -527,5 +528,52 @@ describe("mountIsland", () => {
     island();
     expect(root.querySelector(".arc-island")).toBeNull();
     slot.remove();
+  });
+
+  test("names the wallet parts for ::part(), and exports them from inside another shadow root", async () => {
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    const slot = document.createElement("div");
+    outer.attachShadow({ mode: "open" }).append(slot);
+    slot.setAttribute("exportparts", "brand");
+    const island = mountIsland(
+      slot,
+      {},
+      () => (
+        <>
+          <ContextPicker
+            label="Account"
+            groups={[
+              { id: "accounts", label: "Accounts", options: [{ id: "alice", label: "alice" }] },
+            ]}
+            trigger={{ label: "alice" }}
+            onSelect={() => {}}
+          />
+          <ProviderPicker
+            open
+            onOpenChange={() => {}}
+            providers={FOUND}
+            connect={async () => {}}
+            footer={<span>Terms</span>}
+          />
+          <p data-slot="brand-line">Acme</p>
+        </>
+      ),
+      { parts: { brand: '[data-slot="brand-line"]' } },
+    );
+    await settle();
+    const root = slot.shadowRoot as ShadowRoot;
+    function partOf(selector: string): string | null | undefined {
+      return root.querySelector(selector)?.getAttribute("part");
+    }
+    expect(partOf('[data-slot="responsive-overlay"]')).toBe("dialog");
+    expect(partOf('[data-slot="responsive-overlay"] [data-slot="dialog-footer"]')).toBe("footer");
+    expect(partOf('[data-slot="context-picker"]')).toBe("trigger");
+    expect(partOf('[data-slot="brand-line"]')).toBe("brand");
+    (root.querySelector('[data-slot="context-picker"]') as HTMLElement).click();
+    await waitFor(() => expect(partOf('[data-slot="context-picker-content"]')).toBe("popover"));
+    expect(slot.getAttribute("exportparts")).toBe("brand, dialog, footer, trigger, popover");
+    island();
+    outer.remove();
   });
 });

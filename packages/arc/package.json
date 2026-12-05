@@ -68,7 +68,7 @@
     "provenance": true
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "bun test --timeout 10000 && bun test --timeout 10000 --conditions=development"
   },
   "devDependencies": {
