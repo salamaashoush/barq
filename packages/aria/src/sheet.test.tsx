@@ -556,6 +556,17 @@ describe("Sheet", () => {
         matchMedia.mockRestore();
       }
     });
+
+    test('scrolls instantly under the page\'s data-motion="reduced"', async () => {
+      document.documentElement.setAttribute("data-motion", "reduced");
+      try {
+        render(() => <Fixture />);
+        await openSheet();
+        expect(smoothScrolls).not.toContain("smooth");
+      } finally {
+        document.documentElement.removeAttribute("data-motion");
+      }
+    });
   });
 
   test("the children callback's close closes it", async () => {

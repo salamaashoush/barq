@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush, createRoot, createSignal } from "@barqjs/core";
 import { hydrate } from "@barqjs/web";
-import { breakpoints, mediaQuery } from "./media.ts";
+import { breakpoints, mediaQuery, prefersReducedMotion } from "./media.ts";
 
 interface MatchEvent {
   matches: boolean;
@@ -164,6 +164,34 @@ describe("breakpoints", () => {
       expect(bp.matches.small()).toBe(true);
       return d;
     });
+    dispose();
+  });
+});
+
+describe("prefersReducedMotion", () => {
+  test("follows the system setting, and the page's data-motion on the root", async () => {
+    const root = document.documentElement;
+    const dispose = createRoot((d) => {
+      const reduced = prefersReducedMotion();
+      expect(reduced()).toBe(false);
+      setMatches("(prefers-reduced-motion: reduce)", true);
+      flush();
+      expect(reduced()).toBe(true);
+      setMatches("(prefers-reduced-motion: reduce)", false);
+      flush();
+      expect(reduced()).toBe(false);
+      return d;
+    });
+    const later = createRoot((d) => [prefersReducedMotion(), d] as const);
+    root.setAttribute("data-motion", "reduced");
+    await Promise.resolve();
+    flush();
+    expect(later[0]()).toBe(true);
+    root.removeAttribute("data-motion");
+    await Promise.resolve();
+    flush();
+    expect(later[0]()).toBe(false);
+    later[1]();
     dispose();
   });
 });

@@ -13,6 +13,7 @@ import { Dialog, Heading, Popover } from "@barqjs/aria/dialog";
 import { useLocale } from "@barqjs/aria/i18n";
 import type { Placement } from "@barqjs/aria/overlays";
 import { controllable } from "@barqjs/aria/utils";
+import { prefersReducedMotion } from "@barqjs/primitives/media";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -338,6 +339,7 @@ export interface TourProps {
  * reduced motion, and a step whose target is not on the page is passed by.
  */
 export function Tour(props: TourProps) {
+  const reducedMotion = prefersReducedMotion();
   const [isOpen, setOpen] = controllable<boolean>(
     () => props.open,
     () => untrack(() => props.defaultOpen) ?? false,
@@ -370,8 +372,7 @@ export function Tour(props: TourProps) {
     if (at < 0) return;
     setStep(at);
     const target = find((props.steps[at] as TourStep).target);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target?.scrollIntoView?.({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    target?.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
   }
 
   function finish(): void {

@@ -1,4 +1,4 @@
-import { type Accessor, createMemo, createSignal } from "@barqjs/core";
+import { type Accessor, createMemo, createSignal, onCleanup } from "@barqjs/core";
 import { isHydrating, isServer, onHydrationEnd } from "@barqjs/web";
 import { on } from "./event.ts";
 import { type MaybeAccessor, access, sharedKeyed } from "./utils.ts";
@@ -39,9 +39,28 @@ export function prefersDark(): Accessor<boolean> {
   return source("(prefers-color-scheme: dark)");
 }
 
-/** Whether the user asked for reduced motion. Gate every non-essential animation on this. */
+const rootAttribute = sharedKeyed((name: string): Accessor<string | null> => {
+  if (isServer) return () => null;
+  const root = document.documentElement;
+  const hydrating = isHydrating();
+  const [value, setValue] = createSignal(hydrating ? null : root.getAttribute(name));
+  if (hydrating) onHydrationEnd(() => setValue(root.getAttribute(name)));
+  const observer = new MutationObserver(() => setValue(root.getAttribute(name)));
+  observer.observe(root, { attributes: true, attributeFilter: [name] });
+  onCleanup(() => observer.disconnect());
+  return value;
+});
+
+/**
+ * Whether the user asked for reduced motion: the system setting, or the page's
+ * own `data-motion="reduced"` on the root element, which is how a kiosk with
+ * no system setting asks and what ui's `on.reducedMotionRoot` reads in CSS.
+ * Gate every non-essential animation on this.
+ */
 export function prefersReducedMotion(): Accessor<boolean> {
-  return source("(prefers-reduced-motion: reduce)");
+  const query = source("(prefers-reduced-motion: reduce)");
+  const chosen = rootAttribute("data-motion");
+  return () => chosen() === "reduced" || query();
 }
 
 /** Whether the pointer is coarse, which is the honest test for "touch device". */
