@@ -13,7 +13,7 @@ import { defineChart } from "@tanstack/charts";
 import { pie, polar, radialArc } from "@tanstack/charts/polar";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { parts, rendered } from "@barqjs/arc";
+import { Given, parts, rendered } from "@barqjs/arc";
 import type { Tone } from "@barqjs/arc/theme";
 import {
   type ChartBaseProps,
@@ -168,19 +168,23 @@ export function DonutChart(props: DonutChartProps) {
               centreValue(),
             )
           )}
-          <Show when={props.centreLabel !== undefined}>
-            {props.renders?.centreLabel === undefined ? (
-              <span class={cls().centreLabel} data-slot="donut-chart-centre-label">
-                {props.centreLabel}
-              </span>
-            ) : (
-              rendered(
-                props.renders.centreLabel,
-                { class: cls().centreLabel, "data-slot": "donut-chart-centre-label" },
-                props.centreLabel,
-              )
+          <Given part={props.centreLabel}>
+            {(centreLabel) => (
+              <>
+                {props.renders?.centreLabel === undefined ? (
+                  <span class={cls().centreLabel} data-slot="donut-chart-centre-label">
+                    {centreLabel()}
+                  </span>
+                ) : (
+                  rendered(
+                    props.renders.centreLabel,
+                    { class: cls().centreLabel, "data-slot": "donut-chart-centre-label" },
+                    centreLabel(),
+                  )
+                )}
+              </>
             )}
-          </Show>
+          </Given>
         </div>
       </div>
       <Show when={props.tooltip !== false}>

@@ -171,4 +171,23 @@ describe("DonutChart", () => {
     expect(result.container.querySelector("svg")?.getAttribute("aria-label")).toBe("Checks");
     result.unmount();
   });
+
+  test("hydrates a centre label given only sometimes", async () => {
+    const result = await hydrates(`
+      import { DonutChart } from "<arc>";
+      export function Page() {
+        return (
+          <DonutChart
+            label="Checks"
+            centreLabel={true ? <span>checks</span> : undefined}
+            data={[{ key: "up", label: "Up", value: 4 }, { key: "down", label: "Down", value: 1 }]}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="donut-chart-centre-label"]')?.textContent,
+    ).toBe("checks");
+    result.unmount();
+  });
 });

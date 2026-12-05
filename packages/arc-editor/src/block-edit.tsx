@@ -1,10 +1,17 @@
-import { type Child, Show } from "@barqjs/core";
+import type { Child } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Pencil } from "@barqjs/lucide/icons/pencil";
 import { on } from "@barqjs/ui/conditions";
 import { Button } from "@barqjs/ui/button";
 
-import { type Customisable, ENGLISH, parts, ResponsiveOverlay, useArcMessages } from "@barqjs/arc";
+import {
+  type Customisable,
+  ENGLISH,
+  Given,
+  parts,
+  ResponsiveOverlay,
+  useArcMessages,
+} from "@barqjs/arc";
 import {
   arcLayer as arc,
   edge,
@@ -97,12 +104,14 @@ export function BlockEditDialog(props: BlockEditDialogProps) {
         <div class={cls().form} data-slot="block-edit-form">
           {props.form}
         </div>
-        <Show when={props.preview !== undefined}>
-          <div class={cls().previewPane} data-slot="block-edit-preview">
-            <span class={cls().previewLabel}>{props.previewLabel ?? "Preview"}</span>
-            <div class={cls().previewBox}>{props.preview}</div>
-          </div>
-        </Show>
+        <Given part={props.preview}>
+          {(preview) => (
+            <div class={cls().previewPane} data-slot="block-edit-preview">
+              <span class={cls().previewLabel}>{props.previewLabel ?? "Preview"}</span>
+              <div class={cls().previewBox}>{preview()}</div>
+            </div>
+          )}
+        </Given>
       </div>
     </ResponsiveOverlay>
   );
