@@ -22,7 +22,7 @@ import {
   confirm,
   parts,
 } from "@barqjs/arc";
-import { arcLayer as arc, gap, layout, type } from "@barqjs/arc/style";
+import { arcLayer as arc, gap, layout, space, type } from "@barqjs/arc/style";
 import type { VirtualFsTree } from "@barqjs/arc-workbench";
 import { Copy } from "@barqjs/lucide/icons/copy";
 import { Download } from "@barqjs/lucide/icons/download";
@@ -117,9 +117,8 @@ export const PROJECTS_ENGLISH: ProjectsMessages = {
 
 export const projectsDialogStyles = variants({
   slots: {
-    content: arc({ "@media (width >= 48rem)": { maxWidth: "52rem", width: "52rem" } }),
     body: arc(layout.column, gap[4], { minBlockSize: "26rem" }),
-    panel: arc(layout.column, gap[3], { paddingBlockStart: "0.75rem" }),
+    panel: arc(layout.column, gap[3], { paddingBlockStart: space.x3 }),
     row: arc(layout.row, layout.wrap, gap[2]),
     meta: arc(type.meta),
   },
@@ -361,7 +360,8 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
       onOpenChange={props.onOpenChange}
       heading={messages().heading}
       description={messages().description}
-      class={arc(cls().content, props.class, props.className)}
+      size="xl"
+      class={arc(props.class, props.className)}
     >
       <div class={cls().body} data-slot="projects-dialog">
         <Show when={error()}>
