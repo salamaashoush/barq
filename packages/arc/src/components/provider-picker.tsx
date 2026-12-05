@@ -11,7 +11,7 @@ import { Plus } from "@barqjs/lucide/icons/plus";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { HashDisplay } from "./hash-display.tsx";
-import { fg, gap, layout, place, type } from "../style/index.ts";
+import { bg, edge, fg, gap, layout, place, space, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { AccountAvatar } from "./account-avatar.tsx";
 import { InlineAlert } from "./alert.tsx";
@@ -98,7 +98,19 @@ export interface ProviderFailure {
 
 export const providerPickerStyles = variants({
   slots: {
-    body: arc(layout.column, gap[4]),
+    body: arc(layout.column, gap[3]),
+    // A group's name as every pane and picker names one, on the dialog's own
+    // edge: a tinted band stopped short of the dialog's sides and started its
+    // words on a second inset.
+    section: arc(type.section, bg.transparent, edge.none, {
+      position: "static",
+      paddingInline: "0px",
+      paddingBlock: space.x1,
+    }),
+    // A row's content from the dialog's edge to its edge, under the title.
+    item: arc({ paddingInline: "0px" }),
+    // The dot says how the wallet is; its word stays quiet beside it.
+    state: arc(type.meta, type.normal),
     searching: arc(layout.row, gap[2], type.body, fg.muted),
     icon: arc(layout.centre, place.fill, { "& > svg": { inlineSize: "100%", blockSize: "100%" } }),
     back: arc(layout.selfStart),
@@ -271,14 +283,22 @@ export function ProviderPicker(props: ProviderPickerProps) {
   function state(provider: ProviderOption): Child {
     if (connectingTo(provider.id)) {
       return (
-        <Status tone="info" pulse>
+        <Status tone="info" pulse classes={{ root: cls().state }}>
           {messages().providerConnecting}
         </Status>
       );
     }
     if (provider.connected === true)
-      return <Status tone="success">{messages().providerConnected}</Status>;
-    return <Status tone="success">{provider.readyLabel ?? messages().providerReady}</Status>;
+      return (
+        <Status tone="success" classes={{ root: cls().state }}>
+          {messages().providerConnected}
+        </Status>
+      );
+    return (
+      <Status tone="success" classes={{ root: cls().state }}>
+        {provider.readyLabel ?? messages().providerReady}
+      </Status>
+    );
   }
 
   function alternative(): ProviderOption | undefined {
@@ -316,10 +336,12 @@ export function ProviderPicker(props: ProviderPickerProps) {
                       .map((one) => one.id)
               }
               onAction={(key) => choose(String(key))}
+              classes={{ heading: cls().section }}
               section={() => ({ id: "available", label: messages().providerAvailable })}
             >
               {(provider) => (
                 <ListItem
+                  classes={{ item: cls().item }}
                   title={provider.name}
                   description={provider.description}
                   media={icon(provider)}
@@ -342,10 +364,12 @@ export function ProviderPicker(props: ProviderPickerProps) {
               items={missing()}
               getKey={(provider) => provider.id}
               getTextValue={(provider) => provider.name}
+              classes={{ heading: cls().section }}
               section={() => ({ id: "more", label: messages().providerMore })}
             >
               {(provider) => (
                 <ListItem
+                  classes={{ item: cls().item }}
                   title={provider.name}
                   description={provider.description}
                   media={icon(provider)}
@@ -408,16 +432,18 @@ export function ProviderPicker(props: ProviderPickerProps) {
               account: chosen.startsWith("account:") ? chosen.slice("account:".length) : null,
             });
           }}
+          classes={{ heading: cls().section }}
           section={() => ({ id: "accounts", label: messages().providerAccounts(provider().name) })}
         >
           {(account) =>
             account === null ? (
               <ListItem
+                classes={{ item: cls().item }}
                 title={newWords()}
                 media={<Plus aria-hidden="true" />}
                 meta={
                   connectingTo(provider().id, null) ? (
-                    <Status tone="info" pulse>
+                    <Status tone="info" pulse classes={{ root: cls().state }}>
                       {messages().providerConnecting}
                     </Status>
                   ) : undefined
@@ -425,6 +451,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
               />
             ) : (
               <ListItem
+                classes={{ item: cls().item }}
                 title={account.name}
                 description={
                   account.address === undefined ? (
@@ -437,11 +464,13 @@ export function ProviderPicker(props: ProviderPickerProps) {
                 mediaVariant="image"
                 meta={
                   connectingTo(provider().id, account.id) ? (
-                    <Status tone="info" pulse>
+                    <Status tone="info" pulse classes={{ root: cls().state }}>
                       {messages().providerConnecting}
                     </Status>
                   ) : account.active === true ? (
-                    <Status tone="success">{messages().providerConnected}</Status>
+                    <Status tone="success" classes={{ root: cls().state }}>
+                      {messages().providerConnected}
+                    </Status>
                   ) : undefined
                 }
               />

@@ -74,8 +74,13 @@ export const emptyStateVariants = variants({
     placement: {
       page: {},
       section: {
+        // From the top of what holds it, its own height: ui's empty grows and
+        // centres itself, which in a section put two lines of words in the
+        // middle of an otherwise empty panel.
         root: arc(layout.startAlign, place.unpadded, gap[3], {
+          flex: "0 0 auto",
           alignItems: "flex-start",
+          justifyContent: "flex-start",
           textWrap: "pretty",
         }),
         header: arc(layout.startAlign, {
