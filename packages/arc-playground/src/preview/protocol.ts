@@ -106,9 +106,28 @@ export interface ClosedMessage {
 export interface ConnectMessage {
   type: "barq-preview:connect";
 }
-/** The host's answer to `ConnectMessage`, carrying the port; the page passes it on to its worker. */
+/**
+ * The host's answer to `ConnectMessage`, carrying the port; the page passes it
+ * on to its worker with the workers it was told it started, whose requests go
+ * through the same port.
+ */
 export interface PortMessage {
   type: "barq-preview:port";
+  /** Client ids of the page's workers, from `WorkerClientMessage`s. */
+  workers?: readonly string[];
+}
+/** The service worker took the page's port: the page's next load goes through it. */
+export interface AdoptedMessage {
+  type: "barq-preview:adopted";
+}
+/**
+ * The service worker tells a page the client id of a worker it started, so the
+ * page can name it when it hands over a port again after the service worker
+ * restarted and forgot whose the worker is.
+ */
+export interface WorkerClientMessage {
+  type: "barq-preview:worker";
+  id: string;
 }
 /** A preview page's address changed. */
 export interface LocationMessage {
@@ -120,7 +139,7 @@ export interface LocationMessage {
 export type NavigateMessage =
   | { type: "barq-preview:navigate"; action: "back" | "forward" | "reload" }
   | { type: "barq-preview:navigate"; action: "go"; url: string };
-/** The worker lost its port and asks its pages for another. */
+/** The worker lost a page's port, or never had it, and asks the page for another. */
 export interface ReconnectMessage {
   type: "barq-preview:reconnect";
 }

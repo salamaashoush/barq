@@ -33,7 +33,7 @@ const server = previewServer({ fs, wasmURL: origin + PREVIEW_COMPILER, npm: {} }
 
 ## The preview origin
 
-The app runs on a second origin, so it has real URLs (routing with `history.pushState`, `new Worker(new URL("./w.ts", import.meta.url))`, `.wasm`, images, opening in a tab of its own) and cannot reach the playground's page, storage or wallet. That origin serves its own few files (its service worker, a page script, a boot page, and the esbuild binary the playground loads from it) and nothing else; its service worker asks the playground for every other request.
+The app runs on a second origin, so it has real URLs (routing with `history.pushState`, `new Worker(new URL("./w.ts", import.meta.url))`, `.wasm`, images, opening in a tab of its own) and cannot reach the playground's page, storage or wallet. That origin serves its own few files (its service worker, a page script, a boot page, and the esbuild binary the playground loads from it) and nothing else; its service worker asks the playground for every other request. It asks the playground that framed or opened the page making the request, through that page's own port, so a page can hold any number of `PreviewFrame`s, of one server or several, each with its own console and updates.
 
 In development, start it beside your dev server:
 

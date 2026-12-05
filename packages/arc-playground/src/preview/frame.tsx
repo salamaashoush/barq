@@ -136,6 +136,9 @@ export interface PreviewFrameProps extends Customisable<Slots> {
  * The page's console, its workers' and its uncaught errors go to `console`,
  * and an uncaught error is drawn over the page, its stack traced to the
  * workspace. A preview opened in a tab of its own draws its errors itself.
+ *
+ * A page can hold any number of frames, of one server or of several: each
+ * answers its own frame and the tabs it opened, with its own console.
  */
 export function PreviewFrame(props: PreviewFrameProps) {
   function messages(): PreviewMessages {
@@ -150,6 +153,8 @@ export function PreviewFrame(props: PreviewFrameProps) {
     undefined,
   );
   let frame: HTMLIFrameElement | undefined;
+  /** The tabs this frame opened, which its host answers beside the frame. */
+  const tabs = new Set<Window>();
 
   function cls(): Slots {
     return parts(previewFrameStyles(), props.classes);
@@ -173,6 +178,10 @@ export function PreviewFrame(props: PreviewFrameProps) {
       hostPreview({
         server: untrack(() => props.server),
         origin,
+        owns(page) {
+          for (const tab of tabs) if (tab.closed) tabs.delete(tab);
+          return page === frame?.contentWindow || tabs.has(page);
+        },
         onSession(session) {
           const shown = session.page === frame?.contentWindow ? "frame" : "tab";
           untrack(sink)?.attach(session, shown);
@@ -294,7 +303,8 @@ export function PreviewFrame(props: PreviewFrameProps) {
           label={messages().openInNewTab}
           size="xs"
           onPress={() => {
-            window.open(origin + address(), "_blank");
+            const tab = window.open(origin + address(), "_blank");
+            if (tab !== null) tabs.add(tab);
           }}
         >
           <ExternalLink />

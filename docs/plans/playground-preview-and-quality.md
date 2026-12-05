@@ -261,9 +261,14 @@ Three parties, one channel each:
 Messages carry a session id (one per preview load). Anything from an
 older session is dropped, so a reload never mixes two runs' logs.
 
-The worker serves the latest port it was given. Two playground tabs on
-one preview origin in one browser profile therefore share whichever
-connected last, which decision 2's single origin accepts.
+The worker routes by client. A page hands it a port with its own client
+id; a page load the page starts, and a worker it starts, take that page's
+port (`FetchEvent.clientId` to `resultingClientId`), and the worker tells
+the page each worker's id, which the page names when it hands over a port
+again after the browser stopped the worker. A page load nothing routes
+(the playground framing or opening it, a browser reload of a tab) boots
+and connects. So any number of previews, in one playground or several on
+one origin, each reach their own host.
 
 ### 3.2 Serving and building (esbuild-wasm)
 
@@ -674,11 +679,11 @@ Route handlers' requests already appear in `network()`.
   the preview about 330 ms after the last keystroke, 300 ms of which is the
   idle wait. Vite's reload clears the browser's console; the preview keeps
   its log.
-- Not built: two previews on one page or one preview origin at once. The
-  service worker answers through the latest port, and every `hostPreview` in
-  a window answers every page, so the gallery's Live reload demo has a
-  route of its own. Routing the worker by client and `hostPreview` by frame
-  would lift it.
+- Several previews on one page: the service worker routes each request by
+  the client that made it (3.1), and each `PreviewFrame` passes `hostPreview`
+  an `owns` of its frame and the tabs it opened, so every frame has its own
+  build, console, updates and address, which lets the gallery put its
+  playground demos on one page.
 
 What the app bridges (phase 5) need from phase 4: `services` and
 `providers` ride the same session port as `update`, so a reload marks the
@@ -741,7 +746,7 @@ previewServer({ fs, npm: { packages }, adapter });  // hostPreview reads server.
   keeps the module it last compiled to, so it is not counted as changed.
 - `resolveImport` maps an import-map specifier before treating it as a URL, as
   the browser does: `virtual:app/network` has a scheme.
-- Gallery: the Preview bridges group (its own route, see 3.6b) runs a wallet
+- Gallery: the Wallet bridge example runs a wallet
   whose signatures are approved in the host, a balance route and a network
   `env` module that switches in place.
 

@@ -3,12 +3,14 @@ import { installHook, isConsolePort } from "./hook.ts";
 import { installHot, installRefresh } from "./hot.ts";
 import {
   PREVIEW_WORKER,
+  type AdoptedMessage,
   type ConnectMessage,
   type HelloMessage,
   type LocationMessage,
   type NavigateMessage,
   type PortMessage,
   type ReconnectMessage,
+  type WorkerClientMessage,
   isMessage,
 } from "./protocol.ts";
 
@@ -32,15 +34,39 @@ const CONNECT_WITHIN_MS = 10_000;
 const BOOTS_KEY = "barq-preview:boots";
 
 let connecting: Promise<void> | undefined;
+/** The client ids of the workers this page started, which the service worker told it of. */
+const workers = new Set<string>();
 
 function tell(message: ConnectMessage | HelloMessage | LocationMessage): void {
   host?.postMessage(message, "*");
 }
 
+/**
+ * Gives the service worker the port, and waits until it has taken it, so that
+ * a load the boot page starts next goes through it. A service worker that does
+ * not say so (one from before it did, until the browser updates it) is given
+ * as long as a connection.
+ */
 async function handOver(port: MessagePort): Promise<void> {
   const registration = await navigator.serviceWorker.ready;
-  const message: PortMessage = { type: "barq-preview:port" };
-  registration.active?.postMessage(message, [port]);
+  const worker = registration.active;
+  if (worker === null) return;
+  const container = navigator.serviceWorker;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(done, CONNECT_WITHIN_MS);
+    function done(): void {
+      clearTimeout(timer);
+      container.removeEventListener("message", onMessage);
+      resolve();
+    }
+    function onMessage(event: MessageEvent<unknown>): void {
+      if (isMessage<AdoptedMessage>(event.data, "barq-preview:adopted")) done();
+    }
+    container.addEventListener("message", onMessage);
+    container.startMessages();
+    const message: PortMessage = { type: "barq-preview:port", workers: [...workers] };
+    worker.postMessage(message, [port]);
+  });
 }
 
 function connect(): Promise<void> {
@@ -188,8 +214,10 @@ else {
   }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (event: MessageEvent<unknown>) => {
-      if (isMessage<ReconnectMessage>(event.data, "barq-preview:reconnect"))
+      const data = event.data;
+      if (isMessage<ReconnectMessage>(data, "barq-preview:reconnect")) {
         void connect().catch(() => {});
+      } else if (isMessage<WorkerClientMessage>(data, "barq-preview:worker")) workers.add(data.id);
     });
     navigator.serviceWorker.startMessages();
   }
