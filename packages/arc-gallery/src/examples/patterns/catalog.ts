@@ -44,7 +44,7 @@ export const catalog: GroupCatalog = {
       id: "wallet",
       title: "Wallet connect, accounts & signing",
       description:
-        "ProviderPicker connecting a wallet with a failure and another to use, an account picker over AccountCard and AccountAvatar, and requestApproval signing a transaction.",
+        "ProviderPicker connecting a wallet with a failure and another to use, a vault listing its accounts to choose or add one, an account picker over AccountCard and AccountAvatar, and requestApproval signing a transaction.",
       covers: ["ProviderPicker", "AccountCard", "AccountAvatar", "requestApproval"],
     },
     {

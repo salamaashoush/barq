@@ -39,6 +39,12 @@ const ACCOUNTS = [
 const PROVIDERS: ProviderOption[] = [
   { id: "builtin", name: "Built-in wallet", description: "Signs in this page", available: true },
   {
+    id: "vault",
+    name: "In-app vault",
+    description: "Keys sealed in this browser",
+    available: true,
+  },
+  {
     id: "extension",
     name: "Acme extension",
     description: "Browser extension",
@@ -59,6 +65,24 @@ export default function WalletDemo() {
   const [connected, setConnected] = createSignal<string | undefined>(undefined);
   const [active, setActive] = createSignal(ACCOUNTS[0]);
   const [answer, setAnswer] = createSignal<string>("");
+  const [vault, setVault] = createSignal(["alice", "bob"]);
+
+  function providers(): ProviderOption[] {
+    return PROVIDERS.map((provider) =>
+      provider.id === "vault"
+        ? {
+            ...provider,
+            accounts: vault().map((name) => ({
+              id: name,
+              name,
+              address: ACCOUNTS.find((account) => account.name === name)?.address,
+              description: "Not used yet",
+              active: connected() === `In-app vault, ${name}`,
+            })),
+          }
+        : provider,
+    );
+  }
 
   function options(): ContextOption[] {
     return ACCOUNTS.map((account) => ({
@@ -127,12 +151,19 @@ export default function WalletDemo() {
       <ProviderPicker
         open={connecting()}
         onOpenChange={setConnecting}
-        providers={PROVIDERS}
+        providers={providers()}
         description="Choose a wallet to sign on the test network."
-        connect={async (id) => {
+        connect={async (id, account) => {
           await new Promise((resolve) => setTimeout(resolve, 600));
           if (id === "extension") throw new Error("The extension is on another network.");
-          setConnected(PROVIDERS.find((one) => one.id === id)?.name);
+          const name = PROVIDERS.find((one) => one.id === id)?.name ?? id;
+          setConnected(account === undefined ? name : `${name}, ${account}`);
+        }}
+        createAccount={async () => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const name = `account ${vault().length + 1}`;
+          setVault([...vault(), name]);
+          setConnected(`In-app vault, ${name}`);
         }}
         failure={(error, provider) => ({
           title: `Wrong network in ${provider.name}`,
