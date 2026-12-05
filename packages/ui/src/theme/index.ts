@@ -9,6 +9,7 @@
 
 import "./base.ts";
 
+export { DERIVED_TOKENS } from "./derived.ts";
 export {
   installTheme,
   themeCss,

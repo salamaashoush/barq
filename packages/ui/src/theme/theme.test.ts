@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { collectCss } from "@barqjs/css";
 
+import { DERIVED_TOKENS } from "./derived.ts";
 import { installTheme, themeCss, themeValues } from "./install.ts";
 import {
   ACCENT_THEMES,
@@ -128,6 +129,27 @@ describe("themeCss", () => {
     const css = themeCss({ base: neutralTheme, scope: ".panel" });
     expect(css).toContain(".panel {");
     expect(css).toContain(".dark .panel, .panel.dark {");
+  });
+
+  test("a scoped theme declares again the tokens written in terms of the ones it sets", () => {
+    const css = themeCss({ base: neutralTheme, scope: ".panel", radius: "1rem" });
+    const radius = css.indexOf("--radius: 1rem;");
+    expect(radius).toBeGreaterThan(-1);
+    expect(css).toContain("--radius-xl: calc(var(--radius) * 1.4);");
+    expect(css).toContain("--default-font-family: var(--font-sans);");
+    expect(themeCss({ base: neutralTheme, radius: "1rem" })).not.toContain("--radius-xl:");
+  });
+
+  test("the derived tokens are the ones the base declares, word for word", async () => {
+    const base = await Bun.file(new URL("./base.ts", import.meta.url)).text();
+    for (const [name, value] of Object.entries(DERIVED_TOKENS)) {
+      expect(base).toContain(`--${name}: ${value};`);
+    }
+    const derived = [...base.matchAll(/^\s*--([a-z0-9-]+):.*var\(--/gm)].map((match) => match[1]);
+    function byName(a: string | undefined, b: string | undefined): number {
+      return (a ?? "").localeCompare(b ?? "");
+    }
+    expect(derived.toSorted(byName)).toEqual(Object.keys(DERIVED_TOKENS).toSorted(byName));
   });
 
   test("dark: media asks the operating system instead", () => {

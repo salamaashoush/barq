@@ -15,6 +15,7 @@
 
 import { registerCss } from "@barqjs/css";
 
+import { DERIVED_TOKENS } from "./derived.ts";
 import "./layers.ts";
 import type { ThemeDefinition, ThemeTokens } from "./themes.ts";
 
@@ -157,7 +158,9 @@ export function themeCss(selection: ThemeSelection): string {
   const dark = selection.dark ?? ".dark";
   const { light, dark: night } = themeValues(selection);
 
-  const lightRule = `${scope} {\n${declarations(light)}\n}`;
+  // Under a scope of its own, the tokens written in terms of the ones it sets.
+  const own = scope === ":root" ? light : { ...DERIVED_TOKENS, ...light };
+  const lightRule = `${scope} {\n${declarations(own)}\n}`;
   const darkRule =
     dark === "media"
       ? `@media (prefers-color-scheme: dark) {\n  ${scope} {\n${declarations(night)}\n  }\n}`
