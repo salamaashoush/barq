@@ -851,3 +851,43 @@ user's rule is one surface, and the other views as they are.
 11. Order of work. Phase 1 then 2 (recommended, the Audit panel lands on the
     shared core), with 3 and 4 in either order; or the cheaper cut first and
     the consolidation later, which means moving the Audit panel twice.
+
+## Phase 1, built
+
+What barq now has for the redesign, and what each app still owes.
+
+- `ResultTree` in arc-workbench, on arc's `TreeView`, whose node `render`
+  draws the row where it is built so a server render hydrates. Rows have
+  status glyphs from `STATUS_GLYPHS`, messages with backtick code drawn
+  as code, a checker's code with an optional link, and places as "Ln 28,
+  Col 10". `groupings` give group rows that are `ResultItem`s themselves,
+  such as a circuit with a meter and a count. The filter, a status menu
+  (with `mutedLabel` for allowed rows) and a Group by menu draw in a
+  panel's title bar through `resultTreeControls()`. Row actions show on
+  hover and in a context menu with Copy. The chosen row's `detail` sits
+  beside the tree, behind a split moved by pointer or keyboard and kept
+  under `storageKey`. A press previews a place and keeps focus; Enter
+  opens it.
+- `ProblemsPanel`, `CheckResults` and `TestResults` are configurations of
+  it. Their filter chips became the status menu; `onSelect` gained
+  `{ preserveFocus }`; a counterexample moved to the chosen check's
+  detail; `TestResults` takes `coverage` and draws a Coverage section.
+- `FindingDetail` (rule, code, message, flow as a `TraceView`, fix, facts
+  in a 120px column, quiet actions) and `sarifLog` (SARIF 2.1.0 from
+  result rows).
+- `SymbolPage` details form: `icon`, a `meta` line, `description`,
+  `aside`; page and member `badges` are gone, a member has a muted
+  `description`.
+- arc-monaco draws `coverage` in the gutter; `Meter` has `size="xs"`;
+  `TraceView` kinds are muted words; empty states centre in `PaneSection`
+  and `SymbolPage`.
+- Settings is an editor tab (`settings://`) from a gear at the activity
+  bar's foot, with search and a table of contents over `group`ed specs.
+- `createPlayground`: the Problems filter sits in the panel's title bar,
+  the editor slot takes `coverage`, the app's `coverage` reaches the Tests
+  view, and `goTo` takes `{ preserveFocus }`.
+
+Not built here: `RunLog` and `ConsoleLogView` with their filters in the
+title bar, type-to-filter in the tree (type-ahead moves to a row
+instead), and a peek for the detail under a narrow tree (it stacks under
+the tree).
