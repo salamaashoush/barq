@@ -71,9 +71,10 @@ export const buttonVariants = variants({
       "-webkit-user-select": "none",
       userSelect: "none",
       // A button that opens something must not nudge, or the menu it anchors
-      // moves with it.
+      // moves with it. `--press-nudge: 0` turns it off for a page or a key
+      // that draws its own press.
       ":active:not([aria-haspopup])": {
-        "--ui-translate-y": "1px",
+        "--ui-translate-y": "var(--press-nudge, 1px)",
         translate: "var(--ui-translate-x) var(--ui-translate-y)",
       },
       ":disabled": {

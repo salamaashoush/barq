@@ -149,6 +149,9 @@ code that asks in JavaScript, `useIsMobile` among it.
   and the checkbox, the radio and the switch grow the press area they already
   draw past their paint (`touch.hitArea`), so the 16px box stays 16px. A fine
   pointer sees the sizes it always did.
+- **Press.** A button moves down `--press-nudge` (1px) while pressed, unless
+  it opens something it anchors. Set the token to `0` on a page, a region or
+  one button that draws its own press.
 - **Forced colours.** A forced-colours mode drops box shadows and replaces
   every colour, so the `contrast` group redraws what would vanish in the
   system's own colours: focus as a `Highlight` outline, an edge on a filled

@@ -97,6 +97,12 @@ describe("buttonVariants", () => {
     }
   });
 
+  test("a press nudges by a token a page can set to 0", () => {
+    const rules = rulesFor(buttonVariants());
+    expect(rules).toContain("--ui-translate-y: var(--press-nudge, 1px)");
+    expect(rules).toContain(":active:not([aria-haspopup])");
+  });
+
   test("the size decides the height and the variant decides the colour", () => {
     const rules = rulesFor(buttonVariants({ variant: "secondary", size: "lg" }));
     expect(rules).toContain("background-color: var(--secondary)");
