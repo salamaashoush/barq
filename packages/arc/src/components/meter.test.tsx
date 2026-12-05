@@ -10,7 +10,7 @@ import { Meter, UsageList, meterStyles, usageState } from "./meter.tsx";
 function fillOf(meter: Element): string | undefined {
   return meter
     .querySelector<HTMLElement>('[data-slot="meter-fill"]')
-    ?.style.getPropertyValue("inline-size");
+    ?.style.getPropertyValue("transform");
 }
 
 describe("Meter", () => {
@@ -21,7 +21,9 @@ describe("Meter", () => {
     expect(meter.getAttribute("aria-valuemax")).toBe("500");
     expect(meter.getAttribute("aria-valuetext")).toBe("412 of 500");
     expect(screen.getByText("412 of 500").getAttribute("aria-hidden")).toBe("true");
-    expect(fillOf(document.querySelector('[data-slot="meter"]') as Element)).toBe("82.4%");
+    expect(fillOf(document.querySelector('[data-slot="meter"]') as Element)).toBe(
+      "translateX(-17.6%)",
+    );
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
@@ -49,7 +51,7 @@ describe("Meter", () => {
     setValue(52);
     await settle();
     expect(root.getAttribute("data-tone")).toBe("danger");
-    expect(fillOf(root)).toBe("100%");
+    expect(fillOf(root)).toBe("translateX(0%)");
     expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("52 of 40");
   });
 
@@ -66,6 +68,8 @@ describe("Meter", () => {
     ));
     const [arabic, storage] = screen.getAllByRole("meter");
     expect(arabic?.getAttribute("aria-valuetext")).toBe("١٢ of ٤٠");
+    // The fill starts at the reading edge, which right to left is the right one.
+    expect(fillOf(arabic?.closest('[data-slot="meter"]') as Element)).toBe("translateX(70%)");
     expect(storage?.getAttribute("aria-valuetext")).toBe("3 GB of 10 GB");
     expect(screen.getByRole("meter", { name: "Storage" })).toBe(storage as HTMLElement);
     const header = document.querySelectorAll('[data-slot="meter-header"]')[1];

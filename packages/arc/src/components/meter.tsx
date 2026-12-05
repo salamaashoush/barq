@@ -1,5 +1,6 @@
 import { type Child, For, Show, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
+import { useDirection } from "@barqjs/aria/i18n";
 import { meter } from "@barqjs/aria/link";
 import { srOnly } from "@barqjs/ui/sr-only";
 
@@ -10,6 +11,7 @@ import {
   fg,
   gap,
   layout,
+  motion,
   plainList,
   rounded,
   space,
@@ -40,7 +42,14 @@ export const meterStyles = variants({
     track: arc(rounded.full, layout.clip, layout.row, bg.meterTrack, {
       blockSize: space.x1_5,
     }),
-    fill: arc(bg.toneSolid, rounded.full, { blockSize: "100%" }),
+    // Full width and moved, as ui's Progress is, so a new reading is a
+    // compositor transform rather than a layout of the track.
+    fill: arc(bg.toneSolid, rounded.full, motion.transform, {
+      inlineSize: "100%",
+      blockSize: "100%",
+      flexShrink: "0",
+      transitionProperty: "transform",
+    }),
   },
   variants: {
     size: {
@@ -103,6 +112,7 @@ export interface MeterProps extends Customisable<MeterSlots> {
  */
 export function Meter(props: MeterProps) {
   const messages = useArcMessages(WORDS);
+  const direction = useDirection();
   const number = chartNumbers(props.formatOptions);
   const labelId = createUniqueId();
   function cls(): MeterSlots {
@@ -121,6 +131,11 @@ export function Meter(props: MeterProps) {
     const span = max() - min();
     if (span <= 0) return 0;
     return Math.min(1, Math.max(0, (props.value - min()) / span));
+  }
+  // The fill starts at the reading edge, which right to left is the right one.
+  function fill(): string {
+    const hidden = Math.round((1 - share()) * 1000) / 10;
+    return `translateX(${String(direction() === "rtl" ? hidden : -hidden)}%)`;
   }
   function tone(): Tone {
     return gaugeTone(
@@ -163,7 +178,7 @@ export function Meter(props: MeterProps) {
         <span
           class={cls().fill}
           data-slot="meter-fill"
-          style={{ "inline-size": `${String(Math.round(share() * 1000) / 10)}%` }}
+          style={{ transform: fill() }}
         />
       </div>
     </div>
