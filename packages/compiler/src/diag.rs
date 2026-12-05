@@ -120,6 +120,10 @@ codes! {
     Barq033 = "BARQ033", Note, "Two conditions on one property are written in the order the stylesheet reverses";
     Barq034 = "BARQ034", Error, "A tag names a prop whose default is a string, which is not a component";
     Barq035 = "BARQ035", Note, "A non-boolean `&&` over JSX cannot be memoized and rebuilds on every update, and renders `0` when zero";
+    Barq036 = "BARQ036", Warning, "An element carries a fixed `style` attribute instead of a class";
+    Barq037 = "BARQ037", Warning, "A style sets a font size as a length instead of a type token";
+    Barq038 = "BARQ038", Warning, "A style sets a colour as a literal instead of a colour token";
+    Barq039 = "BARQ039", Warning, "A `<button>`, `<input>`, `<select>` or `<textarea>` is drawn by hand where the design system has a control";
 }
 
 /// Where the pages live. A consumer gets this string verbatim — the Vite panel
@@ -155,6 +159,17 @@ impl Code {
     /// is the whole reason it is a flag and not three `checks` entries.
     pub fn is_css(self) -> bool {
         matches!(self, Code::Barq014 | Code::Barq015 | Code::Barq016 | Code::Barq017)
+    }
+
+    /// Whether the code is off until a project names it in `checks`.
+    ///
+    /// The design rules hold an application to its design system's tokens and
+    /// controls. The packages that ARE the design system write the literal and
+    /// the `<button>` those tokens and controls are made of, so the rules are
+    /// a project's to turn on, at the level it names, and `defaultCategory`
+    /// does not reach them.
+    pub fn is_opt_in(self) -> bool {
+        matches!(self, Code::Barq036 | Code::Barq037 | Code::Barq038 | Code::Barq039)
     }
 }
 
@@ -223,6 +238,7 @@ impl Severities {
             .map(|(_, category)| *category);
         let level = match named {
             Some(category) => category.level()?,
+            None if code.is_opt_in() => return None,
             None if self.strict_css && code.is_css() => Level::Error,
             None => match self.default_category {
                 Some(category) => category.level()?,
@@ -459,6 +475,20 @@ mod tests {
         let named = severities(&[("BARQ008", "error"), ("BARQ009", "suppress")], None);
         assert_eq!(named.resolve(Code::Barq008), Some(Level::Warning));
         assert_eq!(named.resolve(Code::Barq009), None);
+    }
+
+    #[test]
+    fn a_design_rule_is_off_until_a_check_names_it_and_then_takes_that_level() {
+        for code in [Code::Barq036, Code::Barq037, Code::Barq038, Code::Barq039] {
+            assert_eq!(severities(&[], None).resolve(code), None);
+            assert_eq!(severities(&[], Some("error")).resolve(code), None);
+            let named = severities(&[(code.as_str(), "error")], None);
+            assert_eq!(named.resolve(code), Some(Level::Error));
+            let noted = severities(&[(code.as_str(), "note")], None);
+            assert_eq!(noted.resolve(code), Some(Level::Note));
+        }
+        let strict = Severities::with_strict_css(&[], None, true);
+        assert_eq!(strict.resolve(Code::Barq037), None);
     }
 
     #[test]

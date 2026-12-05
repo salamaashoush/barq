@@ -36,6 +36,10 @@ exists and how to silence it.
 - [BARQ033](BARQ033.md), note: Two conditions on one property are written in the order the stylesheet reverses.
 - [BARQ034](BARQ034.md), error: A tag names a prop whose default is a string, which is not a component.
 - [BARQ035](BARQ035.md), note: A non-boolean `&&` over JSX cannot be memoized and rebuilds on every update, and renders `0` when zero.
+- [BARQ036](BARQ036.md), off: An element carries a fixed `style` attribute instead of a class.
+- [BARQ037](BARQ037.md), off: A style sets a font size as a length instead of a type token.
+- [BARQ038](BARQ038.md), off: A style sets a colour as a literal instead of a colour token.
+- [BARQ039](BARQ039.md), off: A `<button>`, `<input>`, `<select>` or `<textarea>` is drawn by hand where the design system has a control.
 
 When each code is reported:
 
@@ -46,6 +50,10 @@ When each code is reported:
 - BARQ012 to BARQ017 and BARQ022 to BARQ034: in every build, so they can fail CI.
   BARQ013 also needs the route table, which file-based routing provides.
 - BARQ008 and BARQ009: in every build, about your own suppression comments.
+- BARQ036 to BARQ039: in every build, once a project names them in `checks`. They hold
+  an application's screens to its design system's tokens and controls, which the design
+  system's own packages are made of, so they are off until named, and neither
+  `defaultCategory` nor `strictCss` turns them on.
 
 [BARQ005](BARQ005.md), [BARQ006](BARQ006.md) and BARQ007 were removed and are not
 reported. BARQ005 and BARQ006 have a page because a suppression comment may still name
@@ -108,7 +116,9 @@ barq({
 
 A level is `suppress`, `note`, `warning` or `error`. An entry in `checks` wins over
 `strictCss`, which makes BARQ014 to BARQ017 errors; that wins over `defaultCategory`,
-which applies to every code; and that wins over the code's own level. The compiler and
+which applies to every code except BARQ036 to BARQ039; and that wins over the code's own
+level. BARQ036 to BARQ039 have no level of their own: they report only once `checks`
+names them, at the level it gives. The compiler and
 the Vite plugin read the same settings, so a code silenced here is silent everywhere.
 
 The compiler prints each fix as text and never rewrites your source.

@@ -10,8 +10,8 @@ made with `@barqjs/universal`.
 
 It also generates the file route table, splits route and middleware modules into
 their client and server halves, compiles `@barqjs/css` blocks to a stylesheet,
-and reports mistakes before the code runs: 32 active [diagnostics](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md)
-(`BARQ001`–`BARQ035`, with retired `BARQ005`–`BARQ007` excluded), each with a stable `BARQ` code,
+and reports mistakes before the code runs: 36 active [diagnostics](https://github.com/salamaashoush/barq/blob/main/packages/compiler/docs/README.md)
+(`BARQ001`–`BARQ039`, with retired `BARQ005`–`BARQ007` excluded), each with a stable `BARQ` code,
 a page that shows the fix, and a required reason to silence it.
 
 ## Install

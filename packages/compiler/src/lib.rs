@@ -310,7 +310,7 @@ pub fn diagnostic_codes() -> Vec<JsCode> {
         .iter()
         .map(|code| JsCode {
             code: code.as_str().to_string(),
-            level: code.default_level().as_str().to_string(),
+            level: if code.is_opt_in() { "off" } else { code.default_level().as_str() }.to_string(),
             summary: code.summary().to_string(),
             docs: code.docs(),
         })

@@ -208,6 +208,9 @@ pub fn run<'a>(
         name: None,
         dynamics: FxHashSet::default(),
         merges: false,
+        literal_sizes: options.severities.resolve(Code::Barq037).is_some(),
+        literal_colours: options.severities.resolve(Code::Barq038).is_some(),
+        literals: RefCell::new(Vec::new()),
     };
     pass.seed_module_constants(program);
     if rewrite {
@@ -220,9 +223,11 @@ pub fn run<'a>(
     // object of `ui(…)` calls, only has a value now.
     pass.resolve_aliases();
     let (exports, origins) = pass.resolved_exports();
+    let mut reports = pass.reports;
+    reports.extend(pass.literals.into_inner());
     Extracted {
         css: gather_layers(&pass.css),
-        reports: pass.reports,
+        reports,
         wanted: pass.wanted.into_inner(),
         exports,
         origins,
@@ -315,6 +320,13 @@ struct Css<'a, 'b> {
     /// Whether a `props` call was pointed at `mergeStyles`, which the module
     /// then has to import.
     merges: bool,
+    /// Whether a project turned on BARQ037 and BARQ038, which read every
+    /// declaration this pass reads.
+    literal_sizes: bool,
+    literal_colours: bool,
+    /// Their findings. Interior mutability for the reason `wanted` has it, and
+    /// one per value: a group is read once to be known and again to be emitted.
+    literals: RefCell<Vec<Report>>,
 }
 
 impl<'a> VisitMut<'a> for Css<'a, '_> {
@@ -2545,6 +2557,7 @@ impl<'a> Css<'a, '_> {
         condition: &str,
         value: &Expression<'_>,
     ) -> Option<Vec<Declaration>> {
+        self.note_literal(property, value);
         match value {
             // REMOVE, not skip.
             Expression::NullLiteral(_) => {
@@ -2594,6 +2607,57 @@ impl<'a> Css<'a, '_> {
                 }
                 Some(vec![(property.to_string(), condition.to_string(), Some(text))])
             }
+        }
+    }
+
+    /// A font size or a colour written as a literal, when a project asked.
+    fn note_literal(&self, property: &str, value: &Expression<'_>) {
+        if !self.literal_sizes && !self.literal_colours {
+            return;
+        }
+        let value = without_type_wrappers(value);
+        let number = number_of(value).is_some() || self.is_numeric(value);
+        let Some(text) = number_of(value).map(|n| n.to_string()).or_else(|| self.text_of(value))
+        else {
+            return;
+        };
+        let found = if self.literal_sizes
+            && crate::analysis::design::literal_size(property, &text, number)
+        {
+            Some(Report {
+                code: Code::Barq037,
+                message: format!(
+                    "`{property}: {text}` is a fixed length, so this text keeps its size \
+                     whatever the type scale says: an editor's 13px scale and a reader's \
+                     larger text pass it by. Use a type token, `var(--text-xs)` or \
+                     `var(--text-sm)`, or a `type` treatment from `@barqjs/arc/style` such as \
+                     `type.meta`. A relative size (`1em`, `90%`) follows the text around it."
+                ),
+                span: value.span(),
+            })
+        } else if self.literal_colours
+            && !number
+            && crate::analysis::design::literal_colour(property, &text)
+        {
+            Some(Report {
+                code: Code::Barq038,
+                message: format!(
+                    "`{property}: {text}` names a colour outright, so dark mode, high contrast \
+                     and the theme cannot change it. Use a colour token, such as \
+                     `var(--foreground)`, `var(--muted-foreground)`, `var(--border)` or a \
+                     tone's `var(--danger-foreground)`, or `fg` and `bg` from \
+                     `@barqjs/arc/style`. A colour of the application's own belongs in its \
+                     theme's tokens."
+                ),
+                span: value.span(),
+            })
+        } else {
+            None
+        };
+        let Some(found) = found else { return };
+        let mut literals = self.literals.borrow_mut();
+        if !literals.iter().any(|held| held.code == found.code && held.span == found.span) {
+            literals.push(found);
         }
     }
 

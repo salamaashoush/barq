@@ -511,6 +511,18 @@ fn compile_on_this_stack(
     } else {
         Vec::new()
     };
+    // The design rules read the markup before harvest moves it, and only when
+    // a project has turned them on: a custom renderer's tags are not HTML.
+    let fixed_styles = options.severities.resolve(Code::Barq036).is_some();
+    let hand_made = options.severities.resolve(Code::Barq039).is_some();
+    let design = if source_type.is_jsx()
+        && module.target != codegen::Target::Universal
+        && (fixed_styles || hand_made)
+    {
+        analysis::design::scan(&program, fixed_styles, hand_made)
+    } else {
+        Vec::new()
+    };
 
     // No stage threads a scope. Ownership is ambient — the runtime enters the
     // scope a body belongs to before invoking it — so a component is a function
@@ -556,6 +568,16 @@ fn compile_on_this_stack(
                 names.join("`, `")
             ),
             span,
+            filename,
+            &mut lines,
+        ));
+    }
+    for found in design {
+        warnings.push(located(
+            found.code.default_level(),
+            found.code,
+            found.message,
+            found.span,
             filename,
             &mut lines,
         ));

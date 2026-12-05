@@ -1,6 +1,6 @@
 ---
 name: compiler-diagnostics
-description: Map a barq compiler diagnostic code (BARQ001 to BARQ034) to its repair. Load when a build, the Vite dev overlay, the terminal or a transform result reports BARQ0NN at a file, line and column. Runtime [CODE] findings are in the diagnostics skill of @barqjs/core.
+description: Map a barq compiler diagnostic code (BARQ001 to BARQ039) to its repair. Load when a build, the Vite dev overlay, the terminal or a transform result reports BARQ0NN at a file, line and column. Runtime [CODE] findings are in the diagnostics skill of @barqjs/core.
 ---
 
 # Repairing barq code from a compiler diagnostic code
@@ -59,6 +59,8 @@ Each code also has a page with the full message and more examples at
 - `BARQ004`, `BARQ010`: development builds only.
 - `BARQ012` to `BARQ017`, `BARQ022` to `BARQ034`: every build.
 - `BARQ008`, `BARQ009`: every build, about suppression comments.
+- `BARQ036` to `BARQ039`: every build, once a project names them in `checks`.
+  They are off otherwise, whatever `defaultCategory` says.
 
 `BARQ005`, `BARQ006` and `BARQ007` are retired and never reported. A
 suppression comment that names one of them is reported as `BARQ009`: delete the
@@ -86,7 +88,9 @@ export default defineConfig({
 
 A level is `suppress`, `note`, `warning` or `error`. An entry in `checks` wins
 over `strictCss` (which makes `BARQ014` to `BARQ017` errors), which wins over
-`defaultCategory` (every code), which wins over the code's own default. When
+`defaultCategory` (every code but the design rules, `BARQ036` to `BARQ039`),
+which wins over the code's own default. `barq check` reads the same table from
+`"barq": { "check": { "levels": { "BARQ036": "error" } } }` in `package.json`. When
 calling the compiler's `transform` directly, `checks` is a list of pairs:
 `checks: [["BARQ004", "suppress"]]`.
 
@@ -872,6 +876,79 @@ barq({
     intrinsics: [{ tags: ["mesh"], target: "universal", moduleSource: "@acme/scene/renderer" }],
   },
 });
+```
+
+## Design rules
+
+These four hold an application's screens to its design system. They are off
+until a project names them in `checks` (or `barq check`'s `levels`), because a
+design system's own packages are made of exactly what they report.
+
+### BARQ036
+
+Default level: off.
+
+An element's `style` attribute holds only values written in the source. Move
+the declarations into a style and pass its class. A value read while the page
+runs stays in `style`.
+
+```tsx
+// before
+<p style={{ padding: "8px 12px", color: "var(--muted-foreground)" }}>{props.text}</p>
+
+// after
+const notice = app({ paddingBlock: "calc(var(--spacing) * 2)", color: "var(--muted-foreground)" });
+<p class={notice}>{props.text}</p>;
+```
+
+### BARQ037
+
+Default level: off.
+
+A `fontSize` (or a `font` shorthand) in a style call is an absolute length or a
+number. Use `var(--text-xs)`, `var(--text-sm)` and the steps above them, or a
+`type` treatment from `@barqjs/arc/style`.
+
+```tsx
+// before
+app({ fontSize: "12px" });
+
+// after
+app({ fontSize: "var(--text-xs)" });
+```
+
+### BARQ038
+
+Default level: off.
+
+A colour property in a style call holds a hex colour, a colour function or a
+named colour outside a `var()`. Use a colour token, or `fg` and `bg` from
+`@barqjs/arc/style`; a colour of the application's own goes in its theme's
+tokens.
+
+```tsx
+// before
+app({ color: "#6b7280" });
+
+// after
+app({ color: "var(--muted-foreground)" });
+```
+
+### BARQ039
+
+Default level: off.
+
+A `<button>`, `<select>`, `<textarea>` or `<input>` (other than
+`type="hidden"`) is written as the bare element. Use the control the message
+names: `Button` or `IconButton`, `NativeSelect` or `Select`, `Textarea`,
+`Checkbox` or `Switch`, `RadioGroup`, `Slider`, `Input`.
+
+```tsx
+// before
+<button type="button" onClick={save}>Save</button>
+
+// after
+<Button onPress={save}>Save</Button>
 ```
 
 ## What the compiler cannot see

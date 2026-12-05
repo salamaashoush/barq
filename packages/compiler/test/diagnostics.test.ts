@@ -223,7 +223,8 @@ describe("the diagnostic engine", () => {
     expect(table.length).toBeGreaterThan(0);
     for (const entry of table) {
       expect(entry.code).toMatch(/^BARQ\d{3}$/);
-      expect(["note", "warning", "error"]).toContain(entry.level);
+      // `off` is a design rule's, which reports only once `checks` names it.
+      expect(["note", "warning", "error", "off"]).toContain(entry.level);
       // The consumer is handed a URL — a package-relative path resolves from
       // nowhere once the package is installed — and the page it names ships
       // inside the package at the same trailing path.
@@ -355,6 +356,25 @@ describe("the diagnostic engine", () => {
         `import { createSignal } from "@barqjs/core";\n` +
         `const [items] = createSignal(["a"]);\n` +
         `export const V = () => <div>{items().length && <b>{items().length}</b>}</div>;\n`,
+      // The design rules, which a project turns on by naming them.
+      BARQ036: {
+        source: 'export const V = () => <p style={{ padding: "8px" }}>salama</p>;\n',
+        options: { checks: [["BARQ036", "warning"]] },
+      },
+      BARQ037: {
+        source:
+          'import { atoms } from "@barqjs/css";\nexport const c = atoms({ fontSize: "13px" });\n',
+        options: { checks: [["BARQ037", "warning"]] },
+      },
+      BARQ038: {
+        source:
+          'import { atoms } from "@barqjs/css";\nexport const c = atoms({ color: "#333" });\n',
+        options: { checks: [["BARQ038", "warning"]] },
+      },
+      BARQ039: {
+        source: "export const V = () => <button>salama</button>;\n",
+        options: { checks: [["BARQ039", "warning"]] },
+      },
     };
 
     const advertised = native
@@ -497,6 +517,10 @@ describe("the docs pages", () => {
     BARQ027: { target: "universal", moduleSource: "./renderer.ts" },
     BARQ028: { target: "universal", moduleSource: "./renderer.ts", ssr: true },
     BARQ029: { intrinsics: CONTESTED_MESH },
+    BARQ036: { checks: [["BARQ036", "warning"]] },
+    BARQ037: { checks: [["BARQ037", "warning"]] },
+    BARQ038: { checks: [["BARQ038", "warning"]] },
+    BARQ039: { checks: [["BARQ039", "warning"]] },
   };
 
   /**
@@ -566,6 +590,38 @@ describe("the docs pages", () => {
       }
     });
   }
+});
+
+/**
+ * The design rules are an application's to turn on: a design system's own
+ * packages are made of the literals and elements they report, so a code table
+ * default, `defaultCategory` or `strictCss` reaching them would put every
+ * `<button>` in `@barqjs/ui` on the overlay.
+ */
+describe("the design rules", () => {
+  const source =
+    'import { atoms } from "@barqjs/css";\n' +
+    'export const c = atoms({ fontSize: "13px", color: "red" });\n' +
+    'export const V = () => <button style={{ padding: "8px" }}>salama</button>;\n';
+  const design = ["BARQ036", "BARQ037", "BARQ038", "BARQ039"];
+
+  it("report nothing until a project names them", () => {
+    expect(codes(diagnose(source)).filter((code) => design.includes(code))).toEqual([]);
+    const loud = diagnose(source, { defaultCategory: "error", strictCss: true });
+    expect(codes(loud).filter((code) => design.includes(code))).toEqual([]);
+  });
+
+  it("report at the level a project names", () => {
+    const named = diagnose(source, {
+      checks: design.map((code) => [code, "error"]),
+    });
+    expect(
+      named.diagnostics
+        .filter((entry) => design.includes(entry.code ?? ""))
+        .map((entry) => `${entry.code} ${entry.severity}`)
+        .sort(),
+    ).toEqual(["BARQ036 error", "BARQ037 error", "BARQ038 error", "BARQ039 error"]);
+  });
 });
 
 /**
