@@ -26,6 +26,11 @@ import { createBuilder, parse, translate } from "./css.ts";
 
 /** Where this package deliberately differs, and why. */
 const ALLOWED: Record<string, string> = {
+  "dialog:dialog-content:display":
+    "a flex column rather than a grid, with a height limit, so a `DialogBody` " +
+    "shrinks and scrolls between the header and the footer. Upstream's grid " +
+    "has no limit, and a dialog taller than the screen put its footer out of " +
+    "reach",
   "resizable:resizable-handle:cursor":
     "upstream's class list says `aria-disabled:cursor-default`, but " +
     "react-resizable-panels 4.24.1 writes `cursor: not-allowed` inline on a " +

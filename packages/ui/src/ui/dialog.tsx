@@ -299,10 +299,10 @@ export function DialogContent(props: DialogContentProps) {
       underlayClass={underlay() === null ? overlay : undefined}
       underlaySlot="dialog-overlay"
       underlayProps={underlay() ?? undefined}
+      data-size={props.size ?? "sm"}
       {...values(handedOn(cells(props)))}
       class={ui(content, props.class, props.className)}
       data-slot={props["data-slot"] ?? "dialog-content"}
-      data-size={props.size ?? "sm"}
     >
       <AriaDialog
         {...values(named(cells(props)))}

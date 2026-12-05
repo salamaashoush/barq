@@ -376,6 +376,7 @@ export const FIXTURES: Readonly<Record<string, ServerFixture>> = {
               <DialogTitle>Edit profile</DialogTitle>
               <DialogDescription>Change what others see.</DialogDescription>
             </DialogHeader>
+            <DialogBody>Name, picture and links.</DialogBody>
             <DialogFooter><DialogClose>Done</DialogClose></DialogFooter>
           </DialogContent>
         </DialogPortal>
