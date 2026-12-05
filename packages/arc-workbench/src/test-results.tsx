@@ -223,7 +223,8 @@ const tree = treeViewStyles();
 
 export const testResultsStyles = variants({
   slots: {
-    root: arc(layout.column, layout.minZero, layout.clip, surface.bordered),
+    // The container the body's columns ask about: a query never reads the element it styles.
+    root: arc(layout.container, layout.column, layout.minZero, layout.clip, surface.bordered),
     toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
       boxSizing: "border-box",
       minBlockSize: "calc(var(--spacing) * 11 + 1px)",
