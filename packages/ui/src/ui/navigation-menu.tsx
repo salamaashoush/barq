@@ -61,7 +61,7 @@ const trigger = ui({
   width: "max-content",
   alignItems: "center",
   justifyContent: "center",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "transparent",
   paddingInline: "calc(var(--spacing) * 4)",
   paddingBlock: "calc(var(--spacing) * 2)",
@@ -336,7 +336,7 @@ const link = ui({
   padding: "calc(var(--spacing) * 2)",
   // Inside a content panel the rows are tighter, so their corners are too.
   '[data-slot="navigation-menu-content"] &': {
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
   },
   fontSize: "var(--text-sm)",
   lineHeight: "var(--ui-leading, var(--text-sm--line-height))",
@@ -410,7 +410,7 @@ const indicatorArrow = ui({
   height: "calc(var(--spacing) * 2)",
   width: "calc(var(--spacing) * 2)",
   rotate: "45deg",
-  borderStartStartRadius: "calc(var(--radius) * 0.6)",
+  borderStartStartRadius: "var(--radius-sm)",
   backgroundColor: "var(--border)",
   "--ui-shadow":
     "0 4px 6px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--ui-shadow-color, rgb(0 0 0 / 0.1))",

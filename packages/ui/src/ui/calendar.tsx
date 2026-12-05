@@ -154,7 +154,7 @@ const weekdays = ui({
 
 const weekday = ui(box.noSelect, {
   flex: "1",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   fontSize: "var(--text-xs)",
   textAlign: "center",
   "--ui-font-weight": "var(--font-weight-normal)",
@@ -190,16 +190,16 @@ const day = ui(box.noSelect, {
     color: "var(--muted-foreground)",
   },
   "[data-range-end]": {
-    borderStartEndRadius: "calc(var(--radius) * 0.8)",
-    borderEndEndRadius: "calc(var(--radius) * 0.8)",
+    borderStartEndRadius: "var(--radius-md)",
+    borderEndEndRadius: "var(--radius-md)",
     backgroundColor: "var(--accent)",
   },
   "[data-range-middle]": {
     borderRadius: "0",
   },
   "[data-range-start]": {
-    borderStartStartRadius: "calc(var(--radius) * 0.8)",
-    borderEndStartRadius: "calc(var(--radius) * 0.8)",
+    borderStartStartRadius: "var(--radius-md)",
+    borderEndStartRadius: "var(--radius-md)",
     backgroundColor: "var(--accent)",
   },
   "[data-today]": {
@@ -208,29 +208,29 @@ const day = ui(box.noSelect, {
   },
   // A selected today is square: the selection's strip shapes it.
   "[data-today]:not([data-selected])": {
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
   },
   "[data-today][data-selected]": {
     borderRadius: "0",
   },
   ':last-child[data-selected] [data-slot="calendar-day-button"]': {
-    borderStartEndRadius: "calc(var(--radius) * 0.8)",
-    borderEndEndRadius: "calc(var(--radius) * 0.8)",
+    borderStartEndRadius: "var(--radius-md)",
+    borderEndEndRadius: "var(--radius-md)",
   },
 });
 
 const dayFirst = ui({
   ':first-child[data-selected] [data-slot="calendar-day-button"]': {
-    borderStartStartRadius: "calc(var(--radius) * 0.8)",
-    borderEndStartRadius: "calc(var(--radius) * 0.8)",
+    borderStartStartRadius: "var(--radius-md)",
+    borderEndStartRadius: "var(--radius-md)",
   },
 });
 
 // With week numbers the row's first child is the number, not a day.
 const dayAfterNumber = ui({
   ':nth-child(2)[data-selected] [data-slot="calendar-day-button"]': {
-    borderStartStartRadius: "calc(var(--radius) * 0.8)",
-    borderEndStartRadius: "calc(var(--radius) * 0.8)",
+    borderStartStartRadius: "var(--radius-md)",
+    borderEndStartRadius: "var(--radius-md)",
   },
 });
 
@@ -248,9 +248,9 @@ const dayButton = ui({
   "--ui-font-weight": "var(--font-weight-normal)",
   fontWeight: "var(--font-weight-normal)",
   "[data-range-end]": {
-    borderRadius: "calc(var(--radius) * 0.8)",
-    borderStartEndRadius: "calc(var(--radius) * 0.8)",
-    borderEndEndRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
+    borderStartEndRadius: "var(--radius-md)",
+    borderEndEndRadius: "var(--radius-md)",
     backgroundColor: "var(--primary)",
     color: "var(--primary-foreground)",
   },
@@ -260,9 +260,9 @@ const dayButton = ui({
     color: "var(--accent-foreground)",
   },
   "[data-range-start]": {
-    borderRadius: "calc(var(--radius) * 0.8)",
-    borderStartStartRadius: "calc(var(--radius) * 0.8)",
-    borderEndStartRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
+    borderStartStartRadius: "var(--radius-md)",
+    borderEndStartRadius: "var(--radius-md)",
     backgroundColor: "var(--primary)",
     color: "var(--primary-foreground)",
   },
@@ -306,7 +306,7 @@ const dropdowns = ui(text.sm, text.medium, {
 
 const dropdownRoot = ui({
   position: "relative",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   borderStyle: "var(--ui-border-style)",
   borderWidth: "1px",
   borderColor: "var(--input)",
@@ -336,7 +336,7 @@ const dropdownLabel = ui(text.sm, text.medium, box.noSelect, {
   height: "calc(var(--spacing) * 8)",
   alignItems: "center",
   gap: "var(--spacing)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   paddingInlineStart: "calc(var(--spacing) * 2)",
   paddingInlineEnd: "var(--spacing)",
   "& > svg": {

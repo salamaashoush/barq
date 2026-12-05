@@ -126,7 +126,8 @@ export const buttonVariants = variants({
         gap: "var(--spacing)",
         borderRadius: "min(var(--radius-md), 12px)",
         paddingInline: "calc(var(--spacing) * 2.5)",
-        fontSize: "0.8rem",
+        fontSize: "var(--text-xs)",
+        lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
         ':where([data-slot="button-group"]) &': {
           borderRadius: "var(--radius)",
         },

@@ -61,7 +61,7 @@ const root = ui({
   overflow: "hidden",
   // `!important` upstream, so a dialog wrapping the palette cannot flatten its
   // corners with its own radius.
-  borderRadius: "calc(var(--radius) * 1.4) !important",
+  borderRadius: "var(--radius-xl) !important",
   backgroundColor: "var(--popover)",
   padding: "var(--spacing)",
   color: "var(--popover-foreground)",
@@ -89,7 +89,7 @@ const input = ui(text.sm, box.outline, box.forcedColors, {
   display: "flex",
   height: "calc(var(--spacing) * 10)",
   width: "100%",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   borderStyle: "var(--ui-border-style)",
   borderWidth: "0px",
   backgroundColor: "transparent",
@@ -200,7 +200,7 @@ const item = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 2)",
-    borderRadius: "calc(var(--radius) * 0.6)",
+    borderRadius: "var(--radius-sm)",
     paddingInline: "calc(var(--spacing) * 2)",
     paddingBlock: "calc(var(--spacing) * 1.5)",
     // A palette inside a dialog opens its rows out to match the panel.

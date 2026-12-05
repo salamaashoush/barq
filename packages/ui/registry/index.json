@@ -99,7 +99,8 @@
       "type": "registry:lib",
       "title": "Hosts",
       "dependencies": [
-        "@barqjs/core"
+        "@barqjs/core",
+        "@barqjs/web"
       ],
       "registryDependencies": [
         "sonner"

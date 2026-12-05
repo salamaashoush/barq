@@ -59,7 +59,7 @@ const trigger = ui(
     alignItems: "center",
     justifyContent: "center",
     gap: "calc(var(--spacing) * 1.5)",
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
     borderColor: "transparent",
     paddingInline: "calc(var(--spacing) * 1.5)",
     paddingBlock: "calc(var(--spacing) * 0.5)",

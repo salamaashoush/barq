@@ -121,7 +121,7 @@ const label = ui(box.border, text.sm, text.medium, box.shadow, icon.sized, {
   display: "flex",
   alignItems: "center",
   gap: "calc(var(--spacing) * 2)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "var(--muted)",
   paddingInline: "calc(var(--spacing) * 4)",
   "--ui-shadow": "0 1px 2px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.05))",

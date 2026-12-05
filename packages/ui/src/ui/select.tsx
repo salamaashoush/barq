@@ -203,7 +203,7 @@ const item = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 1.5)",
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
     paddingBlock: "var(--spacing)",
     paddingInlineEnd: "calc(var(--spacing) * 8)",
     paddingInlineStart: "calc(var(--spacing) * 1.5)",

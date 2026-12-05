@@ -80,8 +80,8 @@ const footer = ui({
   display: "flex",
   flexDirection: "column-reverse",
   gap: "calc(var(--spacing) * 2)",
-  borderEndEndRadius: "calc(var(--radius) * 1.4)",
-  borderEndStartRadius: "calc(var(--radius) * 1.4)",
+  borderEndEndRadius: "var(--radius-xl)",
+  borderEndStartRadius: "var(--radius-xl)",
   borderTopStyle: "var(--ui-border-style)",
   borderTopWidth: "1px",
   backgroundColor: "var(--muted)",
@@ -138,7 +138,7 @@ const media = ui({
   height: "calc(var(--spacing) * 10)",
   alignItems: "center",
   justifyContent: "center",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "var(--muted)",
   '& > svg:not([class*="size-"])': {
     width: "calc(var(--spacing) * 6)",
@@ -167,7 +167,7 @@ const content = ui(box.shadow, box.outline, when.closing, {
   animation:
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
   gap: "calc(var(--spacing) * 4)",
-  borderRadius: "calc(var(--radius) * 1.4)",
+  borderRadius: "var(--radius-xl)",
   backgroundColor: "var(--popover)",
   padding: "calc(var(--spacing) * 4)",
   color: "var(--popover-foreground)",

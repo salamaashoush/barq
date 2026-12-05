@@ -9,7 +9,7 @@ const ui = layer("barq.ui");
 
 const skeleton = ui({
   animation: "var(--animate-pulse)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "var(--muted)",
   "@supports (color: color-mix(in lab, red, red))": {
     backgroundColor: "color-mix(in oklab, var(--foreground) 8%, transparent)",

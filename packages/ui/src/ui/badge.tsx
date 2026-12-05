@@ -38,7 +38,7 @@ export const badgeVariants = variants({
       justifyContent: "center",
       gap: "var(--spacing)",
       overflow: "hidden",
-      borderRadius: "calc(var(--radius) * 2.6)",
+      borderRadius: "var(--radius-4xl)",
       borderColor: "transparent",
       paddingInline: "calc(var(--spacing) * 2)",
       paddingBlock: "calc(var(--spacing) * 0.5)",

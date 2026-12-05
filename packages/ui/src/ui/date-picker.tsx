@@ -55,7 +55,7 @@ const presetContent = ui({
 });
 
 const boxed = ui({
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   borderStyle: "var(--ui-border-style)",
   borderWidth: "1px",
 });

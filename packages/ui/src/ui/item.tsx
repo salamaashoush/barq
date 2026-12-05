@@ -151,7 +151,7 @@ export const itemMediaVariants = variants({
       icon: ui(box.border, icon.sized, {
         width: "calc(var(--spacing) * 8)",
         height: "calc(var(--spacing) * 8)",
-        borderRadius: "calc(var(--radius) * 0.6)",
+        borderRadius: "var(--radius-sm)",
         backgroundColor: "var(--muted)",
         ':is(:where(.group\\/item)[data-size="sm"] *)': {
           width: "calc(var(--spacing) * 7)",
@@ -170,7 +170,7 @@ export const itemMediaVariants = variants({
         width: "calc(var(--spacing) * 10)",
         height: "calc(var(--spacing) * 10)",
         overflow: "hidden",
-        borderRadius: "calc(var(--radius) * 0.6)",
+        borderRadius: "var(--radius-sm)",
         ':is(:where(.group\\/item)[data-size="sm"] *)': {
           width: "calc(var(--spacing) * 8)",
           height: "calc(var(--spacing) * 8)",

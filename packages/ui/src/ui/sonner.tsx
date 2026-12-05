@@ -401,7 +401,7 @@ const close = ui({
   justifyContent: "center",
   marginBlock: "calc(var(--spacing) * -1)",
   marginInlineEnd: "calc(var(--spacing) * -1)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   padding: "var(--spacing)",
   color: "var(--muted-foreground)",
   opacity: "60%",

@@ -24,7 +24,7 @@ const group = ui("group/toggle-group", {
   alignItems: "center",
   gap: "calc(var(--spacing) * var(--gap))",
   borderRadius: "var(--radius)",
-  '[data-size="sm"]': {
+  ':is([data-size="sm"], [data-size="xs"])': {
     borderRadius: "min(var(--radius-md), 10px)",
   },
   ':where([data-orientation="vertical"])': {
@@ -65,22 +65,22 @@ const item_ = ui({
       borderBottomRightRadius: "var(--radius)",
       borderBottomLeftRadius: "var(--radius)",
     },
-  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-size="sm"]:first-child':
+  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"]:is([data-size="sm"], [data-size="xs"]):first-child':
     {
       borderStartStartRadius: "min(var(--radius-md), 10px)",
       borderEndStartRadius: "min(var(--radius-md), 10px)",
     },
-  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-size="sm"]:first-child':
+  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"]:is([data-size="sm"], [data-size="xs"]):first-child':
     {
       borderTopLeftRadius: "min(var(--radius-md), 10px)",
       borderTopRightRadius: "min(var(--radius-md), 10px)",
     },
-  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"][data-size="sm"]:last-child':
+  ':is(:where(.group\\/toggle-group):where([data-orientation="horizontal"]) *)[data-spacing="0"]:is([data-size="sm"], [data-size="xs"]):last-child':
     {
       borderStartEndRadius: "min(var(--radius-md), 10px)",
       borderEndEndRadius: "min(var(--radius-md), 10px)",
     },
-  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"][data-size="sm"]:last-child':
+  ':is(:where(.group\\/toggle-group):where([data-orientation="vertical"]) *)[data-spacing="0"]:is([data-size="sm"], [data-size="xs"]):last-child':
     {
       borderBottomRightRadius: "min(var(--radius-md), 10px)",
       borderBottomLeftRadius: "min(var(--radius-md), 10px)",

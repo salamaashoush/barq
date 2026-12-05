@@ -47,7 +47,7 @@ const content = ui(when.closing, {
   gap: "calc(var(--spacing) * 1.5)",
   animation:
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "var(--foreground)",
   paddingInline: "calc(var(--spacing) * 3)",
   paddingBlock: "calc(var(--spacing) * 1.5)",
@@ -63,7 +63,7 @@ const content = ui(when.closing, {
     position: "relative",
     isolation: "isolate",
     zIndex: "50",
-    borderRadius: "calc(var(--radius) * 0.6)",
+    borderRadius: "var(--radius-sm)",
   },
   "--ui-enter-opacity": firstThatWorks("0", "calc(0/100)"),
   "--ui-enter-scale": firstThatWorks("0.95", "calc(95*1%)"),

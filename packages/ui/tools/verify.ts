@@ -211,6 +211,9 @@ const ALLOWED: Record<string, string> = {
     "as above, for `transition-opacity` and the `ease-[…]` beside it",
   "calendar:calendar-months:gap":
     "uses `calc(var(--spacing) * 6)` (24px) instead of `calc(var(--spacing) * 4)` so multi-month side-by-side grids have clear visual separation",
+  "button:button-size-sm:font-size":
+    "uses `var(--text-xs)` instead of `0.8rem` to stay on the token scale, which a type scale such as arc's IDE one can then set; 12.8px was a sixth size on screens that use four",
+  "toggle:toggle-size-sm:font-size": "as above",
   "calendar:calendar-weekday:font-size":
     "uses `var(--text-xs)` instead of `0.8rem` to stay on the token scale and align cleanly above centered day cells",
   "date-picker:date-range-picker-trigger:width":

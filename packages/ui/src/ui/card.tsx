@@ -20,7 +20,7 @@ const card = ui(
     flexDirection: "column",
     gap: "var(--card-spacing)",
     overflow: "hidden",
-    borderRadius: "calc(var(--radius) * 1.4)",
+    borderRadius: "var(--radius-xl)",
     backgroundColor: "var(--card)",
     "--ui-surface": "var(--card)",
     paddingBlock: "var(--card-spacing)",
@@ -45,12 +45,12 @@ const card = ui(
       paddingBottom: "0px",
     },
     ":is(& > *):is(img:first-child)": {
-      borderStartStartRadius: "calc(var(--radius) * 1.4)",
-      borderStartEndRadius: "calc(var(--radius) * 1.4)",
+      borderStartStartRadius: "var(--radius-xl)",
+      borderStartEndRadius: "var(--radius-xl)",
     },
     ":is(& > *):is(img:last-child)": {
-      borderEndEndRadius: "calc(var(--radius) * 1.4)",
-      borderEndStartRadius: "calc(var(--radius) * 1.4)",
+      borderEndEndRadius: "var(--radius-xl)",
+      borderEndStartRadius: "var(--radius-xl)",
     },
   },
 );
@@ -62,8 +62,8 @@ const header = ui("group/card-header", {
   gridAutoRows: "min-content",
   alignItems: "flex-start",
   gap: "var(--spacing)",
-  borderStartStartRadius: "calc(var(--radius) * 1.4)",
-  borderStartEndRadius: "calc(var(--radius) * 1.4)",
+  borderStartStartRadius: "var(--radius-xl)",
+  borderStartEndRadius: "var(--radius-xl)",
   paddingInline: "var(--card-spacing)",
   ':has([data-slot="card-action"])': {
     gridTemplateColumns: "1fr auto",
@@ -113,8 +113,8 @@ const content = ui({
 const footer = ui({
   display: "flex",
   alignItems: "center",
-  borderEndEndRadius: "calc(var(--radius) * 1.4)",
-  borderEndStartRadius: "calc(var(--radius) * 1.4)",
+  borderEndEndRadius: "var(--radius-xl)",
+  borderEndStartRadius: "var(--radius-xl)",
   borderTopStyle: "var(--ui-border-style)",
   borderTopWidth: "1px",
   backgroundColor: "var(--muted)",

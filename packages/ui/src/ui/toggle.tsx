@@ -18,7 +18,7 @@ import { touch } from "../lib/shared-touch.ts";
 const ui = layer("barq.ui");
 
 export type ToggleVariant = "default" | "outline";
-export type ToggleSize = "default" | "sm" | "lg";
+export type ToggleSize = "default" | "xs" | "sm" | "lg";
 
 export const toggleVariants = variants({
   base: ui(
@@ -114,12 +114,32 @@ export const toggleVariants = variants({
           paddingInlineStart: "calc(var(--spacing) * 2)",
         },
       }),
+      xs: ui({
+        height: "calc(var(--spacing) * 6)",
+        minWidth: "calc(var(--spacing) * 6)",
+        gap: "var(--spacing)",
+        borderRadius: "min(var(--radius-md), 10px)",
+        paddingInline: "calc(var(--spacing) * 2)",
+        fontSize: "var(--text-xs)",
+        lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
+        ':has([data-icon="inline-end"])': {
+          paddingInlineEnd: "calc(var(--spacing) * 1.5)",
+        },
+        ':has([data-icon="inline-start"])': {
+          paddingInlineStart: "calc(var(--spacing) * 1.5)",
+        },
+        "& svg:not([class*='size-'])": {
+          width: "calc(var(--spacing) * 3)",
+          height: "calc(var(--spacing) * 3)",
+        },
+      }),
       sm: ui({
         height: "calc(var(--spacing) * 7)",
         minWidth: "calc(var(--spacing) * 7)",
         borderRadius: "min(var(--radius-md), 12px)",
         paddingInline: "calc(var(--spacing) * 2.5)",
-        fontSize: "0.8rem",
+        fontSize: "var(--text-xs)",
+        lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
         ':has([data-icon="inline-end"])': {
           paddingInlineEnd: "calc(var(--spacing) * 1.5)",
         },

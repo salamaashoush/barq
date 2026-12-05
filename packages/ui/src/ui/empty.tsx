@@ -18,7 +18,7 @@ const root = ui({
   alignItems: "center",
   justifyContent: "center",
   gap: "calc(var(--spacing) * 4)",
-  borderRadius: "calc(var(--radius) * 1.4)",
+  borderRadius: "var(--radius-xl)",
   borderStyle: firstThatWorks("dashed", "var(--ui-border-style)"),
   "--ui-border-style": "dashed",
   padding: "calc(var(--spacing) * 6)",

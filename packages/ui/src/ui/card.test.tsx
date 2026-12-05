@@ -168,13 +168,13 @@ describe("Card corners", () => {
       </Card>
     ));
     const header = rulesFor(slot("card-header").className);
-    expect(header).toContain("border-start-start-radius: calc(var(--radius) * 1.4)");
-    expect(header).toContain("border-start-end-radius: calc(var(--radius) * 1.4)");
+    expect(header).toContain("border-start-start-radius: var(--radius-xl)");
+    expect(header).toContain("border-start-end-radius: var(--radius-xl)");
     expect(header).not.toContain("border-top-left-radius");
 
     const footer = rulesFor(slot("card-footer").className);
-    expect(footer).toContain("border-end-start-radius: calc(var(--radius) * 1.4)");
-    expect(footer).toContain("border-end-end-radius: calc(var(--radius) * 1.4)");
+    expect(footer).toContain("border-end-start-radius: var(--radius-xl)");
+    expect(footer).toContain("border-end-end-radius: var(--radius-xl)");
     expect(footer).not.toContain("border-bottom-left-radius");
   });
 

@@ -122,7 +122,7 @@ const item = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 2)",
-    borderRadius: "calc(var(--radius) * 0.6)",
+    borderRadius: "var(--radius-sm)",
     paddingBlock: "calc(var(--spacing) * 1.5)",
     paddingInlineEnd: "calc(var(--spacing) * 8)",
     paddingInlineStart: "calc(var(--spacing) * 2)",
@@ -227,7 +227,7 @@ const chip = ui(text.medium, {
   alignItems: "center",
   justifyContent: "center",
   gap: "var(--spacing)",
-  borderRadius: "calc(var(--radius) * 0.6)",
+  borderRadius: "var(--radius-sm)",
   backgroundColor: "var(--muted)",
   paddingInline: "calc(var(--spacing) * 1.5)",
   fontSize: "var(--text-xs)",
@@ -582,7 +582,7 @@ const panel = ui(box.shadow, box.outline, box.forcedColors, when.closing, {
   transformOrigin: "var(--barq-transform-origin)",
   animation:
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
-  borderRadius: "calc(var(--radius) * 0.8)",
+  borderRadius: "var(--radius-md)",
   backgroundColor: "var(--popover)",
   color: "var(--popover-foreground)",
   "--ui-shadow":

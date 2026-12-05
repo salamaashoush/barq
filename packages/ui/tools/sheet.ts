@@ -41,8 +41,29 @@ export function canonical(text: string): string {
     .replace(/\s+/g, "")
     .replace(/([:,(])0\./g, "$1.")
     .replaceAll("calc(var(--spacing)*0)", "0px")
-    .replaceAll("calc(var(--spacing)*1)", "var(--spacing)");
+    .replaceAll("calc(var(--spacing)*1)", "var(--spacing)")
+    .replace(
+      /calc\(var\(--radius-(sm|md|xl|2xl|4xl)\)-/g,
+      (_, step: string) => `calc(var(--radius)*${RADIUS[step]}-`,
+    )
+    .replace(
+      /var\(--radius-(sm|md|xl|2xl|4xl)\)/g,
+      (_, step: string) => `calc(var(--radius)*${RADIUS[step]})`,
+    );
 }
+
+/**
+ * The corner tokens as the multiples of `--radius` they are declared as, so a
+ * component that reads `var(--radius-md)` matches upstream's `rounded-md`. The
+ * components read the tokens so that a scale can set every corner at once.
+ */
+const RADIUS: Readonly<Record<string, string>> = {
+  sm: "0.6",
+  md: "0.8",
+  xl: "1.4",
+  "2xl": "1.8",
+  "4xl": "2.6",
+};
 
 /** `borderTopWidth` -> `border-top-width`, and a custom property untouched. */
 function kebab(property: string): string {

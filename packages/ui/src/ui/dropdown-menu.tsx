@@ -186,7 +186,7 @@ const item = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 1.5)",
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
     paddingInline: "calc(var(--spacing) * 1.5)",
     paddingBlock: "var(--spacing)",
     // Everything inside a focused item takes the accent colour, so an icon
@@ -243,7 +243,7 @@ const checkItem = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 1.5)",
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
     paddingBlock: "var(--spacing)",
     paddingInlineEnd: "calc(var(--spacing) * 8)",
     paddingInlineStart: "calc(var(--spacing) * 1.5)",
@@ -356,7 +356,7 @@ const subTrigger = ui(
     cursor: "default",
     alignItems: "center",
     gap: "calc(var(--spacing) * 1.5)",
-    borderRadius: "calc(var(--radius) * 0.8)",
+    borderRadius: "var(--radius-md)",
     paddingInline: "calc(var(--spacing) * 1.5)",
     paddingBlock: "var(--spacing)",
     ':is(&:not([data-variant="destructive"])[data-focused] *)': {

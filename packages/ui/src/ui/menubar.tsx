@@ -78,7 +78,7 @@ const trigger = ui(
     // upstream, and the button's transparent 1px edge made every trigger 2px
     // taller than theirs: 26 against 24, measured on their menubar page.
     borderStyle: "none",
-    borderRadius: "calc(var(--radius) * 0.6)",
+    borderRadius: "var(--radius-sm)",
     paddingInline: "calc(var(--spacing) * 1.5)",
     paddingBlock: "2px",
     "@media (hover: hover)": {

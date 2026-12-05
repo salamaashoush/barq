@@ -66,6 +66,15 @@ const control = ui(
       pointerEvents: "none",
       cursor: "not-allowed",
     },
+    '[data-size="xs"]': {
+      height: "calc(var(--spacing) * 6)",
+      borderRadius: "min(var(--radius-md), 10px)",
+      paddingBlock: "0px",
+      paddingInlineStart: "calc(var(--spacing) * 2)",
+      paddingInlineEnd: "calc(var(--spacing) * 7)",
+      fontSize: "var(--text-xs)",
+      lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
+    },
     '[data-size="sm"]': {
       height: "calc(var(--spacing) * 7)",
       borderRadius: "min(var(--radius-md), 10px)",
@@ -91,6 +100,11 @@ const icon = ui(box.noSelect, {
   insetInlineEnd: "calc(var(--spacing) * 2.5)",
   width: "calc(var(--spacing) * 4)",
   height: "calc(var(--spacing) * 4)",
+  '[data-size="xs"] > &': {
+    insetInlineEnd: "calc(var(--spacing) * 2)",
+    width: "calc(var(--spacing) * 3.5)",
+    height: "calc(var(--spacing) * 3.5)",
+  },
   "--ui-translate-y": "calc(calc(1 / 2 * 100%) * -1)",
   translate: "var(--ui-translate-x) var(--ui-translate-y)",
   color: "var(--muted-foreground)",
@@ -103,7 +117,7 @@ const option = ui({
   color: "CanvasText",
 });
 
-export type NativeSelectSize = "default" | "sm";
+export type NativeSelectSize = "default" | "xs" | "sm";
 
 export interface NativeSelectProps extends Omit<UiProps, "ref"> {
   name?: string;
