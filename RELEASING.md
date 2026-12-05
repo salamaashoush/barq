@@ -24,7 +24,9 @@ group too, because the compiler pins them exactly.
 The repository is in prerelease mode (`.changeset/pre.json`, tag `next`), so
 versions come out as `0.2.0-next.0`, `0.2.0-next.1`, and publish under the
 `next` dist-tag. A package npm has never seen is published under `latest`
-instead, because npm cannot install a package by name without one. Leave prerelease mode with
+and then tagged `next` as well, because npm cannot install a package by name
+without `latest`, and `@next` should resolve for every package from its first
+release. Leave prerelease mode with
 `bun run changeset pre exit` when a version should become `latest`.
 
 npm never accepts a version twice, even after an unpublish. The first release

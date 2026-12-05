@@ -13,11 +13,12 @@
  * publishes. Every tarball is packed and checked before the first one is
  * published, so a bad package stops the release rather than half of it.
  *
- * A prerelease goes to the dist-tag pre mode names (`next`), except for a
- * package npm has never seen, which goes to `latest` as `changeset publish`
- * does: a package with no `latest` tag cannot be installed by name. Each
- * published version is written to `$CHANGESETS_OUTPUT`, which is how
- * changesets/action learns what to tag and release.
+ * A prerelease goes to the dist-tag pre mode names (`next`). A package npm has
+ * never seen also gets `latest`, as `changeset publish` does: a package with no
+ * `latest` tag cannot be installed by name, and one with only `latest` cannot
+ * be installed as `@next` until its next release. Each published version is
+ * written to `$CHANGESETS_OUTPUT`, which is how changesets/action learns what
+ * to tag and release.
  */
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -165,6 +166,16 @@ try {
     if (result.code !== 0) {
       console.log(result.out);
       process.exit(1);
+    }
+    if (tag !== prerelease && version.includes("-")) {
+      console.log(`${dryRun ? "would tag" : "tagging"} ${name}@${version} as ${prerelease}`);
+      if (!dryRun) {
+        const tagged = npm(["dist-tag", "add", `${name}@${version}`, prerelease]);
+        if (tagged.code !== 0) {
+          console.log(tagged.out);
+          process.exit(1);
+        }
+      }
     }
     if (!dryRun && process.env.CHANGESETS_OUTPUT && !isPlatformBinding(workspace.manifest)) {
       const event = { type: "git-tag", tag: `${name}@${version}`, packageName: name };
