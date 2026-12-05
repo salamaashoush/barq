@@ -1754,6 +1754,20 @@ export const invokeAny: ArcMessages["invokeAny"] = "any";
 export const invokeWholeNumber: ArcMessages["invokeWholeNumber"] = "Write a whole number";
 export const invokeNumber: ArcMessages["invokeNumber"] = "Write a number such as 1.5";
 export const invokeTime: ArcMessages["invokeTime"] = "Write a time such as 2024-01-01T00:00:00Z";
+export const invokeAtLeast: ArcMessages["invokeAtLeast"] = (bound) => `Write ${bound} or more`;
+export const invokeAtMost: ArcMessages["invokeAtMost"] = (bound) => `Write ${bound} or less`;
+export const invokeAbove: ArcMessages["invokeAbove"] = (bound) => `Write more than ${bound}`;
+export const invokeBelow: ArcMessages["invokeBelow"] = (bound) => `Write less than ${bound}`;
+export const invokeShortest: ArcMessages["invokeShortest"] = (characters) =>
+  `Write at least ${characters === 1 ? "1 character" : `${String(characters)} characters`}`;
+export const invokeLongest: ArcMessages["invokeLongest"] = (characters) =>
+  `Write at most ${characters === 1 ? "1 character" : `${String(characters)} characters`}`;
+export const invokePattern: ArcMessages["invokePattern"] = (pattern) =>
+  `Write text that matches ${pattern}`;
+export const invokeFewestItems: ArcMessages["invokeFewestItems"] = (items) =>
+  `Add at least ${items === 1 ? "1 item" : `${String(items)} items`}`;
+export const invokeMostItems: ArcMessages["invokeMostItems"] = (items) =>
+  `Keep at most ${items === 1 ? "1 item" : `${String(items)} items`}`;
 export const invokeOtherModes: ArcMessages["invokeOtherModes"] = "Other ways to run it";
 export const invokeFailed: ArcMessages["invokeFailed"] = (title) => `${title}: failed`;
 export const invokeShowEntry: ArcMessages["invokeShowEntry"] = "Show in the run log";

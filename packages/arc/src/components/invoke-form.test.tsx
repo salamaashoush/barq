@@ -222,6 +222,126 @@ describe("InvokeForm", () => {
     expect(input("account").value).toBe("bob");
   });
 
+  test("bounds, lengths and patterns are checked from the schema, exactly, before the call", async () => {
+    const calls: InvokeArguments[] = [];
+    render(() => (
+      <InvokeForm
+        signature={{
+          id: "token.mint",
+          name: "mint",
+          kind: "write",
+          params: [
+            { name: "count", schema: { type: "integer", minimum: 1, maximum: 255 } },
+            {
+              name: "supply",
+              schema: { type: "integer", maximum: 340282366920938463463374607431768211455n },
+            },
+            {
+              name: "rate",
+              schema: { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 0.3 },
+            },
+            {
+              name: "key",
+              schema: { type: "string", pattern: "^0x[0-9a-f]+$", minLength: 4, maxLength: 6 },
+            },
+            {
+              name: "shares",
+              schema: { type: "array", items: { type: "integer", minimum: 0 } },
+            },
+          ],
+        }}
+        modes={[{ id: "send", label: "Send" }]}
+        initial={{
+          count: { value: "0" },
+          supply: { value: "340282366920938463463374607431768211456" },
+          rate: { value: "0.30000000000000001" },
+          key: { value: "0xZZ" },
+          shares: { value: ["1", "-1"] },
+        }}
+        invoke={(_, args) => {
+          calls.push(args);
+          return Promise.resolve({ ok: true });
+        }}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(calls).toEqual([]);
+    function said(name: string): string | null | undefined {
+      const field = input(name);
+      return document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent;
+    }
+    expect(said("count")).toBe("Write 1 or more");
+    expect(said("supply")).toBe("Write 340282366920938463463374607431768211455 or less");
+    expect(said("rate")).toBe("Write less than 0.3");
+    expect(said("key")).toBe("Write text that matches ^0x[0-9a-f]+$");
+    expect(
+      document.getElementById(
+        screen.getByRole("textbox", { name: "Item 2" }).getAttribute("aria-describedby") ?? "",
+      )?.textContent,
+    ).toBe("Write 0 or more");
+    expect(document.activeElement).toBe(input("count"));
+
+    for (const [name, text] of [
+      ["count", "255"],
+      ["supply", "340282366920938463463374607431768211455"],
+      ["rate", "0.29999999999999999"],
+      ["key", "0x"],
+    ] as const) {
+      await user.clear(input(name));
+      await user.type(input(name), text);
+    }
+    await user.clear(screen.getByRole("textbox", { name: "Item 2" }));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(calls).toEqual([]);
+    expect(said("key")).toBe("Write at least 4 characters");
+    expect(said("count")).toBeUndefined();
+
+    await user.type(input("key"), "abcde");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(said("key")).toBe("Write at most 6 characters");
+
+    await user.clear(input("key"));
+    await user.type(input("key"), "0xab");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.["supply"]).toEqual({ value: "340282366920938463463374607431768211455" });
+  });
+
+  test("a list given more or fewer items than its schema allows is refused on the list", async () => {
+    const calls: InvokeArguments[] = [];
+    render(() => (
+      <InvokeForm
+        signature={{
+          id: "token.split",
+          name: "split",
+          kind: "write",
+          params: [
+            {
+              name: "shares",
+              schema: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" } },
+            },
+          ],
+        }}
+        modes={[{ id: "send", label: "Send" }]}
+        initial={{ shares: { value: ["a", "b", "c"] } }}
+        invoke={(_, args) => {
+          calls.push(args);
+          return Promise.resolve({ ok: true });
+        }}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await settle();
+    expect(calls).toEqual([]);
+    expect(document.body.textContent).toContain("Keep at most 2 items");
+  });
+
   test("actions given only sometimes draw no strip at the head while they are absent", async () => {
     const [watching, setWatching] = createSignal(false);
     render(() => (

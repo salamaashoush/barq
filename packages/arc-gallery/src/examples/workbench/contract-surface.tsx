@@ -49,9 +49,13 @@ const FUNCTIONS: CallableSignature[] = [
     doc: "Moves coins to an account, creating it first",
     params: [
       { name: "sender", schema: { type: "string" }, type: "string" },
-      { name: "receiver", schema: { type: "string" }, type: "string" },
+      {
+        name: "receiver",
+        schema: { type: "string", pattern: "^k:[0-9a-f]{6,64}$" },
+        type: "string",
+      },
       { name: "receiver-guard", schema: KEYSET, type: "guard" },
-      { name: "amount", schema: { type: "number" }, type: "decimal" },
+      { name: "amount", schema: { type: "number", exclusiveMinimum: 0 }, type: "decimal" },
     ],
   },
   {
@@ -62,14 +66,19 @@ const FUNCTIONS: CallableSignature[] = [
     params: [
       {
         name: "shares",
-        schema: { type: "array", minItems: 3, maxItems: 3, items: { type: "integer" } },
+        schema: {
+          type: "array",
+          minItems: 3,
+          maxItems: 3,
+          items: { type: "integer", minimum: 0, maximum: 100 },
+        },
         type: "[integer; 3]",
       },
       {
         name: "memo",
         schema: {
           type: "array",
-          prefixItems: [{ type: "string" }, { type: "boolean" }],
+          prefixItems: [{ type: "string", maxLength: 32 }, { type: "boolean" }],
           items: false,
           minItems: 2,
         },

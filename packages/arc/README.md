@@ -1850,7 +1850,10 @@ import {
   `rootRow={false}` starts the tree at what the value holds. The values and
   their text alone are `@barqjs/arc/inspected`, with no rendering.
 - `InvokeForm`: a typed call of a function (`CallableSignature`): a field per
-  parameter from its schema, numbers checked as typed before the call, any
+  parameter from its schema, checked against it before the call (whole
+  numbers and decimals as typed, `minimum` to `exclusiveMaximum` compared
+  exactly past a double's precision, `minLength`, `maxLength`, `pattern` and
+  item counts) with each refusal on its field and the first one focused, any
   field written as code (`raw`) or filled from `sources`, the modes as one
   button or a split button (read and write told apart), `extras` for
   signers or witnesses, and the outcome as a `ValueInspector` with its cost,

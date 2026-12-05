@@ -1,6 +1,7 @@
 import { type Child, For, Show, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { History } from "@barqjs/lucide/icons/history";
+import { ref as makeRef } from "@barqjs/primitives/refs";
 import { persisted } from "@barqjs/primitives/storage";
 import { Badge } from "@barqjs/ui/badge";
 import { Button } from "@barqjs/ui/button";
@@ -21,6 +22,7 @@ import {
   type SchemaValue,
   SchemaValueField,
   schemaItemAt,
+  schemaItemCount,
   schemaValueDefault,
 } from "./schema-value-field.tsx";
 import { SplitButton } from "./split-button.tsx";
@@ -42,6 +44,15 @@ const WORDS = {
   invokeWholeNumber: english.invokeWholeNumber,
   invokeNumber: english.invokeNumber,
   invokeTime: english.invokeTime,
+  invokeAtLeast: english.invokeAtLeast,
+  invokeAtMost: english.invokeAtMost,
+  invokeAbove: english.invokeAbove,
+  invokeBelow: english.invokeBelow,
+  invokeShortest: english.invokeShortest,
+  invokeLongest: english.invokeLongest,
+  invokePattern: english.invokePattern,
+  invokeFewestItems: english.invokeFewestItems,
+  invokeMostItems: english.invokeMostItems,
   invokeOtherModes: english.invokeOtherModes,
   invokeFailed: english.invokeFailed,
   invokeShowEntry: english.invokeShowEntry,
@@ -195,8 +206,89 @@ function typesOf(schema: JsonSchema): string[] {
 const INTEGER = /^-?\d+$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const DECIMAL = /^([+-]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
 
-/** What is wrong with a value as its schema reads it, by path from it; text left empty is the caller's to judge. */
+/** A decimal held exactly, `units` over ten to the `scale`, so no float rounds a bound or a value. */
+interface Exact {
+  units: bigint;
+  scale: number;
+}
+
+function exact(text: string): Exact | undefined {
+  const match = DECIMAL.exec(text);
+  if (match === null) return undefined;
+  const [, sign = "", whole = "", fraction = "", exponent = "0"] = match;
+  let units = BigInt(`${sign}${whole}${fraction}`);
+  let scale = fraction.length - Number(exponent);
+  if (scale < 0) {
+    units *= 10n ** BigInt(-scale);
+    scale = 0;
+  }
+  return { units, scale };
+}
+
+/** A schema's bound: a `number` as the shortest text that reads back as it, a `bigint` as it is. */
+function boundOf(bound: number | bigint | undefined): Exact | undefined {
+  if (typeof bound === "bigint") return { units: bound, scale: 0 };
+  return typeof bound === "number" && Number.isFinite(bound) ? exact(String(bound)) : undefined;
+}
+
+function compare(a: Exact, b: Exact): number {
+  const scale = Math.max(a.scale, b.scale);
+  const left = a.units * 10n ** BigInt(scale - a.scale);
+  const right = b.units * 10n ** BigInt(scale - b.scale);
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** Every digit and no exponent, as a person writes the number. */
+function written(value: Exact): string {
+  const negative = value.units < 0n;
+  const digits = (negative ? -value.units : value.units).toString().padStart(value.scale + 1, "0");
+  const whole = digits.slice(0, digits.length - value.scale);
+  const fraction = digits.slice(digits.length - value.scale).replace(/0+$/, "");
+  return `${negative ? "-" : ""}${whole}${fraction === "" ? "" : `.${fraction}`}`;
+}
+
+function outOfRange(schema: JsonSchema, value: Exact, words: Words): string | undefined {
+  const least = boundOf(schema.minimum);
+  if (least !== undefined && compare(value, least) < 0) return words.invokeAtLeast(written(least));
+  const above = boundOf(schema.exclusiveMinimum);
+  if (above !== undefined && compare(value, above) <= 0) return words.invokeAbove(written(above));
+  const most = boundOf(schema.maximum);
+  if (most !== undefined && compare(value, most) > 0) return words.invokeAtMost(written(most));
+  const below = boundOf(schema.exclusiveMaximum);
+  if (below !== undefined && compare(value, below) >= 0) return words.invokeBelow(written(below));
+  return undefined;
+}
+
+/** A pattern the browser cannot compile checks nothing, rather than refusing every call. */
+function patternOf(source: string): RegExp | undefined {
+  try {
+    return new RegExp(source, "u");
+  } catch {
+    return undefined;
+  }
+}
+
+function textProblem(schema: JsonSchema, text: string, words: Words): string | undefined {
+  const length = Array.from(text).length;
+  if (schema.minLength !== undefined && length < schema.minLength) {
+    return words.invokeShortest(schema.minLength);
+  }
+  if (schema.maxLength !== undefined && length > schema.maxLength) {
+    return words.invokeLongest(schema.maxLength);
+  }
+  if (schema.pattern !== undefined && patternOf(schema.pattern)?.test(text) === false) {
+    return words.invokePattern(schema.pattern);
+  }
+  return undefined;
+}
+
+/**
+ * What is wrong with a value as its schema reads it, by path from it. A
+ * number or a time left empty is the caller's to judge; text is checked as
+ * it is, since empty text is a value.
+ */
 function problems(
   schema: JsonSchema,
   value: SchemaValue | undefined,
@@ -206,16 +298,28 @@ function problems(
 ): void {
   const kinds = typesOf(schema);
   if (typeof value === "string") {
-    if (value.trim() === "") return;
-    if (kinds.includes("integer") && !INTEGER.test(value.trim()))
-      out[path] = words.invokeWholeNumber;
-    else if (kinds.includes("number") && !NUMBER.test(value.trim())) out[path] = words.invokeNumber;
-    else if (schema.format === "date-time" && !TIME.test(value.trim()))
-      out[path] = words.invokeTime;
+    const text = value.trim();
+    let problem: string | undefined;
+    if (kinds.includes("integer") || kinds.includes("number")) {
+      if (text === "") return;
+      const integer = kinds.includes("integer");
+      const shaped = exact(text);
+      if (integer && !INTEGER.test(text)) problem = words.invokeWholeNumber;
+      else if (!integer && !NUMBER.test(text)) problem = words.invokeNumber;
+      else if (shaped !== undefined) problem = outOfRange(schema, shaped, words);
+    } else if (schema.format === "date-time") {
+      if (text !== "" && !TIME.test(text)) problem = words.invokeTime;
+    } else {
+      problem = textProblem(schema, value, words);
+    }
+    if (problem !== undefined) out[path] = problem;
     return;
   }
   if (Array.isArray(value)) {
     const items: readonly SchemaValue[] = value;
+    const count = schemaItemCount(schema);
+    if (items.length < count.min) out[path] = words.invokeFewestItems(count.min);
+    else if (items.length > count.max) out[path] = words.invokeMostItems(count.max);
     items.forEach((item, i) =>
       problems(
         schemaItemAt(schema, i),
@@ -288,6 +392,7 @@ export function InvokeForm(props: InvokeFormProps) {
   const [checked, setChecked] = createSignal<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = createSignal(false);
   const [outcome, setOutcome] = createSignal<Done | undefined>();
+  const form = makeRef<HTMLFormElement>();
   function cls(): Slots {
     return parts(invokeFormStyles(), props.classes);
   }
@@ -326,7 +431,10 @@ export function InvokeForm(props: InvokeFormProps) {
       }
     }
     setChecked(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      queueMicrotask(() => form()?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
     const given = untrack(args);
     if (storage !== undefined) {
       const [kept, setKept] = storage;
@@ -456,6 +564,7 @@ export function InvokeForm(props: InvokeFormProps) {
 
   return (
     <form
+      ref={form.set}
       class={arc(cls().root, props.class, props.className)}
       data-slot="invoke-form"
       data-kind={props.signature.kind}

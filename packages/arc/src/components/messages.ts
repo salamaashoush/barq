@@ -1446,6 +1446,18 @@ export interface ArcMessages {
   invokeWholeNumber: string;
   invokeNumber: string;
   invokeTime: string;
+  /** A number under the schema's `minimum`: `bound` is written out in full. */
+  invokeAtLeast: (bound: string) => string;
+  invokeAtMost: (bound: string) => string;
+  /** Under or at `exclusiveMinimum`. */
+  invokeAbove: (bound: string) => string;
+  invokeBelow: (bound: string) => string;
+  invokeShortest: (characters: number) => string;
+  invokeLongest: (characters: number) => string;
+  /** Text that `pattern`, a regular expression, does not match. */
+  invokePattern: (pattern: string) => string;
+  invokeFewestItems: (items: number) => string;
+  invokeMostItems: (items: number) => string;
   invokeOtherModes: string;
   invokeFailed: (title: string) => string;
   invokeShowEntry: string;
