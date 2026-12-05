@@ -230,6 +230,19 @@ describe("CommandMenu", () => {
     view.unmount();
   });
 
+  test("a palette that leaves while open does not open the next one", async () => {
+    const first = await renderRoute({ routeTree: tree() });
+    openCommandMenu();
+    await settle();
+    expect(screen.getByRole("dialog")).toBeDefined();
+    first.unmount();
+    await settle();
+    const second = await renderRoute({ routeTree: tree() });
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    second.unmount();
+  });
+
   test("registerCommands adds groups from outside any component until it is undone", async () => {
     const view = await renderRoute({ routeTree: tree() });
     const undo = registerCommands([{ heading: "Help", actions: [{ label: "Shortcuts" }] }]);

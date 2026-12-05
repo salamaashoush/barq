@@ -147,6 +147,9 @@ type Registered = () => readonly CommandMenuGroup[];
 let sources: readonly Registered[] = [];
 const [version, bump] = createSignal(0, { equals: false, ownedWrite: true });
 const [opened, setOpened] = createSignal(false);
+// The open state is the page's, shared by every palette on it, so it closes
+// when the last one leaves; left open, the next palette mounted opened itself.
+let palettes = 0;
 
 function registered(): readonly CommandMenuGroup[] {
   version();
@@ -333,6 +336,13 @@ export function CommandMenu(props: CommandMenuProps) {
   }
   function isOpen(): boolean {
     return props.open ?? opened();
+  }
+  if (!isServer) {
+    palettes += 1;
+    onCleanup(() => {
+      palettes -= 1;
+      if (palettes === 0) setOpened(false);
+    });
   }
 
   const [query, setQuery] = createSignal("");
