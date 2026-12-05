@@ -66,7 +66,8 @@ export const buttonVariants = variants({
       borderWidth: "1px",
       borderColor: "transparent",
       whiteSpace: "nowrap",
-      transitionProperty: "all",
+      transitionProperty:
+        "color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate",
       "-webkit-user-select": "none",
       userSelect: "none",
       // A button that opens something must not nudge, or the menu it anchors

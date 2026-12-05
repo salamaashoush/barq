@@ -65,7 +65,7 @@ const trigger = ui(
     paddingBlock: "calc(var(--spacing) * 0.5)",
     whiteSpace: "nowrap",
     color: "var(--foreground)",
-    transitionProperty: "all",
+    transitionProperty: "color, background-color, border-color, box-shadow",
     "@supports (color: color-mix(in lab, red, red))": {
       color: "color-mix(in oklab, var(--foreground) 60%, transparent)",
     },

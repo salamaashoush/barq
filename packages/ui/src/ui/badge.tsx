@@ -45,7 +45,7 @@ export const badgeVariants = variants({
       fontSize: "var(--text-xs)",
       lineHeight: "var(--ui-leading, var(--text-xs--line-height))",
       whiteSpace: "nowrap",
-      transitionProperty: "all",
+      transitionProperty: "color, background-color, border-color, box-shadow, opacity",
       // An icon on one side takes the padding in on that side, so the badge
       // does not sit lopsided around it.
       ':has([data-icon="inline-end"])': {

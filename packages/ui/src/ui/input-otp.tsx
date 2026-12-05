@@ -130,7 +130,7 @@ const slotBox = ui({
   "--ui-shadow": "0 1px 2px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.05))",
   boxShadow:
     "var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow)",
-  transitionProperty: "all",
+  transitionProperty: "color, background-color, border-color, box-shadow",
   transitionTimingFunction: "var(--ui-ease, var(--default-transition-timing-function))",
   transitionDuration: "var(--ui-duration, var(--default-transition-duration))",
   "--ui-outline-style": "none",

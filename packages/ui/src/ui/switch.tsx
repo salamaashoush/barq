@@ -34,7 +34,7 @@ const track = ui(
     alignItems: "center",
     borderRadius: "calc(infinity * 1px)",
     borderColor: "transparent",
-    transitionProperty: "all",
+    transitionProperty: "background-color, border-color, box-shadow, opacity",
     // A 32x18 track is under the 24px minimum a pointer target wants, so the
     // press area is grown past the paint with a pseudo-element.
     "::after": {

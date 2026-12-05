@@ -340,7 +340,7 @@ const link = ui({
   },
   fontSize: "var(--text-sm)",
   lineHeight: "var(--ui-leading, var(--text-sm--line-height))",
-  transitionProperty: "all",
+  transitionProperty: "color, background-color, box-shadow",
   transitionTimingFunction: "var(--ui-ease, var(--default-transition-timing-function))",
   transitionDuration: "var(--ui-duration, var(--default-transition-duration))",
   "--ui-outline-style": "none",

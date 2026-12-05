@@ -49,7 +49,7 @@ const bar = ui(box.transition, {
   width: "100%",
   flex: "1",
   backgroundColor: "var(--primary)",
-  transitionProperty: "all",
+  transitionProperty: "transform",
 });
 
 const stack = ui({

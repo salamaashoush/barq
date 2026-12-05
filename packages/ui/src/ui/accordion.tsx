@@ -58,7 +58,7 @@ const trigger = ui(
     backgroundColor: "transparent",
     paddingBlock: "calc(var(--spacing) * 2.5)",
     textAlign: "start",
-    transitionProperty: "all",
+    transitionProperty: "color, background-color, border-color, box-shadow",
     "@media (hover: hover)": {
       ":hover": {
         textDecorationLine: "underline",

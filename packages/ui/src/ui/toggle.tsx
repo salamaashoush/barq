@@ -45,7 +45,7 @@ export const toggleVariants = variants({
       gap: "var(--spacing)",
       borderRadius: "var(--radius)",
       whiteSpace: "nowrap",
-      transitionProperty: "all",
+      transitionProperty: "color, background-color, border-color, box-shadow, opacity",
       "@media (hover: hover)": {
         ":hover": {
           backgroundColor: "var(--muted)",

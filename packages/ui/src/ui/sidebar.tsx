@@ -216,7 +216,7 @@ const rail = ui({
   width: "calc(var(--spacing) * 4)",
   "--ui-translate-x": "calc(calc(1 / 2 * 100%) * -1)",
   translate: "var(--ui-translate-x) var(--ui-translate-y)",
-  transitionProperty: "all",
+  transitionProperty: "background-color, translate",
   transitionTimingFunction: firstThatWorks(
     "linear",
     "var(--ui-ease, var(--default-transition-timing-function))",
