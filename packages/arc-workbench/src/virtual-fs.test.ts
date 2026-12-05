@@ -8,6 +8,7 @@ import {
   joinPath,
   nameOf,
   parentOf,
+  treeOfPaths,
   virtualFs,
 } from "./virtual-fs.ts";
 
@@ -170,5 +171,23 @@ describe("virtualFs", () => {
     expect(isValidName("..")).toBe(false);
     expect(isValidName("a/b")).toBe(false);
     expect(isValidName("  ")).toBe(false);
+  });
+});
+
+describe("treeOfPaths", () => {
+  test("makes the folders a list of paths names, and leaves out what climbs out", () => {
+    const logo = new Uint8Array([1, 2, 3]);
+    expect(
+      treeOfPaths([
+        ["src/main.ts", "export {};\n"],
+        ["./src/assets/logo.png", logo],
+        ["README.md", "# hi\n"],
+        ["../outside.txt", "no"],
+        ["src/../../up.txt", "no"],
+      ]),
+    ).toEqual({
+      src: { "main.ts": "export {};\n", assets: { "logo.png": logo } },
+      "README.md": "# hi\n",
+    });
   });
 });

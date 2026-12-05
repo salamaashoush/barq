@@ -128,6 +128,33 @@ export function joinPath(...segments: readonly string[]): string {
 }
 
 /**
+ * A tree from files by their paths (`src/main.ts`), as a scaffold or an
+ * archive lists them: the folders made from the paths, `.` segments and
+ * empty ones dropped. A path that climbs out with `..` is left out.
+ */
+export function treeOfPaths(
+  files: Iterable<readonly [string, string | Uint8Array]>,
+): VirtualFsTree {
+  const tree: VirtualFsTree = {};
+  for (const [path, content] of files) {
+    const parts = path.split("/").filter((one) => one !== "" && one !== ".");
+    const last = parts.pop();
+    if (last === undefined || parts.includes("..") || last === "..") continue;
+    let folder = tree;
+    for (const part of parts) {
+      const next = folder[part];
+      if (next === undefined || typeof next === "string" || next instanceof Uint8Array) {
+        const made: VirtualFsTree = {};
+        folder[part] = made;
+        folder = made;
+      } else folder = next;
+    }
+    folder[last] = content;
+  }
+  return tree;
+}
+
+/**
  * Whether `name` can be one segment of a path: not empty, no `/`, not `.` or
  * `..`, and no control characters.
  */

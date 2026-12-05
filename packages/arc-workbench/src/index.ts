@@ -203,6 +203,7 @@ export {
   joinPath,
   nameOf,
   parentOf,
+  treeOfPaths,
   virtualFs,
 } from "./virtual-fs.ts";
 export {
