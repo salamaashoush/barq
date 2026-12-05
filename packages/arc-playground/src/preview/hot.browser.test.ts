@@ -14,7 +14,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type Page, withChrome } from "../../../compiler/test/chrome.ts";
-import { barqPlugin } from "../compile-setup.ts";
+import { barqPlugin, browserEsbuild } from "../compile-setup.ts";
 import { type FixturePackage, fixtureRegistry } from "../npm/fixtures/registry.ts";
 import { type PreviewOrigin, servePreviewOrigin } from "../origin.ts";
 
@@ -101,7 +101,7 @@ beforeAll(async () => {
     target: "browser",
     format: "esm",
     conditions: ["bun"],
-    plugins: [barqPlugin],
+    plugins: [barqPlugin, browserEsbuild],
   });
   if (!built.success) throw new AggregateError(built.logs, "the host page did not build");
   const script = await built.outputs[0].text();
