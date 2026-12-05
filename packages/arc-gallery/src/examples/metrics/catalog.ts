@@ -16,7 +16,7 @@ export const catalog: GroupCatalog = {
       id: "meters",
       title: "Meters and usage",
       description:
-        "A linear meter that changes tone at its thresholds, and usage against limits with no limit said in words.",
+        "A linear meter that changes tone at its thresholds, a 40px one in a row beside the reading in words, and usage against limits with no limit said in words.",
       covers: ["Meter", "UsageList", "usageState"],
     },
     {

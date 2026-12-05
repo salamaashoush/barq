@@ -82,6 +82,23 @@ describe("Meter", () => {
     expect(wears(root, layout.fill)).toBe(true);
   });
 
+  test("xs is a 40px bar for a row, named and read for a screen reader only", () => {
+    render(() => (
+      <div style={{ display: "flex" }}>
+        <span>74 of 128 rows</span>
+        <Meter label="Utilisation" size="xs" value={74} maxValue={128} />
+      </div>
+    ));
+    const meter = screen.getByRole("meter", { name: "Utilisation" });
+    expect(meter.getAttribute("aria-valuetext")).toBe("74 of 128");
+    const root = document.querySelector("[data-slot=meter]");
+    expect(wears(root, layout.fill)).toBe(false);
+    expect(wears(root, meterStyles({ size: "xs" }).root)).toBe(true);
+    const header = document.querySelector('[data-slot="meter-header"]');
+    expect(header?.getAttribute("class")).not.toContain(meterStyles().header.split(" ")[0] ?? "x");
+    expect(document.querySelector('[data-slot="meter-reading"]')).not.toBeNull();
+  });
+
   test("takes a class per part and a slot on every part", () => {
     render(() => (
       <Meter

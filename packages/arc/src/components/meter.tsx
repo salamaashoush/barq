@@ -44,6 +44,10 @@ export const meterStyles = variants({
   },
   variants: {
     size: {
+      xs: {
+        root: arc(layout.noShrink, { width: space.x10, flexGrow: "0" }),
+        track: arc({ blockSize: space.x1 }),
+      },
       sm: { track: arc({ blockSize: space.x1 }) },
       md: {},
       lg: { track: arc({ blockSize: space.x2_5 }) },
@@ -75,8 +79,11 @@ export interface MeterProps extends Customisable<MeterSlots> {
   labelHidden?: boolean;
   /** No reading beside the label. @default false */
   readingHidden?: boolean;
-  /** The track's thickness. @default "md" */
-  size?: "sm" | "md" | "lg";
+  /**
+   * The track's thickness. `xs` is a 40px bar for a row, its label and reading
+   * for a screen reader only: the row says the reading in words. @default "md"
+   */
+  size?: "xs" | "sm" | "md" | "lg";
   id?: string;
 }
 
@@ -139,7 +146,10 @@ export function Meter(props: MeterProps) {
       data-slot="meter"
       data-tone={tone()}
     >
-      <div class={props.labelHidden === true ? srOnly : cls().header} data-slot="meter-header">
+      <div
+        class={props.labelHidden === true || props.size === "xs" ? srOnly : cls().header}
+        data-slot="meter-header"
+      >
         <span class={cls().label} id={labelId} data-slot="meter-label">
           {props.label}
         </span>

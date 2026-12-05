@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { Grid, Meter, Slider, Stack, Text, UsageList } from "@barqjs/arc";
+import { Grid, Inline, Meter, Slider, Stack, Text, UsageList } from "@barqjs/arc";
 
 export default function Meters() {
   const [minutes, setMinutes] = createSignal(412);
@@ -36,6 +36,13 @@ export default function Meters() {
           tone="success"
         />
         <Meter label="Sessions at once" value={3} maxValue={5} size="sm" />
+        <Inline gap={2} align="center">
+          <Text size="sm">incrementBy</Text>
+          <Text size="xs" color="muted">
+            74 of 128 rows
+          </Text>
+          <Meter label="Rows used" value={74} maxValue={128} size="xs" />
+        </Inline>
       </Stack>
       <UsageList
         aria-label="Usage this month"
