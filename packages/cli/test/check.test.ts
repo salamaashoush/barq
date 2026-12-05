@@ -272,6 +272,49 @@ describe("a project's own settings", () => {
   });
 });
 
+describe("the design rules", () => {
+  const SCREEN = `import { atoms } from "@barqjs/css";
+export const label = atoms({ fontSize: "13px", color: "#333" });
+export function Toolbar() {
+  return (
+    <div style={{ padding: "8px" }}>
+      <button type="button">Run</button>
+      <input type="hidden" name="id" />
+    </div>
+  );
+}
+`;
+  const DESIGN = ["BARQ036", "BARQ037", "BARQ038", "BARQ039"];
+
+  test("are off until a project names them, so a design system's own sources stay quiet", () => {
+    const root = project({ "src/toolbar.tsx": SCREEN });
+    const found = check({ root }).findings.map((finding) => finding.code ?? "");
+    expect(found.filter((code) => DESIGN.includes(code))).toEqual([]);
+  });
+
+  test("report at the level package.json names, and the command line replaces it", () => {
+    const levels = Object.fromEntries(DESIGN.map((code) => [code, "error"]));
+    const root = project({
+      "src/toolbar.tsx": SCREEN,
+      "package.json": JSON.stringify({ barq: { check: { levels } } }),
+    });
+    const result = check({ root, ...projectOptions(root) });
+    expect(
+      result.findings
+        .filter((finding) => DESIGN.includes(finding.code ?? ""))
+        .map((finding) => `${finding.code} ${finding.severity} ${finding.line}`),
+    ).toEqual(["BARQ037 error 2", "BARQ038 error 2", "BARQ036 error 5", "BARQ039 error 6"]);
+    expect(main(["check", "--root", root], () => {})).toBe(1);
+    const relaxed = DESIGN.flatMap((code) => ["--level", `${code}=warning`]);
+    expect(main(["check", "--root", root, ...relaxed], () => {})).toBe(0);
+  });
+
+  test("are listed as off", () => {
+    const listed = codes().filter((entry) => DESIGN.includes(entry.code));
+    expect(listed.map((entry) => entry.level)).toEqual(["off", "off", "off", "off"]);
+  });
+});
+
 describe("applyFixes", () => {
   test("two findings with the same edit apply it once", () => {
     const fix = [{ pos: 5, end: 5, text: "()" }];
