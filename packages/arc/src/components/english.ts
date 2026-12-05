@@ -1651,6 +1651,25 @@ export const testChoose: ArcMessages["testChoose"] = "Choose a test to see its r
 export const testExpected: ArcMessages["testExpected"] = "Expected";
 export const testActual: ArcMessages["testActual"] = "Received";
 export const goToSource: ArcMessages["goToSource"] = "Go to source";
+export const resultsFilter: ArcMessages["resultsFilter"] = "Filter";
+export const resultsStatuses: ArcMessages["resultsStatuses"] = "Show";
+export const resultsGroupBy: ArcMessages["resultsGroupBy"] = "Group by";
+export const resultsGroupNone: ArcMessages["resultsGroupNone"] = "None";
+export const resultsGroupFile: ArcMessages["resultsGroupFile"] = "File";
+export const resultsLoading: ArcMessages["resultsLoading"] = "Loading...";
+export const resultsEmpty: ArcMessages["resultsEmpty"] = "No results";
+export const resultsNoMatches: ArcMessages["resultsNoMatches"] = "No results match";
+export const resultsMatch: ArcMessages["resultsMatch"] = (count) =>
+  count === 1 ? "1 result matches" : `${String(count)} results match`;
+export const resultsChoose: ArcMessages["resultsChoose"] = "Choose a row to see it here.";
+export const resultPlace: ArcMessages["resultPlace"] = (document, position) =>
+  `${document}, ${position}`;
+export const coverage: ArcMessages["coverage"] = "Coverage";
+export const coverageNone: ArcMessages["coverageNone"] = "none";
+export const coverageOf: ArcMessages["coverageOf"] = (name, hit, all) =>
+  `Coverage of ${name}: ${String(hit)} of ${String(all)}`;
+export const findingFlow: ArcMessages["findingFlow"] = "Flow";
+export const findingFix: ArcMessages["findingFix"] = "Fix";
 export const share: ArcMessages["share"] = "Share";
 export const shareDescription: ArcMessages["shareDescription"] =
   "Anyone with the link opens this as it is now.";

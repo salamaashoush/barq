@@ -1353,6 +1353,29 @@ export interface ArcMessages {
   testExpected: string;
   testActual: string;
   goToSource: string;
+  /** A result tree's filter field. */
+  resultsFilter: string;
+  /** Its menu of which statuses show. */
+  resultsStatuses: string;
+  resultsGroupBy: string;
+  /** Group by: nothing, the rows as given. */
+  resultsGroupNone: string;
+  /** Group by: the document each row is in. */
+  resultsGroupFile: string;
+  resultsLoading: string;
+  resultsEmpty: string;
+  resultsNoMatches: string;
+  resultsMatch: (count: number) => string;
+  resultsChoose: string;
+  /** A row's place: "main.toy, Ln 3, Col 7". */
+  resultPlace: (document: string, position: string) => string;
+  coverage: string;
+  /** Coverage of something with nothing to cover. */
+  coverageNone: string;
+  /** What a node's tests reached: "Coverage of math.toy: 50 of 62". */
+  coverageOf: (name: string, hit: number, total: number) => string;
+  findingFlow: string;
+  findingFix: string;
   share: string;
   shareDescription: string;
   shareFailed: string;

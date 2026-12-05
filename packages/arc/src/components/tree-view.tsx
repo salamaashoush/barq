@@ -60,6 +60,12 @@ const WORDS = {
 export interface TreeNode {
   id: string;
   label: string;
+  /**
+   * Draws the row after its chevron, in place of `icon`, the label,
+   * `description` and `end`: a status glyph and a message with code in it.
+   * Called where the row is built. `label` stays the text type-ahead matches.
+   */
+  render?: () => Child;
   /** Before the label. Hidden from assistive tech. */
   icon?: Child;
   /** After the label, quieter, and read after its name. */
@@ -601,37 +607,42 @@ function Content(props: ContentProps) {
           onChange={() => box.onChange()}
         />
       </Show>
-      <Show when={props.node.icon !== undefined}>
-        <span class={props.classes.icon} data-slot="tree-view-icon" aria-hidden="true">
-          {props.node.icon}
-        </span>
-      </Show>
       <Show
-        when={props.renaming}
-        fallback={
-          <span class={props.classes.label} data-slot="tree-view-label">
-            {props.node.label}
-          </span>
-        }
+        when={props.node.render === undefined || props.renaming}
+        fallback={props.node.render?.()}
       >
-        <RenameField
-          label={props.node.label}
-          fieldLabel={props.fieldLabel}
-          validate={props.validate}
-          selection={props.selection}
-          classes={props.classes}
-          onFinish={props.onFinish}
-        />
-      </Show>
-      <Show when={props.node.description !== undefined && !props.renaming}>
-        <TreeItemDescription class={props.classes.description} data-slot="tree-view-description">
-          {props.node.description}
-        </TreeItemDescription>
-      </Show>
-      <Show when={props.node.end !== undefined && !props.renaming}>
-        <span class={props.classes.end} data-slot="tree-view-end">
-          {props.node.end}
-        </span>
+        <Show when={props.node.icon !== undefined}>
+          <span class={props.classes.icon} data-slot="tree-view-icon" aria-hidden="true">
+            {props.node.icon}
+          </span>
+        </Show>
+        <Show
+          when={props.renaming}
+          fallback={
+            <span class={props.classes.label} data-slot="tree-view-label">
+              {props.node.label}
+            </span>
+          }
+        >
+          <RenameField
+            label={props.node.label}
+            fieldLabel={props.fieldLabel}
+            validate={props.validate}
+            selection={props.selection}
+            classes={props.classes}
+            onFinish={props.onFinish}
+          />
+        </Show>
+        <Show when={props.node.description !== undefined && !props.renaming}>
+          <TreeItemDescription class={props.classes.description} data-slot="tree-view-description">
+            {props.node.description}
+          </TreeItemDescription>
+        </Show>
+        <Show when={props.node.end !== undefined && !props.renaming}>
+          <span class={props.classes.end} data-slot="tree-view-end">
+            {props.node.end}
+          </span>
+        </Show>
       </Show>
     </div>
   );
