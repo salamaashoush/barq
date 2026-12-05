@@ -46,6 +46,7 @@ import {
 import { openLink } from "./open-link.ts";
 import { preventFocus } from "./prevent-focus.ts";
 import { disableTextSelection, restoreTextSelection } from "./text-selection.ts";
+import { installTouchActionStyle, PRESSABLE_ATTRIBUTE } from "./touch-action.ts";
 
 /** The element a hook needs, as a value or an accessor. */
 export type ElementRef<T extends Element = Element> = MaybeAccessor<T | null | undefined>;
@@ -65,6 +66,8 @@ export interface PressEvent {
   y: number;
   /** The key, for a keyboard press. */
   key?: string | undefined;
+  /** The pointer behind a pointer press, for an interaction keyed by it. */
+  pointerId?: number | undefined;
   /**
    * Let the event keep bubbling.
    *
@@ -83,6 +86,7 @@ interface EventLike {
   clientX?: number | undefined;
   clientY?: number | undefined;
   key?: string | undefined;
+  pointerId?: number | undefined;
 }
 
 class Press implements PressEvent {
@@ -96,6 +100,7 @@ class Press implements PressEvent {
   x: number;
   y: number;
   key: string | undefined;
+  pointerId: number | undefined;
   #stopPropagation = true;
 
   constructor(
@@ -128,6 +133,7 @@ class Press implements PressEvent {
     this.x = x;
     this.y = y;
     this.key = original.key;
+    this.pointerId = original.pointerId;
   }
 
   continuePropagation(): void {
@@ -190,8 +196,6 @@ interface PressState {
 }
 
 const LINK_CLICKED = Symbol.for("barq.aria.linkClicked");
-const PRESSABLE_ATTRIBUTE = "data-barq-pressable";
-const STYLE_ID = "barq-aria-pressable-style";
 
 function isAnchorLink(target: Element): target is HTMLAnchorElement {
   return target.tagName === "A" && target.hasAttribute("href");
@@ -309,24 +313,8 @@ function retarget(target: Element, event: EventLike): EventLike {
     clientX: event.clientX,
     clientY: event.clientY,
     key: event.key,
+    pointerId: event.pointerId,
   };
-}
-
-/**
- * The stylesheet that keeps a double tap from waiting 300ms for a zoom.
- *
- * `touch-action: manipulation` is supposed to be equivalent, but in WebKit it
- * stops `pointercancel` firing on scroll, which is how a press knows it was
- * abandoned.
- */
-function installPressableStyle(doc: Document): void {
-  if (doc.head === null || doc.getElementById(STYLE_ID) !== null) return;
-  const style = doc.createElement("style");
-  style.id = STYLE_ID;
-  const nonce = doc.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.content;
-  if (nonce !== undefined && nonce !== "") style.nonce = nonce;
-  style.textContent = `@layer{[${PRESSABLE_ATTRIBUTE}]{touch-action:pan-x pan-y pinch-zoom}}`;
-  doc.head.prepend(style);
 }
 
 interface LinkClickMark {
@@ -892,7 +880,7 @@ export function press(options: PressOptions): PressResult {
       () => access(options.ref),
       (element) => {
         if (element === null || element === undefined) return;
-        installPressableStyle(ownerDocument(element));
+        installTouchActionStyle(ownerDocument(element));
       },
     );
   }

@@ -13,6 +13,7 @@
 
 import { ownerWindow, targetElement } from "../dom.ts";
 import type { DOMProps } from "../utils.ts";
+import { claimPointer, releasePointer } from "./claims.ts";
 import { globalListeners } from "./listeners.ts";
 import type { PointerType } from "./modality.ts";
 import { disableTextSelection, restoreTextSelection } from "./text-selection.ts";
@@ -121,6 +122,7 @@ export function move(options: MoveOptions): MoveResult {
       const event = raw as PointerEvent;
       if (event.pointerId !== state.id) return;
       end(event, (event.pointerType || "mouse") as PointerType);
+      releasePointer(event.pointerId);
       state.id = null;
       listeners.removeAll();
     }
@@ -130,6 +132,9 @@ export function move(options: MoveOptions): MoveResult {
       start();
       event.stopPropagation();
       event.preventDefault();
+      // A pan around this element waits for its slop; the pointer is this
+      // one's from the start, so the pan must never take it.
+      claimPointer(event.pointerId);
       state.last = { pageX: event.pageX, pageY: event.pageY };
       state.id = event.pointerId;
 

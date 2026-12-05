@@ -150,6 +150,42 @@ describe("press: pointer", () => {
     expect(log).not.toContain("press:mouse");
   });
 
+  test("a synthetic pointercancel carrying the pointer's id ends the press without firing", () => {
+    const { log, button } = setup();
+    button.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        pointerId: 7,
+        pointerType: "touch",
+        button: 0,
+      }),
+    );
+    log.length = 0;
+    // What a pan dispatches at what was pressed once the pointer is its own.
+    button.dispatchEvent(
+      new PointerEvent("pointercancel", { bubbles: true, pointerId: 7, pointerType: "touch" }),
+    );
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+
+    expect(log).toEqual(["end:touch", "change:false"]);
+  });
+
+  test("a press carries its pointer's id", () => {
+    let seen: number | undefined;
+    render(() => {
+      const { pressProps } = press({ onPressStart: (event) => (seen = event.pointerId) });
+      return (
+        <button type="button" {...pressProps}>
+          id
+        </button>
+      );
+    });
+    screen
+      .getByRole("button")
+      .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9, button: 0 }));
+    expect(seen).toBe(9);
+  });
+
   test("a tap fires the sequence with pointerType touch", () => {
     const { log, button } = setup();
 

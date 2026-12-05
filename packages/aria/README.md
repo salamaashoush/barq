@@ -204,8 +204,12 @@ Hooks and state, by module:
 - `utils`: `mergeProps`, `id`/`mergeIds`, `filterDOMProps`, `controllable`,
   `fromProps`, `callback`, `styleProps`.
 - `interactions`: `press`, `hover`, `focused`, `focusWithin`, `keyboard`,
-  `longPress`, `move`, `interactOutside`, `scrollWheel`, `focusable`,
-  `modality`/`focusVisible`, `openLink`.
+  `longPress`, `move`, `pan`, `interactOutside`, `scrollWheel`, `focusable`,
+  `modality`/`focusVisible`, `openLink`. `pan` recognises a drag past a slop
+  (3px for a mouse, 6 for a pen, 10 for touch), owns the pointer from there,
+  swallows the click after it and reports a release velocity in px/s. It
+  composes with `press` and `longPress` on one element, and never takes a
+  pointer a `move` has.
 - `focus`: `FocusWalker`, `createFocusManager`, `focusScope`, `focusRing`.
 - `i18n`: `useLocale`, `collator`, `filter`, number, date and list formatters,
   `StringFormatter`, `NumberParser`.

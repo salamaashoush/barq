@@ -70,6 +70,9 @@ export {
 } from "./interactions/open-link.ts";
 export type { LinkModifiers, Router } from "./interactions/open-link.ts";
 
+export { pan } from "./interactions/pan.ts";
+export type { PanAxis, PanEndEvent, PanEvent, PanOptions, PanResult } from "./interactions/pan.ts";
+
 export { press } from "./interactions/press.ts";
 export type { ElementRef, PressEvent, PressOptions, PressResult } from "./interactions/press.ts";
 

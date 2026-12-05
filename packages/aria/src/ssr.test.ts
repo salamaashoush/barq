@@ -210,3 +210,26 @@ describe("a listbox", () => {
     expect(derived).toBe(optionId);
   });
 });
+
+interface PanModule {
+  Pager: (props: unknown) => unknown;
+}
+
+describe("a pan", () => {
+  test("is only its axis on the server: no handlers, no stylesheet", async () => {
+    const mod = await ssrModule<PanModule>(`
+      import { pan } from "${SRC}/interactions/pan.ts";
+
+      export function Pager() {
+        const { panProps } = pan({ axis: "x" });
+        return <div {...panProps}>pages</div>;
+      }
+    `);
+
+    const html = renderToString(() => mod.Pager({}) as never);
+
+    expect(html).toContain('data-pan="x"');
+    expect(html).not.toContain("onpointer");
+    expect(html).not.toContain("touch-action");
+  });
+});

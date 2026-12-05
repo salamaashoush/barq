@@ -65,6 +65,7 @@ function asLongPress(event: PressEvent, type: LongPressEvent["type"]): LongPress
     x: event.x,
     y: event.y,
     key: event.key,
+    pointerId: event.pointerId,
     continuePropagation: () => event.continuePropagation(),
   };
 }
@@ -104,7 +105,15 @@ export function longPressHandlers(options: LongPressOptions): LongPressHandlers 
       const threshold = access(options.threshold) ?? DEFAULT_THRESHOLD;
       timer = setTimeout(() => {
         // Any other press bound to this element abandons its interaction.
-        event.target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+        // The pointer's id, so an interaction keyed by it (a pan waiting on
+        // its slop) knows which gesture ended.
+        event.target.dispatchEvent(
+          new PointerEvent("pointercancel", {
+            bubbles: true,
+            pointerId: event.pointerId,
+            pointerType: event.pointerType,
+          }),
+        );
         // And the click that would otherwise follow is swallowed, so a long
         // press on a link does not also open it.
         listeners.add(event.target, "click", (click) => click.preventDefault(), { once: true });
