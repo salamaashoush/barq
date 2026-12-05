@@ -37,6 +37,7 @@ import { languageLabel, languageOfPath, portTransport } from "@barqjs/arc-code/l
 import {
   type LspCommandInvocation,
   MonacoEditor,
+  type EditorCoverage,
   type MonacoInlineAnnotation,
   type MonacoLanguageClient,
   editorCommands,
@@ -54,6 +55,8 @@ import {
   Pane,
   type Problem,
   ProblemsPanel,
+  type CoverageNode,
+  type OpenFocus,
   Repl,
   type ReplCommand,
   type ReplComplete,
@@ -74,6 +77,7 @@ import {
   type WorkbenchPanel,
   type WorkbenchView,
   WorkspaceSearch,
+  resultTreeControls,
   nameOf,
   openDocuments,
   problemCounts,
@@ -370,6 +374,8 @@ export interface PlaygroundEditorSlot {
   actions?: (path: string) => Child;
   /** Reactive: notes at the end of lines: gas, a value. */
   annotations?: (path: string) => readonly MonacoInlineAnnotation[] | undefined;
+  /** Reactive: the lines a test run covered, drawn in the gutter. */
+  coverage?: (path: string) => EditorCoverage | undefined;
   /** Mod+Enter in the editor. */
   onSubmit?: (path: string) => void;
 }
@@ -403,6 +409,10 @@ export interface PlaygroundAppProps {
   languageOf?: (id: string) => string | undefined;
   /** What the Tests view says with no tests. */
   testsEmpty?: Child;
+  /** What the last test run covered, as the Tests view's Coverage section. */
+  coverage?: readonly CoverageNode[];
+  /** A coverage row was opened: show that document's coverage. */
+  onShowCoverage?: (node: CoverageNode) => void;
 }
 
 export interface Playground {
@@ -432,8 +442,11 @@ export interface Playground {
   show(id: string, options?: OpenOptions): void;
   /** Opens the Settings tab. */
   showSettings(): void;
-  /** Shows the place a problem, a test or a stack names, with the caret on it. */
-  goTo(location: SourceLocation): void;
+  /**
+   * Shows the place a problem, a test or a stack names, with the caret on
+   * it; `preserveFocus` shows it as a preview and leaves focus where it is.
+   */
+  goTo(location: SourceLocation, how?: OpenFocus): void;
   /** Saves the project in this browser, giving an unsaved one an id. */
   save(name?: string): Promise<void>;
   openExample(id: string): void;
@@ -598,9 +611,10 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     if (options.settings !== undefined) documents.open(SETTINGS_DOCUMENT);
   }
 
-  function goTo(location: SourceLocation): void {
+  function goTo(location: SourceLocation, how?: OpenFocus): void {
     const { uri, ...at } = location;
-    show(uri, { at, focus: true });
+    const peek = how?.preserveFocus === true;
+    show(uri, { at, focus: !peek, ...(peek ? { preview: true } : {}) });
   }
 
   const language = options.language;
@@ -963,6 +977,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
             lsp={language?.matches(doc.id) === true ? client : undefined}
             value={fs.read(doc.id) ?? ""}
             inlineAnnotations={slot?.annotations?.(doc.id)}
+            coverage={slot?.coverage?.(doc.id)}
             onChange={(text) => fs.write(doc.id, text)}
             onCursorChange={setCursor}
             onSubmit={() => slot?.onSubmit?.(doc.id)}
@@ -989,6 +1004,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
 
   function App(props: PlaygroundAppProps): JSXElement {
     const problems = createMemo<Problem[]>(() => [...(props.problems ?? []), ...found()]);
+    const problemControls = resultTreeControls();
     const shared = createMemo(() => {
       void sharing();
       return { tree: fs.toJSON(), active: documents.active() ?? "" };
@@ -1041,7 +1057,9 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                 onRunAll={() => void tests.run()}
                 onRerunFailed={(ids) => void tests.run(ids)}
                 onStop={() => tests.stop()}
-                onSelect={(location) => goTo(location)}
+                onSelect={(location, _, how) => goTo(location, how)}
+                coverage={props.coverage}
+                onShowCoverage={props.onShowCoverage}
                 empty={
                   props.testsEmpty ?? (
                     <EmptyState
@@ -1146,11 +1164,13 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           label: messages.problems,
           count: problems().length,
           keys: "g p",
+          actions: () => <problemControls.Controls />,
           content: () => (
             <ProblemsPanel
               flush
+              controls={problemControls}
               problems={problems()}
-              onSelect={goTo}
+              onSelect={(location, _, how) => goTo(location, how)}
               empty={
                 <EmptyState
                   placement="section"
