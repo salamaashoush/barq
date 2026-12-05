@@ -52,6 +52,8 @@ export interface ArcMessages {
   schemaShowShapes: (count: number) => string;
   schemaVariantsIntro: string;
   schemaArrayOf: (item: string) => string;
+  /** A tuple's positions in order, and what may follow them. */
+  schemaTupleOf: (items: readonly string[], rest: string | undefined) => string;
   schemaMapOf: (value: string) => string;
   schemaOrNull: (type: string) => string;
   schemaEither: (types: readonly string[]) => string;

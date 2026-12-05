@@ -175,6 +175,108 @@ describe("SchemaValueField", () => {
     );
   });
 
+  test("a fixed-length list starts at its length and offers no add or remove", async () => {
+    const vector: JsonSchema = {
+      type: "array",
+      minItems: 3,
+      maxItems: 3,
+      items: { type: "integer" },
+    };
+    expect(schemaValueDefault(vector)).toEqual(["", "", ""]);
+    const seen: SchemaValue[] = [];
+    render(() => <Held schema={vector} seen={seen} />);
+    await settle();
+    expect(screen.getAllByRole("textbox")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Add item" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "Item 3" }), "7");
+    await user.click(screen.getByRole("button", { name: "Move Item 3 up" }));
+    await settle();
+    expect(seen.at(-1)).toEqual(["", "7", ""]);
+  });
+
+  test("a bounded list adds up to maxItems and removes down to minItems", async () => {
+    const seen: SchemaValue[] = [];
+    render(() => (
+      <Held
+        schema={{ type: "array", minItems: 1, maxItems: 2, items: { type: "string" } }}
+        seen={seen}
+      />
+    ));
+    await settle();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Remove Item 1" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await settle();
+    expect(seen.at(-1)).toEqual(["", ""]);
+    expect(screen.queryByRole("button", { name: "Add item" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Remove Item 1" }));
+    await settle();
+    expect(seen.at(-1)).toEqual([""]);
+    expect(screen.getByRole("button", { name: "Add item" })).toBeTruthy();
+  });
+
+  test("a tuple has a field of its own type at each position and holds its order", async () => {
+    const pair: JsonSchema = {
+      type: "array",
+      prefixItems: [
+        { type: "string" },
+        { type: "boolean" },
+        { type: "string", enum: ["red", "green"] },
+      ],
+      items: false,
+      minItems: 3,
+    };
+    expect(schemaValueDefault(pair)).toEqual(["", false, "red"]);
+    const seen: SchemaValue[] = [];
+    render(() => <Held schema={pair} seen={seen} />);
+    await settle();
+    expect(screen.getByRole("group", { name: "Account" })).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Item 1" }), "k:ab");
+    await user.click(screen.getByRole("switch", { name: "Item 2" }));
+    await user.click(screen.getByRole("button", { name: "green" }));
+    await settle();
+    expect(seen.at(-1)).toEqual(["k:ab", true, "green"]);
+    expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add item" })).toBeNull();
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("a tuple's optional positions are added in order and its rest items follow `items`", async () => {
+    const seen: SchemaValue[] = [];
+    render(() => (
+      <Held
+        schema={{
+          type: "array",
+          prefixItems: [{ type: "string" }, { type: "boolean" }],
+          items: { type: "integer" },
+        }}
+        seen={seen}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await settle();
+    expect(seen.at(-1)).toEqual(["", false, "", ""]);
+    expect(screen.getByRole("switch", { name: "Item 2" })).toBeTruthy();
+    // A prefix position goes only from the end, so the ones after it keep their types.
+    expect(screen.queryByRole("button", { name: "Remove Item 1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move Item 2 down" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Move Item 3 up" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Move Item 4 up" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+    await user.click(screen.getByRole("button", { name: "Remove Item 3" }));
+    await settle();
+    expect(seen.at(-1)).toEqual(["", false, ""]);
+  });
+
   test("a leaf of no known type is text, and a lone leaf is named by the field", async () => {
     const seen: SchemaValue[] = [];
     render(() => <Held schema={{}} seen={seen} />);

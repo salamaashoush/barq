@@ -54,6 +54,34 @@ const FUNCTIONS: CallableSignature[] = [
       { name: "amount", schema: { type: "number" }, type: "decimal" },
     ],
   },
+  {
+    id: "coin.split",
+    name: "split",
+    kind: "write",
+    doc: "Splits a payment across three accounts in a fixed order",
+    params: [
+      {
+        name: "shares",
+        schema: { type: "array", minItems: 3, maxItems: 3, items: { type: "integer" } },
+        type: "[integer; 3]",
+      },
+      {
+        name: "memo",
+        schema: {
+          type: "array",
+          prefixItems: [{ type: "string" }, { type: "boolean" }],
+          items: false,
+          minItems: 2,
+        },
+        type: "(string, bool)",
+      },
+      {
+        name: "tags",
+        schema: { type: "array", maxItems: 2, items: { type: "string" } },
+        type: "[string] (at most 2)",
+      },
+    ],
+  },
 ];
 
 const ACCOUNTS = [
@@ -82,7 +110,7 @@ const MODULES: CatalogNode[] = [
 ];
 
 function members(id: string): Promise<CatalogNode[]> {
-  const names = id === "coin" ? ["details", "transfer-create", "GAS"] : ["validate"];
+  const names = id === "coin" ? ["details", "transfer-create", "split", "GAS"] : ["validate"];
   return Promise.resolve(names.map((name) => ({ id: `${id}#${name}`, label: name })));
 }
 

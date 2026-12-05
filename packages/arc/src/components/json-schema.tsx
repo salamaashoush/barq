@@ -28,6 +28,7 @@ import * as english from "./english.ts";
 const WORDS = {
   schemaAny: english.schemaAny,
   schemaArrayOf: english.schemaArrayOf,
+  schemaTupleOf: english.schemaTupleOf,
   schemaDefault: english.schemaDefault,
   schemaDeprecated: english.schemaDeprecated,
   schemaEither: english.schemaEither,
@@ -49,7 +50,21 @@ export interface JsonSchema {
   description?: string;
   properties?: Readonly<Record<string, JsonSchema>>;
   required?: readonly string[];
-  items?: JsonSchema;
+  /** The items after `prefixItems`: `false` allows none. */
+  items?: JsonSchema | boolean;
+  /** A tuple: the schema of each leading position. */
+  prefixItems?: readonly JsonSchema[];
+  minItems?: number;
+  maxItems?: number;
+  /** A bound past a double's precision is exact as a `bigint`. */
+  minimum?: number | bigint;
+  maximum?: number | bigint;
+  exclusiveMinimum?: number | bigint;
+  exclusiveMaximum?: number | bigint;
+  pattern?: string;
+  /** In code points, as JSON Schema counts a string's length. */
+  minLength?: number;
+  maxLength?: number;
   additionalProperties?: boolean | JsonSchema;
   enum?: readonly unknown[];
   const?: unknown;
@@ -149,6 +164,7 @@ export function jsonSchemaTypeLabel(
     ArcMessages,
     | "schemaAny"
     | "schemaArrayOf"
+    | "schemaTupleOf"
     | "schemaDefault"
     | "schemaDeprecated"
     | "schemaEither"
@@ -183,8 +199,16 @@ export function jsonSchemaTypeLabel(
   const main = types.filter((one) => one !== "null");
   let label: string;
   const extra = resolved.additionalProperties;
-  if (main[0] === "array" && resolved.items !== undefined) {
-    label = messages.schemaArrayOf(jsonSchemaTypeLabel(resolved.items, defs, messages, trail));
+  const items = typeof resolved.items === "object" ? resolved.items : undefined;
+  if (main[0] === "array" && resolved.prefixItems !== undefined) {
+    label = messages.schemaTupleOf(
+      resolved.prefixItems.map((one) => jsonSchemaTypeLabel(one, defs, messages, trail)),
+      resolved.items === false
+        ? undefined
+        : jsonSchemaTypeLabel(items ?? {}, defs, messages, trail),
+    );
+  } else if (main[0] === "array" && items !== undefined) {
+    label = messages.schemaArrayOf(jsonSchemaTypeLabel(items, defs, messages, trail));
   } else if (main[0] === "object" && typeof extra === "object") {
     label = messages.schemaMapOf(jsonSchemaTypeLabel(extra, defs, messages, trail));
   } else if (main.length > 0) {
@@ -215,7 +239,8 @@ function nested(
   if (shape.properties.length > 0 || shape.variants.length > 0) return { schema: resolved, name };
   const trail = name === undefined ? seen : [...seen, name];
   const extra = resolved.additionalProperties;
-  const inner = resolved.items ?? (typeof extra === "object" ? extra : undefined);
+  const items = typeof resolved.items === "object" ? resolved.items : undefined;
+  const inner = items ?? (typeof extra === "object" ? extra : undefined);
   if (inner !== undefined) return nested(inner, defs, trail);
   const options = choices(resolved);
   const only = options[0];
@@ -231,6 +256,7 @@ function variantLabel(
     ArcMessages,
     | "schemaAny"
     | "schemaArrayOf"
+    | "schemaTupleOf"
     | "schemaDefault"
     | "schemaDeprecated"
     | "schemaEither"
@@ -313,7 +339,18 @@ export function jsonSchemaExample(
     case "boolean":
       return false;
     case "array":
-      return depth > 3 ? [] : [jsonSchemaExample(resolved.items ?? {}, defs, depth + 1, trail)];
+      if (depth > 3) return [];
+      if (resolved.prefixItems !== undefined) {
+        return resolved.prefixItems.map((one) => jsonSchemaExample(one, defs, depth + 1, trail));
+      }
+      return [
+        jsonSchemaExample(
+          typeof resolved.items === "object" ? resolved.items : {},
+          defs,
+          depth + 1,
+          trail,
+        ),
+      ];
     case "object":
       return {};
     default:
@@ -394,6 +431,7 @@ interface Context {
     ArcMessages,
     | "schemaAny"
     | "schemaArrayOf"
+    | "schemaTupleOf"
     | "schemaDefault"
     | "schemaDeprecated"
     | "schemaEither"

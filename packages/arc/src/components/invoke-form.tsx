@@ -20,6 +20,7 @@ import {
   type SchemaFields,
   type SchemaValue,
   SchemaValueField,
+  schemaItemAt,
   schemaValueDefault,
 } from "./schema-value-field.tsx";
 import { SplitButton } from "./split-button.tsx";
@@ -47,6 +48,7 @@ const WORDS = {
   invokeResult: english.invokeResult,
   schemaAny: english.schemaAny,
   schemaArrayOf: english.schemaArrayOf,
+  schemaTupleOf: english.schemaTupleOf,
   schemaDefault: english.schemaDefault,
   schemaDeprecated: english.schemaDeprecated,
   schemaEither: english.schemaEither,
@@ -216,7 +218,7 @@ function problems(
     const items: readonly SchemaValue[] = value;
     items.forEach((item, i) =>
       problems(
-        schema.items ?? {},
+        schemaItemAt(schema, i),
         item,
         path === "" ? String(i) : `${path}.${String(i)}`,
         words,

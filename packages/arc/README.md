@@ -1857,9 +1857,10 @@ import {
   facts and the engine's refusals on the parts they name. `history` keeps
   each signature's last arguments.
 - `SchemaValueField`: edits a value from a JSON Schema field by field (objects,
-  optional properties, reorderable lists, enum segments, boolean switches,
-  per-path `partErrors`), standalone or as `field.SchemaValueField` in an arc
-  form.
+  optional properties, reorderable lists held between `minItems` and
+  `maxItems`, `prefixItems` tuples with a field per position, enum segments,
+  boolean switches, per-path `partErrors`), standalone or as
+  `field.SchemaValueField` in an arc form.
 - `JsonSchemaFields`: renders a JSON Schema's fields for documentation (required
   first, nesting, `oneOf` variants, cycle protection); `jsonSchemaExample`
   synthesizes a matching example value.

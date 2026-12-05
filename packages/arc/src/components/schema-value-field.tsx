@@ -104,10 +104,33 @@ export function schemaValueDefault(schema: JsonSchema): SchemaValue {
         .map(([name, inner]) => [name, schemaValueDefault(inner)]),
     );
   }
-  if (kind === "array") return [];
+  if (kind === "array") {
+    return Array.from({ length: schema.minItems ?? 0 }, (_, i) =>
+      schemaValueDefault(schemaItemAt(schema, i)),
+    );
+  }
   if (kind === "boolean") return false;
   if (schema.enum !== undefined && schema.enum.length > 0) return String(schema.enum[0]);
   return "";
+}
+
+/** The schema of a list's item at `index`: its `prefixItems` position, else `items`. */
+export function schemaItemAt(schema: JsonSchema, index: number): JsonSchema {
+  const at = schema.prefixItems?.[index];
+  if (at !== undefined) return at;
+  return typeof schema.items === "object" ? schema.items : {};
+}
+
+/** How many items a list may hold. */
+export interface SchemaItemCount {
+  min: number;
+  max: number;
+}
+
+/** How many items a list may hold, from `minItems`, `maxItems` and a closed tuple's length. */
+export function schemaItemCount(schema: JsonSchema): SchemaItemCount {
+  const closed = schema.items === false ? (schema.prefixItems?.length ?? 0) : Infinity;
+  return { min: schema.minItems ?? 0, max: Math.min(schema.maxItems ?? Infinity, closed) };
 }
 
 function toValue(raw: unknown): SchemaValue {
@@ -311,8 +334,19 @@ function ListPart(props: PartProps) {
   function items(): readonly SchemaValue[] {
     return Array.isArray(props.value) ? props.value : [];
   }
-  function inner(): JsonSchema {
-    return props.schema.items ?? {};
+  function count(): SchemaItemCount {
+    return schemaItemCount(props.schema);
+  }
+  /** Positions before this one are a tuple's: each has its own type, so none moves. */
+  function fixed(): number {
+    return props.schema.prefixItems?.length ?? 0;
+  }
+  /** A tuple's position goes only from the end, so the ones after it keep their types. */
+  function removable(i: number): boolean {
+    return items().length > count().min && (i >= fixed() || i === items().length - 1);
+  }
+  function movable(i: number): boolean {
+    return i >= fixed() && items().length - fixed() > 1;
   }
   function put(next: SchemaValue[]): void {
     props.onChange(next);
@@ -363,7 +397,7 @@ function ListPart(props: PartProps) {
           }
           return (
             <Part
-              schema={inner()}
+              schema={schemaItemAt(props.schema, i)}
               value={items()[i]}
               path={[...props.path, i]}
               label={label()}
@@ -378,62 +412,70 @@ function ListPart(props: PartProps) {
                 put(copy);
               }}
               actions={
-                <span class={props.classes.actions}>
-                  <IconButton
-                    id={`${at()}-up`}
-                    label={props.messages.schemaMoveUp(label())}
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={props.disabled || i === 0}
-                    onPress={() => move(i, i - 1)}
-                  >
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton
-                    id={`${at()}-down`}
-                    label={props.messages.schemaMoveDown(label())}
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={props.disabled || i === items().length - 1}
-                    onPress={() => move(i, i + 1)}
-                  >
-                    <ArrowDown />
-                  </IconButton>
-                  <IconButton
-                    label={props.messages.schemaRemove(label())}
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={props.disabled}
-                    onPress={() => put(untrack(items).filter((_, j) => j !== i))}
-                  >
-                    <X />
-                  </IconButton>
-                </span>
+                <Show when={movable(i) || removable(i)}>
+                  <span class={props.classes.actions}>
+                    <Show when={movable(i)}>
+                      <IconButton
+                        id={`${at()}-up`}
+                        label={props.messages.schemaMoveUp(label())}
+                        size="sm"
+                        variant="ghost"
+                        isDisabled={props.disabled || i === fixed()}
+                        onPress={() => move(i, i - 1)}
+                      >
+                        <ArrowUp />
+                      </IconButton>
+                      <IconButton
+                        id={`${at()}-down`}
+                        label={props.messages.schemaMoveDown(label())}
+                        size="sm"
+                        variant="ghost"
+                        isDisabled={props.disabled || i === items().length - 1}
+                        onPress={() => move(i, i + 1)}
+                      >
+                        <ArrowDown />
+                      </IconButton>
+                    </Show>
+                    <Show when={removable(i)}>
+                      <IconButton
+                        label={props.messages.schemaRemove(label())}
+                        size="sm"
+                        variant="ghost"
+                        isDisabled={props.disabled}
+                        onPress={() => put(untrack(items).filter((_, j) => j !== i))}
+                      >
+                        <X />
+                      </IconButton>
+                    </Show>
+                  </span>
+                </Show>
               }
             />
           );
         }}
       </For>
-      <span class={props.classes.line}>
-        <Button
-          size="sm"
-          variant="ghost"
-          isDisabled={props.disabled}
-          onPress={() => {
-            const added = untrack(items).length;
-            put([...untrack(items), schemaValueDefault(inner())]);
-            // Focus goes to the new item: its first field, or the item's group.
-            queueMicrotask(() => {
-              const item = document.getElementById(idOf(props.base, [...props.path, added]));
-              const field = item?.matches(FIELD) === true ? item : item?.querySelector(FIELD);
-              ((field ?? item) as HTMLElement | null | undefined)?.focus();
-            });
-          }}
-        >
-          <Plus aria-hidden="true" />
-          {props.messages.schemaAddItem}
-        </Button>
-      </span>
+      <Show when={items().length < count().max}>
+        <span class={props.classes.line}>
+          <Button
+            size="sm"
+            variant="ghost"
+            isDisabled={props.disabled}
+            onPress={() => {
+              const added = untrack(items).length;
+              put([...untrack(items), schemaValueDefault(schemaItemAt(props.schema, added))]);
+              // Focus goes to the new item: its first field, or the item's group.
+              queueMicrotask(() => {
+                const item = document.getElementById(idOf(props.base, [...props.path, added]));
+                const field = item?.matches(FIELD) === true ? item : item?.querySelector(FIELD);
+                ((field ?? item) as HTMLElement | null | undefined)?.focus();
+              });
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {props.messages.schemaAddItem}
+          </Button>
+        </span>
+      </Show>
     </div>
   );
 }

@@ -67,6 +67,18 @@ describe("jsonSchemaTypeLabel", () => {
     expect(jsonSchemaTypeLabel({ type: ["integer", "null"] }, DEFS)).toBe("integer or null");
     expect(jsonSchemaTypeLabel({ $ref: "#/$defs/Check" }, DEFS)).toBe("Check");
     expect(jsonSchemaTypeLabel({}, DEFS)).toBe("any");
+    expect(
+      jsonSchemaTypeLabel(
+        { type: "array", prefixItems: [{ type: "string" }, { type: "boolean" }], items: false },
+        DEFS,
+      ),
+    ).toBe("[string, boolean]");
+    expect(
+      jsonSchemaTypeLabel(
+        { type: "array", prefixItems: [{ type: "string" }], items: { type: "integer" } },
+        DEFS,
+      ),
+    ).toBe("[string, ...integer]");
     expect(jsonSchemaTypeLabel(props.request as JsonSchema, DEFS)).toBe("one of several");
   });
 

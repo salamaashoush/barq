@@ -45,6 +45,8 @@ export const schemaShowShapes: ArcMessages["schemaShowShapes"] = (count) =>
   `Show its ${String(count)} shapes`;
 export const schemaVariantsIntro: ArcMessages["schemaVariantsIntro"] = "And one of these shapes:";
 export const schemaArrayOf: ArcMessages["schemaArrayOf"] = (item) => `array of ${item}`;
+export const schemaTupleOf: ArcMessages["schemaTupleOf"] = (items, rest) =>
+  `[${[...items, ...(rest === undefined ? [] : [`...${rest}`])].join(", ")}]`;
 export const schemaMapOf: ArcMessages["schemaMapOf"] = (value) => `map of ${value}`;
 export const schemaOrNull: ArcMessages["schemaOrNull"] = (type) => `${type} or null`;
 export const schemaEither: ArcMessages["schemaEither"] = (types) => types.join(" or ");
