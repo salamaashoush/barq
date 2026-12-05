@@ -63,6 +63,7 @@ export {
   type PreviewState,
   type PreviewStatus,
   TEST_RUNNER_SPECIFIERS,
+  hasPage,
   isTestFile,
   previewServer,
 } from "./preview/server.ts";
@@ -79,16 +80,15 @@ export {
   type ProjectStoreOptions,
   type ProjectSummary,
   type SavedProject,
-  projectId,
-  projectStore,
-} from "./projects/store.ts";
-export {
+  downloadFile,
   downloadProject,
   fileNameOf,
+  projectId,
+  projectStore,
   projectZip,
   readProjectFiles,
   readProjectZip,
-} from "./projects/zip.ts";
+} from "./projects/index.ts";
 export {
   PROJECTS_ENGLISH,
   type ProjectTemplate,
@@ -116,6 +116,8 @@ export {
   PLAYGROUND_ENGLISH,
   type Playground,
   type PlaygroundAppProps,
+  type PlaygroundBuild,
+  type PlaygroundBuildContext,
   type PlaygroundEditorSlot,
   type PlaygroundExample,
   type PlaygroundLanguage,

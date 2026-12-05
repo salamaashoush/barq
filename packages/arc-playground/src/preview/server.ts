@@ -295,6 +295,14 @@ const RSBUILD_CONFIG = /^rsbuild\.config\.[mc]?[jt]s$/;
 const RSBUILD_ENTRY = /^src\/index\.[mc]?[jt]sx?$/;
 
 /**
+ * Whether a workspace of these files has a page the preview serves: its own
+ * `index.html`, or the one Rsbuild writes for a config and its entry.
+ */
+export function hasPage(paths: readonly string[]): boolean {
+  return paths.includes("index.html") || bundlerPage(paths) !== undefined;
+}
+
+/**
  * The page a bundler writes for a project that has no `index.html` of its
  * own: Rsbuild's default template, its `#root` and its entry,
  * `src/index.(ts|tsx|js|jsx)`, as `rsbuild dev` serves them.
@@ -580,7 +588,26 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   async function run(): Promise<PreviewStatus> {
     if (disposed) return status();
     setStatus({ ...status(), state: "building" });
-    const esbuild = await loadEsbuild(options.wasmURL);
+    let esbuild: EsbuildApi;
+    try {
+      esbuild = await loadEsbuild(options.wasmURL);
+    } catch (error) {
+      // Thrown, it went nowhere: builds start under `void`, and the state stayed `building`.
+      const failed: PreviewStatus = {
+        ...untrack(status),
+        state: "failed",
+        problems: [
+          {
+            severity: "error",
+            message: `The preview's compiler did not load: ${error instanceof Error ? error.message : String(error)}`,
+            location: { uri: "index.html", line: 1, column: 1 },
+            source: "preview",
+          },
+        ],
+      };
+      setStatus(failed);
+      return failed;
+    }
     const read = untrack(() => {
       const paths = fs.files();
       return {

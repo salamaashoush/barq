@@ -37,11 +37,10 @@ import { readProjectFiles } from "./zip.ts";
 
 /** A way to start a project: a template the app scaffolds, or an example it ships. */
 export interface ProjectTemplate {
+  /** Unique among its own kind: a template and an example may share one. */
   id: string;
   label: string;
   description?: string;
-  /** `examples` lists it under Examples, which open as they are, unsaved. @default "templates" */
-  kind?: "templates" | "examples";
   /** A drawing across the top of its card. */
   thumbnail?: Child;
 }
@@ -134,12 +133,17 @@ export interface ProjectsDialogProps extends Customisable<Slots> {
   store: ProjectStore;
   /** The project open now, when it is saved. */
   current?: string;
+  /** What `onCreate` scaffolds, named in the New tab. */
   templates?: readonly ProjectTemplate[];
+  /** What `onOpenExample` opens as it is, unsaved, listed under Examples. */
+  examples?: readonly ProjectTemplate[];
   /** Makes a project from a template and opens it; a rejection is shown in the dialog. */
   onCreate: (template: string, name: string) => unknown;
   /** Opens an example as it is. */
   onOpenExample?: (example: string) => void;
   onOpen: (id: string) => unknown;
+  /** Renames a saved project; a rejection is shown in the rename dialog. @default the store's `rename` */
+  onRename?: (id: string, name: string) => unknown;
   /** Opens imported files as a new project. */
   onImport: (name: string, files: VirtualFsTree) => unknown;
   /** Downloads the project open now. */
@@ -180,13 +184,14 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
   const [chosen, setChosen] = createSignal<string | null>(null);
   let folder: HTMLInputElement | undefined;
 
+  // The store is read with the rest: a prop read in the callback evaluates the caller's spreads there.
   createEffect(
-    () => [props.open, props.tab] as const,
-    ([open, asked]) => {
+    () => [props.open, props.tab, props.store] as const,
+    ([open, asked, store]) => {
       if (!open) return;
       setError(undefined);
       if (asked !== undefined) setTab(asked);
-      void props.store.refresh();
+      void store.refresh();
     },
   );
 
@@ -213,26 +218,25 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
     return given.trim() === "" ? messages().nameHint : undefined;
   }
 
+  // Each kind keys its cards apart, so a template and an example of one id stay two cards.
   function templates(kind: "templates" | "examples"): TemplateItem[] {
-    return (props.templates ?? [])
-      .filter((one) => (one.kind ?? "templates") === kind)
-      .map((one) => ({
-        key: one.id,
-        name: one.label,
-        ...(one.description === undefined ? {} : { description: one.description }),
-        category: kind,
-        ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
-      }));
+    return ((kind === "templates" ? props.templates : props.examples) ?? []).map((one) => ({
+      key: `${kind}/${one.id}`,
+      name: one.label,
+      ...(one.description === undefined ? {} : { description: one.description }),
+      category: kind,
+      ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
+    }));
   }
 
-  function isExample(key: string | null): boolean {
-    return (props.templates ?? []).some((one) => one.id === key && one.kind === "examples");
+  function idOf(template: TemplateItem): string {
+    return template.key.slice(`${template.category ?? ""}/`.length);
   }
 
   function start(template: TemplateItem | null): void {
     if (template === null) return;
     if (template.category === "examples") {
-      props.onOpenExample?.(template.key);
+      props.onOpenExample?.(idOf(template));
       props.onOpenChange(false);
       return;
     }
@@ -242,7 +246,7 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
       setError(problem);
       return;
     }
-    void attempt(() => props.onCreate(template.key, given));
+    void attempt(() => props.onCreate(idOf(template), given));
   }
 
   async function bring(list: FileList | readonly File[]): Promise<void> {
@@ -268,7 +272,8 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
         const next = value.trim();
         const problem = nameProblem(next);
         if (problem !== undefined) throw new Error(problem);
-        await props.store.rename(project.id, next);
+        if (props.onRename === undefined) await props.store.rename(project.id, next);
+        else await props.onRename(project.id, next);
       },
     });
   }
@@ -291,8 +296,9 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
             <Badge variant="secondary">{messages().openNow}</Badge>
           ) : project.template === undefined ? undefined : (
             <Badge variant="outline">
-              {(props.templates ?? []).find((one) => one.id === project.template)?.label ??
-                project.template}
+              {[...(props.templates ?? []), ...(props.examples ?? [])].find(
+                (one) => one.id === project.template,
+              )?.label ?? project.template}
             </Badge>
           )
         }
@@ -402,7 +408,11 @@ export function ProjectsDialog(props: ProjectsDialogProps) {
               ]}
               selected={chosen()}
               onSelectedChange={setChosen}
-              startLabel={isExample(chosen()) ? messages().openExample : messages().create}
+              startLabel={
+                chosen()?.startsWith("examples/") === true
+                  ? messages().openExample
+                  : messages().create
+              }
               onStart={start}
               minCardWidth="11rem"
             />

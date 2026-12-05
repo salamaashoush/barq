@@ -33,7 +33,7 @@ import {
   surface,
   type as typography,
 } from "@barqjs/arc/style";
-import { languageLabel, languageOfPath, portTransport } from "@barqjs/arc-code/language";
+import { type TransportSource, languageLabel, languageOfPath } from "@barqjs/arc-code/language";
 import {
   type LspCommandInvocation,
   MonacoEditor,
@@ -95,15 +95,16 @@ import { Globe } from "@barqjs/lucide/icons/globe";
 import { Search } from "@barqjs/lucide/icons/search";
 import { Settings as SettingsIcon } from "@barqjs/lucide/icons/settings";
 import { Share2 } from "@barqjs/lucide/icons/share-2";
-import { readUrlState } from "@barqjs/primitives/url-state";
+import { clearUrlState, readUrlState } from "@barqjs/primitives/url-state";
 
 import type { PreviewAdapter, PreviewService } from "../preview/adapter.ts";
 import { type PreviewConsole, previewConsole } from "../preview/console.ts";
 import { PreviewConsoleView } from "../preview/console-view.tsx";
 import { PreviewFrame } from "../preview/frame.tsx";
 import { PREVIEW_COMPILER, PREVIEW_REFRESH } from "../preview/protocol.ts";
-import { type PreviewServer, isTestFile, previewServer } from "../preview/server.ts";
+import { type PreviewServer, hasPage, isTestFile, previewServer } from "../preview/server.ts";
 import type { NpmOptions } from "../npm/index.ts";
+import { LOCK_FILE } from "../npm/lock.ts";
 import { ProjectsDialog, type ProjectsTab, type ProjectTemplate } from "../projects/dialog.tsx";
 import { type ProjectStore, projectId, projectStore } from "../projects/store.ts";
 import { downloadProject } from "../projects/zip.ts";
@@ -119,8 +120,12 @@ export interface PlaygroundLanguage {
   id: string;
   /** Which workspace files it reads. */
   matches: (path: string) => boolean;
-  /** A worker whose script calls `serveWasmLanguageServer`. */
-  worker: () => Worker;
+  /**
+   * The connection to the server: `() => portTransport(new Worker(...))` for
+   * a server in a worker, `streamTransport` for one run as a process over
+   * stdio. A function starts it on first use and again after a crash.
+   */
+  transport: TransportSource;
   /** @default "Language server" */
   serverName?: string;
   initializationOptions?: unknown;
@@ -178,12 +183,37 @@ export interface PlaygroundTemplate {
   create: (name: string) => Promise<PlaygroundFiles>;
 }
 
+/** What a build is handed: the workspace, and where it reports. */
+export interface PlaygroundBuildContext {
+  fs: VirtualFs;
+  /** Aborted when another build starts or the playground goes: stop, and what it answers is dropped. */
+  signal: AbortSignal;
+  /** The step it is on, shown as the status bar's task, and how far along from 0 to 1. */
+  progress: (label: string, fraction?: number) => void;
+  /** A line in the Output panel, under the build's label. */
+  log: (level: LogEntry["level"], text: string) => void;
+}
+
+/** How the project builds, as an editor's build task: Mod+Shift+B and the palette run it. */
+export interface PlaygroundBuild {
+  /** The command's and the task's name: "Build contracts". @default "Run build task" */
+  label?: string;
+  /**
+   * Builds the workspace and answers with what it found, which the Problems
+   * panel lists until the next build. A rejection is a build that failed:
+   * its reason goes to Output and a toast, the problems stay as they were.
+   */
+  run: (context: PlaygroundBuildContext) => Promise<readonly Problem[]> | readonly Problem[];
+}
+
 export interface PlaygroundPreview {
   /** The preview origin; the preview is off while it is empty. */
   origin: string;
   /**
-   * Reactive: whether the project has an app to preview, read from the
-   * workspace. @default an `index.html`, or an Rsbuild config
+   * Reactive: whether the project has a page to preview, which opens the
+   * pane. The preview origin starts for a page, or for the TypeScript tests
+   * it runs, whichever comes first. @default the page `previewServer` serves:
+   * an `index.html`, or an Rsbuild config with its entry
    */
   present?: (fs: VirtualFs) => boolean;
   adapter?: PreviewAdapter;
@@ -228,7 +258,7 @@ export interface PlaygroundProject {
 
 export interface PlaygroundOpened extends PlaygroundProject {
   how: OpenedHow;
-  /** Whether the project has an app to preview. */
+  /** Whether the project has a page to preview. */
   previewed: boolean;
 }
 
@@ -257,6 +287,8 @@ export interface PlaygroundMessages {
   previewOffHint: string;
   previewStarting: string;
   previewStartingHint: string;
+  noPage: string;
+  noPageHint: string;
   clearOutput: string;
   copyRepl: string;
   copied: string;
@@ -266,6 +298,10 @@ export interface PlaygroundMessages {
   download: string;
   saved: (name: string) => string;
   runningTests: string;
+  build: string;
+  runBuild: string;
+  building: string;
+  buildFailed: (reason: string) => string;
   file: string;
   newProject: string;
   openProject: string;
@@ -310,6 +346,9 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   previewOffHint: "This build has no preview origin to run the app on.",
   previewStarting: "Starting the preview",
   previewStartingHint: "Loading the compiler and the packages the app imports.",
+  noPage: "No page to preview",
+  noPageHint:
+    "Add an index.html at the project's root and the preview serves it here, as a dev server does. Tests run without one.",
   clearOutput: "Clear output",
   copyRepl: "Copy the transcript",
   copied: "Copied the transcript",
@@ -320,6 +359,10 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   download: "Download the project",
   saved: (name) => `Saved ${name}`,
   runningTests: "Running tests",
+  build: "Build",
+  runBuild: "Run build task",
+  building: "Building",
+  buildFailed: (reason) => `The build failed: ${reason}`,
   file: "File",
   newProject: "New project",
   openProject: "Open project",
@@ -351,6 +394,8 @@ export interface PlaygroundOptions {
   /** Tests besides the workspace's TypeScript ones, which run in the preview. */
   tests?: readonly TestProvider[];
   preview?: PlaygroundPreview;
+  /** How the project builds: Mod+Shift+B, its progress in the status bar, its problems listed. */
+  build?: PlaygroundBuild;
   /** A Settings tab, opened from the activity bar's gear and Mod+,, and the settings' palette commands. */
   settings?: Settings<SettingSpecs>;
   /** A project came in front: after its files loaded, for the app's own state. */
@@ -426,8 +471,12 @@ export interface Playground {
   project(): PlaygroundProject;
   /** Reactive: the running preview's server and console, once the project has an app. */
   preview(): PlaygroundPreviewRunning | undefined;
-  /** Reactive: the language server's and the preview build's problems; an app's own are `App`'s. */
+  /** Reactive: the language server's, the build's and the preview build's problems; an app's own are `App`'s. */
   problems(): readonly Problem[];
+  /** Runs the build: its problems, or `undefined` when it failed or another build took its place. */
+  build(): Promise<readonly Problem[] | undefined>;
+  /** Reactive: whether a build runs. */
+  building(): boolean;
   /** Reactive: the Output panel's lines. */
   output(): readonly LogEntry[];
   /** A line in the Output panel. */
@@ -525,9 +574,14 @@ function BinaryFile(props: BinaryFileProps): JSXElement {
 }
 
 function defaultPresent(fs: VirtualFs): boolean {
-  return fs
-    .files()
-    .some((path) => path === "index.html" || /^rsbuild\.config\.[mc]?[jt]s$/.test(path));
+  return hasPage(fs.files());
+}
+
+/** The folder the preview keeps its lock in, kept with the project as `.git` is and listed nowhere. */
+const KEPT = LOCK_FILE.slice(0, LOCK_FILE.indexOf("/"));
+
+function listed(path: string): boolean {
+  return path !== KEPT && !path.startsWith(`${KEPT}/`);
 }
 
 /**
@@ -623,10 +677,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
       ? undefined
       : monacoLanguageClient({
           monaco: language.monaco,
-          transport: () => {
-            const worker = language.worker();
-            return Object.assign(portTransport(worker), { close: () => worker.terminate() });
-          },
+          transport: language.transport,
           rootUri: root,
           languageId: language.id,
           onNavigate: (uri) => {
@@ -656,10 +707,55 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   }
   editorCommands(() => editors().get(documents.active() ?? ""));
   const languageProblems = client === undefined ? () => [] : workspaceProblems(client, { root });
+  const [built, setBuilt] = createSignal<readonly Problem[]>([]);
   const found = createMemo<Problem[]>(() => [
     ...languageProblems(),
+    ...built(),
     ...(preview()?.server.status().problems ?? []),
   ]);
+
+  const [buildTask, setBuildTask] = createSignal<StatusTask | undefined>(undefined);
+  let building: AbortController | undefined;
+  onCleanup(() => building?.abort());
+
+  async function build(): Promise<readonly Problem[] | undefined> {
+    const adapter = options.build;
+    if (adapter === undefined) return undefined;
+    building?.abort();
+    const mine = new AbortController();
+    building = mine;
+    const named = adapter.label ?? messages.build;
+    setBuildTask({ id: "build", label: adapter.label ?? messages.building });
+    try {
+      const problems = await adapter.run({
+        fs,
+        signal: mine.signal,
+        progress: (step, fraction) => {
+          if (mine.signal.aborted) return;
+          setBuildTask({
+            id: "build",
+            label: step,
+            ...(fraction === undefined ? {} : { progress: fraction }),
+          });
+        },
+        log: (level, text) => log(named, level, text),
+      });
+      if (mine.signal.aborted) return undefined;
+      setBuilt(problems);
+      return problems;
+    } catch (error) {
+      if (mine.signal.aborted) return undefined;
+      const reason = error instanceof Error ? error.message : String(error);
+      log(named, "error", reason);
+      toast.error(messages.buildFailed(reason));
+      return undefined;
+    } finally {
+      if (building === mine) {
+        building = undefined;
+        setBuildTask(undefined);
+      }
+    }
+  }
 
   // The preview's runner as soon as it is made: a signal's write lands only at the next flush.
   let previewRunner: TestProvider | undefined;
@@ -676,8 +772,10 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   const present = createMemo(() =>
     previewOptions === undefined ? false : (previewOptions.present ?? defaultPresent)(fs),
   );
+  // The origin runs the workspace's TypeScript tests too, so they start it without a page.
+  const needed = createMemo(() => present() || fs.files().some(isTestFile));
   let starting = false;
-  createEffect(present, (has) => {
+  createEffect(needed, (has) => {
     if (!has || previewOptions === undefined || previewOptions.origin === "") return;
     if (untrack(preview) !== undefined || starting) return;
     starting = true;
@@ -720,6 +818,11 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   });
 
   function opened(how: OpenedHow): void {
+    if (how !== "shared") clearUrlState({ key: shareKey });
+    building?.abort();
+    building = undefined;
+    setBuildTask(undefined);
+    setBuilt([]);
     const previewed =
       previewOptions !== undefined && (previewOptions.present ?? defaultPresent)(fs);
     options.onOpen?.({ ...current, how, previewed });
@@ -759,6 +862,18 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     projects.setLast(undefined);
     load(example.files, example.entry);
     opened("example");
+  }
+
+  async function rename(id: string, name: string): Promise<void> {
+    const before = current;
+    // Ahead of the store: an autosave in between would write the old name back.
+    if (current.id === id) setProject({ ...current, name });
+    try {
+      await projects.rename(id, name);
+    } catch (error) {
+      if (current.id === id) setProject(before);
+      throw error;
+    }
   }
 
   async function openSaved(id: string): Promise<void> {
@@ -901,6 +1016,20 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           : [{ label: messages.openExample, onSelect: () => void chooseExample() }]),
       ],
     },
+    ...(options.build === undefined
+      ? []
+      : [
+          {
+            heading: messages.build,
+            actions: [
+              {
+                label: options.build.label ?? messages.runBuild,
+                keys: "mod+shift+b",
+                onSelect: () => void build(),
+              },
+            ],
+          },
+        ]),
     {
       heading: messages.tests,
       actions: [
@@ -1021,6 +1150,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
             <FileExplorer
               fs={fs}
               title={messages.explorer}
+              include={listed}
               {...(props.fileIcon === undefined ? {} : { icon: props.fileIcon })}
               activePath={documents.active()}
               onOpen={show}
@@ -1035,6 +1165,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           content: () => (
             <WorkspaceSearch
               fs={fs}
+              include={listed}
               onOpen={(location) => {
                 const { uri, ...at } = location;
                 show(uri, { at, preview: true });
@@ -1225,26 +1356,24 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           onOpenChange={(open) => {
             if (!open) setDialog(undefined);
           }}
-          {...(dialog() === undefined ? {} : { tab: dialog() })}
+          tab={dialog()}
           store={projects}
-          {...(project().id === undefined ? {} : { current: project().id })}
-          templates={[
-            ...(options.templates ?? []).map((one): ProjectTemplate => ({
-              id: one.id,
-              label: one.label,
-              ...(one.description === undefined ? {} : { description: one.description }),
-              ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
-            })),
-            ...examples.map((one): ProjectTemplate => ({
-              id: one.id,
-              label: one.title,
-              kind: "examples",
-              ...(one.description === undefined ? {} : { description: one.description }),
-            })),
-          ]}
+          current={project().id}
+          templates={(options.templates ?? []).map((one): ProjectTemplate => ({
+            id: one.id,
+            label: one.label,
+            ...(one.description === undefined ? {} : { description: one.description }),
+            ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
+          }))}
+          examples={examples.map((one): ProjectTemplate => ({
+            id: one.id,
+            label: one.title,
+            ...(one.description === undefined ? {} : { description: one.description }),
+          }))}
           onCreate={create}
           onOpenExample={openExample}
           onOpen={openSaved}
+          onRename={rename}
           onImport={importFiles}
           onDownload={downloadCurrent}
           onShare={() => setSharing(true)}
@@ -1314,6 +1443,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
               onProblemsClick={() => layout()?.showPanel("problems")}
               taskDelay={200}
               tasks={[
+                ...(buildTask() === undefined ? [] : [buildTask() as StatusTask]),
                 ...(tests.running() ? [{ id: "tests", label: messages.runningTests }] : []),
                 ...(props.tasks ?? []),
               ]}
@@ -1336,26 +1466,30 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           }
           panels={panels()}
           aside={
-            !present()
+            previewOptions === undefined
               ? undefined
               : {
                   label: messages.preview,
                   content: () => (
                     <Show
-                      when={preview()}
+                      when={present() ? preview() : undefined}
                       fallback={
                         <EmptyState
                           placement="section"
                           icon={<Globe />}
                           heading={
-                            previewOptions?.origin === ""
+                            previewOptions.origin === ""
                               ? messages.previewOff
-                              : messages.previewStarting
+                              : !present()
+                                ? messages.noPage
+                                : messages.previewStarting
                           }
                           description={
-                            previewOptions?.origin === ""
+                            previewOptions.origin === ""
                               ? messages.previewOffHint
-                              : messages.previewStartingHint
+                              : !present()
+                                ? messages.noPageHint
+                                : messages.previewStartingHint
                           }
                         />
                       }
@@ -1363,7 +1497,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                       {(running: () => PlaygroundPreviewRunning) => (
                         <PreviewFrame
                           server={running().server}
-                          origin={previewOptions?.origin ?? ""}
+                          origin={previewOptions.origin}
                           console={running().console}
                           onOpenLocation={goTo}
                         />
@@ -1406,6 +1540,8 @@ export function createPlayground(options: PlaygroundOptions): Playground {
         : { server: running.server, console: running.console };
     },
     problems: found,
+    build,
+    building: () => buildTask() !== undefined,
     output,
     log,
     layout,

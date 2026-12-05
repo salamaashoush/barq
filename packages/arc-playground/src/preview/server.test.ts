@@ -10,7 +10,7 @@ import {
   type PreviewUpdate,
 } from "./protocol.ts";
 import type { PreviewAdapter } from "./adapter.ts";
-import { type PreviewServer, hotModule, injectHead, previewServer } from "./server.ts";
+import { type PreviewServer, hasPage, hotModule, injectHead, previewServer } from "./server.ts";
 
 const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
 
@@ -109,6 +109,13 @@ describe("previewServer", () => {
     expect(html.indexOf("importmap")).toBeLessThan(html.indexOf("/src/main.tsx"));
     const response = await server.respond(get("/", "iframe"));
     expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
+  });
+
+  test("hasPage is the page it serves: index.html, or Rsbuild's for a config and its entry", () => {
+    expect(hasPage(["index.html", "src/main.ts"])).toBe(true);
+    expect(hasPage(["rsbuild.config.ts", "src/index.tsx"])).toBe(true);
+    expect(hasPage(["rsbuild.config.ts", "src/app.tsx"])).toBe(false);
+    expect(hasPage(["src/sum.ts", "src/sum.test.ts"])).toBe(false);
   });
 
   test("answers a page address with no file with index.html, and anything else with 404", async () => {
