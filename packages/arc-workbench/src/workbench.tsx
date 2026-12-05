@@ -332,7 +332,17 @@ export const activityBarStyles = variants({
         backgroundColor: "var(--primary)",
       },
     }),
-    badge: arc({}),
+    // Inside the button's bottom corner: the bar is as narrow as its
+    // buttons, and a count at the top corner ran past it under the side bar.
+    badge: arc({
+      "& > [data-slot=indicator-badge]": {
+        insetBlockStart: "auto",
+        insetBlockEnd: "0px",
+        insetInlineStart: "auto",
+        insetInlineEnd: "0px",
+        translate: "none",
+      },
+    }),
     // Pinned to the bar's foot, as an editor's Manage gear is, its buttons drawn as the views' are.
     end: arc(layout.column, {
       alignItems: "center",
