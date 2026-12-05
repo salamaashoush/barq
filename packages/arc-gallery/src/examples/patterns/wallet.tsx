@@ -43,6 +43,13 @@ const PROVIDERS: ProviderOption[] = [
     name: "In-app vault",
     description: "Keys sealed in this browser",
     available: true,
+    newAccount: "New in-app wallet",
+  },
+  {
+    id: "mobile",
+    name: "Acme mobile",
+    description: "Scan a code with the phone app",
+    available: true,
   },
   {
     id: "extension",
@@ -66,6 +73,8 @@ export default function WalletDemo() {
   const [active, setActive] = createSignal(ACCOUNTS[0]);
   const [answer, setAnswer] = createSignal<string>("");
   const [vault, setVault] = createSignal(["alice", "bob"]);
+  const [pairing, setPairing] = createSignal<string | undefined>(undefined);
+  let stopPairing: (() => void) | undefined;
 
   function providers(): ProviderOption[] {
     return PROVIDERS.map((provider) =>
@@ -154,6 +163,19 @@ export default function WalletDemo() {
         providers={providers()}
         description="Choose a wallet to sign on the test network."
         connect={async (id, account) => {
+          if (id === "mobile") {
+            setPairing("acme:pair?code=7Q4-K9D");
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(resolve, 5000);
+              stopPairing = () => {
+                clearTimeout(timer);
+                reject(new Error("Pairing was cancelled."));
+              };
+            });
+            setPairing(undefined);
+            setConnected("Acme mobile");
+            return;
+          }
           await new Promise((resolve) => setTimeout(resolve, 600));
           if (id === "extension") throw new Error("The extension is on another network.");
           const name = PROVIDERS.find((one) => one.id === id)?.name ?? id;
@@ -170,6 +192,18 @@ export default function WalletDemo() {
           detail: error instanceof Error ? error.message : String(error),
           alternative: "builtin",
         })}
+        onCancel={() => stopPairing?.()}
+        detail={
+          pairing() === undefined ? undefined : (
+            <Stack gap={2}>
+              <Text size="sm">Open Acme mobile and enter this code, or scan it.</Text>
+              <Text as="span" size="lg" weight="strong">
+                {pairing()?.split("=")[1]}
+              </Text>
+            </Stack>
+          )
+        }
+        onBack={() => setPairing(undefined)}
         footer="Every signature is checked before it is used."
       />
 
