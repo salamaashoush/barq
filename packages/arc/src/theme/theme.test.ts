@@ -119,6 +119,17 @@ describe("scale", () => {
     }
   });
 
+  test("touch raises the target, the interface text and the step, for a panel read at arm's length", () => {
+    const { light } = arcThemeValues({ base: neutralTheme, density: "compact", scale: "touch" });
+    expect(light["touch-target"]).toBe("3rem");
+    expect(light["text-sm"]).toBe("1rem");
+    expect(light.spacing).toBe("0.3rem");
+    // A region at another scale inside a touch panel takes ui's 44px back.
+    for (const name of SCALES.filter((one) => one !== "touch")) {
+      expect(SCALE[name]["touch-target"]).toBe("2.75rem");
+    }
+  });
+
   test("ide keeps a corner the theme names", () => {
     const { light } = arcThemeValues({ base: neutralTheme, radius: "0.375rem", scale: "ide" });
     expect(light.radius).toBe("0.375rem");

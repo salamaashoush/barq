@@ -65,7 +65,8 @@ a multiple of it (a button is `9` steps tall, a cell is padded `3`), so all of
 them tighten together and no component branches on the density in JavaScript.
 `density` sets the scope's own; `data-density` on any element sets a region's,
 so one table can be compact on a comfortable page. A touch target is the
-exception by design: it stays 44px under a coarse pointer at every density.
+exception by design: it stays 44px under a coarse pointer at every density,
+and only the `touch` scale raises it.
 
 ### Type scale
 
@@ -77,6 +78,11 @@ installArcTheme({ base: neutralTheme, density: "compact", scale: "ide" });
 chrome, where the page's default is 14px on 20px; secondary text stays 12px.
 `data-scale="ide"` (or `default`) on any element sets a region's, so a
 workbench embedded in a page can take the editor's scale alone.
+
+`scale: "touch"` is for a panel read at arm's length, a kiosk or a wall
+display: 16px interface text on a 24px line, a larger step, and a 48px
+`--touch-target`, so every control that grows under a coarse pointer grows to
+48px, Button included, with no size of its own for it.
 
 ### High contrast
 

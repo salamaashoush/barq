@@ -135,7 +135,8 @@ export type Density = (typeof DENSITIES)[number];
  * gap in ui and arc is a multiple of: `--spacing`. A control `9` steps tall,
  * a cell padded `3` and a toolbar spaced `2` all tighten together, and none of
  * them branches on the density in JavaScript. A touch target is the
- * exception by design: it is 44px under a coarse pointer at every density.
+ * exception by design: it is 44px under a coarse pointer at every density,
+ * and the `touch` scale is what raises it.
  */
 export const DENSITY: Readonly<Record<Density, ThemeTokens>> = {
   compact: { spacing: "0.225rem", "card-spacing": "calc(var(--spacing) * 4)" },
@@ -143,7 +144,7 @@ export const DENSITY: Readonly<Record<Density, ThemeTokens>> = {
   spacious: { spacing: "0.285rem", "card-spacing": "calc(var(--spacing) * 4)" },
 };
 
-export const SCALES = ["default", "ide"] as const;
+export const SCALES = ["default", "ide", "touch"] as const;
 export type Scale = (typeof SCALES)[number];
 
 /**
@@ -156,9 +157,18 @@ export type Scale = (typeof SCALES)[number];
  * pixels, and gives every control one corner and every overlay twice that:
  * ui's corners are fractions of `--radius`, five values on one screen.
  * `--radius` is 4px unless the theme names its own.
+ *
+ * `touch` is a panel read at arm's length: 16px interface text on a 24px line,
+ * a larger step, and `--touch-target` at 48px, so every control carrying ui's
+ * touch target grows to it under a coarse pointer. The other two put ui's 44px
+ * back for a region inside one.
  */
 export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
-  default: { "text-sm": "0.875rem", "text-sm--line-height": "calc(1.25 / 0.875)" },
+  default: {
+    "text-sm": "0.875rem",
+    "text-sm--line-height": "calc(1.25 / 0.875)",
+    "touch-target": "2.75rem",
+  },
   ide: {
     "text-sm": "0.8125rem",
     "text-sm--line-height": "calc(1.125 / 0.8125)",
@@ -171,6 +181,14 @@ export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
     "radius-xl": "calc(var(--radius) * 2)",
     "radius-2xl": "calc(var(--radius) * 2)",
     "radius-4xl": "calc(var(--radius) * 2)",
+    "touch-target": "2.75rem",
+  },
+  touch: {
+    "text-sm": "1rem",
+    "text-sm--line-height": "calc(1.5 / 1)",
+    spacing: "0.3rem",
+    "card-spacing": "calc(var(--spacing) * 4)",
+    "touch-target": "3rem",
   },
 };
 
