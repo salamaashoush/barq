@@ -207,6 +207,7 @@ pub fn run<'a>(
         reports: Vec::new(),
         name: None,
         dynamics: FxHashSet::default(),
+        blocks: FxHashSet::default(),
         merges: false,
         literal_sizes: options.severities.resolve(Code::Barq037).is_some(),
         literal_colours: options.severities.resolve(Code::Barq038).is_some(),
@@ -317,6 +318,10 @@ struct Css<'a, 'b> {
     /// `const`s holding a `dynamic` group this pass compiled, whose calls are
     /// known to return a class string and its variables.
     dynamics: FxHashSet<SymbolId>,
+    /// `const`s holding a `css` block or an `atoms` call, whose folded text is
+    /// a class name, so BARQ014 can say why one written as a declaration
+    /// failed to parse.
+    blocks: FxHashSet<SymbolId>,
     /// Whether a `props` call was pointed at `mergeStyles`, which the module
     /// then has to import.
     merges: bool,
@@ -369,6 +374,21 @@ impl<'a> VisitMut<'a> for Css<'a, '_> {
         );
         let dynamic = matches!(declarator.init.as_ref().map(without_type_wrappers),
                 Some(Expression::CallExpression(call)) if self.is_dynamic_callee(&call.callee));
+        let block = match declarator.init.as_ref().map(without_type_wrappers) {
+            Some(Expression::TaggedTemplateExpression(tagged)) => {
+                self.tag_of(&tagged.tag) == Some(Tag::Css)
+            }
+            Some(Expression::CallExpression(call)) => {
+                matches!(self.tag_of(&call.callee), Some(Tag::Css | Tag::Atoms))
+            }
+            _ => false,
+        };
+        if block
+            && let Some(symbol) =
+                declarator.id.get_binding_identifier().and_then(|id| id.symbol_id.get())
+        {
+            self.blocks.insert(symbol);
+        }
         walk_variable_declarator(self, declarator);
         self.name = outer;
         // Compiled, the call is the arrow it was handed; declined, it is still
@@ -2772,14 +2792,42 @@ impl<'a> Css<'a, '_> {
                 // The block's span, not the module's: the CSS was assembled from
                 // several quasis and the offsets inside it do not address the
                 // source the author is looking at.
-                self.reports.push(Report {
-                    code: Code::Barq014,
-                    message: format!("This CSS could not be compiled. {}", error.message),
-                    span,
-                });
+                let message = match self.block_as_declaration(quasi) {
+                    Some(name) => format!(
+                        "This CSS could not be compiled. `${{{name}}}` stands where a \
+                         declaration goes, but a `css` block is a class name, not the \
+                         declarations it holds, so one block cannot include another. \
+                         Join the classes on the element instead (`class={{[{name}, card]}}`), \
+                         or write the shared properties with `atoms`, which merges them by \
+                         property."
+                    ),
+                    None => format!("This CSS could not be compiled. {}", error.message),
+                };
+                self.reports.push(Report { code: Code::Barq014, message, span });
                 None
             }
         }
+    }
+
+    /// The name of a block interpolated on its own between declarations, as in
+    /// `` css`${base}; padding: 4px` ``.
+    fn block_as_declaration(&self, quasi: &TemplateLiteral<'_>) -> Option<String> {
+        quasi.expressions.iter().enumerate().find_map(|(index, expression)| {
+            let Expression::Identifier(identifier) = without_type_wrappers(expression) else {
+                return None;
+            };
+            let symbol = crate::analysis::symbol_of(self.scoping, expression)?;
+            if !self.blocks.contains(&symbol) {
+                return None;
+            }
+            let before = quasi_text(quasi.quasis.get(index)?)?;
+            let after = quasi_text(quasi.quasis.get(index + 1)?)?;
+            let opened = before.rsplit(['{', ';', '}']).next().unwrap_or(before);
+            let closed = after.split('\n').next().unwrap_or(after).trim_start();
+            (opened.trim().is_empty()
+                && (closed.is_empty() || closed.starts_with(';') || closed.starts_with('}')))
+            .then(|| identifier.name.to_string())
+        })
     }
 
     /// The template as one CSS string, or `None` when an interpolation names
@@ -4246,6 +4294,36 @@ mod tests {
             .find(|warning| warning.code == Some(crate::diag::Code::Barq014))
             .expect("BARQ014");
         assert!(report.message.contains("Sass variable"), "{}", report.message);
+    }
+
+    /// The habit from styled-components and emotion. A `css` result is a class
+    /// name, so in declaration position the parser met `c-…;` and said only
+    /// that it wanted a colon.
+    #[test]
+    fn a_block_interpolated_where_a_declaration_goes_says_to_join_classes() {
+        let output = run("const base = css`color: red`;\n\
+             export const card = css`\n  ${base};\n  padding: 4px;\n`;");
+        let report = output
+            .warnings
+            .iter()
+            .find(|warning| warning.code == Some(crate::diag::Code::Barq014))
+            .expect("BARQ014");
+        assert!(report.message.contains("`${base}`"), "{}", report.message);
+        assert!(report.message.contains("class name"), "{}", report.message);
+        assert!(report.message.contains("atoms"), "{}", report.message);
+        assert!(!report.message.contains("expect token"), "{}", report.message);
+
+        // A block in selector position is how blocks compose, and compiles.
+        let composed = run("const base = css`color: red`;\n\
+             export const card = css`.${base} & { padding: 4px }`;");
+        assert!(
+            composed
+                .warnings
+                .iter()
+                .all(|warning| warning.code != Some(crate::diag::Code::Barq014)),
+            "{:?}",
+            composed.warnings
+        );
     }
 
     #[test]
