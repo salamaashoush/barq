@@ -8,14 +8,13 @@ import {
   type InspectedValue,
   type SourceLocation,
   StatusIcon,
-  type Tone,
   type TreeNode,
   TreeView,
   inspectedJson,
   parts,
   useArcMessages,
 } from "@barqjs/arc";
-import { arcLayer as arc, layout, rounded, space, tone as tones, type } from "@barqjs/arc/style";
+import { arcLayer as arc, layout, type } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
 import { centeredEmptyState } from "./panel-empty.ts";
 
@@ -28,7 +27,7 @@ const WORDS = {
 /** One step of a run: a call, a witness, an assertion, an event, a ledger write. */
 export interface TraceStep {
   id: string;
-  /** What sort of step, its chip at the row's start: `"call"`, `"event"`, `"gas"`. */
+  /** What sort of step, named at the row's start: `"call"`, `"event"`, `"gas"`. */
   kind: string;
   /** What happened, in the domain's words. */
   text: string;
@@ -43,36 +42,22 @@ export interface TraceStep {
   children?: readonly TraceStep[];
 }
 
-/** How a kind of step looks: its chip's words and tone. */
+/** How a kind of step is named at its row's start. */
 export interface TraceKind {
   label?: string;
-  tone?: Tone;
 }
 
 export const traceViewStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero),
-    kind: arc(type.mono, rounded.sm, layout.noShrink, tones.neutral, {
-      fontSize: "0.6875rem",
-      lineHeight: "1rem",
-      paddingInline: space.x1,
+    kind: arc(type.meta, type.mono, layout.noShrink, {
       minInlineSize: "3.25rem",
-      textAlign: "center",
-      color: "var(--arc-tone)",
-      backgroundColor: "color-mix(in oklab, var(--arc-tone) 12%, transparent)",
+      "&[data-failed]": { color: "var(--danger-foreground)" },
     }),
   },
 });
 
 type Slots = ReturnType<typeof traceViewStyles>;
-
-const TONES: Readonly<Record<Tone, string>> = {
-  success: tones.success,
-  warning: tones.warning,
-  danger: tones.danger,
-  info: tones.info,
-  neutral: tones.neutral,
-};
 
 const VALUE_LENGTH = 80;
 
@@ -84,7 +69,7 @@ function valueText(value: InspectedValue): string {
 export interface TraceViewProps extends Customisable<Slots> {
   steps: readonly TraceStep[];
   "aria-label"?: string;
-  /** How each kind looks; a kind left out is its own name, neutral. */
+  /** What each kind is called; a kind left out is its own name. */
   kinds?: Readonly<Record<string, TraceKind>>;
   /** A step chosen, by Enter or a press: go to its `location`. */
   onSelect?: (step: TraceStep) => void;
@@ -101,7 +86,7 @@ export interface TraceViewProps extends Customisable<Slots> {
  * ```tsx
  * <TraceView
  *   steps={trace}
- *   kinds={{ call: { tone: "info" }, revert: { tone: "danger" } }}
+ *   kinds={{ call: { label: "call" }, revert: { label: "revert" } }}
  *   onSelect={(step) => step.location && reveal(step.location)}
  * />
  * ```
@@ -130,12 +115,7 @@ export function TraceView(props: TraceViewProps) {
       id: step.id,
       label: step.text,
       icon: (
-        <span
-          class={arc(
-            cls().kind,
-            TONES[step.failed === true ? "danger" : (look?.tone ?? "neutral")],
-          )}
-        >
+        <span class={cls().kind} data-failed={step.failed === true ? "" : undefined}>
           {look?.label ?? step.kind}
         </span>
       ),

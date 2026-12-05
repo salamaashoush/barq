@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createSignal } from "@barqjs/core";
+import { collectCss } from "@barqjs/css";
+import { EmptyState } from "@barqjs/arc";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
 import { hydrates, settle } from "./test-arc.ts";
@@ -85,6 +87,34 @@ describe("Pane primitives", () => {
     await settle();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("an empty state in a section's body is centred, its heading, body and actions with it", async () => {
+    render(() => (
+      <PaneSection title="History">
+        <EmptyState placement="section" heading="No transactions yet" />
+      </PaneSection>
+    ));
+    await settle();
+    const content = document.querySelector<HTMLElement>("[data-slot=pane-section-content]");
+    expect(content?.querySelector(":scope > [data-slot=empty-state]")).not.toBeNull();
+    const css = collectCss();
+    function centred(selector: string, declaration: string): boolean {
+      return [...(content?.classList ?? [])].some((one) =>
+        css.includes(`.${one} > ${selector}{${declaration}}`),
+      );
+    }
+    expect(centred('[data-slot="empty-state"]', "align-items:center")).toBe(true);
+    expect(centred('[data-slot="empty-state"]', "text-align:center")).toBe(true);
+    expect(
+      centred('[data-slot="empty-state"] > [data-slot="empty-header"]', "justify-items:center"),
+    ).toBe(true);
+    expect(
+      centred(
+        '[data-slot="empty-state"] > :is([data-slot="empty-state-body"], [data-slot="empty-content"])',
+        "justify-content:center",
+      ),
+    ).toBe(true);
   });
 
   test("PaneRow supports bare disclosure chevron, press handler, and overlay actions", async () => {

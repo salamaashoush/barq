@@ -222,6 +222,22 @@ export const paneSectionStyles = variants({
     }),
     actions: arc(layout.inlineRow, layout.noShrink, gap[0.5]),
     content: arc(layout.minZero, {
+      "& > [data-slot=empty-state]": {
+        alignItems: "center",
+        textAlign: "center",
+        paddingInline: space.x3,
+        paddingBlock: space.x4,
+      },
+      "& > [data-slot=empty-state] > [data-slot=empty-header]": {
+        justifyItems: "center",
+        textAlign: "center",
+      },
+      "& > [data-slot=empty-state] > :is([data-slot=empty-state-body], [data-slot=empty-content])":
+        {
+          alignItems: "center",
+          justifyContent: "center",
+          paddingInlineStart: "0px",
+        },
       "&[data-padded]": {
         paddingInline: space.x3,
         paddingBlock: space.x2,

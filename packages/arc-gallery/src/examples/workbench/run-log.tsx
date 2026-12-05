@@ -64,7 +64,6 @@ export default function RunLogExample() {
             <ValueInspector aria-label="Result" name="result" value={inspectJson(entry.result)} />
             <TraceView
               aria-label="Trace"
-              kinds={{ call: { tone: "info" }, event: { tone: "success" } }}
               steps={[
                 {
                   id: "call",

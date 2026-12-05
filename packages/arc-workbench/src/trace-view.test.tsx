@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
 import { settle } from "./test-arc.ts";
-import { type TraceStep, TraceView } from "./trace-view.tsx";
+import { type TraceStep, TraceView, traceViewStyles } from "./trace-view.tsx";
 
 const STEPS: readonly TraceStep[] = [
   {
@@ -33,7 +33,7 @@ const STEPS: readonly TraceStep[] = [
 
 describe("TraceView", () => {
   test("steps nest under what called them, each with its kind, value and end, a failure marked", async () => {
-    render(() => <TraceView steps={STEPS} kinds={{ call: { label: "call", tone: "info" } }} />);
+    render(() => <TraceView steps={STEPS} kinds={{ call: { label: "call" } }} />);
     await settle();
     const rows = screen.getAllByRole("row").map((row) => row.textContent ?? "");
     expect(rows[0]).toContain("callcounter.increment(1)");
@@ -48,6 +48,21 @@ describe("TraceView", () => {
     ).toBe("Failed");
     expect(rows[3]).toContain('["alice"]');
     expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("a kind is a muted word, named by `kinds`, and a failed step's in the danger colour", async () => {
+    render(() => <TraceView steps={STEPS} kinds={{ witness: { label: "private" } }} />);
+    await settle();
+    const kinds = [...document.querySelectorAll("[data-slot=tree-view-icon] > span")];
+    expect(kinds.map((one) => one.textContent)).toEqual(["call", "private", "assert", "event"]);
+    const word = traceViewStyles().kind;
+    expect(kinds.every((one) => one.getAttribute("class") === word)).toBe(true);
+    expect(kinds.map((one) => one.hasAttribute("data-failed"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
   });
 
   test("choosing a step hands it over to go to its source", async () => {
