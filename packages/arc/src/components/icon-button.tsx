@@ -6,7 +6,7 @@ import { Kbd } from "@barqjs/ui/kbd";
 import { Tooltip, TooltipContent } from "@barqjs/ui/tooltip";
 
 import { arcLayer as arc } from "../layer.ts";
-import { type Customisable, parts } from "../lib/parts.ts";
+import { type Customisable, type Forwarded, forwarded, parts } from "../lib/parts.ts";
 import { gap, layout } from "../style/index.ts";
 
 export type IconButtonSize = "xs" | "sm" | "md" | "lg";
@@ -23,7 +23,7 @@ export const iconButtonStyles = variants({
 
 type Slots = ReturnType<typeof iconButtonStyles>;
 
-export interface IconButtonProps extends Customisable<Slots> {
+export interface IconButtonProps extends Customisable<Slots>, Forwarded {
   /**
    * What the button does, in words. It names the button for a screen reader
    * and is the tooltip, so the icon is never the only thing saying it.
@@ -76,6 +76,7 @@ export function IconButton(props: IconButtonProps) {
   function button() {
     return (
       <Button
+        {...forwarded(props)}
         id={props.id}
         class={arc(cls().root, props.class, props.className)}
         data-slot={props.slot ?? "icon-button"}

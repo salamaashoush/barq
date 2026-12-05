@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createSignal, flush } from "@barqjs/core";
 import { Outlet } from "@barqjs/router";
 import { ariaViolations, render, screen, user, waitFor } from "@barqjs/testing";
 import { renderRoute } from "@barqjs/testing/router";
@@ -60,6 +61,27 @@ describe("IconButton", () => {
     expect(
       document.querySelector('[data-slot="icon-button-shortcut"]')?.classList.contains("s"),
     ).toBe(true);
+  });
+
+  test("forwards data attributes to the button, and follows one that changes", () => {
+    const [tone, setTone] = createSignal("strong");
+    render(() => (
+      <div>
+        <IconButton label="Play" data-tone={tone()} data-testid="play">
+          {icon}
+        </IconButton>
+        <IconButton label="Home" href="/" data-tone="quiet" tooltip={false}>
+          {icon}
+        </IconButton>
+      </div>
+    ));
+    const button = screen.getByRole("button", { name: "Play" });
+    expect(button.getAttribute("data-tone")).toBe("strong");
+    expect(button.getAttribute("data-testid")).toBe("play");
+    setTone("soft");
+    flush();
+    expect(button.getAttribute("data-tone")).toBe("soft");
+    expect(screen.getByRole("link", { name: "Home" }).getAttribute("data-tone")).toBe("quiet");
   });
 
   test("a plain click on one with an href navigates through the app's router", async () => {

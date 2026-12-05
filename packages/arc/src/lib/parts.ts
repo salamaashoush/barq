@@ -1,3 +1,4 @@
+import { filterDOMProps } from "@barqjs/aria/utils";
 import type { Child, JSXElement } from "@barqjs/core";
 import { type RenderPart, partRender } from "@barqjs/ui/slot";
 
@@ -24,6 +25,28 @@ export interface Customisable<Slots> {
   className?: string;
   /** A class per part, merged after the part's own. */
   classes?: Classes<Slots>;
+}
+
+/** Attributes a component hands to its root element as the caller wrote them. */
+export interface Forwarded {
+  [attribute: `data-${string}`]: unknown;
+}
+
+/**
+ * The caller's `data-*` attributes, for the root. TypeScript does not check a
+ * hyphenated JSX name against a component's props, so one the root never
+ * receives type-checks and silently does nothing.
+ *
+ * Each is a getter over `props` rather than the value `filterDOMProps` copied,
+ * so an attribute bound to a signal keeps following it on the root.
+ */
+export function forwarded(props: object): Forwarded {
+  const source = props as Record<string, unknown>;
+  const out: Forwarded = {};
+  for (const name of Object.keys(filterDOMProps(source, { id: false }))) {
+    Object.defineProperty(out, name, { enumerable: true, get: () => source[name] });
+  }
+  return out;
 }
 
 /** The parts' classes with the caller's for each merged after. */
