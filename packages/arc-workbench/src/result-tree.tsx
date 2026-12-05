@@ -441,7 +441,11 @@ const appear = keyframes`
 export const resultTreeStyles = variants({
   slots: {
     // The container the body's split asks about: a query never reads the element it styles.
-    root: arc(layout.container, layout.column, layout.minZero, layout.clip, surface.bordered),
+    // Fills a flex column it sits in, as a panel's body, and sizes to its rows elsewhere.
+    root: arc(layout.container, layout.column, layout.minZero, layout.clip, surface.bordered, {
+      flexGrow: "1",
+      minBlockSize: "0px",
+    }),
     toolbar: arc(layout.row, gap[1], layout.noShrink, edge.bottom, {
       boxSizing: "border-box",
       minBlockSize: space.x8,
@@ -506,9 +510,12 @@ export const resultTreeStyles = variants({
       lineHeight: "1",
     }),
     place: arc(layout.nowrap),
-    actions: arc(layout.row, gap[0.5], layout.noShrink, {
-      opacity: "0",
-      "[role=row]:is(:hover, :focus-within, :focus-visible, [data-selected]) &": { opacity: "1" },
+    // Out of the row until it is hovered, focused or chosen, so a narrow
+    // side bar gives the label the room the buttons would hold.
+    actions: arc(gap[0.5], layout.noShrink, {
+      display: "none",
+      alignItems: "center",
+      "[role=row]:is(:hover, :focus-within, :focus-visible, [data-selected]) &": { display: "flex" },
     }),
     muted: arc(fg.muted, { opacity: "0.72" }),
     empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
