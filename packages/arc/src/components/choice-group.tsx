@@ -112,7 +112,7 @@ function withHeld(
 interface RowProps {
   option: GroupOption;
   cls: GroupSlots;
-  control: (id: string, describedBy: string | undefined) => Child;
+  control: (id: string, describedBy: () => string | undefined) => Child;
 }
 
 /** One option: its control beside its label, its description and its caveat. */
@@ -134,7 +134,7 @@ function Row(props: RowProps) {
       data-slot="choice-group-option"
       data-disabled={props.option.isDisabled === true ? "" : undefined}
     >
-      {props.control(id, describedBy())}
+      {props.control(id, describedBy)}
       <FieldContent>
         <FieldLabel class={props.cls.optionLabel} for={id} data-slot="choice-group-label">
           {props.option.label}
@@ -313,7 +313,7 @@ export function CheckboxGroupField(props: CheckboxGroupFieldProps) {
                         isSelected={chosen().includes(option.value)}
                         isDisabled={props.isDisabled === true || option.isDisabled === true}
                         isInvalid={wiring.isInvalid()}
-                        aria-describedby={describedBy}
+                        aria-describedby={describedBy()}
                         onChange={(on: boolean) => toggle(option.value, on)}
                       />
                     }
@@ -325,7 +325,7 @@ export function CheckboxGroupField(props: CheckboxGroupFieldProps) {
                       value={option.value}
                       isSelected={chosen().includes(option.value)}
                       isDisabled={props.isDisabled === true || option.isDisabled === true}
-                      aria-describedby={describedBy}
+                      aria-describedby={describedBy()}
                       onChange={(on: boolean) => toggle(option.value, on)}
                     />
                   </Show>
@@ -421,7 +421,7 @@ export function RadioGroupField(props: RadioGroupFieldProps) {
                     value={option.value}
                     class={cls().control}
                     isDisabled={option.isDisabled}
-                    aria-describedby={describedBy}
+                    aria-describedby={describedBy()}
                   />
                 )}
               />

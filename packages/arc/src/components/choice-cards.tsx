@@ -109,9 +109,11 @@ interface CardProps {
   isDisabled?: boolean;
   /**
    * The control, given the ids its card wires: its own, its title's (so the
-   * card's description is not read into its name) and its description's.
+   * card's description is not read into its name) and its description's,
+   * read where the attribute is written so a description that comes or goes
+   * after the control is built does not rebuild it.
    */
-  control: (id: string, labelledBy: string, describedBy: string | undefined) => Child;
+  control: (id: string, labelledBy: string, describedBy: () => string | undefined) => Child;
 }
 
 /** One option as a card: ui's field label around a horizontal field, the whole card pressable. */
@@ -155,7 +157,7 @@ function Card(props: CardProps) {
             </FieldDescription>
           </Show>
         </FieldContent>
-        {props.control(id, title, description.isEmpty() ? undefined : descriptionId)}
+        {props.control(id, title, () => (description.isEmpty() ? undefined : descriptionId))}
       </Field>
     </FieldLabel>
   );
@@ -220,7 +222,7 @@ export function RadioCards(props: RadioCardsProps) {
                   value={option.value}
                   class={cls().control}
                   isDisabled={option.isDisabled}
-                  aria-describedby={describedBy}
+                  aria-describedby={describedBy()}
                 />
               )}
             />
@@ -287,7 +289,7 @@ export function CheckboxCards(props: CheckboxCardsProps) {
                   isSelected={chosen().includes(option.value)}
                   isDisabled={props.isDisabled === true || option.isDisabled === true}
                   isInvalid={of.isInvalid()}
-                  aria-describedby={describedBy}
+                  aria-describedby={describedBy()}
                   onChange={(on: boolean) => toggle(option.value, on)}
                 />
               )}
