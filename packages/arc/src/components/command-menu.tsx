@@ -31,7 +31,7 @@ import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, glyph, layout, space, type } from "../style/index.ts";
+import { fg, gap, glyph, layout, menu, menuListHeight, space, type } from "../style/index.ts";
 import { HighlightMatches, type MatchRange } from "./highlight-matches.tsx";
 import { useArcMessages } from "./messages.ts";
 import { keysText } from "./shortcut.tsx";
@@ -238,13 +238,18 @@ const rowInset = arc({ paddingInline: space.x2 });
 
 export const commandMenuStyles = variants({
   slots: {
-    root: arc({
+    // Hung from near the top rather than centred: its list grows and
+    // shrinks as the reader types, and a centred box would move its filter
+    // under their eyes each time.
+    root: arc(menu.command, {
+      top: { default: "min(12vh, 6rem)", [on.belowSm]: "calc(1 / 2 * 100%)" },
+      "--ui-translate-y": { default: "0px", [on.belowSm]: "calc(calc(1 / 2 * 100%) * -1)" },
       maxWidth: { default: undefined, [on.belowSm]: "100%" },
       height: { default: undefined, [on.belowSm]: "100dvh" },
       borderRadius: { default: undefined, [on.belowSm]: "0" },
     }),
     input: arc({}),
-    list: arc({ maxHeight: { default: undefined, [on.belowSm]: "none" } }),
+    list: arc({ maxHeight: { default: menuListHeight, [on.belowSm]: "none" } }),
     empty: arc({}),
     group: arc({}),
     item: arc({}),

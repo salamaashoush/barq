@@ -11,7 +11,7 @@ import { motion } from "./motion.ts";
 import { place } from "./place.ts";
 import { edge, rounded } from "./surface.ts";
 import { target } from "./target.ts";
-import { space } from "./tokens.ts";
+import { rhythm, space } from "./tokens.ts";
 import { type } from "./type.ts";
 
 /** A button inside a box of segments or an input: the box's height, no edge of its own, a finger's room. */
@@ -45,10 +45,34 @@ const quietInset = arc({
 });
 
 /**
+ * ui's two small icon buttons as arc draws them. ui sizes each as a multiple
+ * of the step, a fraction of a pixel under a compact one, around a glyph of
+ * three steps. Here the smallest is a row's control, the next a step taller
+ * on an even pixel, and both carry the one glyph every bar and row uses.
+ */
+const iconGlyph = arc({
+  "& svg:not([class*='size-'])": { width: rhythm.icon, height: rhythm.icon },
+});
+const iconButton = {
+  "icon-xs": arc(iconGlyph, { width: rhythm.control, height: rhythm.control }),
+  "icon-sm": arc(iconGlyph, {
+    width: "max(1.5rem, round(calc(var(--spacing) * 7), 2px))",
+    height: "max(1.5rem, round(calc(var(--spacing) * 7), 2px))",
+  }),
+};
+
+/** The treatment for an icon-only ui button of `size`, where arc has one. */
+function iconButtonSize(size: string | undefined): string | undefined {
+  return size === "icon-xs" || size === "icon-sm" ? iconButton[size] : undefined;
+}
+
+/**
  * Controls drawn without chrome of their own: a button that is only its
  * content, and the parts of a field whose box draws the edge and the ring.
  */
 export const control = {
+  /** An icon-only ui button on whole pixels: pass ui's `size`, and add the class it answers with. */
+  iconButtonSize,
   /** A `<button>` drawn as nothing but its content: no fill, no edge, no padding, the text around it. */
   bare,
   /** A control's text in the font around it, its own colour kept: a link-like button inside a sentence. */
@@ -101,7 +125,7 @@ export const control = {
   filter: arc(inputVariants(), {
     flex: "1 1 12rem",
     minWidth: "0px",
-    height: "calc(var(--spacing) * 6)",
+    height: rhythm.control,
     borderRadius: "min(var(--radius-md), 10px)",
     paddingInline: space.x2,
   }),

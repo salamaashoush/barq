@@ -8,6 +8,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
+import { control } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import * as english from "./english.ts";
 
@@ -83,7 +84,10 @@ export function CopyButton(props: CopyButtonProps) {
       <Button
         variant={props.variant ?? "ghost"}
         size={props.size ?? (text.isEmpty() ? "icon-sm" : "sm")}
-        class={cls().button}
+        class={arc(
+          control.iconButtonSize(props.size ?? (text.isEmpty() ? "icon-sm" : "sm")),
+          cls().button,
+        )}
         isDisabled={props.disabled}
         aria-label={text.isEmpty() ? (props.label ?? messages().copy) : undefined}
         data-slot="copy-button"

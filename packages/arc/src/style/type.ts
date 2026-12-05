@@ -46,6 +46,15 @@ export const type = {
   caption: arc(caption),
   /** A section's name in capitals over what it holds: a side bar's EXPLORER. */
   overline: arc(caption, { textTransform: "uppercase", letterSpacing: "0.04em" }),
+  /** A pane's or a group's name in small capitals over what it holds: EXPLORER, OPEN EDITORS, a picker's group. */
+  section: arc(fg.muted, {
+    fontSize: "0.6875rem",
+    lineHeight: "1rem",
+    fontWeight: "var(--font-weight-semibold)",
+    letterSpacing: "0.06em",
+    textTransform: "uppercase",
+    userSelect: "none",
+  }),
   /** One number that matters. */
   stat: arc(display, numeric),
   /** Figures that line up in a column or hold still while they change. */

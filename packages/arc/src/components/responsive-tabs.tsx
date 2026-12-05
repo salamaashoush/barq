@@ -51,9 +51,9 @@ import {
   interaction,
   layout,
   motion,
-  place,
+  panel,
+  rhythm,
   rounded,
-  space,
   square,
 } from "../style/index.ts";
 import { Indicator } from "./indicator.tsx";
@@ -176,8 +176,21 @@ export const responsiveTabsStyles = variants({
     }),
   },
   variants: {
-    // A pane's tabs: the row ruled off from what it shows, with no gap between.
-    fill: { true: { root: arc({ gap: "0px" }), bar: arc(edge.bottom) }, false: {} },
+    // A pane's tabs: a bar ruled off from what it shows, with no gap between.
+    // The tabs are as tall as the bar, so the open one's line lies on the
+    // bar's rule, and the first tab's words start on the pane's inset.
+    fill: {
+      true: {
+        root: arc({ gap: "0px" }),
+        bar: arc(panel.bar, panel.tabStrip, { paddingInlineEnd: rhythm.edge }),
+        list: panel.tabList,
+        tab: arc(panel.tab, {
+          borderWidth: "0px",
+          "&::after": { bottom: "0px", height: "2px", insetInline: rhythm.inset },
+        }),
+      },
+      false: {},
+    },
     variant: {
       default: {},
       line: {},
@@ -185,26 +198,10 @@ export const responsiveTabsStyles = variants({
       // rule is a shadow so the open tab's box covers it rather than sitting on it.
       editor: {
         root: arc({ gap: "0px" }),
-        bar: arc(bg.sunken, layout.noShrink, {
-          boxSizing: "border-box",
-          blockSize: space.x9,
-          borderBlockEndWidth: "0px",
-          boxShadow: `inset 0 -1px 0 ${tokens.border}`,
-          "& > [data-slot=responsive-tabs-viewport]": {
-            alignSelf: "stretch",
-            display: "flex",
-          },
-        }),
-        list: arc(place.unpadded, layout.rowStretch, {
-          gap: "0px",
-          height: "100%",
-          borderBottomWidth: "0px",
-        }),
+        bar: arc(bg.sunken, panel.bar, panel.tabStrip),
+        list: panel.tabList,
         // Edge to edge, each ruled off from the next.
-        tab: arc(rounded.none, fg.muted, edge.end, {
-          blockSize: "100%",
-          minBlockSize: "0px",
-          paddingInline: space.x3,
+        tab: arc(panel.tab, fg.muted, edge.end, {
           borderBlockWidth: "0px",
           borderInlineStartWidth: "0px",
           "::after": { display: "none" },
@@ -807,7 +804,11 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        class={arc(buttonVariants({ variant: "ghost", size: "icon-sm" }), cls().scroll)}
+        class={arc(
+          buttonVariants({ variant: "ghost", size: "icon-xs" }),
+          control.iconButtonSize("icon-xs"),
+          cls().scroll,
+        )}
         data-slot="responsive-tabs-scroll"
         data-direction={forward ? "forward" : "back"}
         data-hidden={(forward ? ends().forward : ends().back) ? undefined : ""}

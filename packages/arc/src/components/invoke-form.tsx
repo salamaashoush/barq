@@ -3,13 +3,12 @@ import { variants } from "@barqjs/css";
 import { History } from "@barqjs/lucide/icons/history";
 import { ref as makeRef } from "@barqjs/primitives/refs";
 import { persisted } from "@barqjs/primitives/storage";
-import { Badge } from "@barqjs/ui/badge";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
 import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { edge, fg, gap, layout, space, truncate, type } from "../style/index.ts";
+import { edge, fg, gap, layout, panel, space, truncate, type } from "../style/index.ts";
 import { ActionMenu } from "./action-menu.tsx";
 import type { MenuAction } from "./action-menu.tsx";
 import { InlineAlert } from "./alert.tsx";
@@ -152,9 +151,12 @@ export interface InvokeOutcome {
 
 export const invokeFormStyles = variants({
   slots: {
-    root: arc(layout.column, gap[3], { padding: space.x3 }),
+    root: arc(layout.column, gap[3], panel.padded),
     head: arc(layout.row, gap[2], layout.minZero),
     name: arc(type.mono, type.sm, { fontWeight: "var(--font-weight-semibold)" }),
+    // What kind of call it is, as a word after the name: a fact about the
+    // function, not a state to flag with a badge.
+    kind: arc(type.meta, layout.noShrink),
     doc: arc(type.meta, fg.muted, truncate, layout.minZero, layout.grow),
     actions: arc(layout.row, gap[0.5], layout.noShrink, layout.pushEnd),
     params: arc(layout.column, gap[2]),
@@ -577,9 +579,9 @@ export function InvokeForm(props: InvokeFormProps) {
     >
       <div class={cls().head} data-slot="invoke-form-head">
         <span class={cls().name}>{props.signature.name}</span>
-        <Badge variant={props.signature.kind === "read" ? "outline" : "secondary"}>
+        <span class={cls().kind} data-slot="invoke-form-kind">
           {kindLabel()}
-        </Badge>
+        </span>
         <span class={cls().doc} title={props.signature.doc}>
           {props.signature.doc ?? ""}
         </span>

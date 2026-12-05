@@ -1,7 +1,7 @@
 import { on } from "@barqjs/ui/conditions";
 
 import { arcLayer as arc } from "../layer.ts";
-import { space, zIndex } from "./tokens.ts";
+import { rhythm, space, zIndex } from "./tokens.ts";
 
 /** The single declarations the layout treatments are made of. */
 const flow = arc.create({
@@ -107,11 +107,26 @@ export const layout = {
 /** One line, cut with an ellipsis. */
 export const truncate = arc(layout.clip, layout.nowrap);
 
-/** An icon a part draws beside its text, sized and kept from shrinking. */
+/**
+ * An icon a part draws beside its text, sized and kept from shrinking. Each
+ * is a whole pixel at every density, so a glyph is never drawn across two.
+ */
 export const glyph = arc.create({
-  sm: { "& > svg": { width: space.x3_5, height: space.x3_5, flexShrink: "0" } },
-  md: { "& > svg": { width: space.x4, height: space.x4, flexShrink: "0" } },
-  lg: { "& > svg": { width: space.x6, height: space.x6, flexShrink: "0" } },
+  sm: {
+    "& > svg": {
+      width: "round(calc(var(--spacing) * 3.5), 1px)",
+      height: "round(calc(var(--spacing) * 3.5), 1px)",
+      flexShrink: "0",
+    },
+  },
+  md: { "& > svg": { width: rhythm.icon, height: rhythm.icon, flexShrink: "0" } },
+  lg: {
+    "& > svg": {
+      width: "round(calc(var(--spacing) * 6), 1px)",
+      height: "round(calc(var(--spacing) * 6), 1px)",
+      flexShrink: "0",
+    },
+  },
 });
 
 /**

@@ -50,6 +50,12 @@ export const edge = {
   strong: arc({ borderColor: "var(--border-strong, var(--border))" }),
   /** Inset bottom hairline that stays visible under sticky table/grid headers. */
   stickyRule: arc({ boxShadow: "inset 0 -1px 0 var(--border)" }),
+  /**
+   * A bar's rule drawn inside its box, so the bar is exactly its height and
+   * what it holds centres on whole pixels: a border takes a pixel from the
+   * content and leaves a 24px control half a pixel off centre.
+   */
+  barRule: arc({ boxShadow: "inset 0 -1px 0 var(--border)" }),
   /** Highlighted with the brand's primary colour: a selected card or featured plan. */
   primaryRing: arc({ borderColor: tokens.primary, boxShadow: "0 0 0 1px var(--primary)" }),
   /** Inset brand outline for a cell inside a divided grid: an awarded rubric level. */

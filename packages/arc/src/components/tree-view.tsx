@@ -42,9 +42,9 @@ import {
   interaction,
   layout,
   motion,
+  rhythm,
   rounded,
   space,
-  square,
   target,
   truncate,
   type,
@@ -91,8 +91,12 @@ function isLoader(row: Row): row is Loader {
   return "loader" in row;
 }
 
-const guideEnd = `calc(${space.x3} + 1px)`;
-const guideStops = `transparent 0 ${space.x3}, ${tokens.border} ${space.x3} ${guideEnd}, transparent ${guideEnd} ${space.x5}`;
+/** A level's indent, which is the chevron's box: a child's chevron sits under its parent's icon. */
+const INDENT = "1rem";
+const guideAt = `calc(${INDENT} / 2)`;
+const guideEnd = `calc(${INDENT} / 2 + 1px)`;
+const guideStops = `transparent 0 ${guideAt}, ${tokens.border} ${guideAt} ${guideEnd}, transparent ${guideEnd} ${INDENT}`;
+const indent = `calc(${INDENT} * (var(--tree-item-level, 1) - 1))`;
 
 export const treeViewStyles = variants({
   slots: {
@@ -113,18 +117,22 @@ export const treeViewStyles = variants({
         },
       },
     ),
-    content: arc(layout.row, layout.minZero, gap[1.5], target.size, {
-      paddingInlineStart: "calc(var(--spacing) * 5 * (var(--tree-item-level, 1) - 1))",
-      paddingInlineEnd: space.x2,
+    // `--tree-inset` is the room a tree keeps from its own edge: none in a
+    // page, a pane's inset where its rows run edge to edge.
+    content: arc(layout.row, layout.minZero, target.size, {
+      gap: rhythm.gap,
+      minBlockSize: rhythm.row,
+      paddingInlineStart: `calc(var(--tree-inset, 0px) + ${indent})`,
+      paddingInlineEnd: `max(var(--tree-inset, 0px), ${space.x2})`,
       // A guide per level above the row, under the middle of each parent's
       // chevron, drawn across the indentation alone.
       backgroundImage: `repeating-linear-gradient(to right, ${guideStops})`,
       backgroundRepeat: "no-repeat",
-      backgroundPosition: "left",
-      backgroundSize: "calc(var(--spacing) * 5 * (var(--tree-item-level, 1) - 1)) 100%",
+      backgroundPosition: "left var(--tree-inset, 0px) top",
+      backgroundSize: `${indent} 100%`,
       ":dir(rtl)": {
         backgroundImage: `repeating-linear-gradient(to left, ${guideStops})`,
-        backgroundPosition: "right",
+        backgroundPosition: "right var(--tree-inset, 0px) top",
       },
     }),
     expand: arc(
@@ -133,12 +141,15 @@ export const treeViewStyles = variants({
       layout.noShrink,
       rounded.sm,
       fg.muted,
-      glyph.sm,
+      glyph.md,
       motion.transform,
-      square.x6,
-      { "[data-expanded] > svg": { rotate: "90deg" } },
+      {
+        alignSelf: "stretch",
+        inlineSize: INDENT,
+        "[data-expanded] > svg": { rotate: "90deg" },
+      },
     ),
-    spacer: arc(layout.noShrink, { width: space.x6 }),
+    spacer: arc(layout.noShrink, { width: INDENT }),
     // The row itself drags under a pointer; the grip is the keyboard's way in,
     // so it sits at the row's end, out of the indentation, and shows on the
     // row under the pointer or holding focus.
@@ -177,7 +188,7 @@ export const treeViewStyles = variants({
     renameError: arc(type.meta, fg.danger),
     loader: arc(layout.row, gap[2], type.meta, fg.muted, {
       paddingBlock: space.x1_5,
-      paddingInlineStart: "calc(var(--spacing) * 5 * var(--tree-item-level, 1))",
+      paddingInlineStart: `calc(var(--tree-inset, 0px) + ${INDENT} * var(--tree-item-level, 1))`,
     }),
   },
 });

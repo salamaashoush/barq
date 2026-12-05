@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent } from "@barqjs/ui/tooltip";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, type Forwarded, forwarded, parts } from "../lib/parts.ts";
-import { gap, layout } from "../style/index.ts";
+import { control, gap, layout } from "../style/index.ts";
 
 export type IconButtonSize = "xs" | "sm" | "md" | "lg";
 
@@ -78,7 +78,12 @@ export function IconButton(props: IconButtonProps) {
       <Button
         {...forwarded(props)}
         id={props.id}
-        class={arc(cls().root, props.class, props.className)}
+        class={arc(
+          control.iconButtonSize(SIZES[props.size ?? "md"]),
+          cls().root,
+          props.class,
+          props.className,
+        )}
         data-slot={props.slot ?? "icon-button"}
         variant={props.variant ?? "ghost"}
         size={SIZES[props.size ?? "md"]}

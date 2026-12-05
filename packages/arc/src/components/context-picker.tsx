@@ -15,9 +15,11 @@ import {
   gap,
   glyph,
   layout,
+  menu,
+  panel,
+  rhythm,
   rounded,
   space,
-  square,
   tone as tones,
   truncate,
   type,
@@ -56,17 +58,28 @@ export interface ContextGroup {
 
 export const contextPickerStyles = variants({
   slots: {
-    trigger: arc(layout.minZero, { maxInlineSize: "16rem" }),
+    trigger: arc(layout.minZero, {
+      maxInlineSize: "16rem",
+      blockSize: rhythm.control,
+      paddingInline: space.x2,
+    }),
     triggerLabel: arc(truncate),
     triggerMeta: arc(type.mono, fg.muted, type.numeric, layout.noShrink),
-    content: arc(layout.column, { inlineSize: "22rem", padding: "0px", overflow: "hidden" }),
-    header: arc(edge.bottom, { padding: space.x2_5 }),
-    footer: arc(layout.row, gap[1], edge.top, bg.sunken, {
-      flexWrap: "wrap",
-      padding: space.x1_5,
+    // As wide as what it lists, between a least and a most, so a short list
+    // of short names is a small popover and a long name is not cut.
+    content: arc(layout.column, gap[0], {
+      inlineSize: "max-content",
+      minInlineSize: "15rem",
+      maxInlineSize: "min(24rem, calc(100vw - 1rem))",
+      padding: "0px",
+      overflow: "hidden",
     }),
-    command: arc({ backgroundColor: "transparent" }),
-    list: arc({ maxBlockSize: "min(24rem, 60vh)" }),
+    header: arc(edge.bottom, panel.padded),
+    footer: menu.footer,
+    command: arc(menu.command, { backgroundColor: "transparent" }),
+    // As tall as its options up to most of the window, so a list that fits
+    // the screen is shown whole rather than scrolled inside a short box.
+    list: arc({ maxHeight: "min(30rem, calc(100dvh - 14rem))" }),
     group: arc({
       '&[data-layout="grid"] [cmdk-group-items]': { gap: "2px" },
       '&[data-layout="grid"] [data-slot=context-option]': {
@@ -77,24 +90,36 @@ export const contextPickerStyles = variants({
       },
       '&[data-layout="grid"] [data-slot=context-option-label]': { justifyContent: "center" },
     }),
-    option: arc(layout.row, gap[2], {
+    option: arc(layout.row, {
       alignItems: "center",
-      minBlockSize: "2rem",
       "&[data-current]": { fontWeight: "var(--font-weight-medium)" },
     }),
-    dot: arc(layout.noShrink, rounded.full, bg.toneSolid, square.x2, { display: "inline-block" }),
-    lead: arc(layout.inlineCentre, layout.noShrink, glyph.sm, fg.muted),
+    dot: arc(layout.noShrink, rounded.full, bg.toneSolid, {
+      display: "inline-block",
+      inlineSize: "0.5rem",
+      blockSize: "0.5rem",
+      marginInline: `calc((${rhythm.icon} - 0.5rem) / 2)`,
+    }),
+    // What leads a row is a glyph's size whatever it is, an icon or an
+    // account's mark, so every row's words start on one line.
+    lead: arc(layout.inlineCentre, layout.noShrink, fg.muted, {
+      inlineSize: rhythm.icon,
+      blockSize: rhythm.icon,
+      "& > *": { inlineSize: rhythm.icon, blockSize: rhythm.icon, flexShrink: "0" },
+    }),
     text: arc(layout.column, layout.minZero, layout.grow, { gap: "1px" }),
     label: arc(layout.row, gap[1.5], layout.minZero, { alignItems: "center" }),
     labelText: arc(truncate),
     description: arc(type.meta, truncate),
-    tag: arc(type.meta, rounded.sm, edge.all, layout.noShrink, {
-      paddingInline: space.x1,
-      lineHeight: "1.25",
-    }),
+    tag: arc(type.meta, layout.noShrink),
     meta: arc(type.meta, type.numeric, layout.noShrink, layout.pushEnd),
     check: arc(glyph.sm, layout.noShrink, fg.primary),
-    chosenCell: arc(bg.primary, fg.onPrimary),
+    // The chosen cell in the list's own selection fill, edged: a solid accent
+    // block is the loudest thing in the popover for a chain number.
+    chosenCell: arc({
+      backgroundColor: "var(--muted)",
+      boxShadow: "inset 0 0 0 1px var(--border-strong, var(--border))",
+    }),
   },
 });
 
@@ -189,7 +214,13 @@ export function ContextPicker(props: ContextPickerProps) {
         >
           <Show
             when={props.trigger.tone}
-            fallback={<Show when={props.trigger.icon !== undefined}>{props.trigger.icon}</Show>}
+            fallback={
+              <Show when={props.trigger.icon !== undefined}>
+                <span class={cls().lead} aria-hidden="true">
+                  {props.trigger.icon}
+                </span>
+              </Show>
+            }
           >
             {(tone: () => Tone) => (
               <span class={arc(cls().dot, TONES[tone()])} data-tone={tone()} aria-hidden="true" />

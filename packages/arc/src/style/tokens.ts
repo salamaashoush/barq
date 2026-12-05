@@ -34,6 +34,36 @@ export const space = {
 } as const;
 
 /**
+ * The sizes that repeat down a screen: one height for a bar, one for a row,
+ * one inset from a part's edge to its text. Every pane, section label, list,
+ * row, dialog, popover and sheet reads these, so their edges and their lines
+ * agree wherever two of them meet.
+ *
+ * Each is a multiple of the step rounded to a whole pixel. A compact step is
+ * 3.6px, and a bar of 32.4px puts everything under it on a different part of
+ * a pixel. A row and a control never go under 24px, a pointer's least target,
+ * so compact tightens the room around them and leaves them pressable.
+ */
+export const rhythm = {
+  /** A row of a list, a tree, a table or a menu: 24px compact and comfortable, 27px spacious. */
+  row: "max(1.5rem, round(calc(var(--spacing) * 6), 1px))",
+  /** The bar heading a part: a pane's title, a tab strip, a dialog's title row. 32px compact, 36px comfortable. */
+  bar: "round(calc(var(--spacing) * 9), 1px)",
+  /** The bar across the top of an app, and the activity bar's width: 36px compact, 40px comfortable. */
+  header: "round(calc(var(--spacing) * 10), 1px)",
+  /** A control in a bar or a row: an icon button, a filter, a picker's trigger. A row's height. */
+  control: "max(1.5rem, round(calc(var(--spacing) * 6), 1px))",
+  /** From a part's edge to its text, and from a row's edge to its content: 11px compact, 12px comfortable. */
+  inset: "round(calc(var(--spacing) * 3), 1px)",
+  /** From a part's edge to an icon button, which puts the button's glyph on the inset: 6px compact, 8px comfortable. */
+  edge: "calc(round(calc(var(--spacing) * 3), 1px) - (max(1.5rem, round(calc(var(--spacing) * 6), 1px)) - round(calc(var(--spacing) * 4), 1px)) / 2)",
+  /** Between a row's glyph and its text, and between a bar's controls: 4px. */
+  gap: "round(calc(var(--spacing) * 1), 1px)",
+  /** A glyph beside 13px text: 14px compact, 16px comfortable. */
+  icon: "round(calc(var(--spacing) * 4), 1px)",
+} as const;
+
+/**
  * Corners, as ui's corner tokens, so a scale that sets those (the IDE's one
  * corner for controls and one for overlays) sets arc's with them.
  */

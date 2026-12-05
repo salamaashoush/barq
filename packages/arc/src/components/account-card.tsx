@@ -4,14 +4,14 @@ import { variants } from "@barqjs/css";
 import { arcLayer as arc } from "../layer.ts";
 import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { edge, fg, gap, layout, place, surface, type } from "../style/index.ts";
+import { edge, fg, gap, layout, panel, type } from "../style/index.ts";
 import { AccountAvatar } from "./account-avatar.tsx";
 import { FormattedNumber } from "./format.tsx";
 import { HashDisplay } from "./hash-display.tsx";
 
 export const accountCardStyles = variants({
   slots: {
-    root: arc(layout.column, gap[3], layout.minZero),
+    root: arc(layout.column, gap[2], layout.minZero),
     identity: arc(layout.row, gap[2], layout.minZero),
     names: arc(layout.column, gap[0.5], layout.grow, layout.minZero),
     nameRow: arc(layout.row, layout.between, gap[2], layout.minZero),
@@ -26,7 +26,9 @@ export const accountCardStyles = variants({
   variants: {
     variant: {
       plain: {},
-      strip: { root: arc(surface.sunken, edge.bottom, place.padded) },
+      strip: {
+        root: arc(edge.bottom, panel.padded),
+      },
     },
   },
   defaults: { variant: "plain" },
@@ -54,7 +56,7 @@ export interface AccountCardProps extends Customisable<Slots> {
   /** Under everything: a warning about the account. */
   children?: Child;
   copyLabel?: string;
-  /** `strip` sits sunken and padded across the top of a panel. @default "plain" */
+  /** `strip` sits across the top of a panel, on its inset and ruled off from what is under it. @default "plain" */
   variant?: "plain" | "strip";
 }
 

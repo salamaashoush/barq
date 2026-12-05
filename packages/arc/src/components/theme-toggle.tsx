@@ -16,6 +16,7 @@ import {
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
+import { control } from "../style/index.ts";
 import { type ArcMessages, useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
 import * as english from "./english.ts";
@@ -91,7 +92,12 @@ export function ThemeToggle(props: ThemeToggleProps) {
         <Button
           variant={props.variant ?? "ghost"}
           size={props.size ?? "icon"}
-          class={arc(cls().root, props.class, props.className)}
+          class={arc(
+            control.iconButtonSize(props.size ?? "icon"),
+            cls().root,
+            props.class,
+            props.className,
+          )}
           aria-label={text("theme")}
           data-slot="theme-toggle"
           data-choice={choice()}

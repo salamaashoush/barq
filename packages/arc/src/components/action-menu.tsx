@@ -15,7 +15,7 @@ import { toast } from "@barqjs/ui/sonner";
 import { arcLayer as arc } from "../layer.ts";
 import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, glyph, layout, space, target } from "../style/index.ts";
+import { control, fg, gap, glyph, layout, space, target } from "../style/index.ts";
 import { type ConfirmOptions, confirm } from "./confirm.tsx";
 import { useArcMessages } from "./messages.ts";
 import { serverMessage } from "./server-message.ts";
@@ -158,7 +158,12 @@ export function ActionMenu(props: ActionMenuProps) {
           {/* Drawn as given, so it builds inside the trigger's slot and takes its press. */}
           <Show when={trigger.isEmpty()} fallback={props.trigger}>
             <Button
-              class={arc(cls().trigger, props.class, props.className)}
+              class={arc(
+                control.iconButtonSize(ICON_SIZES[props.size ?? "sm"]),
+                cls().trigger,
+                props.class,
+                props.className,
+              )}
               data-slot="action-menu-trigger"
               variant={props.variant ?? "ghost"}
               size={ICON_SIZES[props.size ?? "sm"]}
