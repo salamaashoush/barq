@@ -48,9 +48,20 @@ export type OverlayPresentation = "dialog" | "popover" | "sheet";
 export const responsiveOverlayStyles = variants({
   slots: {
     root: arc({}),
-    header: arc({}),
+    // With something before the title, the two share a line and the
+    // description runs under both.
+    header: arc({
+      "&:has(> [data-slot=responsive-overlay-leading])": {
+        display: "grid",
+        gridTemplateColumns: "auto minmax(0, 1fr)",
+        alignItems: "center",
+        columnGap: space.x1,
+      },
+    }),
+    // An icon button's glyph on the edge the title starts from without one.
+    leading: arc(layout.inlineRow, { marginInlineStart: `calc(${space.x1_5} * -1)` }),
     title: arc({}),
-    description: arc({}),
+    description: arc({ gridColumn: "1 / -1" }),
     body: arc(layout.column, layout.minZeroBlock, gap[3], { overflowY: "auto" }),
     footer: arc({}),
   },
@@ -91,6 +102,8 @@ const OverlaySheet = lazy(() => import("./responsive-overlay-sheet.tsx"), {
 export interface ResponsiveOverlayProps extends Customisable<Slots> {
   /** Names the overlay. */
   heading: Child;
+  /** Before the heading, on its line: the way back from a second view. */
+  leading?: Child;
   description?: Child;
   children?: Child;
   /** Its actions, at the foot. */
@@ -102,6 +115,8 @@ export interface ResponsiveOverlayProps extends Customisable<Slots> {
   trigger?: Child;
   /** What it is on a wide screen with a fine pointer. @default "dialog" */
   desktop?: "dialog" | "popover";
+  /** Which end of its trigger a popover lines up with. @default "start" */
+  align?: "start" | "center" | "end";
   /** How wide the dialog may grow. A popover and a sheet keep their own width. @default "sm" */
   size?: DialogSize;
   /**
@@ -170,6 +185,17 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
   function root(): string {
     return arc(cls().root, props.class, props.className);
   }
+  function leading() {
+    return (
+      <Given part={props.leading}>
+        {(before) => (
+          <div class={cls().leading} data-slot="responsive-overlay-leading">
+            {before()}
+          </div>
+        )}
+      </Given>
+    );
+  }
   function body() {
     return (
       <div class={cls().body} data-slot="responsive-overlay-body">
@@ -201,6 +227,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
             hasTrigger={!trigger.isEmpty()}
             trigger={props.trigger}
             heading={props.heading}
+            leading={leading()}
             description={props.description}
             footer={props.footer}
             classes={cls()}
@@ -219,9 +246,10 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
             class={root()}
             data-slot="responsive-overlay"
             data-presentation="popover"
-            placement="bottom start"
+            placement={props.align === "center" ? "bottom" : `bottom ${props.align ?? "start"}`}
           >
             <PopoverHeader class={cls().header}>
+              {leading()}
               <PopoverTitle class={cls().title}>{props.heading}</PopoverTitle>
               <Given part={props.description}>
                 {(description) => (
@@ -253,6 +281,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
             closeLabel={props.closeLabel ?? messages().close}
           >
             <DialogHeader class={cls().header}>
+              {leading()}
               <DialogTitle class={cls().title}>{props.heading}</DialogTitle>
               <Given part={props.description}>
                 {(description) => (

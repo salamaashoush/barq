@@ -47,6 +47,8 @@ export const place = {
   paddedChip: arc({ paddingInline: space.x1_5, paddingBlock: space.x0_5 }),
   /** The room the bar heading a pane keeps: a docked panel's title row, a conversation's header. */
   paddedBar: arc({ paddingInline: space.x4, paddingBlock: space.x2 }),
+  /** The wide inset of a card or a sheet read on its own: its sides, five steps in. */
+  insetWide: arc({ paddingInline: space.x5 }),
   /** Generous room for a rubric cell, summary bar, or lightbox caption. */
   paddedSection: arc({ paddingInline: space.x4, paddingBlock: space.x3 }),
   /** Block-axis padding for compact rows and headers. */

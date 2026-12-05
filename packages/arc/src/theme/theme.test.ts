@@ -116,6 +116,24 @@ describe("scale", () => {
     expect(arcThemeValues({ base: neutralTheme }).light["blur-xs"]).not.toBe("0px");
   });
 
+  test("a scoped theme's radius reaches the corners derived from it", () => {
+    const css = arcThemeCss({ base: neutralTheme, scope: ".island", radius: "1rem" });
+    expect(css).toContain("--radius: 1rem;");
+    expect(css).toContain("--radius-xl: calc(var(--radius) * 1.4);");
+    expect(arcThemeCss({ base: neutralTheme, radius: "1rem" })).not.toContain(
+      "--radius-xl: calc(var(--radius) * 1.4);",
+    );
+    const ide = arcThemeCss({ base: neutralTheme, scope: ".island", scale: "ide" });
+    expect(ide.indexOf("--radius-xl: calc(var(--radius) * 2);")).toBeGreaterThan(-1);
+    expect(ide).not.toContain("--radius-xl: calc(var(--radius) * 1.4);");
+  });
+
+  test("ide makes a floating list's row six steps, and a region back at default eight", () => {
+    expect(arcThemeValues({ base: neutralTheme, scale: "ide" }).light["list-row-steps"]).toBe("6");
+    expect(SCALE.default["list-row-steps"]).toBe("8");
+    expect(arcThemeCss({ base: neutralTheme })).toContain("--list-row-steps: 8;");
+  });
+
   test("ide leaves the step to the density, and gives controls one corner and overlays another", () => {
     const { light } = arcThemeValues({ base: neutralTheme, density: "compact", scale: "ide" });
     expect(light.spacing).toBe(DENSITY.compact.spacing);

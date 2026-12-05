@@ -1497,26 +1497,56 @@ export interface ArcMessages {
   /** Names the values a symbol's page keeps in view. */
   symbolPinned: string;
   symbolChoose: string;
-  providerHeading: string;
-  providerReady: string;
-  providerConnected: string;
-  providerConnecting: string;
-  /** Names the providers found on this device. */
-  providerAvailable: string;
-  /** Names the providers that are not. */
-  providerMore: string;
-  providerGet: string;
-  providerMissing: string;
-  providerSearching: string;
-  providerNone: string;
-  providerFailed: (name: string) => string;
-  providerUse: (name: string) => string;
-  /** Names a provider's accounts, listed to choose one. */
-  providerAccounts: (name: string) => string;
-  providerNewAccount: string;
-  /** A connection runs while its pairing code is shown. */
-  providerWaiting: (name: string) => string;
   approvalRefused: string;
+  /** Opens what a request carries underneath: its code, its data. */
+  approvalDetails: string;
+  /** A wallet's connect button, before anything is connected. */
+  walletConnect: string;
+  walletConnectHeading: string;
+  walletConnecting: string;
+  walletConnected: string;
+  /** Tags a wallet connected on this device before. */
+  walletRecent: string;
+  /** Names the wallets that are not on this device. */
+  walletMore: string;
+  walletGet: string;
+  walletNotInstalled: string;
+  walletSearching: string;
+  walletNone: string;
+  walletNoneDetail: string;
+  walletOpening: (name: string) => string;
+  walletConfirm: (name: string) => string;
+  walletScan: (name: string) => string;
+  walletScanDetail: (name: string) => string;
+  walletCopyLink: string;
+  walletOpenApp: (name: string) => string;
+  walletWaiting: (name: string) => string;
+  walletFailed: (name: string) => string;
+  walletRejected: string;
+  walletRejectedDetail: (name: string) => string;
+  walletWrongNetworkIn: (name: string) => string;
+  walletLocked: (name: string) => string;
+  walletLockedDetail: (name: string) => string;
+  walletTryAgain: string;
+  walletUse: (name: string) => string;
+  walletChooseAccount: string;
+  walletNewAccount: string;
+  walletCopyAddress: string;
+  /** Names the connected account's button to a screen reader. */
+  walletAccountLabel: (name: string) => string;
+  walletWrongNetwork: string;
+  /** The wallet's name, the network it is on, and the one the app uses. */
+  walletNetworkMismatch: (wallet: string, has: string, wants: string) => string;
+  walletBalance: string;
+  walletAssets: string;
+  walletAddresses: string;
+  walletAccounts: string;
+  walletSwitch: string;
+  walletDisconnect: string;
+  walletShowBalances: string;
+  walletHideBalances: string;
+  walletExplorer: string;
+  walletRefresh: string;
 }
 
 /** Every message in English, for a translation to start from. A component carries only its own. */

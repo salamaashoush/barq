@@ -45,6 +45,11 @@ function OptionRow(props: OptionRowProps) {
   const messages = useArcMessages(WORDS);
   const option = props.option;
   const c = props.classes;
+  // Why it is disabled, or what it is, unless that is its own name again.
+  function described(): string | undefined {
+    const text = option.disabled ?? option.description;
+    return text === option.label ? undefined : text;
+  }
   return (
     <CommandItem
       value={`${option.label} ${option.id}`}
@@ -80,8 +85,8 @@ function OptionRow(props: OptionRowProps) {
           <span class={c.labelText}>{option.label}</span>
           <For each={option.tags ?? []}>{(tag: string) => <span class={c.tag}>{tag}</span>}</For>
         </span>
-        <Show when={!props.grid && (option.disabled ?? option.description) !== undefined}>
-          <span class={c.description}>{option.disabled ?? option.description}</span>
+        <Show when={!props.grid && described() !== undefined}>
+          <span class={c.description}>{described()}</span>
         </Show>
       </span>
       <Show when={props.current && !props.grid}>

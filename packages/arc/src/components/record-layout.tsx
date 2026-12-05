@@ -7,7 +7,7 @@ import { on } from "@barqjs/ui/conditions";
 import { arcLayer as arc } from "../layer.ts";
 import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { edge, gap, layout, space, surface } from "../style/index.ts";
+import { edge, gap, layout, place, space, surface } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { PanelToolbar } from "./panel-toolbar.tsx";
 import * as english from "./english.ts";
@@ -133,8 +133,7 @@ export const recordSectionStyles = variants({
   variants: {
     variant: {
       card: {
-        root: arc(surface.card, {
-          paddingInline: space.x5,
+        root: arc(surface.card, place.insetWide, {
           paddingBlockStart: space.x4,
           paddingBlockEnd: space.x5,
         }),

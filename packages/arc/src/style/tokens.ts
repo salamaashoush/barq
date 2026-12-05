@@ -61,6 +61,12 @@ export const rhythm = {
   gap: "round(calc(var(--spacing) * 1), 1px)",
   /** A glyph beside 13px text: 14px compact, 16px comfortable. */
   icon: "round(calc(var(--spacing) * 4), 1px)",
+  /**
+   * A row of a floating list, a picker's or a palette's, which the scale
+   * sets: a row tall in an editor, a third taller on a page, where the one
+   * choosing is not the one who wrote the code beside it.
+   */
+  listRow: "max(1.5rem, round(calc(var(--spacing) * var(--list-row-steps, 8)), 1px))",
 } as const;
 
 /**

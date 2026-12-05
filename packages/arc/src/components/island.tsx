@@ -30,9 +30,8 @@ export interface IslandOptions<P> {
 }
 
 /**
- * The parts every island names, as the wallet widgets always have: `dialog`
- * (a `ResponsiveOverlay` such as `ProviderPicker`), its `footer`, and a
- * `ContextPicker`'s `trigger` and `popover`.
+ * The parts every island names: `dialog` (a `ResponsiveOverlay`), its
+ * `footer`, and a `ContextPicker`'s `trigger` and `popover`.
  */
 export const ISLAND_PARTS: Readonly<Record<string, string>> = {
   dialog: '[data-slot="responsive-overlay"]',
@@ -93,6 +92,34 @@ function nameParts(
 // declares there are declared on the island's host instead.
 function hosted(styles: string): string {
   return styles.replace(/:root(?![\w-])/g, ":host");
+}
+
+const PROPERTY = /@property\s+(--[\w-]+)\s*\{[^}]*\}/g;
+const registered = new WeakMap<Document, Set<string>>();
+
+/**
+ * Registers the stylesheet's `@property` rules with the document. A browser
+ * reads `@property` only from the document's own sheets, never a shadow
+ * root's, and the components lean on the initial values declared there: a
+ * border's style, a ring's width. Without them an island on a page with none
+ * of barq's styles draws no borders. Each is a `--ui-` name of barq's own, so
+ * registering it for the page changes nothing the page reads.
+ */
+function registerProperties(doc: Document, styles: string): void {
+  const known = registered.get(doc) ?? new Set<string>();
+  registered.set(doc, known);
+  const fresh: string[] = [];
+  for (const rule of styles.matchAll(PROPERTY)) {
+    const name = rule[1];
+    if (name === undefined || known.has(name)) continue;
+    known.add(name);
+    fresh.push(rule[0]);
+  }
+  if (fresh.length === 0) return;
+  const sheet = doc.createElement("style");
+  sheet.dataset.arcIsland = "properties";
+  sheet.textContent = fresh.join("\n");
+  doc.head.append(sheet);
 }
 
 function hostIsDark(doc: Document): boolean {
@@ -162,6 +189,7 @@ export function mountIsland<P extends object>(
   if (options.styles !== undefined) {
     const sheet = doc.createElement("style");
     sheet.textContent = hosted(options.styles);
+    registerProperties(doc, options.styles);
     own.push(sheet);
     root.append(sheet);
   } else {

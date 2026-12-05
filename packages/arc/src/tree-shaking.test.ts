@@ -143,8 +143,8 @@ describe("what a part fetches when it is first used", () => {
 
   test("a responsive overlay's sheet arrives when it draws one", async () => {
     const out = await split(`
-      import { ProviderPicker } from "<arc>";
-      globalThis.probe = ProviderPicker;
+      import { ResponsiveOverlay } from "<arc>";
+      globalThis.probe = ResponsiveOverlay;
     `);
     expect(carried(out.entry, SHEET)).toEqual([]);
     expect(carried(out.all, SHEET)).toEqual(SHEET);

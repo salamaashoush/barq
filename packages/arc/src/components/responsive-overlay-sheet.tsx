@@ -18,6 +18,7 @@ export interface OverlaySheetProps {
   hasTrigger: boolean;
   trigger?: Child;
   heading: Child;
+  leading?: Child;
   description?: Child;
   footer?: Child;
   classes: ResponsiveOverlaySlots;
@@ -33,7 +34,9 @@ export function OverlaySheet(props: OverlaySheetProps) {
         <DrawerTrigger>{props.trigger}</DrawerTrigger>
       </Show>
       <DrawerContent class={props.root} data-slot="responsive-overlay" data-presentation="sheet">
-        <DrawerHeader class={props.classes.header}>
+        {/* From the start, as its dialog is and as the body under it reads. */}
+        <DrawerHeader class={props.classes.header} centered={false}>
+          {props.leading}
           <DrawerTitle class={props.classes.title}>{props.heading}</DrawerTitle>
           <Given part={props.description}>
             {(description) => (

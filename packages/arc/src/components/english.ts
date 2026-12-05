@@ -1801,20 +1801,54 @@ export const catalogNoMatches: ArcMessages["catalogNoMatches"] = "Nothing has th
 export const symbolOverview: ArcMessages["symbolOverview"] = "Overview";
 export const symbolPinned: ArcMessages["symbolPinned"] = "Kept in view";
 export const symbolChoose: ArcMessages["symbolChoose"] = "Choose one from the list.";
-export const providerHeading: ArcMessages["providerHeading"] = "Connect a wallet";
-export const providerReady: ArcMessages["providerReady"] = "Ready";
-export const providerConnected: ArcMessages["providerConnected"] = "Connected";
-export const providerConnecting: ArcMessages["providerConnecting"] = "Connecting…";
-export const providerAvailable: ArcMessages["providerAvailable"] = "On this device";
-export const providerMore: ArcMessages["providerMore"] = "More";
-export const providerGet: ArcMessages["providerGet"] = "Get";
-export const providerMissing: ArcMessages["providerMissing"] = "Not found";
-export const providerSearching: ArcMessages["providerSearching"] = "Looking for wallets…";
-export const providerNone: ArcMessages["providerNone"] = "No wallets found";
-export const providerFailed: ArcMessages["providerFailed"] = (name) =>
-  `Could not connect to ${name}`;
-export const providerUse: ArcMessages["providerUse"] = (name) => `Use ${name}`;
-export const providerAccounts: ArcMessages["providerAccounts"] = (name) => `Accounts in ${name}`;
-export const providerNewAccount: ArcMessages["providerNewAccount"] = "New account";
-export const providerWaiting: ArcMessages["providerWaiting"] = (name) => `Waiting for ${name}…`;
 export const approvalRefused: ArcMessages["approvalRefused"] = "Refused";
+export const approvalDetails: ArcMessages["approvalDetails"] = "Details";
+export const walletConnect: ArcMessages["walletConnect"] = "Connect wallet";
+export const walletConnectHeading: ArcMessages["walletConnectHeading"] = "Connect a wallet";
+export const walletConnecting: ArcMessages["walletConnecting"] = "Connecting…";
+export const walletConnected: ArcMessages["walletConnected"] = "Connected";
+export const walletRecent: ArcMessages["walletRecent"] = "Recent";
+export const walletMore: ArcMessages["walletMore"] = "More wallets";
+export const walletGet: ArcMessages["walletGet"] = "Get";
+export const walletNotInstalled: ArcMessages["walletNotInstalled"] = "Not installed";
+export const walletSearching: ArcMessages["walletSearching"] = "Looking for wallets…";
+export const walletNone: ArcMessages["walletNone"] = "No wallets found";
+export const walletNoneDetail: ArcMessages["walletNoneDetail"] =
+  "Install a wallet, then come back to connect it.";
+export const walletOpening: ArcMessages["walletOpening"] = (name) => `Opening ${name}…`;
+export const walletConfirm: ArcMessages["walletConfirm"] = (name) =>
+  `Confirm the connection in ${name}.`;
+export const walletScan: ArcMessages["walletScan"] = (name) => `Scan with ${name}`;
+export const walletScanDetail: ArcMessages["walletScanDetail"] = (name) =>
+  `Open ${name} on your phone and scan this code.`;
+export const walletCopyLink: ArcMessages["walletCopyLink"] = "Copy link";
+export const walletOpenApp: ArcMessages["walletOpenApp"] = (name) => `Open ${name}`;
+export const walletWaiting: ArcMessages["walletWaiting"] = (name) => `Waiting for ${name}…`;
+export const walletFailed: ArcMessages["walletFailed"] = (name) => `Could not connect to ${name}`;
+export const walletRejected: ArcMessages["walletRejected"] = "Request cancelled";
+export const walletRejectedDetail: ArcMessages["walletRejectedDetail"] = (name) =>
+  `The request was declined in ${name}.`;
+export const walletWrongNetworkIn: ArcMessages["walletWrongNetworkIn"] = (name) =>
+  `Wrong network in ${name}`;
+export const walletLocked: ArcMessages["walletLocked"] = (name) => `${name} is locked`;
+export const walletLockedDetail: ArcMessages["walletLockedDetail"] = (name) =>
+  `Unlock ${name}, then try again.`;
+export const walletTryAgain: ArcMessages["walletTryAgain"] = "Try again";
+export const walletUse: ArcMessages["walletUse"] = (name) => `Use ${name}`;
+export const walletChooseAccount: ArcMessages["walletChooseAccount"] = "Choose an account";
+export const walletNewAccount: ArcMessages["walletNewAccount"] = "New account";
+export const walletCopyAddress: ArcMessages["walletCopyAddress"] = "Copy address";
+export const walletAccountLabel: ArcMessages["walletAccountLabel"] = (name) => `Wallet: ${name}`;
+export const walletWrongNetwork: ArcMessages["walletWrongNetwork"] = "Wrong network";
+export const walletNetworkMismatch: ArcMessages["walletNetworkMismatch"] = (wallet, has, wants) =>
+  `${wallet} is on ${has}. This app uses ${wants}: switch networks in the wallet.`;
+export const walletBalance: ArcMessages["walletBalance"] = "Balance";
+export const walletAssets: ArcMessages["walletAssets"] = "Assets";
+export const walletAddresses: ArcMessages["walletAddresses"] = "Addresses";
+export const walletAccounts: ArcMessages["walletAccounts"] = "Accounts";
+export const walletSwitch: ArcMessages["walletSwitch"] = "Switch wallet";
+export const walletDisconnect: ArcMessages["walletDisconnect"] = "Disconnect";
+export const walletShowBalances: ArcMessages["walletShowBalances"] = "Show balances";
+export const walletHideBalances: ArcMessages["walletHideBalances"] = "Hide balances";
+export const walletExplorer: ArcMessages["walletExplorer"] = "View in explorer";
+export const walletRefresh: ArcMessages["walletRefresh"] = "Refresh";

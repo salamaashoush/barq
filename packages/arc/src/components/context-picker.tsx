@@ -61,7 +61,7 @@ export const contextPickerStyles = variants({
   slots: {
     trigger: arc(layout.minZero, {
       maxInlineSize: "16rem",
-      blockSize: rhythm.control,
+      blockSize: rhythm.listRow,
       paddingInline: space.x2,
     }),
     triggerLabel: arc(truncate),

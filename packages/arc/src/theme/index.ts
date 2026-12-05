@@ -1,5 +1,10 @@
 import { registerCss } from "@barqjs/css";
-import { type ThemeSelection, type ThemeTokens, themeValues } from "@barqjs/ui/theme";
+import {
+  DERIVED_TOKENS,
+  type ThemeSelection,
+  type ThemeTokens,
+  themeValues,
+} from "@barqjs/ui/theme";
 
 import {
   ARC_CONTRAST_DARK,
@@ -166,7 +171,9 @@ export function arcThemeCss(selection: ArcThemeSelection): string {
     selection.contrast === "system"
       ? `\n@media (prefers-contrast: more) {\n${scope} {\n${block(ARC_CONTRAST_LIGHT)}\n}\n${inDark(ARC_CONTRAST_DARK)}\n}`
       : "";
-  return `@layer barq.theme {\n${scope} {\n${block(light)}\n}\n${inDark(dark)}\n${arcDensityCss(undefined, scope)}\n${regionCss("data-scale", SCALE, scope)}${contrast}\n}`;
+  // Under a scope of its own, the tokens written in terms of the ones it sets.
+  const own = scope === ":root" ? light : { ...DERIVED_TOKENS, ...light };
+  return `@layer barq.theme {\n${scope} {\n${block(own)}\n}\n${inDark(dark)}\n${arcDensityCss(undefined, scope)}\n${regionCss("data-scale", SCALE, scope)}${contrast}\n}`;
 }
 
 /** Put the theme on the page, replacing one installed before for the same scope. */

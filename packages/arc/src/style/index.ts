@@ -18,6 +18,7 @@ export { bg, fg, tone } from "./colour.ts";
 export { control } from "./control.ts";
 export { focus } from "./focus.ts";
 export { gap } from "./gap.ts";
+export { grouped } from "./grouped.ts";
 export { interaction } from "./interaction.ts";
 export { compactPill, glyph, layout, plainList, square, truncate } from "./layout.ts";
 export { menu, menuListHeight } from "./menu.ts";

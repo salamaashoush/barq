@@ -1,6 +1,6 @@
 import { ContextPicker } from "../context-picker.tsx";
 import { mountIsland } from "../island.tsx";
-import { ProviderPicker } from "../provider-picker.tsx";
+import { ResponsiveOverlay } from "../responsive-overlay.tsx";
 
 /** One island on the page and one inside another element's shadow root, both styled from the page. */
 function view() {
@@ -12,13 +12,9 @@ function view() {
         trigger={{ label: "alice" }}
         onSelect={() => {}}
       />
-      <ProviderPicker
-        open
-        onOpenChange={() => {}}
-        providers={[{ id: "dev", name: "Development wallet", available: true }]}
-        connect={async () => {}}
-        footer={<span>Terms</span>}
-      />
+      <ResponsiveOverlay open heading="Connect" footer={<span>Terms</span>}>
+        <p>Wallets</p>
+      </ResponsiveOverlay>
     </>
   );
 }

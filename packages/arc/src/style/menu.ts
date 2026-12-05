@@ -7,7 +7,7 @@ const PAD = "4px";
 const ROW_INSET = `calc(${rhythm.inset} - ${PAD})`;
 
 /** A palette's list at its tallest: fourteen rows and the list's own padding, so the last row shown is whole. */
-export const menuListHeight = `min(calc(${rhythm.row} * 14 + ${PAD} * 2), calc(100dvh - 12rem))`;
+export const menuListHeight = `min(calc(${rhythm.listRow} * 14 + ${PAD} * 2), calc(100dvh - 12rem))`;
 
 /**
  * ui's Command on the rhythm, for the palette and every picker: a filter a
@@ -43,7 +43,7 @@ export const menu = {
       textTransform: "uppercase",
     },
     "& [data-slot=command-list] [role=option]": {
-      minBlockSize: rhythm.row,
+      minBlockSize: rhythm.listRow,
       paddingBlock: "2px",
       paddingInline: ROW_INSET,
       gap: space.x1_5,
@@ -63,7 +63,7 @@ export const menu = {
     borderBlockStart: "1px solid var(--border)",
     "& > :is(button, a)": {
       justifyContent: "flex-start",
-      blockSize: rhythm.row,
+      blockSize: rhythm.listRow,
       paddingInline: ROW_INSET,
     },
   }),

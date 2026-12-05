@@ -56,6 +56,13 @@ export const edge = {
    * content and leaves a 24px control half a pixel off centre.
    */
   barRule: arc({ boxShadow: "inset 0 -1px 0 var(--border)" }),
+  /**
+   * A hairline inside the box, in the text colour faintly: what keeps a
+   * white logo's shape on a white card, a tile's on any fill.
+   */
+  inner: arc({
+    boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)",
+  }),
   /** Highlighted with the brand's primary colour: a selected card or featured plan. */
   primaryRing: arc({ borderColor: tokens.primary, boxShadow: "0 0 0 1px var(--primary)" }),
   /** Inset brand outline for a cell inside a divided grid: an awarded rubric level. */

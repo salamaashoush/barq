@@ -158,7 +158,9 @@ export type Scale = (typeof SCALES)[number];
  * and every overlay twice that: ui's corners are fractions of `--radius`, five
  * values on one screen. `--radius` is 4px unless the theme names its own. A
  * dialog dims the editor behind it and does not blur it: the code stays
- * readable under the question asked about it. The
+ * readable under the question asked about it. A row of a picker or a palette
+ * is six steps tall where a page's is eight: an editor's lists are read like
+ * its file tree, and a wallet's or a dashboard's by someone choosing. The
  * step stays the density's: an editor's chrome is `compact` by asking for it,
  * and the parts that repeat (a row, a bar, an inset) round their multiple of
  * the step to a whole pixel themselves.
@@ -172,6 +174,7 @@ export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
   default: {
     "text-sm": "0.875rem",
     "text-sm--line-height": "calc(1.25 / 0.875)",
+    "list-row-steps": "8",
     "touch-target": "2.75rem",
   },
   ide: {
@@ -191,6 +194,7 @@ export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
     "radius-2xl": "calc(var(--radius) * 2)",
     "radius-4xl": "calc(var(--radius) * 2)",
     "blur-xs": "0px",
+    "list-row-steps": "6",
     "touch-target": "2.75rem",
   },
   touch: {
