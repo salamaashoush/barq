@@ -916,6 +916,9 @@ export function setAttr(element: Element, name: string, value: unknown, prev?: u
  */
 const PROP_CHANNEL = /* @__PURE__ */ Symbol();
 const STYLE_CHANNEL = /* @__PURE__ */ Symbol();
+// Tagged with `defineProperty` rather than `Object.assign(fn, { [CHANNEL]: … })`:
+// a bundler reads the computed key as a possible side effect and keeps the
+// writer, and everything it calls, in a bundle that never writes a property.
 
 interface TaggedChannel {
   (element: Element, name: string, value: unknown, prev?: unknown): unknown;
@@ -958,7 +961,7 @@ export const setDomProp: (
   name: string,
   value: unknown,
   prev?: unknown,
-) => unknown = /* @__PURE__ */ Object.assign(writeDomProp, { [PROP_CHANNEL]: true as const });
+) => unknown = /* @__PURE__ */ Object.defineProperty(writeDomProp, PROP_CHANNEL, { value: true });
 
 /**
  * The user-mutable channel. It takes NO `prev`, and that is the whole
@@ -1088,7 +1091,9 @@ export const setStyle: (
   _name: string,
   value: unknown,
   prev?: unknown,
-) => unknown = /* @__PURE__ */ Object.assign(writeStyle, { [STYLE_CHANNEL]: readKeys });
+) => unknown = /* @__PURE__ */ Object.defineProperty(writeStyle, STYLE_CHANNEL, {
+  value: readKeys,
+});
 
 interface HtmlProp {
   __html?: string;
@@ -1559,7 +1564,7 @@ function attrNameOf(name: string, isSvg: boolean): string {
   return propKey;
 }
 
-const STYLE_MAP = Symbol("barq-style-map");
+const STYLE_MAP = /* @__PURE__ */ Symbol("barq-style-map");
 
 interface StyleMap extends Record<string, string> {}
 
@@ -1697,7 +1702,7 @@ export function styleToString(value: unknown): string | null {
  * point. `Symbol.for` is unreachable from JSON and still identical across two
  * copies of this module, which the `.` and `./server` entries really are.
  */
-export const SSR_HTML_BRAND: unique symbol = Symbol.for("barq.ssr.html");
+export const SSR_HTML_BRAND: unique symbol = /* @__PURE__ */ Symbol.for("barq.ssr.html");
 
 export interface SsrHtml {
   readonly t: string;
@@ -1969,7 +1974,7 @@ function claimedItAll(produced: Child, taken: readonly Node[]): boolean {
 }
 
 /** The hole adopted the server's nodes whole, so there is nothing to place. */
-const CLAIMED: unique symbol = Symbol("barq-claimed");
+const CLAIMED: unique symbol = /* @__PURE__ */ Symbol("barq-claimed");
 
 /** What a hole resolved to: text it can write through, or the nodes it owns. */
 type Resolved = string | number | Node[];
@@ -2069,7 +2074,7 @@ function fillText(parent: Node, value: TextValue): void {
  * the parent's first child and is not kept: holding it would give every text
  * hole a JS wrapper for its node, and an array around it besides.
  */
-const SOLE_TEXT: unique symbol = Symbol("barq-sole-text");
+const SOLE_TEXT: unique symbol = /* @__PURE__ */ Symbol("barq-sole-text");
 
 type Held = Node[] | typeof SOLE_TEXT;
 
@@ -2950,7 +2955,7 @@ function liveHole(cell: (s: unknown) => Child, given: Scope | null): Node[] {
   return current.length === 0 ? [tail] : [...current, tail];
 }
 
-const UNRESOLVED: unique symbol = Symbol("barq-unresolved");
+const UNRESOLVED: unique symbol = /* @__PURE__ */ Symbol("barq-unresolved");
 
 export function childToNodes(child: Child, s: Scope | null = getOwner()): Node[] {
   if (child === null || child === undefined || child === true || child === false) {

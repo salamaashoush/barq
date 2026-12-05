@@ -87,4 +87,24 @@ describe("tree shaking", () => {
     `);
     for (const name of WALK) expect(out).toContain(name);
   });
+
+  test("an event listener alone ships no property or style writer", async () => {
+    const out = await bundle(`
+      import { listen } from "<root>";
+      globalThis.probe = listen;
+    `);
+    expect(out).toContain("function listen(");
+    for (const name of [
+      "function writeDomProp(",
+      "function writeStyle(",
+      "function diffStyleObjects(",
+      "CSS_NUMBER_PROPS",
+      "barq-claimed",
+      "barq-sole-text",
+      "barq-unresolved",
+      "barq.ssr.html",
+    ]) {
+      expect(out, `${name} survived into a bundle that only listens`).not.toContain(name);
+    }
+  });
 });
