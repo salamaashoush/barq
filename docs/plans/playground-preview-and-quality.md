@@ -1,7 +1,7 @@
 # Playground preview, console and design quality
 
 A design, accepted; phases 1 to 5 are built (3.3, 3.6a, 3.6b, 3.6c), phase 5 for
-moonproof and kadena-rs. It refines section 13
+moonproof and kadena-rs, and phase 6 on barq's side (4.4). It refines section 13
 ("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
 so that the shared playground runs real apps the way StackBlitz does,
 shows their console the way a browser's devtools do, and holds one
@@ -953,6 +953,115 @@ Each item is checkable by a test or a lint (4.3).
 - A playground screenshot suite in kadena-rs and moonproof (the same
   states as the census), so an app's own pages meet the bar and not only
   barq's parts.
+
+### 4.4 Built in phase 6, barq's side
+
+Measured at 1440x900 with ferridriver, the gallery's composed playground
+(`/composed?solo=toy-playground`, `data-scale="ide"`) beside vscode.dev
+(an untitled file, the panel open), with `visual/census.ts`'s rules on both:
+text of elements holding their own text, corners on boxes with a fill, an
+edge or a control role (pills left out), heights of buttons, fields and
+selects outside rows. Screenshots: `shots/phase6/`.
+
+- vscode.dev on 2026-12-05: text 9 (a badge), 11.7, 12 and 13px; corners
+  4px on controls and 6, 7 and 8px on its floating parts; controls 20 to
+  36px (22 icon actions, 24 status items, 26 buttons, 28 the command
+  centre and section headers, 36 activity items). Title bar 35px, side bar
+  and panel title 32px, tabs 31px, list rows 22px. Its newest layout counts
+  more than the four, two and three of 4.1, which was a hand count.
+- The composed playground before: text 11, 12, 12.8 and 14px (with mono
+  13), corners 5, 6, 8 and 10px, controls 20, 24, 28 and 36px, the
+  playground at 14px because nothing gave it the IDE scale.
+- After: text 11, 12 and 13px; one corner, 4px; controls 20 (a log line's
+  own links), 24 and 36px (the activity bar). Bars: title 36px, side bar
+  header, editor and panel tab strips 36px, console toolbar 32px, status
+  bar 24px.
+
+What changed, at the source of each:
+
+- `scale: "ide"` is an editor's chrome, not only its text: it holds the
+  grid at 4px whatever the density (compact's 3.6px step put controls at
+  21.6 and 25.2px), sets `--radius` to 4px unless the theme names one, and
+  collapses ui's corner tokens to one control corner and one overlay corner
+  (twice it). ui's components read the tokens (`--radius-md` and so on)
+  rather than writing `calc(var(--radius) * 0.8)` each, so a scale can set
+  every corner at once; `verify` maps each token to its multiple. arc's
+  `radius` steps read the same tokens.
+- Small buttons and toggles take `--text-xs` instead of 12.8px, which was
+  a fifth size on every screen. `Toggle`, `ToggleGroup` and `NativeSelect`
+  gained `xs` (24px), and every control in a workbench bar is `xs`: the
+  title bar, the panels, the explorer, the REPL, the run log, test results,
+  the console's filters and toggles, the preview's device picker, the
+  composition's title bar. Dialog controls stay `sm`.
+- `control.bare` inherited the font through the `font` shorthand, which
+  kept 16px against `type.meta`'s 12px (`PipelineSteps`' location link in
+  the side bar); it inherits by longhands, and `control.inheritFont` is
+  that treatment alone.
+- A compact `DataTable` draws 24px rows (40 before: eleven steps of
+  compact's smaller one).
+- Tree rows stay 24px. vscode.dev's are 22px; 24px is WCAG 2.5.8's least
+  target, full-width rows stacked with no gap cannot use its spacing
+  exception, and a coarse pointer gets 44px either way. Bars are 36px, nine
+  steps of the grid, beside vscode.dev's 35 and 32.
+- The gallery's warnings: every page hydrated cold because `<HeadContent />`
+  took the server's `#barq-css` by id instead of claiming it, and left out
+  the `#barq-css-atoms` element `@barqjs/css` empties in dev, so the shell's
+  next tag met a `<style>`. That was the `__root` mismatch. The
+  `BLOCK_EVALUATED_TWICE` on the workbench and bridges pages came from the
+  rebuild that followed, and from `DocumentArea` building its editor's
+  actions in a memo ahead of the tab strip, which claimed nodes out of
+  order. Both hydrate in place now, each with a test.
+
+Enforcement, as built:
+
+- Baselines (decision 11): `packages/arc-gallery/visual/`, a ferridriver
+  suite. Each part renders alone through the gallery's `?solo=<example>`
+  (the demo without the shell, filling the window when it is a whole
+  playground): the workbench frame and parts, problems, test results,
+  check results, status bar, run log, contract surface, workspace search,
+  context pickers, the empty, loading and failed states, the console log,
+  the wallet parts, the QR code and the composed playground, light and
+  dark, 30 images under `visual/baselines/darwin/`. Console timestamps and
+  preview frames are masked, the dev server's diagnostics pill is hidden, and
+  a capture waits until two readings of the layout a quarter second apart
+  agree, since tables and logs measure their columns after they mount.
+  `bun run visual` fails on any change, `bun run visual:update` accepts it
+  in the same commit. Baselines are per platform, since text renders
+  differently on Linux.
+- Census: `visual/census.spec.ts` renders the composed playground, light
+  and dark, and fails above four text sizes, two corners or three control
+  heights, naming where each value was first seen.
+- `barq check`: BARQ036 (a fixed `style` attribute on an element), BARQ037
+  (a font size as a length rather than a token), BARQ038 (a literal colour),
+  BARQ039 (a bare `<button>`, `<input>`, `<select>` or `<textarea>` where a
+  component exists). Off by default, since a design system is made of what
+  they report; an app turns them on in `package.json` under
+  `barq.check.levels`, or `--level BARQ036=error`. With all four on, the
+  gallery reports 6, 1, 1 and 1; arc 2, 4, 8 and 99.
+
+Wallet parts' weight (kadena-rs `wallet-ui` production entry, gzip -9):
+804 KB raw and 194 KB gzip in one file before. Now `ContextPicker`'s filter
+and list (the command and combobox code) load when the picker opens,
+started on hover or focus; `quickPick`'s dialog when it first asks; the
+`ResponsiveOverlay` sheet only when it draws one (a phone, a finger); the QR
+encoder with the first code. First load 728 KB raw, 181 KB gzip, with
+16.8 KB and 7.1 KB gzip on demand. moonproof's, built read-only from its
+moving source: 198 KB before, 184 KB after. The rest of the first load is
+mostly arc's own components and the inlined stylesheet (about 25 KB gzip),
+which the lazy parts need inside the shadow root.
+
+What the apps still need:
+
+- Drop their own `radius: "0.375rem"` so the IDE scale's corners apply
+  (both themes name it), and keep `scale: "ide"`; compact density no longer
+  changes an IDE screen.
+- Turn on BARQ036 to BARQ039 in their `package.json` and fix what they
+  report (moonproof has about 150 style attributes).
+- Their own controls in bars at `xs`, their `StatCard`s and badges out of
+  the editor (playground-ui-review.md), and screenshot suites of their own
+  states on the same census.
+- kadena-rs and moonproof ship `wallet-ui/dist` as a directory now (entry
+  and chunks); moonproof's `build.mjs` and tests need kadena-rs's change.
 
 ## 5. Phases and cost
 
