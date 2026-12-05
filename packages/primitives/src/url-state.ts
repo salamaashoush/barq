@@ -133,3 +133,21 @@ export async function writeUrlState(
   else history.replaceState(history.state, "", href);
   return href;
 }
+
+/**
+ * Take the state under `key` out of the page's address, keeping the hash's
+ * other parameters, so a reload no longer opens it: what a page does once
+ * the reader has moved on from a link it opened. It rewrites the current
+ * history entry and does nothing on a server.
+ */
+export function clearUrlState(options: UrlStateOptions = {}): void {
+  if (isServer) return;
+  const url = new URL(location.href);
+  const params = hashParams(url.hash);
+  const key = options.key ?? DEFAULT_KEY;
+  if (!params.has(key)) return;
+  params.delete(key);
+  url.hash = params.toString();
+  const href = params.size === 0 ? url.href.replace(/#$/, "") : url.href;
+  history.replaceState(history.state, "", href);
+}

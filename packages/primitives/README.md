@@ -409,11 +409,12 @@ and inside an owner the worker ends with it.
 ## State in a link
 
 ```ts
-import { readUrlState, urlStateLink, writeUrlState } from "@barqjs/primitives";
+import { clearUrlState, readUrlState, urlStateLink, writeUrlState } from "@barqjs/primitives";
 
 const shared = await readUrlState<Workspace>(); // #state=… on the page, or undefined
 const link = await writeUrlState(workspace()); // the address bar is now the link
 const elsewhere = await urlStateLink(workspace(), { base: "https://play.example.com/" });
+clearUrlState(); // another workspace opened: a reload no longer brings the link back
 ```
 
 A JSON value goes into the hash compressed with `deflate-raw` and written in
@@ -465,7 +466,7 @@ would mean two listeners.
 - `websocket`: `websocket`.
 - `event-source`: `eventSource`.
 - `timer`: `timeout`, `interval`, `now`, `elapsed`.
-- `url-state`: `encodeUrlState`, `decodeUrlState`, `readUrlState`, `writeUrlState`, `urlStateLink`.
+- `url-state`: `encodeUrlState`, `decodeUrlState`, `readUrlState`, `writeUrlState`, `urlStateLink`, `clearUrlState`.
 - `raf`: `raf`, `fps`.
 - `promise`: `until`, `raceTimeout`, `TimeoutError`, `sleep`, `abortOnCleanup`.
 - `bus`: `emitter`, `bus`, `trigger`.

@@ -174,6 +174,7 @@ export {
   type UrlStateLinkOptions,
   type UrlStateOptions,
   type WriteUrlStateOptions,
+  clearUrlState,
   decodeUrlState,
   encodeUrlState,
   readUrlState,

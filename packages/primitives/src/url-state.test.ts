@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 import {
+  clearUrlState,
   decodeUrlState,
   encodeUrlState,
   readUrlState,
@@ -87,6 +88,20 @@ describe("the page's hash", () => {
     expect(await readUrlState()).toBeUndefined();
     history.replaceState(null, "", "/#state=");
     expect(await readUrlState()).toBeUndefined();
+  });
+
+  test("clearUrlState takes the state out of the address, keeping the hash's other parameters", async () => {
+    history.replaceState(null, "", "/play?lang=toy#theme=dark");
+    await writeUrlState({ a: 1 }, { key: "s" });
+    const before = history.length;
+    clearUrlState({ key: "s" });
+    expect(location.pathname + location.search + location.hash).toBe("/play?lang=toy#theme=dark");
+    expect(history.length).toBe(before);
+    expect(await readUrlState({ key: "s" })).toBeUndefined();
+    history.replaceState(null, "", "/play?lang=toy");
+    await writeUrlState({ a: 1 });
+    clearUrlState();
+    expect(location.href).toBe("http://localhost/play?lang=toy");
   });
 
   test("urlStateLink builds a link to another page without touching this one", async () => {
