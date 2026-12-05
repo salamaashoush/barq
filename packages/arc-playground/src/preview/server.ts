@@ -38,7 +38,7 @@ import {
 import { refreshTransform } from "./refresh.ts";
 
 export interface PreviewServerOptions {
-  /** The workspace. Its `index.html` is the page, as on a dev server. */
+  /** The workspace. Its `index.html` is the page, as on a dev server; an Rsbuild project without one gets Rsbuild's. */
   fs: VirtualFs;
   /**
    * Bare specifiers, and prefixes ending in `/`, to URLs: the page's import
@@ -258,6 +258,34 @@ function sameFiles(a: ReadonlyMap<string, Served>, b: ReadonlyMap<string, Served
     }
   }
   return true;
+}
+
+const RSBUILD_CONFIG = /^rsbuild\.config\.[mc]?[jt]s$/;
+const RSBUILD_ENTRY = /^src\/index\.[mc]?[jt]sx?$/;
+
+/**
+ * The page a bundler writes for a project that has no `index.html` of its
+ * own: Rsbuild's default template, its `#root` and its entry,
+ * `src/index.(ts|tsx|js|jsx)`, as `rsbuild dev` serves them.
+ */
+function bundlerPage(paths: readonly string[]): string | undefined {
+  if (paths.includes("index.html") || !paths.some((path) => RSBUILD_CONFIG.test(path)))
+    return undefined;
+  const entry = paths.find((path) => RSBUILD_ENTRY.test(path));
+  if (entry === undefined) return undefined;
+  return `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rsbuild App</title>
+    <script type="module" src="/${entry}"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+`;
 }
 
 function messagePage(title: string, lines: readonly string[]): string {
@@ -535,8 +563,10 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       ([specifier, text]) => ({ specifier, path: envPath(specifier), text }),
     );
     const envImports = Object.fromEntries(env.map((one) => [one.specifier, urlOf(one.path)]));
+    const page = bundlerPage(read.paths);
     const sources: Source[] = [
       ...read.paths.map((path, index) => ({ path, content: read.contents[index] ?? {} })),
+      ...(page === undefined ? [] : [{ path: "index.html", content: { text: page } }]),
       ...env.map((one) => ({ path: one.path, content: { text: one.text } })),
     ];
     const nextLayout = sources.map((one) => one.path).join("\n");

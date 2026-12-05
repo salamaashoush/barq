@@ -222,6 +222,46 @@ describe("previewServer", () => {
     expect(scoped).toContain('card: "card_card"');
   });
 
+  test("resolves a TypeScript file's .js import to the TypeScript source, as tsc and Vite do", async () => {
+    const fs = project();
+    fs.write(
+      "src/main.tsx",
+      'import { add } from "./math.js";\nimport "./plain.js";\nadd(1, 2);\n',
+    );
+    fs.write("src/plain.js", 'import "./math.js";\n');
+    expect((await serve(fs).build()).problems).toEqual([
+      {
+        severity: "error",
+        message: 'Could not resolve "./math.js"',
+        location: { uri: "src/plain.js", line: 1, column: 8 },
+        source: "esbuild",
+      },
+    ]);
+    fs.write("src/plain.js", "export {};\n");
+    const server = serve(fs);
+    expect((await server.build()).problems).toEqual([]);
+    expect(await text(server, "/src/main.tsx", "script")).toContain('from "/src/math.ts"');
+  });
+
+  test("serves Rsbuild's own page for an Rsbuild project with no index.html", async () => {
+    const fs = virtualFs({
+      "rsbuild.config.ts": "export default {};\n",
+      src: { "index.tsx": 'document.getElementById("root")!.textContent = "rsbuild";\n' },
+    });
+    const server = serve(fs);
+    const html = await text(server, "/", "iframe");
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).toContain('<script type="module" src="/src/index.tsx"></script>');
+    expect(await text(server, "/src/index.tsx", "script")).toContain('textContent = "rsbuild"');
+
+    fs.write(
+      "index.html",
+      '<!doctype html><div id="app"></div><script type="module" src="/src/index.tsx"></script>',
+    );
+    await server.build();
+    expect(await text(server, "/", "iframe")).toContain('<div id="app"></div>');
+  });
+
   test("serves binary files byte for byte with their type", async () => {
     const server = serve(project());
     const wasm = await server.respond(get("/src/add.wasm"));

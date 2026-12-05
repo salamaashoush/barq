@@ -81,8 +81,27 @@ interface BuildFailure {
   errors?: readonly Esbuild.Message[];
 }
 
-function findFile(target: string, context: CompileContext): string | undefined {
+/** TypeScript's emitted extensions, which a TypeScript file imports its siblings by. */
+const TS_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  ".js": [".ts", ".tsx"],
+  ".jsx": [".tsx"],
+  ".mjs": [".mts"],
+  ".cjs": [".cts"],
+};
+
+function isTypeScript(path: string): boolean {
+  return /\.[mc]?tsx?$/.test(path);
+}
+
+function findFile(target: string, importer: string, context: CompileContext): string | undefined {
   if (context.isFile(target)) return target;
+  const emitted = /\.[mc]?jsx?$/.exec(target)?.[0];
+  if (emitted !== undefined && isTypeScript(importer)) {
+    const stem = target.slice(0, -emitted.length);
+    for (const source of TS_SOURCES[emitted] ?? []) {
+      if (context.isFile(stem + source)) return stem + source;
+    }
+  }
   for (const extension of RESOLVE_EXTENSIONS) {
     if (context.isFile(target + extension)) return target + extension;
   }
@@ -128,7 +147,7 @@ export function resolveImport(
   if (mapped !== undefined) return { url: mapped + query };
   if (/^[a-z][a-z\d+.-]*:/i.test(bare) || bare.startsWith("//")) return { url: specifier };
   if (relative) {
-    const found = findFile(resolveSpecifier(importer, bare), context);
+    const found = findFile(resolveSpecifier(importer, bare), importer, context);
     if (found === undefined) return { error: `Could not resolve "${specifier}"` };
     return { url: urlOf(found) + query };
   }
