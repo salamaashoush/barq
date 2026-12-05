@@ -136,4 +136,25 @@ describe("an outline hydrates", () => {
     expect(result.container.querySelectorAll('[data-slot="outline-view-item"]')).toHaveLength(3);
     result.unmount();
   });
+
+  test("a caller's separator and a node's icon", async () => {
+    const result = await hydrates(`
+      import { OutlineView } from "<arc>";
+      export function Page() {
+        return (
+          <OutlineView
+            aria-label="Path"
+            flow="inline"
+            separator={true ? <span>/</span> : undefined}
+            nodes={[{ id: "1", label: "src", icon: <b>D</b> }, { id: "2", label: "main.toy" }]}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="outline-view-separator"]')?.textContent,
+    ).toBe("/");
+    expect(result.container.querySelectorAll('[data-slot="outline-view-icon"]')).toHaveLength(1);
+    result.unmount();
+  });
 });

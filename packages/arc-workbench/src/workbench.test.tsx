@@ -190,6 +190,34 @@ describe("a workbench hydrates", () => {
     expect(result.container.textContent).toContain("Output lines");
     result.unmount();
   });
+
+  test("a title bar's mark and ends and a status, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { Workbench } from "<arc>";
+      export function Page() {
+        return (
+          <Workbench
+            brand={{ mark: true ? <b>T</b> : undefined, title: "Toy" }}
+            barStart={true ? <button type="button">Target</button> : undefined}
+            barEnd={true ? <button type="button">Run</button> : undefined}
+            status={true ? <span>Ready</span> : undefined}
+          >
+            <pre>print 1</pre>
+          </Workbench>
+        );
+      }
+    `);
+    const container = result.container;
+    expect(container.querySelector('[data-slot="workbench-brand-mark"]')?.textContent).toBe("T");
+    expect(container.querySelector('[data-slot="workbench-bar-start-items"]')?.textContent).toBe(
+      "Target",
+    );
+    expect(container.querySelector('[data-slot="workbench-bar-end-items"]')?.textContent).toBe(
+      "Run",
+    );
+    expect(container.querySelector('[data-slot="workbench-status"]')?.textContent).toBe("Ready");
+    result.unmount();
+  });
 });
 
 const VIEWS: WorkbenchView[] = [
@@ -608,6 +636,39 @@ describe("Workbench title bar", () => {
     expect(screen.queryByText("Toy")).toBeNull();
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getByText("Other").tagName).toBe("SPAN");
+  });
+
+  test("a bar, its ends or a status given only sometimes draw nothing while absent", async () => {
+    const [shown, setShown] = createSignal(false);
+    render(() => (
+      <main>
+        <Workbench
+          fill="parent"
+          bar={shown() ? <strong>Own bar</strong> : undefined}
+          status={shown() ? <span>Ready</span> : undefined}
+        >
+          <p>Editor</p>
+        </Workbench>
+        <Workbench
+          fill="parent"
+          barStart={shown() ? <button type="button">Target</button> : undefined}
+          barEnd={shown() ? <button type="button">Run</button> : undefined}
+        >
+          <p>Editor</p>
+        </Workbench>
+      </main>
+    ));
+    await settle();
+    expect(document.querySelectorAll('[data-slot="workbench-bar"]')).toHaveLength(0);
+    expect(slot("workbench-status")).toBeNull();
+
+    setShown(true);
+    await settle();
+    const bars = document.querySelectorAll('[data-slot="workbench-bar"]');
+    expect(bars).toHaveLength(2);
+    expect(bars[0]?.textContent).toBe("Own bar");
+    expect(slot("workbench-bar-end")?.textContent).toBe("Run");
+    expect(slot("workbench-status")?.textContent).toBe("Ready");
   });
 });
 

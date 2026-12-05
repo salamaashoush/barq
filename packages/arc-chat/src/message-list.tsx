@@ -4,6 +4,7 @@ import {
   Match,
   Show,
   Switch,
+  children,
   createEffect,
   createMemo,
   createSignal,
@@ -634,6 +635,7 @@ export function MessageList(props: MessageListProps) {
   const placed = createMemo(
     () => new Map<Key, LayoutInfo>(virtual.visible().map((info) => [info.key, info])),
   );
+  const empty = children(() => props.empty);
 
   return (
     <section
@@ -659,7 +661,7 @@ export function MessageList(props: MessageListProps) {
       >
         <Show
           when={props.messages.length > 0 || props.hasOlder === true}
-          fallback={props.empty ?? <EmptyState heading={messages().noMessages} />}
+          fallback={empty.isEmpty() ? <EmptyState heading={messages().noMessages} /> : empty()}
         >
           <div ref={stack.set} class={cls().stack} data-slot="message-list-stack">
             <div

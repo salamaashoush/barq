@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { controllable } from "@barqjs/aria/utils";
@@ -258,6 +258,7 @@ export interface CheckResultsProps extends Customisable<Slots> {
  */
 export function CheckResults(props: CheckResultsProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   const locale = useLocale();
   function cls(): Slots {
     return parts(checkResultsStyles(), props.classes);
@@ -383,7 +384,9 @@ export function CheckResults(props: CheckResultsProps) {
                   kind={props.checks.length === 0 ? "empty" : "filtered"}
                   heading={
                     props.checks.length === 0
-                      ? (props.empty ?? messages().checksEmpty)
+                      ? empty.isEmpty()
+                        ? messages().checksEmpty
+                        : props.empty
                       : messages().checksNoMatches
                   }
                   onClearFilters={() => {

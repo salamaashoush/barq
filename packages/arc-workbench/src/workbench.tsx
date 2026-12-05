@@ -1,7 +1,9 @@
 import {
   type Child,
+  type ChildrenReturn,
   For,
   Show,
+  children,
   createMemo,
   createSignal,
   onCleanup,
@@ -31,6 +33,7 @@ import {
   type CommandMenuAction,
   CommandMenu,
   type Customisable,
+  Given,
   IconButton,
   Indicator,
   ResponsiveTabs,
@@ -477,6 +480,9 @@ export function Workbench(props: WorkbenchProps) {
   function landmark(): boolean {
     return props.landmark ?? (props.fill ?? "viewport") === "viewport";
   }
+  const appBar = children(() => props.bar);
+  const barStart = children(() => props.barStart);
+  const barEnd = children(() => props.barEnd);
   const key = untrack(() => props.storageKey);
   function storedId(name: string) {
     return key === undefined
@@ -762,12 +768,12 @@ export function Workbench(props: WorkbenchProps) {
   }
   function standardBar(): boolean {
     return (
-      props.bar === undefined &&
+      appBar.isEmpty() &&
       (props.brand !== undefined ||
         props.project !== undefined ||
         palette() !== undefined ||
-        props.barStart !== undefined ||
-        props.barEnd !== undefined)
+        !barStart.isEmpty() ||
+        !barEnd.isEmpty())
     );
   }
 
@@ -899,7 +905,7 @@ export function Workbench(props: WorkbenchProps) {
     });
   }
 
-  function barItems(where: "start" | "end", items: Child) {
+  function barItems(where: "start" | "end", items: ChildrenReturn) {
     const id = `${props.id ?? "workbench"}-${where}-items`;
     function collapsed(): boolean {
       return where === "start" ? fit().start : fit().end;
@@ -929,7 +935,7 @@ export function Workbench(props: WorkbenchProps) {
           data-collapsed={collapsed() ? "" : undefined}
           data-open={collapsed() && opened() === where ? "" : undefined}
         >
-          {items}
+          {items()}
         </div>
       </>
     );
@@ -942,11 +948,17 @@ export function Workbench(props: WorkbenchProps) {
           <Show when={props.brand}>
             {(brand: () => WorkbenchBrand) => (
               <div class={cls().brand} data-slot="workbench-brand">
-                <Show when={brand().mark !== undefined}>
-                  <span class={cls().brandMark} data-slot="workbench-brand-mark" aria-hidden="true">
-                    {brand().mark}
-                  </span>
-                </Show>
+                <Given part={brand().mark}>
+                  {(mark) => (
+                    <span
+                      class={cls().brandMark}
+                      data-slot="workbench-brand-mark"
+                      aria-hidden="true"
+                    >
+                      {mark()}
+                    </span>
+                  )}
+                </Given>
                 <Show
                   when={landmark()}
                   fallback={<span class={cls().brandTitle}>{brand().title}</span>}
@@ -979,7 +991,7 @@ export function Workbench(props: WorkbenchProps) {
               </>
             )}
           </Show>
-          {barItems("start", props.barStart)}
+          {barItems("start", barStart)}
         </div>
         <Show when={palette() !== undefined} fallback={<span />}>
           <Button
@@ -1001,7 +1013,7 @@ export function Workbench(props: WorkbenchProps) {
           </Button>
         </Show>
         <div class={arc(cls().barGroup, cls().barEnd)} data-slot="workbench-bar-end">
-          {barItems("end", props.barEnd)}
+          {barItems("end", barEnd)}
         </div>
       </>
     );
@@ -1219,15 +1231,15 @@ export function Workbench(props: WorkbenchProps) {
       data-slot="workbench"
       data-fill={props.fill ?? "viewport"}
     >
-      <Show when={props.bar !== undefined || standardBar()}>
+      <Show when={!appBar.isEmpty() || standardBar()}>
         <header
           ref={(element: HTMLElement) => {
             bar.header = element;
           }}
-          class={arc(cls().bar, props.bar === undefined ? cls().titleBar : undefined)}
+          class={arc(cls().bar, appBar.isEmpty() ? cls().titleBar : undefined)}
           data-slot="workbench-bar"
           style={
-            props.bar === undefined
+            appBar.isEmpty()
               ? {
                   "--bar-start": `${String(fit().startNeed)}px`,
                   "--bar-end": `${String(fit().endNeed)}px`,
@@ -1238,7 +1250,7 @@ export function Workbench(props: WorkbenchProps) {
               : undefined
           }
         >
-          <Show when={props.bar === undefined} fallback={props.bar}>
+          <Show when={appBar.isEmpty()} fallback={appBar()}>
             {titleBar()}
           </Show>
         </header>
@@ -1260,11 +1272,13 @@ export function Workbench(props: WorkbenchProps) {
           {middle()}
         </main>
       </Show>
-      <Show when={props.status !== undefined}>
-        <footer class={cls().status} data-slot="workbench-status">
-          {props.status}
-        </footer>
-      </Show>
+      <Given part={props.status}>
+        {(status) => (
+          <footer class={cls().status} data-slot="workbench-status">
+            {status()}
+          </footer>
+        )}
+      </Given>
       <Show when={palette()}>
         {(given: () => WorkbenchPalette) => (
           <CommandMenu bindKeys placeholder={given().placeholder} />

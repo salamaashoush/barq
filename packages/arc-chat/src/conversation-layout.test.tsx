@@ -45,6 +45,35 @@ describe("ConversationLayout", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("actions, tabs, a banner or the dock given only sometimes draw nothing while absent", async () => {
+    const [calling, setCalling] = createSignal(false);
+    render(() => (
+      <ConversationLayout
+        heading="design"
+        actions={calling() ? <button type="button">Leave call</button> : undefined}
+        tabs={calling() ? <p>Messages, Files</p> : undefined}
+        banner={calling() ? <p>A call is on</p> : undefined}
+        typing={calling() ? <span>Sam is typing</span> : undefined}
+        composer={calling() ? <textarea aria-label="Message" /> : undefined}
+      >
+        <p>Messages</p>
+      </ConversationLayout>
+    ));
+    await settle();
+    expect(slot("conversation-actions")).toBeNull();
+    expect(slot("conversation-tabs")).toBeNull();
+    expect(slot("conversation-banner")).toBeNull();
+    expect(slot("conversation-dock")).toBeNull();
+
+    setCalling(true);
+    await settle();
+    expect(slot("conversation-actions")?.textContent).toBe("Leave call");
+    expect(slot("conversation-tabs")?.textContent).toBe("Messages, Files");
+    expect(slot("conversation-banner")?.textContent).toBe("A call is on");
+    expect(slot("conversation-typing")?.textContent).toBe("Sam is typing");
+    expect(slot("conversation-dock")?.querySelector("textarea")).not.toBeNull();
+  });
+
   test("a toggle in the header opens a panel beside the whole column, and closing returns", async () => {
     const [active, setActive] = createSignal<string | null>(null);
     render(() => (
@@ -114,6 +143,35 @@ describe("ConversationLayout", () => {
       }
     `);
     expect(result.container.textContent).toContain("Hello");
+    result.unmount();
+  });
+
+  test("a server's header, strips and dock, each part given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ConversationLayout } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <ConversationLayout
+            heading="design"
+            icon={true ? <b>#</b> : undefined}
+            topic={true ? <span>Reviews</span> : undefined}
+            subtitle={true ? <span>12 members</span> : undefined}
+            actions={true ? <button type="button">Call</button> : undefined}
+            tabs={true ? <p>Messages, Files</p> : undefined}
+            banner={true ? <p>A call is on</p> : undefined}
+            typing={true ? <span>Sam is typing</span> : undefined}
+            composer={true ? <textarea aria-label="Message" /> : undefined}
+          >
+            <p>Hello</p>
+          </ConversationLayout>
+        );
+      }
+    `);
+    const container = result.container;
+    for (const name of ["icon", "topic", "subtitle", "actions", "tabs", "banner", "typing"]) {
+      expect(container.querySelector(`[data-slot="conversation-${name}"]`)).not.toBeNull();
+    }
+    expect(container.querySelector('[data-slot="conversation-dock"] textarea')).not.toBeNull();
     result.unmount();
   });
 });

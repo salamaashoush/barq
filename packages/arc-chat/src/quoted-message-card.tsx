@@ -1,4 +1,4 @@
-import { type Child, Show, createUniqueId } from "@barqjs/core";
+import { type Child, Show, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Button as AriaButton } from "@barqjs/aria/button";
 import { Link as AriaLink } from "@barqjs/aria/link";
@@ -8,7 +8,7 @@ import type { Person } from "@barqjs/arc";
 import { FormattedDate, type Moment } from "@barqjs/arc";
 import { PersonAvatar } from "@barqjs/arc";
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   control,
   edge,
@@ -162,6 +162,7 @@ export function QuotedMessageCard(props: QuotedMessageCardProps) {
     }
     return props.author.name;
   }
+  const actions = children(() => props.actions);
   return (
     <article
       class={arc(cls().root, props.class, props.className)}
@@ -170,7 +171,7 @@ export function QuotedMessageCard(props: QuotedMessageCardProps) {
       aria-labelledby={nameId}
       aria-busy={props.loading === true ? "true" : undefined}
     >
-      <Show when={props.source !== undefined || props.actions !== undefined}>
+      <Show when={props.source !== undefined || !actions.isEmpty()}>
         <div class={cls().top} data-slot="quoted-message-top">
           <Show when={props.source}>
             {(source: () => MessageSource) => (
@@ -186,9 +187,9 @@ export function QuotedMessageCard(props: QuotedMessageCardProps) {
               </span>
             )}
           </Show>
-          <Show when={props.actions !== undefined}>
+          <Show when={!actions.isEmpty()}>
             <div class={cls().actions} data-slot="quoted-message-actions">
-              {props.actions}
+              {actions()}
             </div>
           </Show>
         </div>
@@ -235,16 +236,20 @@ export function QuotedMessageCard(props: QuotedMessageCardProps) {
           {props.children}
         </p>
       </Show>
-      <Show when={props.note !== undefined}>
-        <blockquote class={cls().note} data-slot="quoted-message-note">
-          {props.note}
-        </blockquote>
-      </Show>
-      <Show when={props.footer !== undefined}>
-        <div class={cls().footer} data-slot="quoted-message-footer">
-          {props.footer}
-        </div>
-      </Show>
+      <Given part={props.note}>
+        {(note) => (
+          <blockquote class={cls().note} data-slot="quoted-message-note">
+            {note()}
+          </blockquote>
+        )}
+      </Given>
+      <Given part={props.footer}>
+        {(footer) => (
+          <div class={cls().footer} data-slot="quoted-message-footer">
+            {footer()}
+          </div>
+        )}
+      </Given>
     </article>
   );
 }

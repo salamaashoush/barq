@@ -1,9 +1,9 @@
-import { type Child, For, Show } from "@barqjs/core";
+import { type Child, For, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   bg,
   edge,
@@ -195,6 +195,7 @@ interface OutlineItemProps {
 
 function OutlineItem(props: OutlineItemProps) {
   const cls = props.shared.cls;
+  const separator = children(() => props.shared.props.separator);
   function inline(): boolean {
     return props.shared.props.flow === "inline" && props.depth === 0;
   }
@@ -202,7 +203,9 @@ function OutlineItem(props: OutlineItemProps) {
     <li class={cls().item} data-slot="outline-view-item" data-depth={String(props.depth)}>
       <Show when={inline() && !props.first}>
         <span class={cls().separator} data-slot="outline-view-separator" aria-hidden="true">
-          {props.shared.props.separator ?? <ChevronRight />}
+          <Show when={!separator.isEmpty()} fallback={<ChevronRight />}>
+            {separator()}
+          </Show>
         </span>
       </Show>
       <span
@@ -214,11 +217,13 @@ function OutlineItem(props: OutlineItemProps) {
         data-tone={props.node.tone}
         dir="auto"
       >
-        <Show when={props.node.icon !== undefined}>
-          <span class={cls().icon} data-slot="outline-view-icon" aria-hidden="true">
-            {props.node.icon}
-          </span>
-        </Show>
+        <Given part={props.node.icon}>
+          {(icon) => (
+            <span class={cls().icon} data-slot="outline-view-icon" aria-hidden="true">
+              {icon()}
+            </span>
+          )}
+        </Given>
         {props.node.label}
       </span>
       <Show when={props.node.children !== undefined && props.node.children.length > 0}>

@@ -44,7 +44,7 @@ import { type RenderPart, partRender } from "@barqjs/ui/slot";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   bg,
   edge,
@@ -654,11 +654,15 @@ export function CallStage(props: CallStageProps) {
       data-compact={props.compact === true ? "" : undefined}
       aria-label={props["aria-label"] ?? messages().call}
     >
-      <Show when={props.title !== undefined && props.compact !== true}>
-        <header class={cls().header} data-slot="call-stage-header">
-          <span>{props.title}</span>
-          <span>{messages().participants(props.participants.length)}</span>
-        </header>
+      <Show when={props.compact !== true}>
+        <Given part={props.title}>
+          {(title) => (
+            <header class={cls().header} data-slot="call-stage-header">
+              <span>{title()}</span>
+              <span>{messages().participants(props.participants.length)}</span>
+            </header>
+          )}
+        </Given>
       </Show>
       <Show
         when={arrangement() === "speaker"}
@@ -688,11 +692,13 @@ export function CallStage(props: CallStageProps) {
           </Show>
         </Show>
       </Show>
-      <Show when={props.controls !== undefined}>
-        <div class={cls().controls} data-slot="call-stage-controls">
-          {props.controls}
-        </div>
-      </Show>
+      <Given part={props.controls}>
+        {(controls) => (
+          <div class={cls().controls} data-slot="call-stage-controls">
+            {controls()}
+          </div>
+        )}
+      </Given>
     </section>
   );
 }

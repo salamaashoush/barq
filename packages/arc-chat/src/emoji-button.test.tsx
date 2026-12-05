@@ -68,4 +68,15 @@ describe("EmojiButton", () => {
     expect(result.container.querySelector('[data-slot="emoji-button"]')).not.toBeNull();
     result.unmount();
   });
+
+  test("a server's button with the caller's icon, given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { EmojiButton } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return <EmojiButton onSelect={() => {}}>{true ? <b>R</b> : undefined}</EmojiButton>;
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="emoji-button"] b')?.textContent).toBe("R");
+    result.unmount();
+  });
 });

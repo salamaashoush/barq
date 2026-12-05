@@ -293,4 +293,17 @@ describe("test results hydrate", () => {
     expect(result.container.querySelectorAll('[data-slot="test-results-sides"]')).toHaveLength(1);
     result.unmount();
   });
+
+  test("a caller's empty heading, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { TestResults } from "<arc>";
+      export function Page() {
+        return <TestResults tests={[]} empty={true ? <span>Run the suite</span> : undefined} />;
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="test-results-empty"]')?.textContent,
+    ).toContain("Run the suite");
+    result.unmount();
+  });
 });

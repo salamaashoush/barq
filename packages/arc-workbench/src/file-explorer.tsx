@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createEffect,
   createMemo,
   createSignal,
@@ -246,9 +247,11 @@ export function FileExplorer(props: FileExplorerProps) {
   function cls(): Slots {
     return parts(fileExplorerStyles({ fill: props.fill }), props.classes);
   }
+  const title = children(() => props.title);
+  const empty = children(() => props.empty);
   function label(): string {
-    const title = props.title;
-    return props["aria-label"] ?? (typeof title === "string" ? title : messages().files);
+    const given = props.title;
+    return props["aria-label"] ?? (typeof given === "string" ? given : messages().files);
   }
   const [ownExpanded, setOwnExpanded] = createSignal<ReadonlySet<string>>(
     withAncestors(
@@ -513,7 +516,7 @@ export function FileExplorer(props: FileExplorerProps) {
     >
       <div class={cls().header} data-slot="file-explorer-header">
         <span class={cls().title} data-slot="file-explorer-title">
-          {props.title ?? label()}
+          {title.isEmpty() ? label() : title()}
         </span>
         <Show when={props.readOnly !== true}>
           <div
@@ -600,7 +603,9 @@ export function FileExplorer(props: FileExplorerProps) {
               }
               empty={
                 <div class={cls().empty} data-slot="file-explorer-empty">
-                  {props.empty ?? messages().noFiles}
+                  <Show when={!empty.isEmpty()} fallback={messages().noFiles}>
+                    {props.empty}
+                  </Show>
                 </div>
               }
             />

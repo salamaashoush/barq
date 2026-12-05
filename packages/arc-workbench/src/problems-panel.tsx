@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key } from "@barqjs/aria/collections";
 import {
@@ -300,6 +300,7 @@ function byPosition(left: Problem, right: Problem): number {
  */
 export function ProblemsPanel(props: ProblemsPanelProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): Slots {
     return parts(problemsPanelStyles({ flush: props.flush === true }), props.classes);
   }
@@ -489,7 +490,9 @@ export function ProblemsPanel(props: ProblemsPanelProps) {
                   kind={props.problems.length === 0 ? "empty" : "filtered"}
                   heading={
                     props.problems.length === 0
-                      ? (props.empty ?? messages().problemsEmpty)
+                      ? empty.isEmpty()
+                        ? messages().problemsEmpty
+                        : props.empty
                       : messages().problemsNoMatches
                   }
                   onClearFilters={clearFilters}

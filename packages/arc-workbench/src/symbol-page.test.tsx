@@ -3,7 +3,7 @@ import { createSignal } from "@barqjs/core";
 import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 
 import { type SymbolSection, SymbolPage } from "./symbol-page.tsx";
-import { settle } from "./test-arc.ts";
+import { hydrates, settle } from "./test-arc.ts";
 
 describe("SymbolPage", () => {
   test("facts first, a tab per section, the chosen member's body beside the list", async () => {
@@ -95,5 +95,25 @@ describe("SymbolPage", () => {
     await settle();
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(document.body.textContent).toContain("Reading the module");
+  });
+});
+
+describe("a symbol page hydrates", () => {
+  test("its header's actions, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { SymbolPage } from "<arc>";
+      export function Page() {
+        return (
+          <SymbolPage
+            title="coin"
+            actions={true ? <button type="button">Watch</button> : undefined}
+            sections={[]}
+            empty={{ heading: "Reading the module" }}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector("header button")?.textContent).toBe("Watch");
+    result.unmount();
   });
 });

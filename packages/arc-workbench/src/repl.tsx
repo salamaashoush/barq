@@ -3,6 +3,7 @@ import {
   For,
   type Signal,
   Show,
+  children,
   createEffect,
   createSignal,
   createUniqueId,
@@ -24,7 +25,7 @@ import { type TriggerSuggestions, triggerTypeahead } from "@barqjs/aria/trigger-
 import { lightHighlightLines } from "@barqjs/arc";
 import { codeSurface } from "@barqjs/arc/style";
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   control,
   edge,
@@ -547,6 +548,8 @@ export function Repl(props: ReplProps) {
   function continuation(): string {
     return props.continuationPrompt ?? ".".repeat(Math.max(prompt().length, 1));
   }
+  const banner = children(() => props.banner);
+  const empty = children(() => props.empty);
   const fieldId = createUniqueId();
   const transcript = makeRef<HTMLDivElement>();
   const field = makeRef<HTMLTextAreaElement>();
@@ -1103,11 +1106,13 @@ export function Repl(props: ReplProps) {
           />
         </div>
       </Show>
-      <Show when={props.context !== undefined}>
-        <div class={cls().context} data-slot="repl-context">
-          {props.context}
-        </div>
-      </Show>
+      <Given part={props.context}>
+        {(context) => (
+          <div class={cls().context} data-slot="repl-context">
+            {context()}
+          </div>
+        )}
+      </Given>
       <div
         ref={transcript.set}
         class={cls().transcript}
@@ -1121,18 +1126,18 @@ export function Repl(props: ReplProps) {
           }
         }}
       >
-        <Show when={props.banner !== undefined}>
+        <Show when={!banner.isEmpty()}>
           <div
             class={arc(cls().output, cls().info, codePad)}
             data-slot="repl-banner"
             data-kind="info"
           >
-            {props.banner}
+            {banner()}
           </div>
         </Show>
-        <Show when={entries().length === 0 && props.banner === undefined}>
+        <Show when={entries().length === 0 && banner.isEmpty()}>
           <Show
-            when={props.empty !== undefined}
+            when={!empty.isEmpty()}
             fallback={
               <div class={cls().empty} data-slot="repl-empty">
                 <Show when={isLoading()}>
@@ -1142,7 +1147,7 @@ export function Repl(props: ReplProps) {
               </div>
             }
           >
-            {props.empty}
+            {empty()}
           </Show>
         </Show>
         <Show when={entries().length === 0 && (props.starters?.length ?? 0) > 0}>
@@ -1315,12 +1320,7 @@ export function Repl(props: ReplProps) {
             />
           </Show>
         </Show>
-        <Show
-          when={
-            isLoading() &&
-            (entries().length > 0 || props.banner !== undefined || props.empty !== undefined)
-          }
-        >
+        <Show when={isLoading() && (entries().length > 0 || !banner.isEmpty() || !empty.isEmpty())}>
           <Spinner class={fg.muted} />
         </Show>
         <Show when={props.toolbar === false}>

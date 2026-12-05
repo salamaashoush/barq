@@ -256,4 +256,22 @@ describe("AIChatPanel", () => {
     expect(updated.textContent).toContain("See the docs");
     expect(await ariaViolations(document.body)).toEqual([]);
   });
+
+  test("a server's composer of the caller's, given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { AIChatPanel } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <AIChatPanel
+            onSend={(text) => text}
+            messages={[{ id: "q", role: "user", parts: [{ type: "text", text: "Hi" }] }]}
+            composer={true ? <textarea aria-label="Ask" /> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('textarea[aria-label="Ask"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="ai-chat-composer"]')).toBeNull();
+    result.unmount();
+  });
 });

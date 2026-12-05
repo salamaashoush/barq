@@ -9,6 +9,7 @@ import {
   type DescriptionItem,
   DescriptionList,
   EmptyState,
+  Given,
   List,
   ListItem,
   ResponsiveTabs,
@@ -286,9 +287,9 @@ export function SymbolPage(props: SymbolPageProps) {
           <Show when={props.meta}>
             {(meta: () => string) => <span class={cls().meta}>{meta()}</span>}
           </Show>
-          <Show when={props.actions !== undefined}>
-            <span class={cls().actions}>{props.actions}</span>
-          </Show>
+          <Given part={props.actions}>
+            {(actions) => <span class={cls().actions}>{actions()}</span>}
+          </Given>
         </div>
         <Show when={(props.pinned?.length ?? 0) > 0}>
           <DescriptionList

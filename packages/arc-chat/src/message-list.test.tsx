@@ -507,4 +507,15 @@ describe("MessageList", () => {
     );
     result.unmount();
   });
+
+  test("a server's empty list of the caller's, given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { MessageList } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return <MessageList messages={[]} timeZone="UTC" empty={true ? <p>Say hello</p> : undefined} />;
+      }
+    `);
+    expect(result.container.textContent).toContain("Say hello");
+    result.unmount();
+  });
 });

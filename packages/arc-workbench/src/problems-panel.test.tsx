@@ -289,4 +289,17 @@ describe("a problems panel hydrates", () => {
     );
     result.unmount();
   });
+
+  test("a caller's empty heading, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { ProblemsPanel } from "<arc>";
+      export function Page() {
+        return <ProblemsPanel problems={[]} empty={true ? <span>All clear</span> : undefined} />;
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="problems-panel-empty"]')?.textContent,
+    ).toContain("All clear");
+    result.unmount();
+  });
 });

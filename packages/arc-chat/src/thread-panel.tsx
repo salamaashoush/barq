@@ -2,7 +2,7 @@ import { type Child, Show } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import { edge, gap, layout, place, space, type } from "@barqjs/arc/style";
 import type { Person } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
@@ -83,11 +83,13 @@ export function ThreadPanel(props: ThreadPanelProps) {
   }
   return (
     <div class={arc(cls().root, props.class, props.className)} data-slot="thread-panel">
-      <Show when={props.context !== undefined}>
-        <p class={cls().context} data-slot="thread-panel-context">
-          {props.context}
-        </p>
-      </Show>
+      <Given part={props.context}>
+        {(context) => (
+          <p class={cls().context} data-slot="thread-panel-context">
+            {context()}
+          </p>
+        )}
+      </Given>
       <div class={cls().parent} data-slot="thread-panel-parent">
         <MessageItem {...props} message={parent()} class={undefined} classes={undefined} />
       </div>
@@ -112,11 +114,13 @@ export function ThreadPanel(props: ThreadPanelProps) {
       <Show when={(props.typing?.length ?? 0) > 0}>
         <TypingIndicator class={cls().typing} people={props.typing ?? []} />
       </Show>
-      <Show when={props.composer !== undefined}>
-        <div class={cls().composer} data-slot="thread-panel-composer">
-          {props.composer}
-        </div>
-      </Show>
+      <Given part={props.composer}>
+        {(composer) => (
+          <div class={cls().composer} data-slot="thread-panel-composer">
+            {composer()}
+          </div>
+        )}
+      </Given>
     </div>
   );
 }

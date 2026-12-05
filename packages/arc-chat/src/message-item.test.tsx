@@ -365,4 +365,26 @@ describe("MessageItem", () => {
     );
     result.unmount();
   });
+
+  test("a server's message being edited in a caller's editor, given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { MessageItem } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <MessageItem
+            timeZone="UTC"
+            now={new Date("2026-05-10T12:00:00Z")}
+            editor={true ? <textarea aria-label="Edit message" /> : undefined}
+            message={{ id: "m1", author: { id: "a", name: "Salama" }, createdAt: new Date("2026-05-10T09:30:00Z"), body: "Hello" }}
+          />
+        );
+      }
+    `);
+    const container = result.container;
+    expect(
+      container.querySelector('[data-slot="message-item"]')?.hasAttribute("data-editing"),
+    ).toBe(true);
+    expect(container.querySelector('textarea[aria-label="Edit message"]')).not.toBeNull();
+    result.unmount();
+  });
 });

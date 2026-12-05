@@ -1,10 +1,10 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type Breakpoint, on } from "@barqjs/ui/conditions";
 import { type RenderPart } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts, rendered } from "@barqjs/arc";
+import { type Customisable, Given, parts, rendered } from "@barqjs/arc";
 import { edge, fg, gap, glyph, layout, place, space, truncate, type } from "@barqjs/arc/style";
 import { type DockedPanel, DockedPanels } from "@barqjs/arc";
 
@@ -113,6 +113,8 @@ export function ConversationLayout(props: ConversationLayoutProps) {
     return parts(conversationLayoutStyles(), props.classes);
   }
   const heading = props.renders?.heading;
+  const typing = children(() => props.typing);
+  const composer = children(() => props.composer);
   return (
     <DockedPanels
       class={arc(cls().root, props.class, props.className)}
@@ -126,11 +128,13 @@ export function ConversationLayout(props: ConversationLayoutProps) {
     >
       <div class={cls().header} data-slot="conversation-header">
         <div class={cls().identity} data-slot="conversation-identity">
-          <Show when={props.icon !== undefined}>
-            <span class={cls().icon} data-slot="conversation-icon" aria-hidden="true">
-              {props.icon}
-            </span>
-          </Show>
+          <Given part={props.icon}>
+            {(icon) => (
+              <span class={cls().icon} data-slot="conversation-icon" aria-hidden="true">
+                {icon()}
+              </span>
+            )}
+          </Given>
           <div class={cls().text} data-slot="conversation-text">
             <div class={cls().titleRow} data-slot="conversation-title-row">
               {heading === undefined ? (
@@ -144,41 +148,51 @@ export function ConversationLayout(props: ConversationLayoutProps) {
                   props.heading,
                 )
               )}
-              <Show when={props.topic !== undefined}>
-                <span class={cls().topic} data-slot="conversation-topic">
-                  {props.topic}
-                </span>
-              </Show>
+              <Given part={props.topic}>
+                {(topic) => (
+                  <span class={cls().topic} data-slot="conversation-topic">
+                    {topic()}
+                  </span>
+                )}
+              </Given>
             </div>
-            <Show when={props.subtitle !== undefined}>
-              <span class={cls().subtitle} data-slot="conversation-subtitle">
-                {props.subtitle}
-              </span>
-            </Show>
+            <Given part={props.subtitle}>
+              {(subtitle) => (
+                <span class={cls().subtitle} data-slot="conversation-subtitle">
+                  {subtitle()}
+                </span>
+              )}
+            </Given>
           </div>
         </div>
-        <Show when={props.actions !== undefined}>
-          <div class={cls().actions} data-slot="conversation-actions">
-            {props.actions}
-          </div>
-        </Show>
+        <Given part={props.actions}>
+          {(actions) => (
+            <div class={cls().actions} data-slot="conversation-actions">
+              {actions()}
+            </div>
+          )}
+        </Given>
       </div>
-      <Show when={props.tabs !== undefined}>
-        <div class={cls().tabs} data-slot="conversation-tabs">
-          {props.tabs}
-        </div>
-      </Show>
-      <Show when={props.banner !== undefined}>
-        <div class={cls().banner} data-slot="conversation-banner">
-          {props.banner}
-        </div>
-      </Show>
+      <Given part={props.tabs}>
+        {(tabs) => (
+          <div class={cls().tabs} data-slot="conversation-tabs">
+            {tabs()}
+          </div>
+        )}
+      </Given>
+      <Given part={props.banner}>
+        {(banner) => (
+          <div class={cls().banner} data-slot="conversation-banner">
+            {banner()}
+          </div>
+        )}
+      </Given>
       <div class={cls().body} data-slot="conversation-body">
         {props.children}
       </div>
-      <Show when={props.typing !== undefined || props.composer !== undefined}>
+      <Show when={!typing.isEmpty() || !composer.isEmpty()}>
         <div class={cls().dock} data-slot="conversation-dock">
-          <Show when={props.typing !== undefined}>
+          <Show when={!typing.isEmpty()}>
             <div class={cls().typing} data-slot="conversation-typing">
               {props.typing}
             </div>

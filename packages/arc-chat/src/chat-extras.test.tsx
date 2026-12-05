@@ -101,4 +101,20 @@ describe("ScheduleSendPopover and PinnedMessagesPanel", () => {
     expect(result.container.querySelector('[data-slot="mentions-feed"]')).not.toBeNull();
     result.unmount();
   });
+
+  test("ScheduleSendPopover hydrates a trigger of the caller's, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { ScheduleSendPopover } from "<arc>";
+      export function Page() {
+        return (
+          <ScheduleSendPopover
+            onSchedule={() => {}}
+            trigger={true ? <button type="button">Later</button> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector("button")?.textContent).toBe("Later");
+    result.unmount();
+  });
 });

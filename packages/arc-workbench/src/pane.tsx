@@ -1,9 +1,9 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@barqjs/ui/collapsible";
 
-import { type Customisable, parts } from "@barqjs/arc";
+import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   arcLayer as arc,
   bg,
@@ -89,15 +89,17 @@ export function PaneHeader(props: PaneHeaderProps) {
       <span class={cls().title} data-slot="pane-title">
         {props.title}
       </span>
-      <Show when={props.actions !== undefined}>
-        <div
-          class={cls().headerActions}
-          data-slot="pane-header-actions"
-          data-reveal={props.revealActions === true ? "" : undefined}
-        >
-          {props.actions}
-        </div>
-      </Show>
+      <Given part={props.actions}>
+        {(actions) => (
+          <div
+            class={cls().headerActions}
+            data-slot="pane-header-actions"
+            data-reveal={props.revealActions === true ? "" : undefined}
+          >
+            {actions()}
+          </div>
+        )}
+      </Given>
     </div>
   );
 }
@@ -133,31 +135,37 @@ export function Pane(props: PaneProps) {
       aria-label={props["aria-label"]}
       data-slot="pane"
     >
-      <Show when={props.title !== undefined}>
-        <PaneHeader
-          title={props.title}
-          actions={props.actions}
-          revealActions={props.revealActions}
-          classes={{
-            header: cls().header,
-            title: cls().title,
-            headerActions: cls().headerActions,
-          }}
-        />
-      </Show>
-      <Show when={props.sticky !== undefined}>
-        <div class={cls().sticky} data-slot="pane-sticky">
-          {props.sticky}
-        </div>
-      </Show>
+      <Given part={props.title}>
+        {(title) => (
+          <PaneHeader
+            title={title()}
+            actions={props.actions}
+            revealActions={props.revealActions}
+            classes={{
+              header: cls().header,
+              title: cls().title,
+              headerActions: cls().headerActions,
+            }}
+          />
+        )}
+      </Given>
+      <Given part={props.sticky}>
+        {(sticky) => (
+          <div class={cls().sticky} data-slot="pane-sticky">
+            {sticky()}
+          </div>
+        )}
+      </Given>
       <div class={cls().body} data-slot="pane-body">
         {props.children}
       </div>
-      <Show when={props.footer !== undefined}>
-        <div class={cls().footer} data-slot="pane-footer">
-          {props.footer}
-        </div>
-      </Show>
+      <Given part={props.footer}>
+        {(footer) => (
+          <div class={cls().footer} data-slot="pane-footer">
+            {footer()}
+          </div>
+        )}
+      </Given>
     </div>
   );
 }
@@ -289,11 +297,13 @@ export function PaneSection(props: PaneSectionProps) {
                 </span>
               </Show>
             </div>
-            <Show when={props.actions !== undefined}>
-              <div class={cls().actions} data-slot="pane-section-actions">
-                {props.actions}
-              </div>
-            </Show>
+            <Given part={props.actions}>
+              {(actions) => (
+                <div class={cls().actions} data-slot="pane-section-actions">
+                  {actions()}
+                </div>
+              )}
+            </Given>
           </div>
           <div
             class={cls().content}
@@ -328,11 +338,13 @@ export function PaneSection(props: PaneSectionProps) {
               </span>
             </Show>
           </CollapsibleTrigger>
-          <Show when={props.actions !== undefined}>
-            <div class={cls().actions} data-slot="pane-section-actions">
-              {props.actions}
-            </div>
-          </Show>
+          <Given part={props.actions}>
+            {(actions) => (
+              <div class={cls().actions} data-slot="pane-section-actions">
+                {actions()}
+              </div>
+            )}
+          </Given>
         </div>
         <CollapsibleContent>
           <div
@@ -502,15 +514,12 @@ export function PaneRow(props: PaneRowProps) {
   function cls(): PaneRowSlots {
     return parts(paneRowStyles(), props.classes);
   }
+  const actions = children(() => props.actions);
   function stacked(): boolean {
     return props.density === "double";
   }
   function interactive(): boolean {
-    return (
-      props.onPress !== undefined ||
-      props.onToggleExpand !== undefined ||
-      props.actions !== undefined
-    );
+    return props.onPress !== undefined || props.onToggleExpand !== undefined || !actions.isEmpty();
   }
 
   function content() {
@@ -520,12 +529,16 @@ export function PaneRow(props: PaneRowProps) {
           <span class={cls().title} title={props.titleText}>
             {props.title}
           </span>
-          <Show when={!stacked() && props.secondary !== undefined}>
-            <span class={cls().secondary}>{props.secondary}</span>
+          <Show when={!stacked()}>
+            <Given part={props.secondary}>
+              {(secondary) => <span class={cls().secondary}>{secondary()}</span>}
+            </Given>
           </Show>
         </span>
-        <Show when={stacked() && props.secondary !== undefined}>
-          <span class={cls().secondary}>{props.secondary}</span>
+        <Show when={stacked()}>
+          <Given part={props.secondary}>
+            {(secondary) => <span class={cls().secondary}>{secondary()}</span>}
+          </Given>
         </Show>
       </>
     );
@@ -539,7 +552,7 @@ export function PaneRow(props: PaneRowProps) {
         data-density={props.density ?? "single"}
         data-active={props.active === true ? "" : undefined}
         data-interactive={interactive() ? "" : undefined}
-        data-has-actions={props.actions !== undefined ? "" : undefined}
+        data-has-actions={actions.isEmpty() ? undefined : ""}
         data-actions-open={props.actionsOpen === true ? "" : undefined}
       >
         <Show when={props.onToggleExpand !== undefined}>
@@ -556,11 +569,13 @@ export function PaneRow(props: PaneRowProps) {
             <ChevronRight class={cls().chevronIcon} aria-hidden="true" />
           </button>
         </Show>
-        <Show when={props.icon !== undefined}>
-          <span class={cls().icon} data-slot="pane-row-icon">
-            {props.icon}
-          </span>
-        </Show>
+        <Given part={props.icon}>
+          {(icon) => (
+            <span class={cls().icon} data-slot="pane-row-icon">
+              {icon()}
+            </span>
+          )}
+        </Given>
         <Show
           when={props.onPress !== undefined}
           fallback={
@@ -579,21 +594,27 @@ export function PaneRow(props: PaneRowProps) {
             {content()}
           </button>
         </Show>
-        <Show when={props.meta !== undefined}>
-          <span class={cls().meta} data-slot="pane-row-meta">
-            {props.meta}
-          </span>
-        </Show>
-        <Show when={props.actions !== undefined}>
+        <Given part={props.meta}>
+          {(meta) => (
+            <span class={cls().meta} data-slot="pane-row-meta">
+              {meta()}
+            </span>
+          )}
+        </Given>
+        <Show when={!actions.isEmpty()}>
           <div class={cls().actions} data-slot="pane-row-actions">
-            {props.actions}
+            {actions()}
           </div>
         </Show>
       </div>
-      <Show when={props.expanded === true && props.detail !== undefined}>
-        <div class={cls().detail} data-slot="pane-row-detail">
-          {props.detail}
-        </div>
+      <Show when={props.expanded === true}>
+        <Given part={props.detail}>
+          {(detail) => (
+            <div class={cls().detail} data-slot="pane-row-detail">
+              {detail()}
+            </div>
+          )}
+        </Given>
       </Show>
     </div>
   );
@@ -673,6 +694,8 @@ export function PaneSummary(props: PaneSummaryProps) {
   function cls(): PaneSummarySlots {
     return parts(paneSummaryStyles(), props.classes);
   }
+  const metric = children(() => props.metric);
+  const metricMeta = children(() => props.metricMeta);
   return (
     <div
       class={arc(cls().root, props.class, props.className)}
@@ -684,29 +707,29 @@ export function PaneSummary(props: PaneSummaryProps) {
           {props.indicator}
           <span class={cls().title}>{props.title}</span>
         </div>
-        <Show when={props.badge !== undefined}>
-          <span class={cls().badge}>{props.badge}</span>
-        </Show>
+        <Given part={props.badge}>{(badge) => <span class={cls().badge}>{badge()}</span>}</Given>
       </div>
-      <Show when={props.subtitle !== undefined}>
-        <div class={cls().subtitleRow}>
-          <span class={cls().subtitle}>{props.subtitle}</span>
-          {props.subtitleAction}
-        </div>
-      </Show>
-      <Show when={props.metric !== undefined || props.metricMeta !== undefined}>
+      <Given part={props.subtitle}>
+        {(subtitle) => (
+          <div class={cls().subtitleRow}>
+            <span class={cls().subtitle}>{subtitle()}</span>
+            {props.subtitleAction}
+          </div>
+        )}
+      </Given>
+      <Show when={!metric.isEmpty() || !metricMeta.isEmpty()}>
         <div class={cls().metricBlock}>
-          <Show when={props.metric !== undefined}>
-            <span class={cls().metric}>{props.metric}</span>
+          <Show when={!metric.isEmpty()}>
+            <span class={cls().metric}>{metric()}</span>
           </Show>
-          <Show when={props.metricMeta !== undefined}>
-            <span class={cls().metricMeta}>{props.metricMeta}</span>
+          <Show when={!metricMeta.isEmpty()}>
+            <span class={cls().metricMeta}>{metricMeta()}</span>
           </Show>
         </div>
       </Show>
-      <Show when={props.actions !== undefined}>
-        <div class={cls().actions}>{props.actions}</div>
-      </Show>
+      <Given part={props.actions}>
+        {(actions) => <div class={cls().actions}>{actions()}</div>}
+      </Given>
     </div>
   );
 }

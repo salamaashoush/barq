@@ -170,4 +170,28 @@ describe("ThreadPanel", () => {
     expect(result.container.querySelector('[role="separator"]')?.textContent).toBe("1 reply");
     result.unmount();
   });
+
+  test("a server's context line and composer, given only sometimes, are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ThreadPanel } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <ThreadPanel
+            timeZone="UTC"
+            context={true ? <span>in #design</span> : undefined}
+            composer={true ? <textarea aria-label="Reply" /> : undefined}
+            parent={{ id: "p", author: { id: "a", name: "Alex" }, createdAt: new Date("2026-05-10T09:00:00Z"), body: "Ship?" }}
+            replies={[]}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="thread-panel-context"]')?.textContent).toBe(
+      "in #design",
+    );
+    expect(
+      result.container.querySelector('[data-slot="thread-panel-composer"] textarea'),
+    ).not.toBeNull();
+    result.unmount();
+  });
 });

@@ -308,4 +308,26 @@ describe("the call UI", () => {
     expect(result.container.querySelector('[data-slot="participant-tile"]')).not.toBeNull();
     result.unmount();
   });
+
+  test("a server's stage with a title and controls, given only sometimes, is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { CallStage } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <CallStage
+            title={true ? <span>Standup</span> : undefined}
+            controls={true ? <button type="button">Leave</button> : undefined}
+            participants={[{ id: "a", person: { name: "Alex" }, videoOff: true }]}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="call-stage-header"]')?.textContent,
+    ).toContain("Standup");
+    expect(result.container.querySelector('[data-slot="call-stage-controls"]')?.textContent).toBe(
+      "Leave",
+    );
+    result.unmount();
+  });
 });

@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createEffect,
   createSignal,
   createUniqueId,
@@ -347,10 +348,10 @@ export function MessageItem(props: MessageItemProps) {
     onLongPress: () => setSheet(true),
   });
 
+  const editor = children(() => props.editor);
   function editing(): boolean {
     return (
-      props.editor !== undefined ||
-      (props.renderEditor !== undefined && props.editingId === message().id)
+      !editor.isEmpty() || (props.renderEditor !== undefined && props.editingId === message().id)
     );
   }
   const article = makeRef<HTMLElement>();
@@ -366,7 +367,7 @@ export function MessageItem(props: MessageItemProps) {
   });
 
   function body(): Child {
-    if (props.editor !== undefined) return props.editor;
+    if (!editor.isEmpty()) return editor();
     if (editing()) return props.renderEditor?.(message());
     const stored = message().content;
     const content =

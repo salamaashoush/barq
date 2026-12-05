@@ -105,4 +105,35 @@ describe("QuotedMessageCard", () => {
     expect(result.container.textContent).toContain("Hello");
     result.unmount();
   });
+
+  test("hydrates its actions, note and footer, each given only sometimes", async () => {
+    const result = await hydrates(`
+      import { QuotedMessageCard } from ${JSON.stringify(new URL("./index.ts", import.meta.url).pathname)};
+      export function Page() {
+        return (
+          <QuotedMessageCard
+            author={{ name: "Ana" }}
+            sentAt="2026-11-20T09:30:00Z"
+            timeZone="UTC"
+            actions={true ? <button type="button">Open</button> : undefined}
+            note={true ? <span>Worth a look</span> : undefined}
+            footer={true ? <span>Saved</span> : undefined}
+          >
+            Hello
+          </QuotedMessageCard>
+        );
+      }
+    `);
+    const container = result.container;
+    expect(container.querySelector('[data-slot="quoted-message-actions"]')?.textContent).toBe(
+      "Open",
+    );
+    expect(container.querySelector('[data-slot="quoted-message-note"]')?.textContent).toBe(
+      "Worth a look",
+    );
+    expect(container.querySelector('[data-slot="quoted-message-footer"]')?.textContent).toBe(
+      "Saved",
+    );
+    result.unmount();
+  });
 });

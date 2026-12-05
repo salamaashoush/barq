@@ -239,4 +239,17 @@ describe("check results hydrate", () => {
     expect(result.container.querySelectorAll('[data-slot="check-results-check"]')).toHaveLength(2);
     result.unmount();
   });
+
+  test("a caller's empty heading, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { CheckResults } from "<arc>";
+      export function Page() {
+        return <CheckResults checks={[]} empty={true ? <span>Write a check first</span> : undefined} />;
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="check-results-empty"]')?.textContent,
+    ).toContain("Write a check first");
+    result.unmount();
+  });
 });

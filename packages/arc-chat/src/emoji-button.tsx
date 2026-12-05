@@ -1,4 +1,4 @@
-import { type Child, untrack } from "@barqjs/core";
+import { type Child, Show, children, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { controllable } from "@barqjs/aria/utils";
 import { Smile } from "@barqjs/lucide/icons/smile";
@@ -88,6 +88,7 @@ export function EmojiButton(props: EmojiButtonProps) {
   function label(): string {
     return props.label ?? messages().emojiPicker;
   }
+  const icon = children(() => props.children);
   const [open, setOpen] = controllable<boolean>(
     () => props.open,
     () => untrack(() => props.defaultOpen) ?? false,
@@ -111,7 +112,9 @@ export function EmojiButton(props: EmojiButtonProps) {
           size={props.size ?? "sm"}
           tooltip={false}
         >
-          {props.children ?? <Smile aria-hidden="true" />}
+          <Show when={!icon.isEmpty()} fallback={<Smile aria-hidden="true" />}>
+            {props.children}
+          </Show>
         </IconButton>
       }
     >

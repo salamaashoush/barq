@@ -4,6 +4,7 @@ import {
   Match,
   Show,
   Switch,
+  children,
   createMemo,
   createSignal,
   createUniqueId,
@@ -257,6 +258,7 @@ export function AIChatPanel(props: AIChatPanelProps) {
   function lastAssistant(): AIMessage | undefined {
     return props.messages.findLast((one) => one.role === "assistant");
   }
+  const composer = children(() => props.composer);
   return (
     <section
       class={arc(cls().root, props.class, props.className)}
@@ -312,7 +314,7 @@ export function AIChatPanel(props: AIChatPanelProps) {
           <MessageScrollerButton label={messages().jumpToLatest} />
         </MessageScroller>
       </Show>
-      <Show when={props.composer === undefined} fallback={props.composer}>
+      <Show when={composer.isEmpty()} fallback={composer()}>
         <Composer
           classes={cls()}
           streaming={streaming()}

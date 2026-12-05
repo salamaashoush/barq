@@ -1,4 +1,4 @@
-import { type Child, For, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Clock } from "@barqjs/lucide/icons/clock";
 import { Button } from "@barqjs/ui/button";
@@ -116,6 +116,8 @@ export function ScheduleSendPopover(props: ScheduleSendPopoverProps) {
     return parts(scheduleSendStyles(), props.classes);
   }
 
+  const trigger = children(() => props.trigger);
+
   function presets(): readonly SchedulePreset[] {
     return props.presets ?? defaultSchedulePresets();
   }
@@ -145,18 +147,23 @@ export function ScheduleSendPopover(props: ScheduleSendPopoverProps) {
   return (
     <Popover isOpen={open()} onOpenChange={setOpen}>
       <PopoverTrigger>
-        {props.trigger ?? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={props.disabled === true}
-            aria-label={props.label ?? "Schedule message"}
-          >
-            <Clock aria-hidden="true" />
-            Schedule
-          </Button>
-        )}
+        <Show
+          when={!trigger.isEmpty()}
+          fallback={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={props.disabled === true}
+              aria-label={props.label ?? "Schedule message"}
+            >
+              <Clock aria-hidden="true" />
+              Schedule
+            </Button>
+          }
+        >
+          {props.trigger}
+        </Show>
       </PopoverTrigger>
       <PopoverContent
         class={arc(cls().content, props.class, props.className)}

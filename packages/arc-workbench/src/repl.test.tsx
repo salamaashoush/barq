@@ -413,4 +413,25 @@ describe("Repl", () => {
     );
     result.unmount();
   });
+
+  test("hydrates a context strip, a banner and an empty line given only sometimes", async () => {
+    const result = await hydrates(`
+      import { Repl } from "<arc>";
+      export function Page() {
+        return (
+          <Repl
+            context={true ? <span>coin</span> : undefined}
+            banner={true ? <b>toy 1.0</b> : undefined}
+            empty={true ? <i>Type to start</i> : undefined}
+            onSubmit={(text) => ({ kind: "result", text })}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="repl-context"]')?.textContent).toBe("coin");
+    expect(result.container.querySelector('[data-slot="repl-banner"]')?.textContent).toBe(
+      "toy 1.0",
+    );
+    result.unmount();
+  });
 });

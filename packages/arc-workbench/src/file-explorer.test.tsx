@@ -296,4 +296,27 @@ describe("FileExplorer", () => {
     expect(result.container.querySelectorAll('[role="row"]')).toHaveLength(3);
     result.unmount();
   });
+
+  test("hydrates a caller's title and empty line, given only sometimes", async () => {
+    const result = await hydrates(`
+      import { FileExplorer, virtualFs } from "<arc>";
+      const fs = virtualFs({});
+      export function Page() {
+        return (
+          <FileExplorer
+            fs={fs}
+            title={true ? <strong>Workspace</strong> : undefined}
+            empty={true ? <span>Nothing here yet</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="file-explorer-title"] strong')?.textContent,
+    ).toBe("Workspace");
+    expect(result.container.querySelector('[data-slot="file-explorer-empty"]')?.textContent).toBe(
+      "Nothing here yet",
+    );
+    result.unmount();
+  });
 });

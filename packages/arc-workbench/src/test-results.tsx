@@ -4,6 +4,7 @@ import {
   type JSXElement,
   Show,
   createEffect,
+  children,
   createMemo,
   createSignal,
 } from "@barqjs/core";
@@ -459,8 +460,8 @@ interface Shown {
 function filtered(nodes: readonly TestNode[], wanted: ReadonlySet<TestStatus>): Shown[] {
   return nodes.flatMap((node): Shown[] => {
     if (node.children === undefined) return wanted.has(node.status ?? "queued") ? [{ node }] : [];
-    const children = filtered(node.children, wanted);
-    return children.length === 0 ? [] : [{ node, children }];
+    const kept = filtered(node.children, wanted);
+    return kept.length === 0 ? [] : [{ node, children: kept }];
   });
 }
 
@@ -506,6 +507,7 @@ function findTest(nodes: readonly TestNode[], id: string | null): TestNode | und
  */
 export function TestResults(props: TestResultsProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   const locale = useLocale();
   function cls(): Slots {
     return parts(testResultsStyles({ flush: props.flush === true }), props.classes);
@@ -677,7 +679,9 @@ export function TestResults(props: TestResultsProps) {
                   kind={props.tests.length === 0 ? "empty" : "filtered"}
                   heading={
                     props.tests.length === 0
-                      ? (props.empty ?? messages().testsEmpty)
+                      ? empty.isEmpty()
+                        ? messages().testsEmpty
+                        : props.empty
                       : messages().testsNoMatches
                   }
                   onClearFilters={() => setStatuses(TEST_STATUSES)}
