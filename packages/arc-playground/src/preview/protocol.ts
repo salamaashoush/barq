@@ -18,6 +18,15 @@ export const PREVIEW_COMPILER = "/esbuild.wasm";
  * `previewServer`'s `refreshURL` loads.
  */
 export const PREVIEW_REFRESH = "/preview-refresh.js";
+/**
+ * The preview's test runner, an ES module: what a test imports as `vitest`
+ * or `bun:test`, and what runs a test file in a worker and reports it.
+ */
+export const PREVIEW_TESTS = "/preview-tests.js";
+/** The page `previewTests` frames, which starts a worker for each test file it runs. */
+export const PREVIEW_TESTS_PAGE = "/@tests/runner.html";
+/** The worker that page starts: it imports one test file and runs it. */
+export const PREVIEW_TESTS_WORKER = "/@tests/worker.js";
 
 /**
  * The global a page's hook keeps React Fast Refresh's runtime under, which a
@@ -51,6 +60,7 @@ export const PREVIEW_RESERVED: readonly string[] = [
   PREVIEW_BOOT,
   PREVIEW_COMPILER,
   PREVIEW_REFRESH,
+  PREVIEW_TESTS,
 ];
 
 /** One request the preview page or one of its workers made to its own origin. */

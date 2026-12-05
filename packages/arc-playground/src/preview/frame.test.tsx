@@ -21,10 +21,12 @@ function fakeServer() {
     state: "building",
     revision: 0,
     problems: [],
+    tests: [],
   });
   const server: PreviewServer = {
     fs: virtualFs({ "a.ts": "const a = ;\n" }),
     adapter: undefined,
+    tests: undefined,
     status,
     source: () => undefined,
     respond: () => Promise.resolve({ status: 404, headers: {}, body: "" }),
@@ -103,7 +105,7 @@ describe("PreviewFrame", () => {
       { type: "barq-preview:navigate", action: "go", url: "/users/7" },
     ]);
 
-    setStatus({ state: "ready", revision: 1, problems: [] });
+    setStatus({ state: "ready", revision: 1, problems: [], tests: [] });
     await settle();
     fromPage(frame, { type: "barq-preview:location", url: "/", kind: "load" });
     fromPage(frame, { type: "barq-preview:location", url: "/about", kind: "push" });
@@ -129,6 +131,7 @@ describe("PreviewFrame", () => {
           location: { uri: "a.ts", line: 1 },
         },
       ],
+      tests: [],
     });
     await settle();
     expect(sent).toEqual([]);
@@ -141,7 +144,7 @@ describe("PreviewFrame", () => {
     expect(overlay.textContent).not.toContain("a peer is pinned elsewhere");
     // A new build reaches the page over its session, as a hot update, rather
     // than as a reload of the frame.
-    setStatus({ state: "ready", revision: 2, problems: [] });
+    setStatus({ state: "ready", revision: 2, problems: [], tests: [] });
     await settle();
     expect(sent).toEqual([]);
 
@@ -155,7 +158,7 @@ describe("PreviewFrame", () => {
 
   test("an update the page took clears the errors drawn over it", async () => {
     const { server, setStatus } = fakeServer();
-    setStatus({ state: "ready", revision: 1, problems: [] });
+    setStatus({ state: "ready", revision: 1, problems: [], tests: [] });
     render(() => <PreviewFrame server={server} origin={ORIGIN} />);
     await settle();
     const frame = document.querySelector<HTMLIFrameElement>('[data-slot="preview-page"]')!;

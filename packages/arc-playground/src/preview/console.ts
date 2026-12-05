@@ -37,6 +37,8 @@ export interface PreviewConsoleMessages {
   /** The context of the build's problems and the network's failures. */
   build: string;
   network: string;
+  /** The context of what tests run by `previewTests` log. */
+  tests: string;
 }
 
 export const PREVIEW_CONSOLE_ENGLISH: PreviewConsoleMessages = {
@@ -49,6 +51,7 @@ export const PREVIEW_CONSOLE_ENGLISH: PreviewConsoleMessages = {
   failed: (method, url, status) => `${method} ${url} ${String(status)}`,
   build: "build",
   network: "network",
+  tests: "tests",
 };
 
 export interface PreviewConsoleOptions {
@@ -102,9 +105,10 @@ export interface PreviewConsole {
   evaluate(expression: string, context?: string): Promise<void>;
   /**
    * Hears a page's session. The frame's page fills the console; a tab's draws
-   * its own overlay, its errors traced here.
+   * its own overlay, its errors traced here; the tests page's workers log
+   * under a context of their own, their errors drawn over nothing.
    */
-  attach(session: PreviewSession, shown: "frame" | "tab"): void;
+  attach(session: PreviewSession, shown: "frame" | "tab" | "tests"): void;
   /** Records a request the preview made; a failed one is also a line. */
   record(event: PreviewNetworkEvent): void;
   dispose(): void;
@@ -459,6 +463,7 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
   const mapper: StackMapper = stackMapper(options.origin, (url) => options.server.source(url));
   const BUILD: LogContext = { id: "build", label: messages.build };
   const NETWORK: LogContext = { id: "network", label: messages.network };
+  const TESTS: LogContext = { id: "tests", label: messages.tests };
 
   const [entries, setEntries] = createSignal<readonly LogEntry[]>([]);
   const [exceptions, setExceptions] = createSignal<readonly PreviewException[]>([]);
@@ -593,7 +598,12 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
     return frames === undefined ? [] : mapper.frames(frames);
   }
 
-  function onConsole(event: ConsoleEvent, session: PreviewSession, context: PreviewContext): void {
+  function onConsole(
+    event: ConsoleEvent,
+    session: PreviewSession,
+    context: PreviewContext,
+    shownAs: LogContext = contextOf(context),
+  ): void {
     const depthKey = `${String(session.id)}\0${context.id}`;
     const depth = depths.get(depthKey) ?? 0;
     if (event.group?.action === "end") {
@@ -651,7 +661,7 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
           : depth > 0
             ? { group: { depth } }
             : {}),
-        context: contextOf(context),
+        context: shownAs,
         ...(table === undefined ? {} : { table }),
       },
       { session, context: context.id, refs },
@@ -662,7 +672,7 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
     event: ExceptionEvent,
     session: PreviewSession,
     context: PreviewContext,
-    shown: "frame" | "tab",
+    shown: "frame" | "tab" | "tests",
   ): void {
     const value = event.value;
     const frames = mapped(event.stack);
@@ -701,10 +711,11 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
             : [{ kind: "string", value: prefix }, logValue(value, session, context.id, refs)],
         ...(location === undefined ? {} : { location }),
         ...(frames.length === 0 ? {} : { stack: frames }),
-        context: contextOf(context),
+        context: shown === "tests" ? TESTS : contextOf(context),
       },
       { session, context: context.id, refs },
     );
+    if (shown === "tests") return;
     setExceptions([
       ...untrack(exceptions),
       {
@@ -897,7 +908,10 @@ export function previewConsole(options: PreviewConsoleOptions): PreviewConsole {
       tabs.set(
         session,
         session.listen((event, context) => {
-          if (event.type === "exception") onException(event, session, context, "tab");
+          if (event.type === "exception") onException(event, session, context, shown);
+          else if (shown === "tests" && event.type === "console") {
+            onConsole(event, session, context, TESTS);
+          }
         }),
       );
     },

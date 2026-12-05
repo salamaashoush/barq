@@ -1,4 +1,4 @@
-import { answerRoute, routeOf } from "./adapter.ts";
+import { type PreviewService, answerRoute, routeOf } from "./adapter.ts";
 import {
   type ClosedMessage,
   type ConnectMessage,
@@ -75,6 +75,42 @@ export interface PreviewHostOptions {
   onSession?: (session: PreviewSession) => void;
   /** A request the preview made was answered. */
   onNetwork?: (event: PreviewNetworkEvent) => void;
+  /**
+   * The pages this host answers. Several hosts may serve one window, each
+   * answering the pages it owns, such as a frame of its own; a page no host
+   * owns goes to the first host given no `owns`. @default every page
+   */
+  owns?: (page: Window) => boolean;
+  /** Services its pages and their workers call besides the adapter's, which they win over. */
+  services?: Readonly<Record<string, PreviewService>>;
+}
+
+interface Registered {
+  origin: string;
+  owns: ((page: Window) => boolean) | undefined;
+  hear: (event: MessageEvent<unknown>, page: Window) => void;
+}
+
+/** Every host of this window, in the order they started: one listener answers for all. */
+const registered: Registered[] = [];
+
+function dispatch(event: MessageEvent<unknown>): void {
+  const page = event.source as Window | null;
+  if (page === null) return;
+  const mine = registered.filter((one) => one.origin === event.origin);
+  const host =
+    mine.find((one) => one.owns?.(page) === true) ?? mine.find((one) => one.owns === undefined);
+  host?.hear(event, page);
+}
+
+function register(host: Registered): () => void {
+  if (registered.length === 0) window.addEventListener("message", dispatch);
+  registered.push(host);
+  return () => {
+    const at = registered.indexOf(host);
+    if (at !== -1) registered.splice(at, 1);
+    if (registered.length === 0) window.removeEventListener("message", dispatch);
+  };
 }
 
 /**
@@ -147,10 +183,7 @@ export function hostPreview(options: PreviewHostOptions): () => void {
     port.start();
   }
 
-  function onMessage(event: MessageEvent<unknown>): void {
-    if (event.origin !== origin) return;
-    const page = event.source as Window | null;
-    if (page === null) return;
+  function hear(event: MessageEvent<unknown>, page: Window): void {
     if (isMessage<ConnectMessage>(event.data, "barq-preview:connect")) {
       for (const [one, port] of ports) {
         if (one === page || one.closed) {
@@ -174,7 +207,10 @@ export function hostPreview(options: PreviewHostOptions): () => void {
         }
       }
       const channel = new MessageChannel();
-      const services = options.server.adapter?.services;
+      const services =
+        options.services === undefined
+          ? options.server.adapter?.services
+          : { ...options.server.adapter?.services, ...options.services };
       const session = previewSession(channel.port1, page, data.url, {
         reloaded: reloading.delete(page),
         ...(services === undefined ? {} : { services }),
@@ -211,11 +247,11 @@ export function hostPreview(options: PreviewHostOptions): () => void {
   const stopUpdates = options.server.onUpdate((update) => {
     for (const session of sessions.values()) session.update(update);
   });
-  window.addEventListener("message", onMessage);
+  const unregister = register({ origin, owns: options.owns, hear });
   window.addEventListener("pagehide", closeAll);
   return () => {
     stopUpdates();
-    window.removeEventListener("message", onMessage);
+    unregister();
     window.removeEventListener("pagehide", closeAll);
     closeAll();
   };

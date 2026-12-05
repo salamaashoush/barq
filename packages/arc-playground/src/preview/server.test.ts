@@ -276,7 +276,7 @@ describe("previewServer", () => {
     const fs = project();
     const server = serve(fs);
     expect((await server.build()).revision).toBe(1);
-    expect(server.status()).toEqual({ state: "ready", revision: 1, problems: [] });
+    expect(server.status()).toEqual({ state: "ready", revision: 1, problems: [], tests: [] });
     const before = await text(server, "/src/math.ts", "script");
 
     fs.write("src/math.ts", "export const add = (a: number, b: number): number => a +\n");
@@ -299,8 +299,8 @@ describe("previewServer", () => {
     fs.write("src/math.ts", "export const add = (a: number, b: number): number => a - b;\n");
     fs.write("src/gone.ts", "export const gone = 1;\n");
     const fixed = await server.build();
-    expect(fixed).toEqual({ state: "ready", revision: 2, problems: [] });
-    expect(await server.build()).toEqual({ state: "ready", revision: 2, problems: [] });
+    expect(fixed).toEqual({ state: "ready", revision: 2, problems: [], tests: [] });
+    expect(await server.build()).toEqual({ state: "ready", revision: 2, problems: [], tests: [] });
     expect(await text(server, "/src/math.ts", "script")).toContain("a - b");
     // gone.ts is new in revision 2, so its importers point at that version.
     expect(await text(server, "/src/App.tsx", "script")).toContain('from "/src/gone.ts?v=2"');
@@ -330,7 +330,7 @@ describe("previewServer", () => {
     );
     fs.write("scripts/broken.ts", "export const = ;\n");
     const server = serve(fs);
-    expect(await server.build()).toEqual({ state: "ready", revision: 1, problems: [] });
+    expect(await server.build()).toEqual({ state: "ready", revision: 1, problems: [], tests: [] });
     expect(await text(server, "/src/worker.ts", "script")).toContain('from "/src/math.ts"');
     const unbuilt = await server.respond(get("/tests/app.test.ts", "script"));
     expect(unbuilt.status).toBe(404);

@@ -30,6 +30,9 @@ import {
   PREVIEW_CLIENT,
   PREVIEW_HOT_KEY,
   PREVIEW_REFRESH_KEY,
+  PREVIEW_TESTS,
+  PREVIEW_TESTS_PAGE,
+  PREVIEW_TESTS_WORKER,
   PREVIEW_WORKER_CLIENT,
   type PreviewRequest,
   type PreviewResponse,
@@ -75,6 +78,30 @@ export interface PreviewServerOptions {
    * app, and virtual modules. Host packages are `npm.packages`.
    */
   adapter?: PreviewAdapter;
+  /**
+   * Which workspace files are tests (`isTestFile` for `*.test.ts` and
+   * `*.spec.ts`). They and what they import are built beside the pages, for
+   * `previewTests` to run in a worker of the preview origin; a test that does
+   * not compile is a problem of the tests and leaves the pages running. A
+   * test's `vitest`, `@rstest/core`, `@jest/globals` or `bun:test` import is
+   * the preview's own runner.
+   */
+  tests?: (path: string) => boolean;
+}
+
+/** The specifiers a test file imports its runner by, each answered by the preview's own. */
+export const TEST_RUNNER_SPECIFIERS: readonly string[] = [
+  "vitest",
+  "@rstest/core",
+  "@jest/globals",
+  "bun:test",
+];
+
+const TEST_FILE = /\.(test|spec)\.[mc]?[jt]sx?$/;
+
+/** A test file by the name every JavaScript runner looks for: `*.test.ts`, `*.spec.tsx`. */
+export function isTestFile(path: string): boolean {
+  return TEST_FILE.test(path);
 }
 
 export type PreviewState = "building" | "ready" | "failed";
@@ -92,6 +119,8 @@ export interface PreviewStatus {
    * a dependency whose peer the project pins at a version outside its range.
    */
   problems: readonly Problem[];
+  /** Why test files, or what only they import, did not compile, from the latest build that read them. */
+  tests: readonly Problem[];
 }
 
 export interface PreviewServer {
@@ -99,6 +128,8 @@ export interface PreviewServer {
   readonly fs: VirtualFs;
   /** The bridges it was made with, which `hostPreview` serves routes and services from. */
   readonly adapter: PreviewAdapter | undefined;
+  /** Which files it builds as tests, when it does. */
+  readonly tests: ((path: string) => boolean) | undefined;
   /** Reactive. */
   status(): PreviewStatus;
   /** Answers a request the preview made to its own origin, from the build being served. */
@@ -303,6 +334,9 @@ function packageFile(path: string, bytes: Uint8Array): Served {
 
 const HOOK_URL = JSON.stringify(PREVIEW_WORKER_CLIENT);
 
+const TESTS_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Tests</title></head><body><script type="module">import { serveTestPage } from ${JSON.stringify(PREVIEW_TESTS)}; serveTestPage();</script></body></html>`;
+const TESTS_WORKER = `import { serveTestWorker } from ${JSON.stringify(PREVIEW_TESTS)}; serveTestWorker();`;
+
 /**
  * A worker's script with the console hook loaded before any code of its own.
  * It goes on the first line, which holds esbuild's file comment and no
@@ -497,6 +531,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     state: "building",
     revision: 0,
     problems: [],
+    tests: [],
   });
   const cache = new Map<string, CacheEntry>();
   const dependencies = options.npm === undefined ? undefined : npmDependencies(options.npm);
@@ -581,9 +616,13 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       read.lock,
       refreshes ? { "react-refresh": REFRESH_RANGE } : {},
     );
+    const runnerImports: Record<string, string> =
+      options.tests === undefined
+        ? {}
+        : Object.fromEntries(TEST_RUNNER_SPECIFIERS.map((one) => [one, PREVIEW_TESTS]));
     const context: CompileContext = {
       isFile: (path) => known.has(path),
-      imports: { ...envImports, ...imports },
+      imports: { ...runnerImports, ...envImports, ...imports },
       tsconfig: read.tsconfig,
       resolvePackage: session?.importUrl,
       refresh: refreshes ? refresh : undefined,
@@ -617,26 +656,33 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       ...providers.map((url) => splitUrl(url).path),
     ];
     const reached = new Set<string>();
-    for (let frontier = roots; frontier.length > 0;) {
-      const next: string[] = [];
-      await Promise.all(
-        frontier.map(async (path) => {
-          const served = files.get(path);
-          if (reached.has(path) || served?.text === undefined) return;
-          reached.add(path);
-          const result = await compiled(esbuild, path, served.text, context);
-          if (result?.problems !== undefined) {
-            problems.push(...result.problems);
-            next.push(...sourceReferences(path, served.text, context));
-          } else if (result !== undefined) {
-            served.module = result.code;
-            if (result.files !== undefined) served.imports = result.files;
-            next.push(...(result.files ?? []), ...(result.references ?? []));
-          }
-        }),
-      );
-      frontier = next;
+    async function reach(from: readonly string[], found: Problem[]): Promise<void> {
+      for (let frontier = from; frontier.length > 0;) {
+        const next: string[] = [];
+        await Promise.all(
+          frontier.map(async (path) => {
+            const served = files.get(path);
+            if (reached.has(path) || served?.text === undefined) return;
+            reached.add(path);
+            const result = await compiled(esbuild, path, served.text, context);
+            if (result?.problems !== undefined) {
+              found.push(...result.problems);
+              next.push(...sourceReferences(path, served.text, context));
+            } else if (result !== undefined) {
+              served.module = result.code;
+              if (result.files !== undefined) served.imports = result.files;
+              next.push(...(result.files ?? []), ...(result.references ?? []));
+            }
+          }),
+        );
+        frontier = next;
+      }
     }
+    await reach(roots, problems);
+    // After the pages, so a module both reach counts against the pages.
+    const testProblems: Problem[] = [];
+    const isTest = options.tests;
+    if (isTest !== undefined) await reach(read.paths.filter(isTest), testProblems);
     // A file the pages no longer reach keeps the module it last compiled to,
     // so a build does not count it as changed for having been left out.
     for (const [path, served] of files) {
@@ -696,8 +742,13 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       !sameList(snapshot.providers, providers);
     const failed = problems.some(isError);
     const next: PreviewStatus = failed
-      ? { state: "failed", revision: previous.revision, problems }
-      : { state: "ready", revision: previous.revision + (changed ? 1 : 0), problems };
+      ? { state: "failed", revision: previous.revision, problems, tests: previous.tests }
+      : {
+          state: "ready",
+          revision: previous.revision + (changed ? 1 : 0),
+          problems,
+          tests: testProblems,
+        };
     const before = snapshot;
     if (!failed && changed) {
       snapshot = { files, imports: pageImports, refresh: refreshing, providers };
@@ -788,6 +839,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     const url = splitUrl(request.url);
     const query = new URLSearchParams(url.query);
+    if (options.tests !== undefined && `/${url.path}` === PREVIEW_TESTS_PAGE) {
+      return htmlResponse(
+        200,
+        injectHead(TESTS_PAGE, current.imports, { revision: untrack(status).revision }),
+      );
+    }
+    if (options.tests !== undefined && `/${url.path}` === PREVIEW_TESTS_WORKER) {
+      return moduleResponse(withWorkerHook(TESTS_WORKER));
+    }
     let path = url.path === "" || url.path.endsWith("/") ? `${url.path}index.html` : url.path;
     let file = current.files.get(path);
     if (file === undefined && page && ["", "html"].includes(extensionOf(path))) {
@@ -887,6 +947,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   return {
     fs,
     adapter: options.adapter,
+    tests: options.tests,
     status,
     async respond(request) {
       if (snapshot === undefined) await first;
