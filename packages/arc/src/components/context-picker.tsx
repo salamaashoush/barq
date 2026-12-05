@@ -20,6 +20,7 @@ import {
   rhythm,
   rounded,
   space,
+  square,
   tone as tones,
   truncate,
   type,
@@ -65,12 +66,11 @@ export const contextPickerStyles = variants({
     }),
     triggerLabel: arc(truncate),
     triggerMeta: arc(type.mono, fg.muted, type.numeric, layout.noShrink),
-    // As wide as what it lists, between a least and a most, so a short list
-    // of short names is a small popover and a long name is not cut.
+    // One width whatever it lists and whoever is chosen: sized to its
+    // content, the popover changed width each time the header's account did.
     content: arc(layout.column, gap[0], {
-      inlineSize: "max-content",
-      minInlineSize: "15rem",
-      maxInlineSize: "min(24rem, calc(100vw - 1rem))",
+      inlineSize: "20rem",
+      maxInlineSize: "calc(100vw - 1rem)",
       padding: "0px",
       overflow: "hidden",
     }),
@@ -80,7 +80,22 @@ export const contextPickerStyles = variants({
     // As tall as its options up to most of the window, so a list that fits
     // the screen is shown whole rather than scrolled inside a short box.
     list: arc({ maxHeight: "min(30rem, calc(100dvh - 14rem))" }),
+    // A list's rows share one set of columns: the mark, the name, what it
+    // is, its end value, and the tick. Every name is as wide as the widest, so
+    // what follows starts on one edge down the list, and a part with no room
+    // left is cut with an ellipsis rather than pushing its row's columns out.
     group: arc({
+      '&:not([data-layout="grid"]) [data-slot=context-option]:not([hidden])': {
+        display: "grid",
+        gridColumn: "1 / -1",
+        gridTemplateColumns: "subgrid",
+        // Dense, so a cell goes to the first row its column is free in: the
+        // tick follows the description in the markup, and placed in order it
+        // fell to a second row.
+        gridAutoFlow: "dense",
+        columnGap: "0px",
+        alignItems: "center",
+      },
       '&[data-layout="grid"] [cmdk-group-items]': { gap: "2px" },
       '&[data-layout="grid"] [data-slot=context-option]': {
         justifyContent: "center",
@@ -102,18 +117,36 @@ export const contextPickerStyles = variants({
     }),
     // What leads a row is a glyph's size whatever it is, an icon or an
     // account's mark, so every row's words start on one line.
-    lead: arc(layout.inlineCentre, layout.noShrink, fg.muted, {
-      inlineSize: rhythm.icon,
-      blockSize: rhythm.icon,
+    lead: arc(layout.inlineCentre, layout.noShrink, fg.muted, square.icon, {
+      gridColumn: "1",
+      marginInlineEnd: space.x1_5,
       "& > *": { inlineSize: rhythm.icon, blockSize: rhythm.icon, flexShrink: "0" },
     }),
-    text: arc(layout.column, layout.minZero, layout.grow, { gap: "1px" }),
-    label: arc(layout.row, gap[1.5], layout.minZero, { alignItems: "center" }),
+    // One line a row. The name and what it is are the row's own cells, so
+    // this wrapper draws no box of its own.
+    text: arc({ display: "contents" }),
+    label: arc(layout.row, gap[1.5], layout.minZero, {
+      gridColumn: "2",
+      alignItems: "center",
+    }),
     labelText: arc(truncate),
-    description: arc(type.meta, truncate),
+    description: arc(type.meta, truncate, {
+      gridColumn: "3",
+      minInlineSize: "0px",
+      marginInlineStart: space.x2,
+    }),
     tag: arc(type.meta, layout.noShrink),
-    meta: arc(type.meta, type.numeric, layout.noShrink, layout.pushEnd),
-    check: arc(glyph.sm, layout.noShrink, fg.primary),
+    meta: arc(type.meta, type.numeric, layout.nowrap, {
+      gridColumn: "4",
+      justifySelf: "end",
+      paddingInlineStart: space.x3,
+    }),
+    // At the row's end in a column of its own, so it takes no room from the
+    // row's end value and the values stay on one edge down the list.
+    check: arc(layout.inlineCentre, glyph.sm, layout.noShrink, fg.primary, square.icon, {
+      gridColumn: "5",
+      marginInlineStart: space.x1_5,
+    }),
     // The chosen cell in the list's own selection fill, edged: a solid accent
     // block is the loudest thing in the popover for a chain number.
     chosenCell: arc({

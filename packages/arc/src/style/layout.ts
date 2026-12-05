@@ -143,6 +143,8 @@ export const square = arc.create({
   x8: { width: space.x8, height: space.x8 },
   x10: { inlineSize: space.x10, blockSize: space.x10 },
   x12: { inlineSize: space.x12, blockSize: space.x12 },
+  /** A glyph's box: what leads or ends a row, whether or not anything is drawn in it. */
+  icon: { inlineSize: rhythm.icon, blockSize: rhythm.icon },
 });
 
 /** A `<ul>` or `<ol>` laid out by its parent: no bullets, no indent, no margin. */

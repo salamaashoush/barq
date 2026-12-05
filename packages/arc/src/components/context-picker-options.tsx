@@ -84,11 +84,13 @@ function OptionRow(props: OptionRowProps) {
           <span class={c.description}>{option.disabled ?? option.description}</span>
         </Show>
       </span>
+      <Show when={props.current && !props.grid}>
+        <span class={c.check} data-slot="context-option-check" aria-hidden="true">
+          <Check />
+        </span>
+      </Show>
       <Show when={!props.grid && option.meta !== undefined}>
         <span class={c.meta}>{option.meta}</span>
-      </Show>
-      <Show when={props.current && !props.grid}>
-        <Check class={c.check} aria-hidden="true" />
       </Show>
       <Show when={props.current}>
         <span class={srOnly}>{messages().pickerCurrent}</span>
@@ -98,6 +100,13 @@ function OptionRow(props: OptionRowProps) {
 }
 
 const GRID = "repeat(auto-fill, minmax(2.75rem, 1fr))";
+/**
+ * A list's columns, which every row takes as its own: mark, name,
+ * description, end value, tick. A name is as wide as the widest up to most of
+ * the list, so it is cut only when it truly has no room, and the tick's
+ * column is at the end and empty-width until a row is chosen.
+ */
+const LIST = "auto fit-content(70%) minmax(0, 1fr) auto auto";
 
 function chosen(value: ContextValue, id: string): boolean {
   return typeof value === "string" ? value === id : (value?.includes(id) ?? false);
@@ -128,7 +137,7 @@ function OptionList(props: OptionListProps) {
               heading={group.label}
               class={props.classes.group}
               data-layout={group.layout ?? "list"}
-              columns={group.layout === "grid" ? GRID : undefined}
+              columns={group.layout === "grid" ? GRID : LIST}
             >
               <For each={group.options}>
                 {(option: ContextOption) => (
@@ -158,10 +167,26 @@ export function PickerOptions(props: PickerOptionsProps) {
   let input: HTMLInputElement | undefined;
   // A picker opened before this module arrived put focus on the popover
   // itself, having nothing else to focus; the filter takes it once it is here.
+  // A header's copy button is the first thing the popover can focus, and it
+  // is not where a picker starts either. That one is taken a frame later,
+  // after the popover has placed its own first focus: taking it in the same
+  // turn closed the popover under it.
   onSettled(() => {
     const active = document.activeElement;
-    if (input === undefined || active === null || active === document.body) return;
-    if (active !== input && active.contains(input)) input.focus();
+    if (input === undefined || active === null || active === document.body) return undefined;
+    if (active !== input && active.contains(input)) {
+      input.focus();
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      const now = document.activeElement;
+      const picker = input?.closest("[data-slot=context-picker-content]");
+      if (input === undefined || now === null || now === input) return;
+      if (picker?.contains(now) === true && now.closest("[data-slot=command]") === null) {
+        input.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   });
   return (
     <Command label={props.label} class={props.classes.command}>
