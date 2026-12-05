@@ -394,6 +394,101 @@ describe("prebundling", () => {
     expect(await text(server, "/@deps/@acme/sdk@0.0.1/index.js")).toContain("from the host");
     expect(net.requests).toEqual([]);
   });
+
+  test("a project with no package.json gets no lock for the host's packages its adapter imports", async () => {
+    const net = network();
+    const fs = virtualFs({
+      "index.html":
+        '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>',
+      src: {
+        "main.ts": 'import { greeting } from "virtual:host/greeting";\nconsole.log(greeting);\n',
+      },
+    });
+    const sdk = new Map<string, Uint8Array>([
+      [
+        "package.json",
+        new TextEncoder().encode('{ "name": "@acme/sdk", "version": "0.0.1", "module": "sdk.js" }'),
+      ],
+      ["sdk.js", new TextEncoder().encode('export const hello = "from the host";\n')],
+    ]);
+    const server = previewServer({
+      fs,
+      idleMs: 20,
+      npm: {
+        registry: REGISTRY,
+        fetch: net.fetch,
+        cache: memoryPackageCache(),
+        packages: { "@acme/sdk": sdk },
+      },
+      adapter: {
+        env: () => ({
+          "virtual:host/greeting": 'export { hello as greeting } from "@acme/sdk";\n',
+        }),
+      },
+    });
+    servers.push(server);
+    expect((await server.build()).problems).toEqual([]);
+    expect(fs.exists(LOCK_FILE)).toBe(false);
+    expect(net.requests).toEqual([]);
+  });
+
+  test("an optional peer nobody installs fails its import, so a fallback takes over", async () => {
+    const encoder = new TextEncoder();
+    const net = network();
+    const fs = app(
+      { "@acme/kit": "*", "@acme/web": "*" },
+      'import { runtime } from "@acme/kit";\nruntime().then((one) => console.log(one.name));\n',
+    );
+    const kit = new Map<string, Uint8Array>([
+      [
+        "package.json",
+        encoder.encode(
+          JSON.stringify({
+            name: "@acme/kit",
+            version: "0.0.1",
+            module: "kit.js",
+            peerDependencies: { "@acme/node": "^1.0.0", "@acme/web": "^1.0.0" },
+            peerDependenciesMeta: {
+              "@acme/node": { optional: true },
+              "@acme/web": { optional: true },
+            },
+          }),
+        ),
+      ],
+      [
+        "kit.js",
+        encoder.encode(
+          'export const runtime = () => import("@acme/node").catch(() => import("@acme/web"));\n',
+        ),
+      ],
+    ]);
+    const web = new Map<string, Uint8Array>([
+      [
+        "package.json",
+        encoder.encode('{ "name": "@acme/web", "version": "1.0.0", "module": "web.js" }'),
+      ],
+      ["web.js", encoder.encode('export const name = "web";\n')],
+    ]);
+    const server = previewServer({
+      fs,
+      idleMs: 20,
+      npm: {
+        registry: REGISTRY,
+        fetch: net.fetch,
+        cache: memoryPackageCache(),
+        packages: { "@acme/kit": kit, "@acme/web": web },
+      },
+    });
+    servers.push(server);
+    expect((await server.build()).problems).toEqual([]);
+    expect(net.requests).toEqual([]);
+    const entry = "/@deps/@acme/kit@0.0.1/index.js";
+    const kitCode = await text(server, entry);
+    const chunk = /import\("(\.\.\/\.\.\/chunks\/node-[^"]+)"\)/.exec(kitCode)?.[1] ?? "";
+    expect(await text(server, new URL(chunk, `https://x${entry}`).pathname)).toContain(
+      "Cannot find module '@acme/node'",
+    );
+  });
 });
 
 async function dependencyFiles(server: PreviewServer): Promise<Record<string, true>> {

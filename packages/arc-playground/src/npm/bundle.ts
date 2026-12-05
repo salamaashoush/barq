@@ -48,6 +48,7 @@ interface WithMessages {
 const NPM = "npm";
 const ENTRY = "npm-entry";
 const EMPTY = "npm-empty";
+const MISSING = "npm-missing";
 
 function modulePath(id: string, file: string): string {
   return `/${id}/${file}`;
@@ -61,9 +62,9 @@ export function splitModulePath(path: string): ResolvedFile {
 }
 
 function onResolved(resolved: Resolved): Esbuild.OnResolveResult {
-  return "empty" in resolved
-    ? { path: "empty", namespace: EMPTY }
-    : { path: modulePath(resolved.id, resolved.file), namespace: NPM };
+  if ("empty" in resolved) return { path: "empty", namespace: EMPTY };
+  if ("missing" in resolved) return { path: resolved.missing, namespace: MISSING };
+  return { path: modulePath(resolved.id, resolved.file), namespace: NPM };
 }
 
 function failed(error: unknown): Esbuild.OnResolveResult {
@@ -136,7 +137,7 @@ async function commonJsNames(
         reexport.startsWith("./") || reexport.startsWith("../")
           ? await install.resolveRelative(id, file, reexport)
           : await install.resolve(id, reexport, true);
-      if ("empty" in target) continue;
+      if ("empty" in target || "missing" in target) continue;
       for (const name of await commonJsNames(install, target.id, target.file, seen))
         names.add(name);
     } catch {
@@ -185,6 +186,10 @@ function npmPlugin(install: Install, wrappers: ReadonlyMap<string, string>): Esb
       }));
       build.onLoad({ filter: /.*/, namespace: EMPTY }, () => ({
         contents: "module.exports = {};",
+        loader: "js",
+      }));
+      build.onLoad({ filter: /.*/, namespace: MISSING }, (args) => ({
+        contents: `throw new Error(${JSON.stringify(`Cannot find module '${args.path}'`)});`,
         loader: "js",
       }));
       build.onLoad({ filter: /.*/, namespace: NPM }, async (args) => {

@@ -720,7 +720,11 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       pageImports = { ...installed.imports, ...envImports, ...imports };
       const { lock } = installed;
       const fresh = read.lock === undefined && lock === EMPTY_LOCK_TEXT;
-      if (!disposed && lock !== "" && lock !== (read.lock ?? "") && !fresh) {
+      // A project with no package.json installs nothing of its own: only the
+      // host's packages, which its adapter's modules import, and those are
+      // the host's to pin, so it gets no lock file it never asked for.
+      const owned = read.packageJson !== undefined;
+      if (!disposed && owned && lock !== "" && lock !== (read.lock ?? "") && !fresh) {
         // Served as written, so the rebuild the write sets off finds nothing new.
         fs.write(LOCK_FILE, lock);
         files.set(LOCK_FILE, { text: lock });

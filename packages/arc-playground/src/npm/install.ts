@@ -4,6 +4,7 @@ import { type Lock, type LockedPackage, formatLock, parseLock } from "./lock.ts"
 import {
   type EmptyTarget,
   type Manifest,
+  type MissingTarget,
   type PackageTarget,
   browserSwap,
   findFile,
@@ -37,7 +38,7 @@ export interface ResolvedFile {
 }
 
 /** What an import resolved to inside the dependency graph. */
-export type Resolved = ResolvedFile | EmptyTarget;
+export type Resolved = ResolvedFile | EmptyTarget | MissingTarget;
 
 /** One package subpath the app imports, prebundled to its own URL. */
 export interface Entry {
@@ -315,6 +316,9 @@ export class Install {
     if (parsed === undefined) {
       throw new InstallError(`"${wanted}" is not a package name`);
     }
+    if (from !== "" && (await this.#absentOptionalPeer(from, parsed.name))) {
+      return { missing: parsed.name };
+    }
     const id = await this.version(from, parsed.name);
     const index = await this.index(id);
     const target = resolveSubpath(index, parsed.subpath, require);
@@ -326,6 +330,22 @@ export class Install {
       );
     }
     return "empty" in target ? target : { id, file: target.file };
+  }
+
+  /**
+   * Whether `from` names `name` as an optional peer that neither the project
+   * nor the host provides: a package that falls back when it is missing
+   * (`import("a").catch(() => import("b"))`) gets that failure, rather than
+   * the install fetching a package nobody asked for.
+   */
+  async #absentOptionalPeer(from: string, name: string): Promise<boolean> {
+    if (this.#hosted.has(name) || this.rootRange(name) !== undefined) return false;
+    const manifest = (await this.index(from)).manifest;
+    return (
+      manifest.peerDependenciesMeta?.[name]?.optional === true &&
+      manifest.dependencies?.[name] === undefined &&
+      manifest.optionalDependencies?.[name] === undefined
+    );
   }
 
   /** A relative import inside package `id`'s file `importer`. */
@@ -350,6 +370,9 @@ export class Install {
     const resolved = await this.resolve("", specifier, false);
     if ("empty" in resolved) {
       throw new InstallError(`"${specifier}" is empty in a browser`);
+    }
+    if ("missing" in resolved) {
+      throw new InstallError(`"${resolved.missing}" is not installed`);
     }
     if (!isBundled(resolved.file)) return packageFileUrl(resolved.id, resolved.file);
     const subpath = parseSpecifier(specifier)?.subpath ?? ".";

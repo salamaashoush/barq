@@ -16,6 +16,11 @@ export interface Manifest {
   devDependencies?: Readonly<Record<string, string>>;
   peerDependencies?: Readonly<Record<string, string>>;
   optionalDependencies?: Readonly<Record<string, string>>;
+  peerDependenciesMeta?: Readonly<Record<string, PeerMeta>>;
+}
+
+export interface PeerMeta {
+  optional?: boolean;
 }
 
 /** A package's unpacked files by path inside it, `package.json` among them. */
@@ -111,6 +116,11 @@ export interface FileTarget {
 /** An import a browser build leaves out: a Node module, or one a `browser` field sets to `false`. */
 export interface EmptyTarget {
   empty: true;
+}
+
+/** An optional peer the project does not install: importing it fails, as Node's resolution would. */
+export interface MissingTarget {
+  missing: string;
 }
 
 export interface SpecifierTarget {
