@@ -38,6 +38,9 @@ export {
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
   PREVIEW_REFRESH,
+  PREVIEW_TESTS,
+  PREVIEW_TESTS_PAGE,
+  PREVIEW_TESTS_WORKER,
   PREVIEW_WORKER,
   PREVIEW_WORKER_CLIENT,
   type ContextEvent,
@@ -59,6 +62,8 @@ export {
   type PreviewServerOptions,
   type PreviewState,
   type PreviewStatus,
+  TEST_RUNNER_SPECIFIERS,
+  isTestFile,
   previewServer,
 } from "./preview/server.ts";
 export {
@@ -69,3 +74,57 @@ export {
   type PreviewMessages,
   previewFrameStyles,
 } from "./preview/frame.tsx";
+export {
+  type ProjectStore,
+  type ProjectStoreOptions,
+  type ProjectSummary,
+  type SavedProject,
+  projectId,
+  projectStore,
+} from "./projects/store.ts";
+export {
+  downloadProject,
+  fileNameOf,
+  projectZip,
+  readProjectFiles,
+  readProjectZip,
+} from "./projects/zip.ts";
+export {
+  PROJECTS_ENGLISH,
+  type ProjectTemplate,
+  ProjectsDialog,
+  type ProjectsDialogProps,
+  type ProjectsMessages,
+  type ProjectsTab,
+  projectsDialogStyles,
+} from "./projects/dialog.tsx";
+export { discoverTests } from "./tests/discover.ts";
+export {
+  type PreviewTests,
+  type PreviewTestsOptions,
+  previewTests,
+} from "./tests/preview-tests.ts";
+export {
+  type TestProvider,
+  type TestRun,
+  type WorkspaceTests,
+  type WorkspaceTestsOptions,
+  workspaceTests,
+} from "./tests/workspace.ts";
+export {
+  type OpenedHow,
+  PLAYGROUND_ENGLISH,
+  type Playground,
+  type PlaygroundAppProps,
+  type PlaygroundEditorSlot,
+  type PlaygroundExample,
+  type PlaygroundLanguage,
+  type PlaygroundMessages,
+  type PlaygroundOpened,
+  type PlaygroundOptions,
+  type PlaygroundPreview,
+  type PlaygroundProject,
+  type PlaygroundRepl,
+  type PlaygroundTemplate,
+  createPlayground,
+} from "./playground/playground.tsx";

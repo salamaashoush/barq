@@ -1,6 +1,6 @@
 # @barqjs/arc-playground
 
-The runtime of a browser playground for `@barqjs/arc`: a workspace's files run as an app on an origin of their own, built one file at a time with esbuild-wasm, behind a browser's bar.
+A browser playground for `@barqjs/arc`: a workspace's files run as an app on an origin of their own, built one file at a time with esbuild-wasm, behind a browser's bar; its TypeScript tests run in a worker there; its projects are kept in the browser and travel as ZIP archives and links; and `createPlayground` composes all of it with barq's workbench parts around a language and its runtime.
 
 ## Installation
 
@@ -96,6 +96,56 @@ previewServer({
 ```
 
 npm documents no request rate for its registry, only `429` answers and acceptable use, and sends no quota headers. Requests go `concurrency` at a time; a `429` or `5xx` gateway answer pauses all of them for `Retry-After` (or a doubling backoff) and retries; metadata is reused for its `Cache-Control` max-age, and a tarball is fetched once.
+
+## Tests
+
+Given `tests` (`isTestFile` matches `*.test.ts` and `*.spec.tsx`), the server builds the test files and what they import beside the pages; a test that does not compile is a problem of the tests (`status().tests`) and leaves the pages running. `previewTests` runs a file in a worker of the preview origin, on the same build: the same transforms, npm packages, host packages, routes and `env` modules.
+
+```ts
+const server = previewServer({ fs, wasmURL, npm: {}, tests: isTestFile });
+const runner = previewTests({ server, origin, console: log });
+const tests = workspaceTests({ fs, providers: () => [runner] });
+await tests.run(); // every file; tests.run(["src/math.test.ts::add › adds"]) for one
+```
+
+- A test imports its runner as `vitest`, `@rstest/core`, `@jest/globals` or `bun:test`: `describe`, `test` and `it` with `.skip`, `.only`, `.todo`, `.each`, `.skipIf`, `.runIf` and `test.extend` fixtures, the four hooks, `expect` with the usual matchers, `.not`, `.resolves`, `.rejects`, asymmetric matchers and `expect.extend`, and `vi.fn` and `vi.spyOn`.
+- Each run is a fresh module worker, so nothing a test does reaches the playground or the next run. Its logs reach the Console under `tests`.
+- Each test is reported as it starts and ends, with where it is written and, for a failure, the expected and actual values and its stack traced to the workspace's line.
+- `services` are calls only the tests make, beside the adapter's: a development key's signature that the preview's own pages must not get.
+- `discoverTests` lists a file's suites and tests from its text before it runs, with the ids the runner reports, so a run fills the rows in place. `workspaceTests` reads every provider's files as they change: TypeScript in the preview, a language's own scripts in its engine.
+
+## Projects
+
+```ts
+const projects = projectStore("toy-playground");
+await projects.save({ id, name: "rates", files: fs.tree() });
+projects.list(); // reactive, newest first
+await projects.data(id).set("runs", entries); // kept with the project, removed with it
+downloadProject("rates", fs.tree());
+fs.load(readProjectZip(bytes));
+```
+
+Projects live in IndexedDB with their whole tree, binary files as bytes. `projectZip` writes a project under a folder of its name and `readProjectZip` and `readProjectFiles` (a ZIP, a folder, loose files) read text as text and everything else as bytes. `ProjectsDialog` is New (a template or an example), Saved (open, rename, duplicate, download, delete; the project open now downloads or shares) and Import.
+
+## A whole playground
+
+```tsx
+const playground = createPlayground({
+  id: "toy-playground",
+  language: { monaco, id: "toy", matches: (path) => path.endsWith(".toy"), worker: () => new Worker(...) },
+  examples: [{ id: "hello", title: "Hello", files, entry: "main.toy" }],
+  templates: [{ id: "empty", label: "Empty", create: async (name) => ({ files: { [`${name}.toy`]: "" } }) }],
+  repl: { label: "Toy REPL", prompt: "toy>", evaluate },
+  tests: [toyTests],
+  preview: { origin, adapter },
+  settings,
+  onOpen: (project) => restoreState(project.key),
+});
+
+<playground.App brand={{ title: "Toy" }} aria-label="Toy playground" views={[...]} panels={[...]} barEnd={<RunButton />} />;
+```
+
+`createPlayground` holds the workspace, the open documents, the language client and its sync, the projects and autosave, the tests across providers, the preview (started when the project has a page), the Output log and the standard commands. `App` draws the workbench: Explorer, Search, Tests and Settings views, the editor of workspace files on Monaco (images drawn, other binary files named), Console, REPL, Problems and Output panels, the preview beside the editor, the status bar, the projects dialog and sharing. The app adds its own views, panels, editors, title bar and status bar items, problems and tasks as props. A project opens from a shared link, then the one opened last, then the first example.
 
 ## License
 

@@ -1,0 +1,1364 @@
+import {
+  type Child,
+  type JSXElement,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "@barqjs/core";
+import {
+  Button,
+  EmptyState,
+  IconButton,
+  ShareDialog,
+  type SettingSpecs,
+  SettingsView,
+  type Settings,
+  type SourceLocation,
+  ThemeToggle,
+  ToolbarSeparator,
+  quickPick,
+  toast,
+  useCommands,
+} from "@barqjs/arc";
+import {
+  arcLayer as arc,
+  gap,
+  layout as arrange,
+  place,
+  space,
+  surface,
+  type as typography,
+} from "@barqjs/arc/style";
+import { languageLabel, languageOfPath, portTransport } from "@barqjs/arc-code/language";
+import {
+  type LspCommandInvocation,
+  MonacoEditor,
+  type MonacoInlineAnnotation,
+  type MonacoLanguageClient,
+  editorCommands,
+  monacoLanguageClient,
+  type monaco,
+} from "@barqjs/arc-monaco";
+import {
+  ConsoleLogView,
+  DocumentArea,
+  type DocumentEditor,
+  type Documents,
+  FileExplorer,
+  type LogEntry,
+  type OpenOptions,
+  Pane,
+  type Problem,
+  ProblemsPanel,
+  Repl,
+  type ReplCommand,
+  type ReplComplete,
+  type ReplHandle,
+  type ReplReply,
+  StatusBar,
+  type StatusCursor,
+  type StatusTask,
+  type TestNode,
+  TestResults,
+  type VirtualFs,
+  type VirtualFsEntry,
+  type VirtualFsTree,
+  Workbench,
+  type WorkbenchBrand,
+  type WorkbenchFill,
+  type WorkbenchHandle,
+  type WorkbenchPanel,
+  type WorkbenchView,
+  WorkspaceSearch,
+  nameOf,
+  openDocuments,
+  problemCounts,
+  syncDocuments,
+  virtualFs,
+  workspaceProblems,
+} from "@barqjs/arc-workbench";
+import { Copy } from "@barqjs/lucide/icons/copy";
+import { Download } from "@barqjs/lucide/icons/download";
+import { Eraser } from "@barqjs/lucide/icons/eraser";
+import { FileCode } from "@barqjs/lucide/icons/file-code";
+import { Files } from "@barqjs/lucide/icons/files";
+import { FlaskConical } from "@barqjs/lucide/icons/flask-conical";
+import { Globe } from "@barqjs/lucide/icons/globe";
+import { Search } from "@barqjs/lucide/icons/search";
+import { Settings as SettingsIcon } from "@barqjs/lucide/icons/settings";
+import { Share2 } from "@barqjs/lucide/icons/share-2";
+import { readUrlState } from "@barqjs/primitives/url-state";
+
+import type { PreviewAdapter, PreviewService } from "../preview/adapter.ts";
+import { type PreviewConsole, previewConsole } from "../preview/console.ts";
+import { PreviewConsoleView } from "../preview/console-view.tsx";
+import { PreviewFrame } from "../preview/frame.tsx";
+import { PREVIEW_COMPILER, PREVIEW_REFRESH } from "../preview/protocol.ts";
+import { type PreviewServer, isTestFile, previewServer } from "../preview/server.ts";
+import type { NpmOptions } from "../npm/index.ts";
+import { ProjectsDialog, type ProjectsTab, type ProjectTemplate } from "../projects/dialog.tsx";
+import { type ProjectStore, projectId, projectStore } from "../projects/store.ts";
+import { downloadProject } from "../projects/zip.ts";
+import { type PreviewTests, previewTests } from "../tests/preview-tests.ts";
+import { type TestProvider, type WorkspaceTests, workspaceTests } from "../tests/workspace.ts";
+
+/** The language server the editor and the REPL's completion talk to. */
+export interface PlaygroundLanguage {
+  /** The Monaco instance the client registers its providers with. */
+  monaco: typeof monaco;
+  /** The Monaco language it serves: `pact`. */
+  id: string;
+  /** Which workspace files it reads. */
+  matches: (path: string) => boolean;
+  /** A worker whose script calls `serveWasmLanguageServer`. */
+  worker: () => Worker;
+  /** @default "Language server" */
+  serverName?: string;
+  initializationOptions?: unknown;
+  configuration?: (section: string) => unknown;
+  /** A lens or a code action's command; true when it was run. */
+  onCommand?: (command: LspCommandInvocation) => boolean;
+  /** Go to definition reached a document outside the workspace; true when it was shown. */
+  onNavigate?: (uri: string) => boolean;
+}
+
+/** A project the playground ships, opened as it is and saved only when asked. */
+export interface PlaygroundExample {
+  id: string;
+  title: string;
+  description?: string;
+  files: VirtualFsTree;
+  /** The file shown first. */
+  entry?: string;
+}
+
+/** A project's files, and the one to show first. */
+export interface PlaygroundFiles {
+  files: VirtualFsTree;
+  entry?: string;
+}
+
+/** The preview once it runs: its server and its console. */
+export interface PlaygroundPreviewRunning {
+  server: PreviewServer;
+  console: PreviewConsole;
+}
+
+interface Running extends PlaygroundPreviewRunning {
+  tests: PreviewTests;
+}
+
+/** What a shared link carries. */
+interface Shared {
+  tree?: VirtualFsTree;
+  active?: string;
+}
+
+interface BinaryFileProps {
+  fs: VirtualFs;
+  path: string;
+  messages: PlaygroundMessages;
+}
+
+/** A project the app makes on request: a scaffold, a starter. */
+export interface PlaygroundTemplate {
+  id: string;
+  label: string;
+  description?: string;
+  thumbnail?: Child;
+  create: (name: string) => Promise<PlaygroundFiles>;
+}
+
+export interface PlaygroundPreview {
+  /** The preview origin; the preview is off while it is empty. */
+  origin: string;
+  /**
+   * Reactive: whether the project has an app to preview, read from the
+   * workspace. @default an `index.html`, or an Rsbuild config
+   */
+  present?: (fs: VirtualFs) => boolean;
+  adapter?: PreviewAdapter;
+  /** The npm options, read once as the preview starts: host packages fetched by then. */
+  npm?: () => Promise<NpmOptions> | NpmOptions;
+  /** Services only the workspace's TypeScript tests call. */
+  testServices?: Readonly<Record<string, PreviewService>>;
+}
+
+export interface PlaygroundRepl {
+  /** Names the REPL for a screen reader: "Pact REPL". */
+  label: string;
+  prompt: string;
+  evaluate: (code: string, signal: AbortSignal) => ReplReply;
+  /** Reactive. */
+  commands?: () => readonly ReplCommand[];
+  complete?: ReplComplete;
+  isComplete?: (text: string) => boolean;
+  closePairs?: Readonly<Record<string, string>>;
+  /** Reactive: the empty REPL's chips. */
+  starters?: () => readonly string[];
+  /** Reactive: the strip above the transcript. */
+  context?: () => Child;
+  placeholder?: string;
+  hint?: string;
+  /** Reactive: buttons in the panel's tab strip before Copy and Clear. */
+  actions?: () => Child;
+}
+
+/** How the workspace in front came to be. */
+export type OpenedHow = "example" | "saved" | "created" | "imported" | "shared";
+
+export interface PlaygroundProject {
+  /** Its saved id; an example or a shared link has none until it is saved. */
+  id: string | undefined;
+  name: string;
+  /** The template, example or `imported` or `shared` it came from. */
+  template: string | undefined;
+  /** Its id, or `example:<id>` / `shared` while unsaved: what the app keys its state by. */
+  key: string;
+}
+
+export interface PlaygroundOpened extends PlaygroundProject {
+  how: OpenedHow;
+  /** Whether the project has an app to preview. */
+  previewed: boolean;
+}
+
+export interface PlaygroundMessages {
+  explorer: string;
+  search: string;
+  tests: string;
+  settings: string;
+  console: string;
+  repl: string;
+  problems: string;
+  output: string;
+  preview: string;
+  noFile: string;
+  noFileHint: string;
+  binary: (name: string, bytes: number) => string;
+  noProblems: string;
+  noProblemsHint: string;
+  noTests: string;
+  noTestsHint: string;
+  previewOff: string;
+  previewOffHint: string;
+  previewStarting: string;
+  previewStartingHint: string;
+  clearOutput: string;
+  copyRepl: string;
+  copied: string;
+  clearRepl: string;
+  share: string;
+  shareLeftOut: (names: readonly string[]) => string;
+  download: string;
+  saved: (name: string) => string;
+  runningTests: string;
+  file: string;
+  newProject: string;
+  openProject: string;
+  importProject: string;
+  downloadProject: string;
+  saveProject: string;
+  shareProject: string;
+  newFile: string;
+  openExample: string;
+  runAllTests: string;
+  rerunFailedTests: string;
+  view: string;
+  focusRepl: string;
+  togglePreview: string;
+  sharedName: string;
+  importedName: string;
+}
+
+export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
+  explorer: "Explorer",
+  search: "Search",
+  tests: "Tests",
+  settings: "Settings",
+  console: "Console",
+  repl: "REPL",
+  problems: "Problems",
+  output: "Output",
+  preview: "Preview",
+  noFile: "No file open",
+  noFileHint: "Open a file from the Explorer, or press Mod+K for every command.",
+  binary: (name, bytes) => `${name} is a binary file of ${String(bytes)} bytes.`,
+  noProblems: "No problems",
+  noProblemsHint:
+    "The language server, the preview's build and the app report what they find here.",
+  noTests: "No tests",
+  noTestsHint: "Add a *.test.ts file, or a test script of the language, and run them here.",
+  previewOff: "No preview origin",
+  previewOffHint: "This build has no preview origin to run the app on.",
+  previewStarting: "Starting the preview",
+  previewStartingHint: "Loading the compiler and the packages the app imports.",
+  clearOutput: "Clear output",
+  copyRepl: "Copy the transcript",
+  copied: "Copied the transcript",
+  clearRepl: "Clear the REPL",
+  share: "Share",
+  shareLeftOut: (names) =>
+    `A link carries text files only, so these stay out: ${names.join(", ")}. Download the project for all of it.`,
+  download: "Download the project",
+  saved: (name) => `Saved ${name}`,
+  runningTests: "Running tests",
+  file: "File",
+  newProject: "New project",
+  openProject: "Open project",
+  importProject: "Import project",
+  downloadProject: "Download project (.zip)",
+  saveProject: "Save project",
+  shareProject: "Share project",
+  newFile: "New file",
+  openExample: "Open example",
+  runAllTests: "Run all tests",
+  rerunFailedTests: "Rerun failed tests",
+  view: "View",
+  focusRepl: "Focus REPL",
+  togglePreview: "Toggle preview",
+  sharedName: "Shared project",
+  importedName: "imported",
+};
+
+export interface PlaygroundOptions {
+  /** Where everything is kept: projects, layout, settings' neighbours. `pact-playground`. */
+  id: string;
+  language?: PlaygroundLanguage;
+  /** Workspace files live under this URI for the language server. @default "file:///workspace/" */
+  root?: string;
+  examples?: readonly PlaygroundExample[];
+  templates?: readonly PlaygroundTemplate[];
+  /** The REPL panel, talking to the language's own session. */
+  repl?: PlaygroundRepl;
+  /** Tests besides the workspace's TypeScript ones, which run in the preview. */
+  tests?: readonly TestProvider[];
+  preview?: PlaygroundPreview;
+  /** A Settings view and its palette commands. */
+  settings?: Settings<SettingSpecs>;
+  /** A project came in front: after its files loaded, for the app's own state. */
+  onOpen?: (project: PlaygroundOpened) => void;
+  /** Checks a project's name; returns why it will not do. */
+  validateName?: (name: string) => string | undefined;
+  /** The hash parameter a shared link keeps the workspace under. @default "workspace" */
+  shareKey?: string;
+  /**
+   * The document a URI names, for an app whose documents are not only
+   * workspace files: a module's source on a chain. @default the workspace path
+   */
+  documentOf?: (uri: string) => string;
+  /** Documents were closed, by a tab or by their file going: let go of what they held. */
+  onClose?: (ids: readonly string[]) => void;
+  messages?: Partial<PlaygroundMessages>;
+}
+
+export interface PlaygroundEditorSlot {
+  /** At the tab row's end while a workspace file is shown. */
+  actions?: (path: string) => Child;
+  /** Reactive: notes at the end of lines: gas, a value. */
+  annotations?: (path: string) => readonly MonacoInlineAnnotation[] | undefined;
+  /** Mod+Enter in the editor. */
+  onSubmit?: (path: string) => void;
+}
+
+export interface PlaygroundAppProps {
+  brand: WorkbenchBrand;
+  "aria-label": string;
+  /** `parent` for a playground embedded in a page that gives it a height. @default "viewport" */
+  fill?: WorkbenchFill;
+  /** The app's own views, after Explorer, Search and Tests and before Settings. */
+  views?: readonly WorkbenchView[];
+  /** The app's own panels, after Console, REPL, Problems and Output. */
+  panels?: readonly WorkbenchPanel[];
+  /** The app's own documents, tried before the editor of workspace files. */
+  editors?: readonly DocumentEditor[];
+  /** The title bar after the project: a target, a mode. */
+  barStart?: Child;
+  /** The title bar's end, before Preview, Download, Share and the theme: run, pickers. */
+  barEnd?: Child;
+  /** The status bar's start: a network, an account. */
+  statusStart?: Child;
+  statusEnd?: Child;
+  /** Problems the app finds besides the language server's and the preview's: a deploy's. */
+  problems?: readonly Problem[];
+  /** Work the status bar shows besides the tests: a deploy. */
+  tasks?: readonly StatusTask[];
+  /** A file's icon in the Explorer. */
+  fileIcon?: (entry: VirtualFsEntry, expanded: boolean) => Child;
+  editor?: PlaygroundEditorSlot;
+  /** The status bar's language for a document that is not a file: a module page. */
+  languageOf?: (id: string) => string | undefined;
+  /** What the Tests view says with no tests. */
+  testsEmpty?: Child;
+}
+
+export interface Playground {
+  readonly fs: VirtualFs;
+  readonly documents: Documents;
+  readonly projects: ProjectStore;
+  readonly client: MonacoLanguageClient | undefined;
+  readonly tests: WorkspaceTests;
+  readonly messages: PlaygroundMessages;
+  /** Reactive. */
+  project(): PlaygroundProject;
+  /** Reactive: the running preview's server and console, once the project has an app. */
+  preview(): PlaygroundPreviewRunning | undefined;
+  /** Reactive: the language server's and the preview build's problems; an app's own are `App`'s. */
+  problems(): readonly Problem[];
+  /** Reactive: the Output panel's lines. */
+  output(): readonly LogEntry[];
+  /** A line in the Output panel. */
+  log(source: string, level: LogEntry["level"], text: string): void;
+  layout(): WorkbenchHandle | undefined;
+  repl(): ReplHandle | undefined;
+  /** The workspace path a document or a language server URI names. */
+  pathOf(uri: string): string;
+  /** The language server's URI for a workspace path. */
+  uriOf(path: string): string;
+  /** Shows a document: a workspace path, or an id an app's editor takes. */
+  show(id: string, options?: OpenOptions): void;
+  /** Shows the place a problem, a test or a stack names, with the caret on it. */
+  goTo(location: SourceLocation): void;
+  /** Saves the project in this browser, giving an unsaved one an id. */
+  save(name?: string): Promise<void>;
+  openExample(id: string): void;
+  openSaved(id: string): Promise<void>;
+  create(template: string, name: string): Promise<void>;
+  importFiles(name: string, files: VirtualFsTree): Promise<void>;
+  showProjects(tab?: ProjectsTab): void;
+  share(): void;
+  /** Renders the workbench with the app's slots. */
+  App: (props: PlaygroundAppProps) => JSXElement;
+}
+
+const IMAGE_TYPES: Readonly<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  bmp: "image/bmp",
+};
+
+const binaryStyles = {
+  root: arc(arrange.centre, arrange.column, gap[3], place.fill, { padding: space.x6 }),
+  image: arc(surface.bordered, {
+    maxWidth: "100%",
+    maxHeight: "70%",
+    imageRendering: "pixelated",
+    minWidth: space.x16,
+  }),
+};
+
+/** A binary file in the editor area: an image drawn, anything else named with its size. */
+function BinaryFile(props: BinaryFileProps): JSXElement {
+  function type(): string | undefined {
+    return IMAGE_TYPES[props.path.slice(props.path.lastIndexOf(".") + 1).toLowerCase()];
+  }
+  const url = createMemo((): string | undefined => {
+    const bytes = props.fs.readBytes(props.path);
+    const kind = type();
+    return bytes === undefined || kind === undefined
+      ? undefined
+      : URL.createObjectURL(new Blob([bytes.slice()], { type: kind }));
+  });
+  createEffect(url, (_, before) => {
+    if (before !== undefined) URL.revokeObjectURL(before);
+  });
+  onCleanup(() => {
+    const made = untrack(url);
+    if (made !== undefined) URL.revokeObjectURL(made);
+  });
+  function size(): number {
+    return props.fs.readBytes(props.path)?.length ?? 0;
+  }
+  return (
+    <Show
+      when={url()}
+      fallback={
+        <EmptyState
+          placement="section"
+          icon={<FileCode />}
+          heading={nameOf(props.path)}
+          description={props.messages.binary(nameOf(props.path), size())}
+        />
+      }
+    >
+      {(source: () => string) => (
+        <div class={binaryStyles.root}>
+          <img class={binaryStyles.image} src={source()} alt={nameOf(props.path)} />
+          <span class={typography.meta}>{props.messages.binary(nameOf(props.path), size())}</span>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+function defaultPresent(fs: VirtualFs): boolean {
+  return fs
+    .files()
+    .some((path) => path === "index.html" || /^rsbuild\.config\.[mc]?[jt]s$/.test(path));
+}
+
+/**
+ * A playground for a language and a chain, composed from barq's parts: the
+ * workbench with Explorer, Search, Tests and Settings, the editor of
+ * workspace files on Monaco with the language server, the REPL, Console,
+ * Problems and Output, the preview beside the editor, projects kept in this
+ * browser, sharing, and the standard commands. The app adds its language,
+ * runtime and domain views as options and slots; every part stays usable on
+ * its own where the composition does not fit.
+ *
+ * ```tsx
+ * const playground = createPlayground({ id: "toy", language, examples, repl });
+ * return <playground.App brand={{ title: "Toy" }} aria-label="Toy playground" />;
+ * ```
+ *
+ * A project opens from a shared link first, then the one opened last, then
+ * the first example. A saved project saves itself a second after an edit.
+ */
+export function createPlayground(options: PlaygroundOptions): Playground {
+  const messages: PlaygroundMessages = { ...PLAYGROUND_ENGLISH, ...options.messages };
+  const root = options.root ?? "file:///workspace/";
+  const shareKey = options.shareKey ?? "workspace";
+  const examples = options.examples ?? [];
+  const firstExample = examples[0];
+  const fs = virtualFs(firstExample?.files ?? {});
+  const documents = openDocuments({
+    fs,
+    initial: firstExample?.entry === undefined ? [] : [firstExample.entry],
+    ...(options.onClose === undefined ? {} : { onClose: options.onClose }),
+  });
+  const projects = projectStore(options.id);
+  let current: PlaygroundProject = {
+    id: undefined,
+    name: firstExample?.title ?? options.id,
+    template: firstExample?.id,
+    key: `example:${firstExample?.id ?? ""}`,
+  };
+  const [project, setShown] = createSignal<PlaygroundProject>(current);
+  // A signal's write lands at the next flush, and a save right after an open reads the project.
+  function setProject(next: PlaygroundProject): void {
+    current = next;
+    setShown(next);
+  }
+  const [output, setOutput] = createSignal<readonly LogEntry[]>([]);
+  const [layout, setLayout] = createSignal<WorkbenchHandle | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  const [repl, setRepl] = createSignal<ReplHandle | undefined>(undefined, { ownedWrite: true });
+  const [dialog, setDialog] = createSignal<ProjectsTab | undefined>(undefined);
+  const [sharing, setSharing] = createSignal(false);
+  const [cursor, setCursor] = createSignal<StatusCursor>({ line: 1, column: 1 });
+  const [editors, setEditors] = createSignal<
+    ReadonlyMap<string, monaco.editor.IStandaloneCodeEditor>
+  >(new Map(), { ownedWrite: true });
+  const [preview, setPreview] = createSignal<Running | undefined>(undefined);
+  let logged = 0;
+
+  function log(source: string, level: LogEntry["level"], text: string): void {
+    logged += 1;
+    setOutput((before) => [
+      ...before,
+      { id: String(logged), time: new Date(), source, level, text },
+    ]);
+  }
+
+  function uriOf(path: string): string {
+    return root + path;
+  }
+  function pathOf(uri: string): string {
+    return uri.startsWith(root) ? uri.slice(root.length) : uri;
+  }
+
+  function show(id: string, how?: OpenOptions): void {
+    const document = (options.documentOf ?? pathOf)(id);
+    if (fs.entry(document)?.kind === "folder") return;
+    documents.open(document, how);
+  }
+
+  function goTo(location: SourceLocation): void {
+    const { uri, ...at } = location;
+    show(uri, { at, focus: true });
+  }
+
+  const language = options.language;
+  const client =
+    language === undefined
+      ? undefined
+      : monacoLanguageClient({
+          monaco: language.monaco,
+          transport: () => {
+            const worker = language.worker();
+            return Object.assign(portTransport(worker), { close: () => worker.terminate() });
+          },
+          rootUri: root,
+          languageId: language.id,
+          onNavigate: (uri) => {
+            if (language.onNavigate?.(uri) === true) return;
+            show(uri);
+          },
+          onEdit: (uri, text) => {
+            if (uri.startsWith(root)) fs.write(pathOf(uri), text);
+          },
+          onMessage: (message) => {
+            log(
+              messages.problems,
+              message.type === "error" ? "error" : message.type === "warning" ? "warn" : "info",
+              message.message,
+            );
+            if (message.type === "error") toast(message.message);
+          },
+          ...(language.onCommand === undefined ? {} : { onCommand: language.onCommand }),
+          initializationOptions: language.initializationOptions,
+          ...(language.configuration === undefined
+            ? {}
+            : { configuration: language.configuration }),
+        });
+  if (client !== undefined && language !== undefined) {
+    syncDocuments(client, fs, { root, languages: { [language.id]: language.matches } });
+    onCleanup(() => client.dispose());
+  }
+  editorCommands(() => editors().get(documents.active() ?? ""));
+  const languageProblems = client === undefined ? () => [] : workspaceProblems(client, { root });
+  const found = createMemo<Problem[]>(() => [
+    ...languageProblems(),
+    ...(preview()?.server.status().problems ?? []),
+  ]);
+
+  // The preview's runner as soon as it is made: a signal's write lands only at the next flush.
+  let previewRunner: TestProvider | undefined;
+  const tests = workspaceTests({
+    fs,
+    providers: () => [
+      ...(options.tests ?? []),
+      ...(previewRunner === undefined ? [] : [previewRunner]),
+    ],
+  });
+  onCleanup(() => tests.dispose());
+
+  const previewOptions = options.preview;
+  const present = createMemo(() =>
+    previewOptions === undefined ? false : (previewOptions.present ?? defaultPresent)(fs),
+  );
+  let starting = false;
+  createEffect(present, (has) => {
+    if (!has || previewOptions === undefined || previewOptions.origin === "") return;
+    if (untrack(preview) !== undefined || starting) return;
+    starting = true;
+    const origin = previewOptions.origin;
+    void Promise.resolve(previewOptions.npm?.() ?? {})
+      .then((npm) => {
+        const server = previewServer({
+          fs,
+          wasmURL: origin + PREVIEW_COMPILER,
+          refreshURL: origin + PREVIEW_REFRESH,
+          npm,
+          tests: isTestFile,
+          ...(previewOptions.adapter === undefined ? {} : { adapter: previewOptions.adapter }),
+        });
+        const console = previewConsole({ server, origin });
+        const runner = previewTests({
+          server,
+          origin,
+          console,
+          ...(previewOptions.testServices === undefined
+            ? {}
+            : { services: previewOptions.testServices }),
+        });
+        previewRunner = runner;
+        setPreview({ server, console, tests: runner });
+        void tests.refresh();
+      })
+      .catch((error: unknown) => {
+        log(messages.preview, "error", error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        starting = false;
+      });
+  });
+  onCleanup(() => {
+    const running = untrack(preview);
+    running?.tests.dispose();
+    running?.console.dispose();
+    running?.server.dispose();
+  });
+
+  function opened(how: OpenedHow): void {
+    const previewed =
+      previewOptions !== undefined && (previewOptions.present ?? defaultPresent)(fs);
+    options.onOpen?.({ ...current, how, previewed });
+    untrack(layout)?.toggleAside(previewed);
+  }
+
+  function load(tree: VirtualFsTree, entry: string | undefined): void {
+    documents.close(documents.list());
+    fs.load(tree);
+    const shown = entry !== undefined && fs.exists(entry) ? entry : fs.files()[0];
+    if (shown !== undefined) documents.open(shown);
+  }
+
+  async function save(name?: string): Promise<void> {
+    const id = current.id ?? projectId();
+    const named = name?.trim() || current.name;
+    await projects.save({
+      id,
+      name: named,
+      ...(current.template === undefined ? {} : { template: current.template }),
+      files: fs.tree(),
+      ...(documents.active() === undefined ? {} : { active: documents.active() }),
+    });
+    setProject({ id, name: named, template: current.template, key: id });
+    projects.setLast(id);
+  }
+
+  function openExample(id: string): void {
+    const example = examples.find((one) => one.id === id) ?? firstExample;
+    if (example === undefined) return;
+    setProject({
+      id: undefined,
+      name: example.title,
+      template: example.id,
+      key: `example:${example.id}`,
+    });
+    projects.setLast(undefined);
+    load(example.files, example.entry);
+    opened("example");
+  }
+
+  async function openSaved(id: string): Promise<void> {
+    const saved = await projects.load(id);
+    if (saved === undefined) throw new Error("That project is no longer in this browser.");
+    setProject({ id: saved.id, name: saved.name, template: saved.template, key: saved.id });
+    projects.setLast(saved.id);
+    load(saved.files, saved.active);
+    opened("saved");
+  }
+
+  async function create(templateId: string, name: string): Promise<void> {
+    const template = options.templates?.find((one) => one.id === templateId);
+    if (template === undefined) throw new Error(`No template ${templateId}.`);
+    const made = await template.create(name);
+    const id = projectId();
+    setProject({ id, name, template: template.id, key: id });
+    load(made.files, made.entry);
+    await save(name);
+    opened("created");
+    toast.success(messages.saved(name));
+  }
+
+  async function importFiles(name: string, files: VirtualFsTree): Promise<void> {
+    const id = projectId();
+    setProject({ id, name, template: messages.importedName, key: id });
+    load(files, undefined);
+    await save(name);
+    opened("imported");
+  }
+
+  let autosave: ReturnType<typeof setTimeout> | undefined;
+  const stopAutosave = fs.onChange((change) => {
+    if (change.kind === "load" || current.id === undefined) return;
+    clearTimeout(autosave);
+    autosave = setTimeout(() => void save(), 1000);
+  });
+  onCleanup(() => {
+    stopAutosave();
+    clearTimeout(autosave);
+  });
+
+  onSettled(() => {
+    void (async () => {
+      const shared = await readUrlState<Shared>({
+        key: shareKey,
+      });
+      if (shared?.tree !== undefined && typeof shared.tree === "object") {
+        setProject({ id: undefined, name: messages.sharedName, template: "shared", key: "shared" });
+        load(shared.tree, shared.active);
+        opened("shared");
+        return;
+      }
+      const last = projects.last();
+      if (last !== undefined) {
+        try {
+          await openSaved(last);
+          return;
+        } catch {
+          projects.setLast(undefined);
+        }
+      }
+      if (firstExample !== undefined) openExample(firstExample.id);
+    })();
+  });
+
+  function binaries(): string[] {
+    return fs.files().filter((path) => fs.read(path) === undefined);
+  }
+
+  function downloadCurrent(): void {
+    downloadProject(current.name, fs.tree());
+  }
+
+  async function downloadSaved(id: string): Promise<void> {
+    const saved = await projects.load(id);
+    if (saved !== undefined) downloadProject(saved.name, saved.files);
+  }
+
+  function showProjects(tab: ProjectsTab = "new"): void {
+    setDialog(tab);
+  }
+
+  function newFile(): void {
+    let n = 1;
+    const extension = untrack(() => documents.active())?.match(/\.[^./]+$/)?.[0] ?? ".txt";
+    while (fs.exists(`untitled-${String(n)}${extension}`)) n += 1;
+    const path = `untitled-${String(n)}${extension}`;
+    fs.write(path, "");
+    show(path);
+  }
+
+  async function chooseExample(): Promise<void> {
+    const id = await quickPick({
+      title: messages.openExample,
+      ...(current.template === undefined ? {} : { value: current.template }),
+      groups: [
+        {
+          id: "examples",
+          label: messages.openExample,
+          options: examples.map((one) => ({
+            id: one.id,
+            label: one.title,
+            ...(one.description === undefined ? {} : { description: one.description }),
+          })),
+        },
+      ],
+    });
+    if (id !== undefined) openExample(id);
+  }
+
+  function failedIds(): string[] {
+    const out: string[] = [];
+    (function walk(nodes: readonly TestNode[]): void {
+      for (const node of nodes) {
+        if (node.children === undefined && node.status === "failed") out.push(node.id);
+        if (node.children !== undefined) walk(node.children);
+      }
+    })(tests.tests());
+    return out;
+  }
+
+  useCommands(() => [
+    {
+      heading: messages.file,
+      actions: [
+        { label: messages.newProject, onSelect: () => showProjects("new") },
+        { label: messages.openProject, onSelect: () => showProjects("projects") },
+        { label: messages.importProject, onSelect: () => showProjects("import") },
+        { label: messages.downloadProject, onSelect: downloadCurrent },
+        {
+          label: messages.saveProject,
+          keys: "mod+s",
+          onSelect: () => void save().then(() => toast.success(messages.saved(current.name))),
+        },
+        { label: messages.shareProject, keys: "mod+shift+s", onSelect: () => setSharing(true) },
+        { label: messages.newFile, keys: "mod+alt+n", onSelect: newFile },
+        ...(examples.length === 0
+          ? []
+          : [{ label: messages.openExample, onSelect: () => void chooseExample() }]),
+      ],
+    },
+    {
+      heading: messages.tests,
+      actions: [
+        {
+          label: messages.runAllTests,
+          keys: "mod+shift+t",
+          onSelect: () => {
+            untrack(layout)?.showView("tests");
+            void tests.run();
+          },
+        },
+        { label: messages.rerunFailedTests, onSelect: () => void tests.run(failedIds()) },
+      ],
+    },
+    {
+      heading: messages.view,
+      actions: [
+        ...(options.settings?.commands() ?? []),
+        ...(options.repl === undefined
+          ? []
+          : [
+              {
+                label: messages.focusRepl,
+                keys: "mod+`",
+                onSelect: () => {
+                  untrack(layout)?.showPanel("repl");
+                  untrack(repl)?.focus();
+                },
+              },
+            ]),
+      ],
+    },
+  ]);
+
+  function fileEditor(slot: PlaygroundEditorSlot | undefined): DocumentEditor {
+    return {
+      id: "file",
+      matches: (id) => documents.isFile(id),
+      label: (id) => ({ label: nameOf(id), title: id }),
+      ...(slot?.actions === undefined ? {} : { actions: (doc) => slot.actions?.(doc.id) }),
+      render: (doc) => (
+        <Show
+          when={fs.read(doc.id) !== undefined}
+          fallback={<BinaryFile fs={fs} path={doc.id} messages={messages} />}
+        >
+          <MonacoEditor
+            label={nameOf(doc.id)}
+            uri={uriOf(doc.id)}
+            reveal={doc.reveal()}
+            lsp={language?.matches(doc.id) === true ? client : undefined}
+            value={fs.read(doc.id) ?? ""}
+            inlineAnnotations={slot?.annotations?.(doc.id)}
+            onChange={(text) => fs.write(doc.id, text)}
+            onCursorChange={setCursor}
+            onSubmit={() => slot?.onSubmit?.(doc.id)}
+            onEditor={(editor) => {
+              setEditors((before) => new Map(before).set(doc.id, editor));
+              return () =>
+                setEditors((before) => {
+                  const next = new Map(before);
+                  next.delete(doc.id);
+                  return next;
+                });
+            }}
+            class={place.fill}
+            flush
+            lineNumbers
+            folding
+            minHeight="100%"
+            maxHeight="100%"
+          />
+        </Show>
+      ),
+    };
+  }
+
+  function App(props: PlaygroundAppProps): JSXElement {
+    const problems = createMemo<Problem[]>(() => [...(props.problems ?? []), ...found()]);
+    const shared = createMemo(() => {
+      void sharing();
+      return { tree: fs.toJSON(), active: documents.active() ?? "" };
+    });
+
+    function views(): WorkbenchView[] {
+      return [
+        {
+          id: "explorer",
+          label: messages.explorer,
+          icon: <Files />,
+          keys: "mod+shift+e",
+          content: () => (
+            <FileExplorer
+              fs={fs}
+              title={messages.explorer}
+              {...(props.fileIcon === undefined ? {} : { icon: props.fileIcon })}
+              activePath={documents.active()}
+              onOpen={show}
+            />
+          ),
+        },
+        {
+          id: "search",
+          label: messages.search,
+          icon: <Search />,
+          keys: "mod+shift+f",
+          content: () => (
+            <WorkspaceSearch
+              fs={fs}
+              onOpen={(location) => {
+                const { uri, ...at } = location;
+                show(uri, { at, preview: true });
+              }}
+            />
+          ),
+        },
+        {
+          id: "tests",
+          label: messages.tests,
+          icon: <FlaskConical />,
+          ...(tests.counts().failed > 0 ? { badge: tests.counts().failed } : {}),
+          content: () => (
+            <Pane title={messages.tests}>
+              <TestResults
+                flush
+                tests={tests.tests()}
+                running={tests.running()}
+                onRun={(id) => void tests.run([id])}
+                onRunAll={() => void tests.run()}
+                onRerunFailed={(ids) => void tests.run(ids)}
+                onStop={() => tests.stop()}
+                onSelect={(location) => goTo(location)}
+                empty={
+                  props.testsEmpty ?? (
+                    <EmptyState
+                      placement="section"
+                      icon={<FlaskConical />}
+                      heading={messages.noTests}
+                      description={messages.noTestsHint}
+                    />
+                  )
+                }
+              />
+            </Pane>
+          ),
+        },
+        ...(props.views ?? []),
+        ...(options.settings === undefined
+          ? []
+          : [
+              {
+                id: "settings",
+                label: messages.settings,
+                icon: <SettingsIcon />,
+                keys: "mod+,",
+                content: () => (
+                  <Pane title={messages.settings}>
+                    <SettingsView settings={options.settings!} />
+                  </Pane>
+                ),
+              },
+            ]),
+      ];
+    }
+
+    function panels(): WorkbenchPanel[] {
+      const running = preview();
+      const own = options.repl;
+      return [
+        ...(running === undefined
+          ? []
+          : [
+              {
+                id: "console",
+                label: messages.console,
+                count: running.console.counts().error,
+                keys: "g c",
+                content: () => (
+                  <PreviewConsoleView
+                    console={running.console}
+                    height="100%"
+                    flush
+                    onOpenLocation={goTo}
+                  />
+                ),
+              } satisfies WorkbenchPanel,
+            ]),
+        ...(own === undefined
+          ? []
+          : [
+              {
+                id: "repl",
+                label: messages.repl,
+                keys: "g r",
+                actions: () => (
+                  <>
+                    {own.actions?.()}
+                    <IconButton
+                      label={messages.copyRepl}
+                      size="sm"
+                      tooltipSide="bottom"
+                      onPress={() => {
+                        const text = repl()?.plainText() ?? "";
+                        if (text === "") return;
+                        void navigator.clipboard
+                          ?.writeText(text)
+                          .then(() => toast(messages.copied))
+                          .catch(() => {});
+                      }}
+                    >
+                      <Copy />
+                    </IconButton>
+                    <IconButton
+                      label={messages.clearRepl}
+                      size="sm"
+                      tooltipSide="bottom"
+                      onPress={() => repl()?.clear()}
+                    >
+                      <Eraser />
+                    </IconButton>
+                  </>
+                ),
+                content: () => (
+                  <Repl
+                    aria-label={own.label}
+                    toolbar={false}
+                    fill
+                    flush
+                    prompt={own.prompt}
+                    {...(own.isComplete === undefined ? {} : { isComplete: own.isComplete })}
+                    storageKey={`${options.id}-repl`}
+                    {...(own.placeholder === undefined
+                      ? {}
+                      : { inputPlaceholder: own.placeholder })}
+                    {...(own.hint === undefined ? {} : { inputHint: own.hint })}
+                    commands={own.commands?.() ?? []}
+                    {...(own.complete === undefined ? {} : { complete: own.complete })}
+                    starters={own.starters?.() ?? []}
+                    {...(own.closePairs === undefined ? {} : { closePairs: own.closePairs })}
+                    context={own.context?.()}
+                    handle={setRepl}
+                    onSubmit={own.evaluate}
+                  />
+                ),
+              } satisfies WorkbenchPanel,
+            ]),
+        {
+          id: "problems",
+          label: messages.problems,
+          count: problems().length,
+          keys: "g p",
+          content: () => (
+            <ProblemsPanel
+              flush
+              problems={problems()}
+              onSelect={goTo}
+              empty={
+                <EmptyState
+                  placement="section"
+                  heading={messages.noProblems}
+                  description={messages.noProblemsHint}
+                />
+              }
+            />
+          ),
+        },
+        {
+          id: "output",
+          label: messages.output,
+          keys: "g o",
+          actions: () => (
+            <IconButton
+              label={messages.clearOutput}
+              size="sm"
+              tooltipSide="bottom"
+              isDisabled={output().length === 0}
+              onPress={() => setOutput([])}
+            >
+              <Eraser />
+            </IconButton>
+          ),
+          content: () => (
+            <ConsoleLogView entries={output()} height="100%" timestamps="auto" defaultFollow />
+          ),
+        },
+        ...(props.panels ?? []),
+      ];
+    }
+
+    function documentEditors(): DocumentEditor[] {
+      return [...(props.editors ?? []), fileEditor(props.editor)];
+    }
+
+    function languageName(): string | undefined {
+      const active = documents.active();
+      if (active === undefined) return undefined;
+      return props.languageOf?.(active) ?? languageLabel(languageOfPath(active));
+    }
+
+    return (
+      <>
+        <ProjectsDialog
+          open={dialog() !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setDialog(undefined);
+          }}
+          {...(dialog() === undefined ? {} : { tab: dialog() })}
+          store={projects}
+          {...(project().id === undefined ? {} : { current: project().id })}
+          templates={[
+            ...(options.templates ?? []).map((one): ProjectTemplate => ({
+              id: one.id,
+              label: one.label,
+              ...(one.description === undefined ? {} : { description: one.description }),
+              ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
+            })),
+            ...examples.map((one): ProjectTemplate => ({
+              id: one.id,
+              label: one.title,
+              kind: "examples",
+              ...(one.description === undefined ? {} : { description: one.description }),
+            })),
+          ]}
+          onCreate={create}
+          onOpenExample={openExample}
+          onOpen={openSaved}
+          onImport={importFiles}
+          onDownload={downloadCurrent}
+          onShare={() => setSharing(true)}
+          onDownloadSaved={downloadSaved}
+          {...(options.validateName === undefined ? {} : { validateName: options.validateName })}
+        />
+        <Workbench
+          fill={props.fill ?? "viewport"}
+          aria-label={props["aria-label"]}
+          storageKey={options.id}
+          handle={setLayout}
+          brand={props.brand}
+          project={{
+            label: project().name,
+            onPress: () => showProjects(project().id === undefined ? "new" : "projects"),
+          }}
+          palette
+          barStart={props.barStart}
+          barEnd={
+            <>
+              {props.barEnd}
+              <Show when={present()}>
+                <Button
+                  size="sm"
+                  variant={layout()?.asideOpen() === true ? "secondary" : "outline"}
+                  onPress={() => layout()?.toggleAside()}
+                >
+                  <Globe aria-hidden="true" />
+                  {messages.preview}
+                </Button>
+              </Show>
+              <ToolbarSeparator />
+              <IconButton
+                label={messages.download}
+                size="sm"
+                tooltipSide="bottom"
+                onPress={downloadCurrent}
+              >
+                <Download />
+              </IconButton>
+              <ShareDialog
+                state={shared()}
+                stateKey={shareKey}
+                open={sharing()}
+                onOpenChange={setSharing}
+                {...(binaries().length === 0
+                  ? {}
+                  : { description: messages.shareLeftOut(binaries()) })}
+                trigger={
+                  <IconButton label={messages.share} size="sm" tooltipSide="bottom">
+                    <Share2 />
+                  </IconButton>
+                }
+              />
+              <ThemeToggle size="icon-sm" />
+            </>
+          }
+          status={
+            <StatusBar
+              start={props.statusStart}
+              end={props.statusEnd}
+              language={languageName()}
+              {...(client === undefined ? {} : { server: client })}
+              serverName={language?.serverName}
+              cursor={cursor()}
+              problems={problemCounts(problems())}
+              onProblemsClick={() => layout()?.showPanel("problems")}
+              taskDelay={200}
+              tasks={[
+                ...(tests.running() ? [{ id: "tests", label: messages.runningTests }] : []),
+                ...(props.tasks ?? []),
+              ]}
+            />
+          }
+          views={views()}
+          panels={panels()}
+          aside={
+            !present()
+              ? undefined
+              : {
+                  label: messages.preview,
+                  content: () => (
+                    <Show
+                      when={preview()}
+                      fallback={
+                        <EmptyState
+                          placement="section"
+                          icon={<Globe />}
+                          heading={
+                            previewOptions?.origin === ""
+                              ? messages.previewOff
+                              : messages.previewStarting
+                          }
+                          description={
+                            previewOptions?.origin === ""
+                              ? messages.previewOffHint
+                              : messages.previewStartingHint
+                          }
+                        />
+                      }
+                    >
+                      {(running: () => PlaygroundPreviewRunning) => (
+                        <PreviewFrame
+                          server={running().server}
+                          origin={previewOptions?.origin ?? ""}
+                          console={running().console}
+                          onOpenLocation={goTo}
+                        />
+                      )}
+                    </Show>
+                  ),
+                }
+          }
+        >
+          <DocumentArea
+            aria-label="Open files"
+            documents={documents}
+            editors={documentEditors()}
+            empty={
+              <EmptyState
+                placement="section"
+                icon={<FileCode />}
+                heading={messages.noFile}
+                description={messages.noFileHint}
+              />
+            }
+          />
+        </Workbench>
+      </>
+    );
+  }
+
+  return {
+    fs,
+    documents,
+    projects,
+    client,
+    tests,
+    messages,
+    project,
+    preview: () => {
+      const running = preview();
+      return running === undefined
+        ? undefined
+        : { server: running.server, console: running.console };
+    },
+    problems: found,
+    output,
+    log,
+    layout,
+    repl,
+    pathOf,
+    uriOf,
+    show,
+    goTo,
+    save,
+    openExample,
+    openSaved,
+    create,
+    importFiles,
+    showProjects,
+    share: () => setSharing(true),
+    App,
+  };
+}

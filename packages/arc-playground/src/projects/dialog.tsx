@@ -1,0 +1,497 @@
+import { type Child, Show, createEffect, createSignal, untrack } from "@barqjs/core";
+import { variants } from "@barqjs/css";
+import {
+  ActionMenu,
+  Badge,
+  Button,
+  type Customisable,
+  EmptyState,
+  FileDropZone,
+  InlineAlert,
+  List,
+  ListItem,
+  RelativeTime,
+  ResponsiveOverlay,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  TemplateGallery,
+  type TemplateItem,
+  SlugField,
+  confirm,
+  parts,
+} from "@barqjs/arc";
+import { arcLayer as arc, gap, layout, type } from "@barqjs/arc/style";
+import type { VirtualFsTree } from "@barqjs/arc-workbench";
+import { Copy } from "@barqjs/lucide/icons/copy";
+import { Download } from "@barqjs/lucide/icons/download";
+import { FolderInput } from "@barqjs/lucide/icons/folder-input";
+import { FolderOpen } from "@barqjs/lucide/icons/folder-open";
+import { Pencil } from "@barqjs/lucide/icons/pencil";
+import { Share2 } from "@barqjs/lucide/icons/share-2";
+import { Trash2 } from "@barqjs/lucide/icons/trash-2";
+
+import type { ProjectStore, ProjectSummary } from "./store.ts";
+import { readProjectFiles } from "./zip.ts";
+
+/** A way to start a project: a template the app scaffolds, or an example it ships. */
+export interface ProjectTemplate {
+  id: string;
+  label: string;
+  description?: string;
+  /** `examples` lists it under Examples, which open as they are, unsaved. @default "templates" */
+  kind?: "templates" | "examples";
+  /** A drawing across the top of its card. */
+  thumbnail?: Child;
+}
+
+export type ProjectsTab = "new" | "projects" | "import";
+
+export interface ProjectsMessages {
+  heading: string;
+  description: string;
+  newTab: string;
+  projectsTab: (count: number) => string;
+  importTab: string;
+  name: string;
+  nameHint: string;
+  templates: string;
+  examples: string;
+  create: string;
+  openExample: string;
+  open: string;
+  openNow: string;
+  files: (count: number) => string;
+  rename: string;
+  renameTitle: (name: string) => string;
+  duplicate: string;
+  download: string;
+  remove: string;
+  removeTitle: (name: string) => string;
+  removeDescription: string;
+  noProjects: string;
+  noProjectsHint: string;
+  current: string;
+  downloadCurrent: string;
+  share: string;
+  importTitle: string;
+  importHint: string;
+  chooseFolder: string;
+  chooseArchive: string;
+}
+
+export const PROJECTS_ENGLISH: ProjectsMessages = {
+  heading: "Projects",
+  description:
+    "Start one from a template or an example, open one saved in this browser, or bring one in.",
+  newTab: "New",
+  projectsTab: (count) => `Saved (${String(count)})`,
+  importTab: "Import",
+  name: "Name",
+  nameHint: "Letters, digits, dashes and underscores, starting with a letter.",
+  templates: "Templates",
+  examples: "Examples",
+  create: "Create project",
+  openExample: "Open example",
+  open: "Open",
+  openNow: "Open now",
+  files: (count) => (count === 1 ? "1 file" : `${String(count)} files`),
+  rename: "Rename",
+  renameTitle: (name) => `Rename ${name}`,
+  duplicate: "Duplicate",
+  download: "Download .zip",
+  remove: "Delete",
+  removeTitle: (name) => `Delete ${name}?`,
+  removeDescription: "Its files and what is kept with it are removed from this browser.",
+  noProjects: "No saved projects",
+  noProjectsHint: "A project made from a template, or saved with Mod+S, is kept here.",
+  current: "This project",
+  downloadCurrent: "Download .zip",
+  share: "Share link",
+  importTitle: "Drop a .zip, a folder's files or loose files",
+  importHint: "Text files open in the editor; images, fonts and .wasm are kept as they are.",
+  chooseFolder: "Choose a folder",
+  chooseArchive: "Choose files",
+};
+
+export const projectsDialogStyles = variants({
+  slots: {
+    content: arc({ "@media (width >= 48rem)": { maxWidth: "52rem", width: "52rem" } }),
+    body: arc(layout.column, gap[4], { minBlockSize: "26rem" }),
+    panel: arc(layout.column, gap[3], { paddingBlockStart: "0.75rem" }),
+    row: arc(layout.row, layout.wrap, gap[2]),
+    meta: arc(type.meta),
+  },
+});
+
+type Slots = ReturnType<typeof projectsDialogStyles>;
+
+export interface ProjectsDialogProps extends Customisable<Slots> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tab?: ProjectsTab;
+  onTabChange?: (tab: ProjectsTab) => void;
+  store: ProjectStore;
+  /** The project open now, when it is saved. */
+  current?: string;
+  templates?: readonly ProjectTemplate[];
+  /** Makes a project from a template and opens it; a rejection is shown in the dialog. */
+  onCreate: (template: string, name: string) => unknown;
+  /** Opens an example as it is. */
+  onOpenExample?: (example: string) => void;
+  onOpen: (id: string) => unknown;
+  /** Opens imported files as a new project. */
+  onImport: (name: string, files: VirtualFsTree) => unknown;
+  /** Downloads the project open now. */
+  onDownload?: () => void;
+  /** Opens the share dialog for the project open now. */
+  onShare?: () => void;
+  /** Downloads a saved project. */
+  onDownloadSaved?: (id: string) => unknown;
+  /** Checks a name; returns why it will not do. @default anything not blank */
+  validateName?: (name: string) => string | undefined;
+  /** What the name field starts as. @default "my-project" */
+  defaultName?: string;
+  messages?: Partial<ProjectsMessages>;
+}
+
+function why(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Where a playground's projects are made, found and brought in: New from a
+ * template or an example, the projects saved in this browser to open,
+ * rename, duplicate, download or delete, and Import from a ZIP archive, a
+ * folder or loose files, binary files kept. The project open now downloads
+ * or shares from the Saved tab.
+ */
+export function ProjectsDialog(props: ProjectsDialogProps) {
+  function messages(): ProjectsMessages {
+    return { ...PROJECTS_ENGLISH, ...props.messages };
+  }
+  function cls(): Slots {
+    return parts(projectsDialogStyles(), props.classes);
+  }
+  const [tab, setTab] = createSignal<ProjectsTab>(untrack(() => props.tab) ?? "new");
+  const [name, setName] = createSignal(untrack(() => props.defaultName) ?? "my-project");
+  const [error, setError] = createSignal<string | undefined>(undefined);
+  const [busy, setBusy] = createSignal(false);
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  let folder: HTMLInputElement | undefined;
+
+  createEffect(
+    () => [props.open, props.tab] as const,
+    ([open, asked]) => {
+      if (!open) return;
+      setError(undefined);
+      if (asked !== undefined) setTab(asked);
+      void props.store.refresh();
+    },
+  );
+
+  function choose(next: ProjectsTab): void {
+    setTab(next);
+    props.onTabChange?.(next);
+  }
+
+  async function attempt(work: () => unknown): Promise<void> {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await work();
+      props.onOpenChange(false);
+    } catch (failure) {
+      setError(why(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function nameProblem(given: string): string | undefined {
+    if (props.validateName !== undefined) return props.validateName(given);
+    return given.trim() === "" ? messages().nameHint : undefined;
+  }
+
+  function templates(kind: "templates" | "examples"): TemplateItem[] {
+    return (props.templates ?? [])
+      .filter((one) => (one.kind ?? "templates") === kind)
+      .map((one) => ({
+        key: one.id,
+        name: one.label,
+        ...(one.description === undefined ? {} : { description: one.description }),
+        category: kind,
+        ...(one.thumbnail === undefined ? {} : { thumbnail: one.thumbnail }),
+      }));
+  }
+
+  function isExample(key: string | null): boolean {
+    return (props.templates ?? []).some((one) => one.id === key && one.kind === "examples");
+  }
+
+  function start(template: TemplateItem | null): void {
+    if (template === null) return;
+    if (template.category === "examples") {
+      props.onOpenExample?.(template.key);
+      props.onOpenChange(false);
+      return;
+    }
+    const given = name().trim();
+    const problem = nameProblem(given);
+    if (problem !== undefined) {
+      setError(problem);
+      return;
+    }
+    void attempt(() => props.onCreate(template.key, given));
+  }
+
+  async function bring(list: FileList | readonly File[]): Promise<void> {
+    const files = Array.from(list);
+    const first = files[0];
+    if (first === undefined) return;
+    const relative = first.webkitRelativePath;
+    const named =
+      files.length === 1 && /\.zip$/i.test(first.name)
+        ? first.name.replace(/\.zip$/i, "")
+        : relative.includes("/")
+          ? (relative.split("/")[0] ?? "imported")
+          : "imported";
+    await attempt(async () => props.onImport(named, await readProjectFiles(files)));
+  }
+
+  function rename(project: ProjectSummary): Promise<unknown> {
+    return confirm({
+      title: messages().renameTitle(project.name),
+      confirmLabel: messages().rename,
+      field: { kind: "text", label: messages().name, defaultValue: project.name },
+      action: async (value) => {
+        const next = value.trim();
+        const problem = nameProblem(next);
+        if (problem !== undefined) throw new Error(problem);
+        await props.store.rename(project.id, next);
+      },
+    });
+  }
+
+  function row(project: ProjectSummary): Child {
+    function open(): boolean {
+      return project.id === props.current;
+    }
+    return (
+      <ListItem
+        title={project.name}
+        description={
+          <span class={cls().meta}>
+            {`${messages().files(project.files)} · `}
+            <RelativeTime value={project.updated} />
+          </span>
+        }
+        meta={
+          open() ? (
+            <Badge variant="secondary">{messages().openNow}</Badge>
+          ) : project.template === undefined ? undefined : (
+            <Badge variant="outline">
+              {(props.templates ?? []).find((one) => one.id === project.template)?.label ??
+                project.template}
+            </Badge>
+          )
+        }
+        actions={
+          <>
+            <Button
+              size="xs"
+              variant="outline"
+              isDisabled={busy() || open()}
+              onPress={() => void attempt(() => props.onOpen(project.id))}
+            >
+              <FolderOpen aria-hidden="true" />
+              {messages().open}
+            </Button>
+            <ActionMenu
+              size="xs"
+              label={`${project.name}: more`}
+              actions={[
+                {
+                  id: "rename",
+                  label: messages().rename,
+                  icon: <Pencil aria-hidden="true" />,
+                  onAction: () => rename(project),
+                },
+                {
+                  id: "duplicate",
+                  label: messages().duplicate,
+                  icon: <Copy aria-hidden="true" />,
+                  onAction: () => props.store.duplicate(project.id),
+                },
+                ...(props.onDownloadSaved === undefined
+                  ? []
+                  : [
+                      {
+                        id: "download",
+                        label: messages().download,
+                        icon: <Download aria-hidden="true" />,
+                        onAction: () => props.onDownloadSaved?.(project.id),
+                      },
+                    ]),
+                {
+                  id: "remove",
+                  label: messages().remove,
+                  icon: <Trash2 aria-hidden="true" />,
+                  tone: "danger" as const,
+                  isDisabled: open(),
+                  confirm: {
+                    title: messages().removeTitle(project.name),
+                    description: messages().removeDescription,
+                    confirmLabel: messages().remove,
+                  },
+                  onAction: () => props.store.remove(project.id),
+                },
+              ]}
+            />
+          </>
+        }
+      />
+    );
+  }
+
+  return (
+    <ResponsiveOverlay
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      heading={messages().heading}
+      description={messages().description}
+      class={arc(cls().content, props.class, props.className)}
+    >
+      <div class={cls().body} data-slot="projects-dialog">
+        <Show when={error()}>
+          {(text: () => string) => (
+            <InlineAlert tone="danger" title={text()} onDismiss={() => setError(undefined)} />
+          )}
+        </Show>
+        <Tabs value={tab()} onValueChange={(next: string) => choose(next as ProjectsTab)}>
+          <TabsList variant="line">
+            <TabsTrigger value="new">{messages().newTab}</TabsTrigger>
+            <TabsTrigger value="projects">
+              {messages().projectsTab(props.store.list().length)}
+            </TabsTrigger>
+            <TabsTrigger value="import">{messages().importTab}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="new" class={cls().panel}>
+            <SlugField
+              label={messages().name}
+              description={messages().nameHint}
+              value={name()}
+              onChange={setName}
+              taken={props.store.list().map((one) => one.name)}
+              errorMessage={
+                error() !== undefined && error() === nameProblem(name()) ? error() : undefined
+              }
+            />
+            <TemplateGallery
+              label={messages().heading}
+              cardsLabel={messages().templates}
+              templates={[...templates("templates"), ...templates("examples")]}
+              categories={[
+                ...(templates("templates").length === 0
+                  ? []
+                  : [{ key: "templates", label: messages().templates }]),
+                ...(templates("examples").length === 0
+                  ? []
+                  : [{ key: "examples", label: messages().examples }]),
+              ]}
+              selected={chosen()}
+              onSelectedChange={setChosen}
+              startLabel={isExample(chosen()) ? messages().openExample : messages().create}
+              onStart={start}
+              minCardWidth="11rem"
+            />
+          </TabsContent>
+          <TabsContent value="projects" class={cls().panel}>
+            <Show when={props.onDownload !== undefined || props.onShare !== undefined}>
+              <div class={cls().row} aria-label={messages().current} role="group">
+                <Show when={props.onDownload !== undefined}>
+                  {() => (
+                    <Button size="sm" variant="outline" onPress={() => props.onDownload?.()}>
+                      <Download aria-hidden="true" />
+                      {messages().downloadCurrent}
+                    </Button>
+                  )}
+                </Show>
+                <Show when={props.onShare !== undefined}>
+                  {() => (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onPress={() => {
+                        props.onOpenChange(false);
+                        props.onShare?.();
+                      }}
+                    >
+                      <Share2 aria-hidden="true" />
+                      {messages().share}
+                    </Button>
+                  )}
+                </Show>
+              </div>
+            </Show>
+            <Show
+              when={props.store.list().length > 0}
+              fallback={
+                <EmptyState
+                  placement="section"
+                  icon={<FolderOpen />}
+                  heading={messages().noProjects}
+                  description={messages().noProjectsHint}
+                />
+              }
+            >
+              <List
+                aria-label={messages().heading}
+                items={props.store.list()}
+                getKey={(project) => project.id}
+                getTextValue={(project) => project.name}
+              >
+                {row}
+              </List>
+            </Show>
+          </TabsContent>
+          <TabsContent value="import" class={cls().panel}>
+            <FileDropZone
+              title={messages().importTitle}
+              hint={messages().importHint}
+              browseLabel={messages().chooseArchive}
+              isDisabled={busy()}
+              onFiles={(files) => void bring(files)}
+            />
+            <div class={cls().row}>
+              <Button
+                size="sm"
+                variant="outline"
+                isDisabled={busy()}
+                onPress={() => folder?.click()}
+              >
+                <FolderInput aria-hidden="true" />
+                {messages().chooseFolder}
+              </Button>
+            </div>
+            <input
+              ref={(element: HTMLInputElement) => {
+                folder = element;
+                element.setAttribute("webkitdirectory", "");
+              }}
+              type="file"
+              hidden
+              multiple
+              onChange={(event: Event) => {
+                const input = event.currentTarget as HTMLInputElement;
+                if (input.files !== null && input.files.length > 0) void bring(input.files);
+                input.value = "";
+              }}
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </ResponsiveOverlay>
+  );
+}

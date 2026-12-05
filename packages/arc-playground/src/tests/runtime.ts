@@ -486,8 +486,10 @@ async function runCase(spec: Case, running: Running, ancestors: readonly string[
       chain.unshift(at);
     for (const group of chain) for (const hook of group.beforeEach) await hook(context);
     try {
+      // Called on its own, so a stack names the test's line rather than this runner's property.
+      const body = spec.run;
       await withTimeout(
-        Promise.resolve().then(() => spec.run?.(context)),
+        Promise.resolve().then(() => body?.(context)),
         spec.timeout,
         "The test",
       );
