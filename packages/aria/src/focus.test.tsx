@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { cells, flush, createSignal, Show } from "@barqjs/core";
 import { render, screen, tick, user } from "@barqjs/testing";
+import { Dialog, Modal } from "./dialog.tsx";
 import { createFocusManager, focusRing, focusScope, focusableWalker } from "./focus.ts";
 import { setInteractionModality } from "./interactions/modality.ts";
 
@@ -305,5 +306,96 @@ describe("a scope whose content appears later", () => {
     flush();
 
     expect(document.activeElement?.textContent).toBe("inside first");
+  });
+});
+
+interface ChainProps {
+  palette: boolean;
+  question: boolean;
+  onQuestion: (open: boolean) => void;
+}
+
+interface Chained {
+  setPalette: (open: boolean) => void;
+  setQuestion: (open: boolean) => void;
+}
+
+/**
+ * A command palette closes as the command it ran opens a dialog, so the
+ * dialog's scope starts under the palette's and outlives it. Closing the
+ * dialog has to reach what opened the palette.
+ */
+describe("a scope opened from one that closes", () => {
+  function Chain(props: ChainProps) {
+    return (
+      <>
+        <button type="button">editor</button>
+        <Modal isOpen={props.palette}>
+          <Dialog aria-label="palette">
+            <button type="button">revert</button>
+          </Dialog>
+        </Modal>
+        <Modal isOpen={props.question} onOpenChange={props.onQuestion}>
+          <Dialog aria-label="question">
+            {/* Gone before the scope is, as arc's hosts do it, so focus is on
+                <body> when the restore decides whether it is its to make. */}
+            <Show when={props.question}>
+              <button type="button">cancel</button>
+            </Show>
+          </Dialog>
+        </Modal>
+      </>
+    );
+  }
+
+  function frame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  async function settle(): Promise<void> {
+    flush();
+    await tick();
+    await tick();
+    flush();
+    await frame();
+    await frame();
+  }
+
+  async function opened(): Promise<Chained> {
+    const [palette, setPalette] = createSignal(false);
+    const [question, setQuestion] = createSignal(false);
+    render(() => <Chain palette={palette()} question={question()} onQuestion={setQuestion} />);
+    screen.getByRole("button", { name: "editor" }).focus();
+    setPalette(true);
+    await settle();
+    expect(document.activeElement?.textContent).toBe("revert");
+    return { setPalette, setQuestion };
+  }
+
+  test("returns focus to the opener when the first scope leaves after the second took focus", async () => {
+    const { setPalette, setQuestion } = await opened();
+    setQuestion(true);
+    await settle();
+    expect(document.activeElement?.textContent).toBe("cancel");
+
+    setPalette(false);
+    await settle();
+    expect(document.activeElement?.textContent).toBe("cancel");
+
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "editor" }));
+  });
+
+  test("returns focus to the opener when the first scope leaves as the second opens", async () => {
+    const { setPalette, setQuestion } = await opened();
+    setPalette(false);
+    setQuestion(true);
+    await settle();
+    expect(document.activeElement?.textContent).toBe("cancel");
+
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "editor" }));
   });
 });

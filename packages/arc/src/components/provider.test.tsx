@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { createSignal, flush } from "@barqjs/core";
 import { collectCss } from "@barqjs/css";
 import { useDirection } from "@barqjs/aria/i18n";
@@ -13,6 +13,7 @@ import { neutralTheme } from "@barqjs/ui/theme";
 
 import { render as mount } from "@barqjs/web";
 
+import { CommandMenu, openCommandMenu } from "./command-menu.tsx";
 import { confirm } from "./confirm.tsx";
 import { quickPick } from "./context-picker.tsx";
 import { type ModalOwnProps, defineModal, openModal } from "./modals.tsx";
@@ -273,4 +274,99 @@ describe("a page with a second provider in a shadow root", () => {
     expect(document.activeElement).toBe(ask);
     remove();
   });
+});
+
+describe("a question asked from the palette", () => {
+  function frame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  function later(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  const realComputedStyle = globalThis.getComputedStyle;
+  afterEach(() => {
+    globalThis.getComputedStyle = realComputedStyle;
+  });
+
+  // An exit animation keeps the palette's scope alive until after the question
+  // has taken focus; without one the palette is gone before the question opens.
+  // Each order lost focus to <body> in its own way.
+  function exits(animated: boolean): void {
+    if (!animated) return;
+    globalThis.getComputedStyle = (element: Element, pseudo?: string | null): CSSStyleDeclaration =>
+      new Proxy(realComputedStyle(element, pseudo ?? undefined), {
+        get(target, key: string | symbol): unknown {
+          if (key === "animationDuration") {
+            return element.hasAttribute("data-closed") ? "50ms" : "0s";
+          }
+          const value = Reflect.get(target, key) as unknown;
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+  }
+
+  async function ask(animated: boolean, onSelect: () => void): Promise<HTMLElement> {
+    exits(animated);
+    render(() => (
+      <ArcProvider colorScheme={false} toaster={false}>
+        <button type="button">Editor</button>
+        <CommandMenu
+          registered={false}
+          groups={[{ heading: "File", actions: [{ label: "Revert", onSelect }] }]}
+        />
+      </ArcProvider>
+    ));
+    const editor = screen.getByRole("button", { name: "Editor" });
+    editor.focus();
+    openCommandMenu();
+    await settle();
+    await user.type(await screen.findByRole("combobox"), "Revert");
+    await user.keyboard("{Enter}");
+    await settle();
+    await later(100);
+    await settle();
+    return editor;
+  }
+
+  async function dismiss(): Promise<void> {
+    await user.keyboard("{Escape}");
+    await settle();
+    await later(100);
+    await settle();
+    await frame();
+    await frame();
+  }
+
+  for (const animated of [true, false]) {
+    const how = animated ? "with an exit animation" : "without an exit animation";
+
+    test(`confirm returns focus to what opened the palette, ${how}`, async () => {
+      let answer: Promise<boolean> | undefined;
+      const editor = await ask(animated, () => {
+        answer = confirm({ title: "Revert the file?" });
+      });
+      expect(await screen.findByRole("alertdialog", { name: "Revert the file?" })).toBeDefined();
+      await dismiss();
+      expect(await answer).toBe(false);
+      expect(document.activeElement).toBe(editor);
+    });
+
+    test(`quickPick returns focus to what opened the palette, ${how}`, async () => {
+      let answer: Promise<string | undefined> | undefined;
+      const editor = await ask(animated, () => {
+        answer = quickPick({
+          title: "Choose network",
+          groups: [
+            { id: "all", label: "Networks", options: [{ id: "dev", label: "development" }] },
+          ],
+        });
+      });
+      expect(await screen.findByRole("dialog", { name: "Choose network" })).toBeDefined();
+      await dismiss();
+      expect(await answer).toBeUndefined();
+      expect(document.activeElement).toBe(editor);
+    });
+  }
 });

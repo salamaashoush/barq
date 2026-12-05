@@ -502,6 +502,48 @@ class ScopeTree {
 const scopeTree = new ScopeTree();
 let activeScope: ScopeNodes | null = null;
 
+interface PendingRestore {
+  scope: Element[];
+  target: HTMLElement | SVGElement;
+}
+
+/**
+ * A disposed scope's restore, between its disposal and the frame it waits for.
+ *
+ * A command palette closes in the same pass as the command it ran opens a
+ * dialog, so the dialog's scope captures focus while it is still on the
+ * palette's input, or already on `<body>`. Either is gone by the time the
+ * dialog closes, and focus fell to `<body>`. A target taken in this window
+ * becomes the closing scope's own, which is where focus came from.
+ */
+let pendingRestore: PendingRestore | null = null;
+
+function openedFrom(
+  element: HTMLElement | SVGElement | undefined,
+): HTMLElement | SVGElement | undefined {
+  const pending = pendingRestore;
+  if (
+    pending !== null &&
+    pending.target.isConnected &&
+    (element === undefined ||
+      element === ownerDocument(element).body ||
+      !element.isConnected ||
+      isInScope(element, pending.scope))
+  ) {
+    return pending.target;
+  }
+  return element;
+}
+
+function restoreTarget(tree: ScopeTree, nodes: ScopeNodes): HTMLElement | SVGElement | undefined {
+  let at = tree.get(nodes);
+  while (at !== undefined) {
+    if (at.restoreTo !== undefined && at.restoreTo.isConnected) return at.restoreTo;
+    at = at.parent;
+  }
+  return undefined;
+}
+
 const RESTORE_EVENT = "barq-focus-scope-restore";
 
 function isInScope(element: Element | null | undefined, scope: Element[] | null): boolean {
@@ -933,10 +975,15 @@ export function focusScope(options: FocusScopeOptions = {}): FocusScopeResult {
   // the restore gave up every time. Nothing caught it: happy-dom leaves
   // `activeElement` on a removed element, so the assertion passed on the
   // element that was already focused.
+  //
+  // Only the active scope hands activity to its parent. A descendant that is
+  // still open, a dialog a palette's command opened, keeps it: moved to the
+  // root, it was no longer the active scope, and its own restore refused to
+  // run once its content had taken focus to `<body>`.
   tryCleanup(() => {
     const parentScope = scopeTree.get(nodes)?.parent?.nodes ?? null;
     if (
-      (nodes === activeScope || isAncestorScope(nodes, activeScope)) &&
+      nodes === activeScope &&
       (parentScope === null || scopeTree.get(parentScope) !== undefined)
     ) {
       activeScope = parentScope;
@@ -1232,7 +1279,9 @@ function restoreFocusOnDispose(
 
       const scopeNode = scopeTree.get(nodes);
       if (scopeNode === undefined) return;
-      scopeNode.restoreTo = restoring.value ?? undefined;
+      // Settled here rather than where it is captured: the capture can come
+      // before the scope it was taken from starts closing.
+      scopeNode.restoreTo = openedFrom(restoring.value ?? undefined);
     },
   );
 
@@ -1268,21 +1317,24 @@ function restoreFocusOnDispose(
     // The tree may be about to lose these nodes, so the search runs against a
     // copy taken now.
     const frozen = scopeTree.clone();
+    const opener = restoreTarget(frozen, nodes);
+    const pending =
+      opener === undefined ? null : { scope: previous ?? nodes.current ?? [], target: opener };
+    if (pending !== null) pendingRestore = pending;
     requestAnimationFrame(() => {
+      if (pendingRestore === pending) pendingRestore = null;
+
       // Only when focus actually fell to the body. Anything else means
       // something deliberately moved it.
       if (doc.activeElement !== doc.body) return;
 
-      let at = frozen.get(nodes);
-      while (at !== undefined) {
-        if (at.restoreTo !== undefined && at.restoreTo.isConnected) {
-          restoreFocusTo(at.restoreTo);
-          return;
-        }
-        at = at.parent;
+      const found = restoreTarget(frozen, nodes);
+      if (found !== undefined) {
+        restoreFocusTo(found);
+        return;
       }
 
-      at = frozen.get(nodes);
+      let at = frozen.get(nodes);
       while (at !== undefined) {
         if (
           at.nodes?.current !== undefined &&
