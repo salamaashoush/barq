@@ -16,6 +16,8 @@ export interface IconProps {
   size?: string | number;
   /** `stroke`. @default "currentColor" */
   color?: string;
+  /** `fill`, for a solid glyph such as a play or pause mark. @default "none" */
+  fill?: string;
   /** @default 2 */
   strokeWidth?: string | number;
   /**
@@ -71,7 +73,7 @@ export function iconProps(props: Incoming<IconProps>): Record<string, unknown> {
     ...data,
     xmlns: "http://www.w3.org/2000/svg",
     viewBox: ICON_VIEW_BOX,
-    fill: "none",
+    fill: () => props.fill?.() ?? "none",
     strokeLinecap: "round",
     strokeLinejoin: "round",
     width: size,

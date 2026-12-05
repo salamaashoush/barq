@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { describe, expect, test } from "bun:test";
+import { createSignal, flush } from "@barqjs/core";
 import { render } from "@barqjs/testing";
 
 import { Check } from "./icons/check.tsx";
@@ -71,6 +72,16 @@ describe("an icon", () => {
     const svg = svgOf(() => <Check color="red" strokeWidth={1.5} />);
     expect(svg.getAttribute("stroke")).toBe("red");
     expect(svg.getAttribute("stroke-width")).toBe("1.5");
+  });
+
+  test("fill is a prop, so a glyph can be solid, and none unless asked", () => {
+    expect(svgOf(() => <Check />).getAttribute("fill")).toBe("none");
+    const [fill, setFill] = createSignal("currentColor");
+    const svg = svgOf(() => <Check fill={fill()} />);
+    expect(svg.getAttribute("fill")).toBe("currentColor");
+    setFill("red");
+    flush();
+    expect(svg.getAttribute("fill")).toBe("red");
   });
 
   test("absoluteStrokeWidth holds the stroke as the icon shrinks", () => {

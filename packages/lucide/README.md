@@ -43,6 +43,8 @@ The same set as `lucide-react`:
 
 - `size` (`string | number`): width and height. Default `24`.
 - `color` (`string`): the `stroke`. Default `currentColor`.
+- `fill` (`string`): the `fill`, for a solid glyph such as a play mark. Default
+  `none`.
 - `strokeWidth` (`string | number`): default `2`.
 - `absoluteStrokeWidth` (`boolean`): hold the stroke's thickness as the icon
   shrinks.
