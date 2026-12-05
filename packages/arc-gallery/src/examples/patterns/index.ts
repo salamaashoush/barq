@@ -19,15 +19,12 @@ import ScheduleLearning from "./schedule-learning.tsx";
 import scheduleLearning from "./schedule-learning.tsx?raw";
 import SecurityQr from "./security-qr.tsx";
 import securityQr from "./security-qr.tsx?raw";
-import Wallet from "./wallet.tsx";
-import wallet from "./wallet.tsx?raw";
 
 export const demos: Demos = {
   "onboarding-triage": { component: OnboardingTriage, code: onboardingTriage },
   "media-focus": { component: MediaFocus, code: mediaFocus },
   "collab-conflict": { component: CollabConflict, code: collabConflict },
   "security-qr": { component: SecurityQr, code: securityQr },
-  wallet: { component: Wallet, code: wallet },
   "docs-billing": { component: DocsBilling, code: docsBilling },
   "schedule-learning": { component: ScheduleLearning, code: scheduleLearning },
   "ci-ops-activity": { component: CiOpsActivity, code: ciOpsActivity },

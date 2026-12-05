@@ -32,6 +32,7 @@ import { Settings } from "@barqjs/lucide/icons/settings";
 import { Shapes } from "@barqjs/lucide/icons/shapes";
 import { Table2 } from "@barqjs/lucide/icons/table-2";
 import { TextCursorInput } from "@barqjs/lucide/icons/text-cursor-input";
+import { Wallet } from "@barqjs/lucide/icons/wallet";
 
 import { catalog as actions } from "../examples/actions/catalog.ts";
 import { catalog as auth } from "../examples/auth/catalog.ts";
@@ -63,6 +64,7 @@ import { catalog as patterns } from "../examples/patterns/catalog.ts";
 import { catalog as playground } from "../examples/playground/catalog.ts";
 import { catalog as records } from "../examples/records/catalog.ts";
 import { catalog as secrets } from "../examples/secrets/catalog.ts";
+import { catalog as wallet } from "../examples/wallet/catalog.ts";
 import { catalog as settings } from "../examples/settings/catalog.ts";
 import { catalog as views } from "../examples/views/catalog.ts";
 import { catalog as workbench } from "../examples/workbench/catalog.ts";
@@ -124,6 +126,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: code, icon: CodeXml },
       { catalog: files, icon: FolderTree },
       { catalog: workbench, icon: PanelBottom },
+      { catalog: wallet, icon: Wallet },
       { catalog: playground, icon: MonitorPlay },
       { catalog: liveReload, icon: RefreshCw },
       { catalog: bridges, icon: Plug },

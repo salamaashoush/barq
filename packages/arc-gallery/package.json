@@ -27,6 +27,7 @@
     "@barqjs/arc-monaco": "workspace:*",
     "@barqjs/arc-playground": "workspace:*",
     "@barqjs/arc-terminal": "workspace:*",
+    "@barqjs/arc-wallet": "workspace:*",
     "@barqjs/arc-workbench": "workspace:*",
     "@barqjs/aria": "workspace:*",
     "@barqjs/core": "workspace:*",

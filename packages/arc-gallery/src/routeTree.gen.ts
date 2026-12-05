@@ -46,6 +46,7 @@ import { Route as RecordsRoute } from "./routes/records";
 import { Route as SecretsRoute } from "./routes/secrets";
 import { Route as SettingsRoute } from "./routes/settings";
 import { Route as ViewsRoute } from "./routes/views";
+import { Route as WalletRoute } from "./routes/wallet";
 import { Route as WorkbenchRoute } from "./routes/workbench";
 import { Route as ApiNotificationsRoute } from "./routes/api/notifications";
 import { Route as ApiRoomRoute } from "./routes/api/room";
@@ -163,6 +164,7 @@ export const routeTree: AnyRouteDefinition[] = [
         src: "/src/routes/settings.tsx",
       },
       { ...ViewsRoute.options, id: "/views", path: "views", src: "/src/routes/views.tsx" },
+      { ...WalletRoute.options, id: "/wallet", path: "wallet", src: "/src/routes/wallet.tsx" },
       {
         ...WorkbenchRoute.options,
         id: "/workbench",
@@ -231,6 +233,7 @@ export interface FileRoutesById {
   "/secrets": typeof SecretsRoute;
   "/settings": typeof SettingsRoute;
   "/views": typeof ViewsRoute;
+  "/wallet": typeof WalletRoute;
   "/workbench": typeof WorkbenchRoute;
   "/api/notifications": typeof ApiNotificationsRoute;
   "/api/room": typeof ApiRoomRoute;
@@ -274,6 +277,7 @@ export interface FileRouteTypes {
     | "/secrets"
     | "/settings"
     | "/views"
+    | "/wallet"
     | "/workbench"
     | "/api/notifications"
     | "/api/room"
@@ -313,6 +317,7 @@ export interface FileRouteTypes {
     | "/secrets"
     | "/settings"
     | "/views"
+    | "/wallet"
     | "/workbench"
     | "/api/notifications"
     | "/api/room"
