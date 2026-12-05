@@ -1,5 +1,7 @@
-import { type VirtualFsTree, treeOfPaths } from "@barqjs/arc-workbench";
+import { type VirtualFsTree, treeOfPaths } from "@barqjs/arc-workbench/fs";
 import { type Unzipped, type Zippable, unzipSync, zipSync } from "fflate";
+
+import { downloadFile } from "./download.ts";
 
 const encoder = new TextEncoder();
 const strict = new TextDecoder("utf-8", { fatal: true });
@@ -95,10 +97,8 @@ export async function readProjectFiles(list: FileList | readonly File[]): Promis
 
 /** Downloads a project as `<name>.zip`. */
 export function downloadProject(name: string, files: VirtualFsTree): void {
-  const url = URL.createObjectURL(new Blob([projectZip(name, files)], { type: "application/zip" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${fileNameOf(name)}.zip`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFile(
+    new Blob([projectZip(name, files)], { type: "application/zip" }),
+    `${fileNameOf(name)}.zip`,
+  );
 }

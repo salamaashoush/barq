@@ -1,0 +1,2 @@
+[test]
+preload = ["@barqjs/arc-playground/preload"]

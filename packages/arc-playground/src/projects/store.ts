@@ -1,5 +1,5 @@
 import { createSignal, untrack } from "@barqjs/core";
-import type { VirtualFsTree } from "@barqjs/arc-workbench";
+import type { VirtualFsTree } from "@barqjs/arc-workbench/fs";
 import { type KeyValueStore, indexedKeyValueStore, persisted } from "@barqjs/primitives/storage";
 
 /** A project as the store lists it, without its files. */

@@ -29,8 +29,7 @@
     "!src/**/*-harness.ts",
     "!src/**/fixtures",
     "!src/**/fixtures.ts",
-    "!src/compile-setup.ts",
-    "!src/register-dom.ts"
+    "!src/compile-setup.ts"
   ],
   "type": "module",
   "sideEffects": false,
@@ -39,6 +38,15 @@
       "types": "./src/index.ts",
       "barq": "./src/index.ts",
       "bun": "./src/index.ts"
+    },
+    "./projects": {
+      "types": "./src/projects/index.ts",
+      "barq": "./src/projects/index.ts",
+      "bun": "./src/projects/index.ts"
+    },
+    "./preload": {
+      "types": "./src/preload.ts",
+      "bun": "./src/preload.ts"
     },
     "./origin": {
       "types": "./dist/origin.d.ts",
@@ -101,8 +109,22 @@
     "@barqjs/lucide": ">=0.2.0-next.4",
     "@barqjs/primitives": ">=0.2.0-next.4",
     "@barqjs/ui": ">=0.2.0-next.4",
+    "@barqjs/testing": ">=0.2.0-next.4",
+    "@barqjs/vite": ">=0.2.0-next.4",
     "@barqjs/web": ">=0.2.0-next.4",
+    "@happy-dom/global-registrator": ">=21.0.0",
     "monaco-editor": ">=0.58.0"
+  },
+  "peerDependenciesMeta": {
+    "@barqjs/testing": {
+      "optional": true
+    },
+    "@barqjs/vite": {
+      "optional": true
+    },
+    "@happy-dom/global-registrator": {
+      "optional": true
+    }
   },
   "engines": {
     "bun": ">=1.1.0"
