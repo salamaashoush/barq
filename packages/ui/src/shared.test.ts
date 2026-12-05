@@ -154,11 +154,11 @@ describe("the conditions", () => {
 });
 
 describe("touch targets", () => {
-  test("under a coarse pointer a control reaches 44px, and under a fine one nothing changes", () => {
+  test("under a coarse pointer a control reaches --touch-target, 44px unless a theme raises it", () => {
     const rules = sheet();
     for (const one of touch.target.split(" ")) {
       const rule = new RegExp(`@media \\(pointer: coarse\\)\\{\\.${one}\\{([^}]*)\\}`).exec(rules);
-      expect(rule?.[1]).toMatch(/^min-(block|inline)-size:2\.75rem$/);
+      expect(rule?.[1]).toMatch(/^min-(block|inline)-size:var\(--touch-target, 2\.75rem\)$/);
     }
     expect(rules).not.toContain("(pointer: fine){.a-min");
   });
@@ -167,7 +167,9 @@ describe("touch targets", () => {
     const rules = sheet();
     for (const one of touch.hitArea.split(" ")) {
       expect(rules).toMatch(
-        new RegExp(`\\.${one}::after\\{inset-(inline|block)-(start|end):min\\(`),
+        new RegExp(
+          `\\.${one}::after\\{inset-(inline|block)-(start|end):min\\([^}]*var\\(--touch-target, 2\\.75rem\\)`,
+        ),
       );
     }
   });

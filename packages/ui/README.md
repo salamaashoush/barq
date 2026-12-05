@@ -144,11 +144,12 @@ code that asks in JavaScript, `useIsMobile` among it.
 
 ## Touch, contrast and direction
 
-- **Touch.** Under a coarse pointer every control reaches 44px: buttons,
-  fields, selects, toggles, tabs and menu items grow their box (`touch.target`),
-  and the checkbox, the radio and the switch grow the press area they already
-  draw past their paint (`touch.hitArea`), so the 16px box stays 16px. A fine
-  pointer sees the sizes it always did.
+- **Touch.** Under a coarse pointer every control reaches `--touch-target`,
+  44px unless a theme raises it: buttons, fields, selects, toggles, tabs and
+  menu items grow their box (`touch.target`), and the checkbox, the radio and
+  the switch grow the press area they already draw past their paint
+  (`touch.hitArea`), so the 16px box stays 16px. A fine pointer sees the sizes
+  it always did.
 - **Press.** A button moves down `--press-nudge` (1px) while pressed, unless
   it opens something it anchors. Set the token to `0` on a page, a region or
   one button that draws its own press.

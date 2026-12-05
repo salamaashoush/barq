@@ -53,7 +53,9 @@ describe("arc's style", () => {
     expect(sheet).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\{\.[\w-]+\{transition-duration:0s\}/,
     );
-    expect(sheet).toMatch(/@media \(pointer: coarse\)\{\.[\w-]+\{min-block-size:2\.75rem\}/);
+    expect(sheet).toMatch(
+      /@media \(pointer: coarse\)\{\.[\w-]+\{min-block-size:var\(--touch-target, 2\.75rem\)\}/,
+    );
     expect(classesOf(motion.colours).length).toBeGreaterThan(2);
     expect(classesOf(target.size).length).toBe(4);
   });
@@ -76,7 +78,10 @@ describe("arc's style", () => {
     const heights = rules
       .filter((rule) => rule.includes("min-block-size"))
       .map((rule) => rule.slice(rule.indexOf("min-block-size:"), -1));
-    expect(heights).toEqual([`min-block-size:${space.x8}`, "min-block-size:2.75rem"]);
+    expect(heights).toEqual([
+      `min-block-size:${space.x8}`,
+      "min-block-size:var(--touch-target, 2.75rem)",
+    ]);
   });
 
   test("a bare control takes the size composed after it", () => {
