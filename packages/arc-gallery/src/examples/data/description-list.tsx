@@ -1,4 +1,5 @@
 import { createSignal } from "@barqjs/core";
+import { layer } from "@barqjs/css";
 import {
   Badge,
   CopyButton,
@@ -16,6 +17,13 @@ import {
 import { Pencil } from "@barqjs/lucide/icons/pencil";
 
 type Layout = "auto" | "inline" | "stacked";
+
+const popover = layer("demo")({
+  width: "22rem",
+  padding: "calc(var(--spacing) * 3)",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius)",
+});
 
 export default function DescriptionListExample() {
   const [layout, setLayout] = createSignal<Layout>("auto");
@@ -83,6 +91,42 @@ export default function DescriptionListExample() {
           />
         </Stack>
       </Grid>
+      <Stack gap={2}>
+        <Text size="sm" weight="medium">
+          Inline in a 22rem popover
+        </Text>
+        <div class={popover}>
+          <DescriptionList
+            aria-label="Connection"
+            layout="inline"
+            density="compact"
+            items={[
+              { term: "Network", details: "Testnet" },
+              {
+                term: "Indexer",
+                details: (
+                  <Text
+                    as="span"
+                    mono
+                    lines={1}
+                    title="https://indexer.testnet.example.com/api/v3/graphql"
+                  >
+                    https://indexer.testnet.example.com/api/v3/graphql
+                  </Text>
+                ),
+                action: (
+                  <CopyButton
+                    value="https://indexer.testnet.example.com/api/v3/graphql"
+                    label="Copy indexer address"
+                  />
+                ),
+              },
+              { term: "Latest block", details: "5,214,882" },
+              { term: "Proof server reachable", details: "Online, 163 ms" },
+            ]}
+          />
+        </div>
+      </Stack>
     </Stack>
   );
 }

@@ -57,7 +57,8 @@ export const catalog: GroupCatalog = {
     {
       id: "description-list",
       title: "Description list",
-      description: "A record's facts with actions beside values, in each layout and two columns.",
+      description:
+        "A record's facts with actions beside values, in each layout and two columns, and inline in a 22rem popover where the term gives the value its room.",
       covers: ["DescriptionList"],
     },
     {

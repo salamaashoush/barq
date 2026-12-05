@@ -10,4 +10,4 @@
 
 `DialogContent` takes `size` (`sm` to `xl`, 24 to 56rem) and stays 1rem inside the screen; `DialogBody` scrolls between a header and a footer that stay put.
 
-`Text lines={1}` cuts as a block, so a span inside a description list's value is cut too. `PipelineSteps` never cuts a cost, and below 32rem moves a step's detail and cost under its name.
+`Text lines={1}` cuts as a block, so a span inside a description list's value is cut too. `DescriptionList layout="inline"` under its container's `sm` step gives the term 35% of the list rather than at least 8rem, so a 22rem popover keeps room for the values. `PipelineSteps` never cuts a cost, and below 32rem moves a step's detail and cost under its name.

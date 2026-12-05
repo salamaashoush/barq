@@ -217,6 +217,22 @@ describe("DescriptionList", () => {
     ).toBe(true);
   });
 
+  test("inline in a container under its sm step gives the term a share of it, the same on every row", () => {
+    render(() => (
+      <DescriptionList
+        layout="inline"
+        items={[{ term: "Network", details: "https://indexer.testnet.example.com/api/v3" }]}
+      />
+    ));
+    const row = slot("description-list-row");
+    // An 8rem term in a 22rem popover leaves the value too little room.
+    const narrow = descriptionListStyles({ layout: "inline" }).row;
+    expect(wears(row, narrow)).toBe(true);
+    expect(collectCss()).toMatch(
+      /@container \(width < 24rem\)\{[^}]*\{grid-template-columns:minmax\(0, 35cqi\) minmax\(0, 1fr\) auto/,
+    );
+  });
+
   test("compact sets each pair closer, and the default keeps a card's room", () => {
     render(() => (
       <>

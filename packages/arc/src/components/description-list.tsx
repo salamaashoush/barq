@@ -41,8 +41,15 @@ export const descriptionListStyles = variants({
         details: arc({ [on.cqSm]: { "&:last-child": { gridColumn: "2 / -1" } } }),
       },
       inline: {
-        row: arc({ gridTemplateColumns: "minmax(8rem, 14rem) minmax(0, 1fr) auto" }),
-        term: arc({ gridColumn: "auto" }),
+        // Under its sm step (a popover, a side bar) an 8rem term leaves the
+        // value too little, so the term is a share of the list and wraps.
+        // Each row is a grid of its own: a share of the container, not of
+        // the row's content, keeps the values of every row in one column.
+        row: arc({
+          gridTemplateColumns: "minmax(8rem, 14rem) minmax(0, 1fr) auto",
+          [on.cqBelowSm]: { gridTemplateColumns: "minmax(0, 35cqi) minmax(0, 1fr) auto" },
+        }),
+        term: arc({ gridColumn: "auto", [on.cqBelowSm]: { overflowWrap: "anywhere" } }),
         details: arc({ "&:last-child": { gridColumn: "2 / -1" } }),
       },
       stacked: {},
