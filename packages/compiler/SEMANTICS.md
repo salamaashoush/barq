@@ -530,6 +530,11 @@ every hop.
 `template()` **is** a legal Block and is passed by name with zero allocation. Slot parameters are
 extra `Cell` arguments to the Block.
 
+A JSX-valued prop is folded by the rule JSX children are. `insert` runs a Block once and
+untracked, so a choice left as its body (`actions={x() ? <b /> : undefined}`) picked its arm once
+and never again. The choice is lowered to a branch region inside the Block, or kept as a live hole
+in a one-member array where it is not lowered, and either follows its condition.
+
 JSX stored as a value lowers to a `Block` too: an object property, a member of an array literal
 that is not rendered where it is written (a JSX child, a return value, an arrow's body), and the
 value a signal is created with or a setter writes. It is built where it is finally inserted, inside

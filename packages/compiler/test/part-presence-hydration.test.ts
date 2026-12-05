@@ -49,6 +49,16 @@ const CARD = `
     );
   }`;
 
+const BAR = `
+  function Bar(props) {
+    return (
+      <div>
+        {props.actions}
+        <i>end</i>
+      </div>
+    );
+  }`;
+
 const CASES: Record<string, Case> = {
   "a part given conditionally, present on the server": {
     source: `
@@ -164,6 +174,84 @@ const CASES: Record<string, Case> = {
       [true, "<div><aside><b>note</b></aside><i>end</i></div>"],
     ],
   },
+  "a part given conditionally and drawn directly, present on the server": {
+    source: `
+      import { createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(true);
+      export const set = setX;
+      ${BAR}
+      export default function Page() {
+        return <Bar actions={x() ? <b>on</b> : undefined} />;
+      }`,
+    served: "<div><b>on</b><i>end</i></div>",
+    steps: [
+      [false, "<div><i>end</i></div>"],
+      [true, "<div><b>on</b><i>end</i></div>"],
+    ],
+  },
+  "a part given conditionally and drawn directly, absent on the server": {
+    source: `
+      import { createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(false);
+      export const set = setX;
+      ${BAR}
+      export default function Page() {
+        return <Bar actions={x() ? <b>on</b> : undefined} />;
+      }`,
+    served: "<div><i>end</i></div>",
+    steps: [
+      [true, "<div><b>on</b><i>end</i></div>"],
+      [false, "<div><i>end</i></div>"],
+    ],
+  },
+  "a part choosing between two constructions, drawn directly": {
+    source: `
+      import { createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(true);
+      export const set = setX;
+      ${BAR}
+      export default function Page() {
+        return <Bar actions={x() ? <b>on</b> : <u>off</u>} />;
+      }`,
+    served: "<div><b>on</b><i>end</i></div>",
+    steps: [
+      [false, "<div><u>off</u><i>end</i></div>"],
+      [true, "<div><b>on</b><i>end</i></div>"],
+    ],
+  },
+  "a part behind a boolean &&, drawn directly": {
+    source: `
+      import { createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(true);
+      export const set = setX;
+      ${BAR}
+      export default function Page() {
+        return <Bar actions={x() === true && <b>on</b>} />;
+      }`,
+    served: "<div><b>on</b><i>end</i></div>",
+    steps: [
+      [false, "<div><i>end</i></div>"],
+      [true, "<div><b>on</b><i>end</i></div>"],
+    ],
+  },
+  "a part forwarded through another component and drawn directly": {
+    source: `
+      import { createSignal } from "@barqjs/core";
+      const [x, setX] = createSignal(true);
+      export const set = setX;
+      ${BAR}
+      function Frame(props) {
+        return <article><Bar actions={props.title} /></article>;
+      }
+      export default function Page() {
+        return <Frame title={x() ? <b>on</b> : null} />;
+      }`,
+    served: "<article><div><b>on</b><i>end</i></div></article>",
+    steps: [
+      [false, "<article><div><i>end</i></div></article>"],
+      [true, "<article><div><b>on</b><i>end</i></div></article>"],
+    ],
+  },
 };
 
 describe("a part's presence is read without building it, so hydration claims in order", () => {
@@ -201,6 +289,36 @@ describe("a part's presence is read without building it, so hydration claims in 
   }
 });
 
+describe("a part drawn directly follows its choice in a client render", () => {
+  for (const [name, { source, served, steps }] of Object.entries(CASES)) {
+    if (!name.includes("drawn directly")) continue;
+    for (const build of BUILDS) {
+      test(`${name}: ${build}`, async () => {
+        const web = await import("@barqjs/web");
+        const core = await import("@barqjs/core");
+        const tag = `part-presence-${serial++}`;
+        const dom = (await loadModule(
+          compileSource(source, `${tag}.tsx`, { dev: build === "development" }),
+          `${tag}-dom`,
+        )) as Page;
+        const container = host();
+        const dispose = web.render(dom.default as never, container);
+        try {
+          expect(shape(container)).toBe(served);
+          for (const [next, markup] of steps) {
+            dom.set(next);
+            core.flush();
+            expect(shape(container)).toBe(markup);
+          }
+        } finally {
+          dispose();
+          container.remove();
+        }
+      });
+    }
+  }
+});
+
 describe("the presence probe a Block carries", () => {
   const emitted = (value: string) =>
     compileSource(
@@ -213,12 +331,12 @@ describe("the presence probe a Block carries", () => {
 
   test("is the choice with each construction replaced by a value that draws", () => {
     expect(emitted("x() ? <b>on</b> : undefined")).toContain("() => x() ? 1 : undefined)");
-    expect(emitted("x() && <b>on</b>")).toContain("() => x() && 1)");
+    expect(emitted("x() && <b>on</b>")).toContain("() => [() => x() && 1])");
   });
 
   test("is left off where a leaf calls something that might build", () => {
     const code = emitted("x() ? label() : <b>off</b>");
-    expect(code).toContain("_$block(() => x() ? label() :");
+    expect(code).toContain("_$block(() => [() => label()])]))");
     expect(code).not.toContain("? label() : 1");
   });
 

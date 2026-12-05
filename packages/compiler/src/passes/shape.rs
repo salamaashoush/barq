@@ -750,7 +750,7 @@ impl<'a> Shaper<'a, '_> {
         channel: Option<&str>,
     ) -> Expression<'a> {
         if self.builds_dom(&value) {
-            return self.block(value, span);
+            return self.part(value, span);
         }
         // Among named slots only the construct's own body channels are
         // construction slots: `fallback`'s `(error, reset)` is a deferred
@@ -803,7 +803,7 @@ impl<'a> Shaper<'a, '_> {
             return self.cell_at(value, span, Some(name));
         }
         if self.builds_dom(&value) {
-            return self.block(value, span);
+            return self.part(value, span);
         }
         if self.forwards_prop(&value) {
             return value;
@@ -816,6 +816,17 @@ impl<'a> Shaper<'a, '_> {
             return reduced;
         }
         self.fresh_cell(value, span)
+    }
+
+    /// A construction passed by name, folded by the rule JSX children are.
+    ///
+    /// The receiving component places it with `{props.actions}`, and `insert`
+    /// runs a Block once, untracked, so a choice left as the Block's body would
+    /// pick its arm once. Folded, the choice is a branch region or a live hole
+    /// inside the Block and follows its condition.
+    fn part(&mut self, value: Expression<'a>, span: Span) -> Expression<'a> {
+        let (value, builds) = self.children_value(vec![value], span, false);
+        self.construction_slot(value, span, builds)
     }
 
     /// A Cell made for `value` here, when nothing it is already carries one.
@@ -2377,6 +2388,28 @@ mod tests {
         // the frozen shape: the array built once, the branch chosen once.
         assert!(!code.contains("_$cell(["), "{code}");
         assert_eq!(code.matches("children: _$block(() => [").count(), 2, "{code}");
+    }
+
+    #[test]
+    fn a_named_part_that_chooses_is_folded_like_children() {
+        let source = |open: &str, close: &str| {
+            format!(
+                "import {{ createSignal }} from \"@barqjs/core\";\n\
+                 const [on] = createSignal(false);\n\
+                 export const V = () => <Box {open}on() ? <b>a</b> : undefined{close};\n"
+            )
+        };
+        let named = emit(&source("actions={", "} />")).code;
+        let kids = emit(&source(">{", "}</Box>")).code;
+        let body = |code: &str, key: &str| {
+            let at = code.find(key).unwrap_or_else(|| panic!("{key} in {code}"));
+            code[at + key.len()..].lines().next().unwrap_or_default().to_owned()
+        };
+        assert!(named.contains("actions: _$block(() => _$branch("), "{named}");
+        assert_eq!(body(&named, "actions: "), body(&kids, "children: "));
+
+        let unlowered = o0(&source("actions={", "} />")).code;
+        assert!(unlowered.contains("actions: _$block(() => [() => on() ?"), "{unlowered}");
     }
 
     /// A moving child stays a HOLE, however many siblings it has.

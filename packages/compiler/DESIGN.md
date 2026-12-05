@@ -964,7 +964,8 @@ reads do not become the compute's.
 **Props are Cells.** Every own property of the props object is a Cell or a Block
 (`SEMANTICS.md` C3). `Shaper::cell_at` decides each slot of a construct, in order:
 
-1. JSX, or a value that builds DOM, becomes a Block, `_$block(() => …)`.
+1. JSX, or a value that builds DOM, becomes a Block, `_$block(() => …)`, folded as JSX children
+   are, so a choice in it is a branch region or a live hole rather than the Block's own body.
 2. `x={() => s()}` η-reduces to `x: s`, because a signal getter is a Cell.
 3. A value already carrying the calling convention — an accessor, a props member, a zero-arity
    function — is forwarded by name, so forwarding depth never becomes closure depth (C5).
