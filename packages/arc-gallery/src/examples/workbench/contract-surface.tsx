@@ -3,16 +3,20 @@ import { layer } from "@barqjs/css";
 import {
   Button,
   type CallableSignature,
+  DescriptionList,
   Inline,
   type InvokeArguments,
   InvokeForm,
   type InvokeOutcome,
   Stack,
+  Text,
   inspectJson,
 } from "@barqjs/arc";
 import {
   type CatalogNode,
   CatalogView,
+  Pane,
+  PaneSection,
   type PipelineStep,
   PipelineSteps,
   type SymbolMember,
@@ -22,7 +26,14 @@ import { Box } from "@barqjs/lucide/icons/box";
 import { Folder } from "@barqjs/lucide/icons/folder";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 
-const frame = layer("demo")({ height: "34rem" });
+const demo = layer("demo");
+const frame = demo({ height: "34rem" });
+const sideBar = demo({
+  width: "17.5rem",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius)",
+  overflow: "hidden",
+});
 
 const KEYSET = {
   type: "object",
@@ -156,6 +167,51 @@ function call(mode: string, args: InvokeArguments): Promise<InvokeOutcome> {
   );
 }
 
+const SIDE_PLAN: PipelineStep[] = [
+  {
+    id: "namespace",
+    name: "namespace",
+    status: "success",
+    outcome: "Defined",
+    cost: "24,310 gas",
+    detail: "free, on every chain",
+  },
+  {
+    id: "keyset",
+    name: "keyset admin",
+    status: "success",
+    outcome: "Defined",
+    cost: "1,812 gas",
+  },
+  {
+    id: "fund",
+    name: "fund alice",
+    status: "success",
+    outcome: "Funded",
+    cost: "2,104 gas",
+    detail: "1,000.0 KDA from the faucet",
+  },
+  {
+    id: "module",
+    name: "free.token-registry-with-a-long-name.pact",
+    status: "failed",
+    outcome: "Refused",
+    cost: "17,090 gas",
+    targets: [
+      { id: "0", label: "Chain 0", status: "success", outcome: "Installed", cost: "8,545 gas" },
+      {
+        id: "1",
+        label: "Chain 1",
+        status: "failed",
+        outcome: "Refused",
+        cost: "8,545 gas",
+        detail: "Keyset failure (keys-all): free.token-admin",
+        location: { uri: "token.pact", line: 36, column: 15 },
+      },
+    ],
+  },
+];
+
 function plan(sent: boolean): PipelineStep[] {
   return [
     {
@@ -270,6 +326,38 @@ export default function ContractSurface() {
             />
           </ResizablePanel>
         </ResizablePanelGroup>
+      </div>
+      <div class={sideBar}>
+        <Pane title="Deploy">
+          <PaneSection title="Network" collapsible={false} divided={false} bodyPadding="padded">
+            <DescriptionList
+              aria-label="Network"
+              layout="stacked"
+              density="compact"
+              items={[
+                {
+                  id: "indexer",
+                  term: "Indexer",
+                  details: (
+                    <Text
+                      as="span"
+                      size="xs"
+                      mono
+                      lines={1}
+                      title="https://indexer.testnet.example.com/api/v3/graphql"
+                    >
+                      https://indexer.testnet.example.com/api/v3/graphql
+                    </Text>
+                  ),
+                },
+                { id: "block", term: "Block", details: "5,214,882" },
+              ]}
+            />
+          </PaneSection>
+          <PaneSection title="Plan" count={SIDE_PLAN.length} bodyPadding="flush">
+            <PipelineSteps flush steps={SIDE_PLAN} onOpenLocation={() => undefined} />
+          </PaneSection>
+        </Pane>
       </div>
       <PipelineSteps
         title="Deploy plan"

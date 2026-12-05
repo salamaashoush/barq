@@ -87,7 +87,7 @@ export const catalog: GroupCatalog = {
       id: "contract-surface",
       title: "Contract surface",
       description:
-        "A catalogue of modules by namespace with a search that reads their members, a module's page with its facts and a call form beside each function, typed fields, values to fill them from, any field as code, the result as a value, and a deploy plan whose chains open where they disagree.",
+        "A catalogue of modules by namespace with a search that reads their members, a module's page with its facts and a call form beside each function, typed fields checked against their schema, fixed-length lists and tuples, values to fill them from, any field as code, the result as a value, and a deploy plan whose chains open where they disagree, in a narrow side bar where gas keeps every digit and the detail moves under the name.",
       covers: ["CatalogView", "SymbolPage", "InvokeForm", "PipelineSteps"],
     },
     {

@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { createSignal } from "@barqjs/core";
 import type { SourceLocation } from "@barqjs/arc";
+import { layout, truncate } from "@barqjs/arc/style";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
 import { type PipelineStep, PipelineSteps } from "./pipeline-steps.tsx";
-import { settle } from "./test-arc.ts";
+import { settle, wears } from "./test-arc.ts";
 
 function plan(gas: string): PipelineStep[] {
   return [
@@ -81,5 +82,67 @@ describe("PipelineSteps with targets", () => {
     setStatus("success");
     await settle();
     expect(document.querySelector('[data-slot="spinner"]')).toBeNull();
+  });
+});
+
+describe("PipelineSteps in a narrow side bar", () => {
+  test("a number keeps its width while the name and the detail give way", async () => {
+    render(() => (
+      <PipelineSteps
+        flush
+        steps={[
+          {
+            id: "ns",
+            name: "namespace free",
+            status: "success",
+            outcome: "Defined",
+            detail: "Defined on every chain of the network",
+            cost: "2,431 gas",
+            targets: [
+              {
+                id: "0",
+                label: "Chain 0",
+                status: "success",
+                outcome: "Defined",
+                cost: "1,215 gas",
+              },
+              {
+                id: "1",
+                label: "Chain 1",
+                status: "failed",
+                outcome: "Refused",
+                detail: "Keyset failure (keys-all): free.admin",
+                cost: "1,216 gas",
+              },
+            ],
+          },
+        ]}
+      />
+    ));
+    await settle();
+    const step = document.querySelector('[data-slot="pipeline-step"]');
+    const cost = step?.querySelector('[data-slot="pipeline-step-cost"]');
+    expect(cost?.textContent).toBe("2,431 gas");
+    expect(wears(cost, layout.noShrink)).toBe(true);
+    expect(wears(cost, truncate)).toBe(false);
+
+    // The detail and the cost are a line of their own under the name, which
+    // the row stacks once the list is narrower than its container step.
+    const text = step?.querySelector('[data-slot="pipeline-step-text"]');
+    const meta = text?.querySelector('[data-slot="pipeline-step-meta"]');
+    expect(text?.firstElementChild?.textContent).toBe("namespace free");
+    expect(meta?.textContent).toBe("Defined on every chain of the network2,431 gas");
+    const list = step?.parentElement;
+    expect(wears(list, layout.container)).toBe(true);
+
+    for (const target of document.querySelectorAll('[data-slot="pipeline-target"]')) {
+      const own = target.querySelector('[data-slot="pipeline-target-cost"]');
+      expect(wears(own, layout.noShrink)).toBe(true);
+      expect(wears(own, truncate)).toBe(false);
+    }
+    const refused = document.querySelectorAll('[data-slot="pipeline-target"]')[1];
+    expect(refused?.querySelector('[data-slot="pipeline-target-note"]')?.textContent).toBe(
+      "Keyset failure (keys-all): free.admin",
+    );
   });
 });

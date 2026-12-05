@@ -193,7 +193,8 @@ export const textStyles = variants({
     color: colours,
     lines: {
       none: {},
-      1: { root: arc(truncate, layout.minZero) },
+      // A box, as the clamps below are: an inline one is never cut.
+      1: { root: arc(truncate, layout.minZero, { display: "block" }) },
       2: { root: layout.clamp2 },
       3: { root: layout.clamp3 },
     },

@@ -104,6 +104,21 @@ describe("Text", () => {
     expect(wears(one, arcLayer({ textWrap: "pretty" }))).toBe(false);
   });
 
+  test("one line is cut as a box, so a span in a description's value is cut too", () => {
+    render(() => (
+      <dl>
+        <dd>
+          <Text as="span" lines={1}>
+            https://indexer.preprod.example.com/api/v3/graphql
+          </Text>
+        </dd>
+      </dl>
+    ));
+    // Overflow and an ellipsis do nothing on an inline box: it runs past its
+    // container instead of being cut.
+    expect(wears(slot("text"), arcLayer({ display: "block" }))).toBe(true);
+  });
+
   test("cuts at a number of lines", () => {
     render(() => <Text lines={2}>A long comment</Text>);
     expect(wears(slot("text"), textStyles({ lines: 2 }).root)).toBe(true);

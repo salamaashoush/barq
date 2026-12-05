@@ -5,6 +5,7 @@ import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
 import { CircleDashed } from "@barqjs/lucide/icons/circle-dashed";
 import { CircleSlash } from "@barqjs/lucide/icons/circle-slash";
 import { CircleX } from "@barqjs/lucide/icons/circle-x";
+import { on } from "@barqjs/ui/conditions";
 import { Spinner } from "@barqjs/ui/spinner";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
@@ -102,7 +103,7 @@ export const pipelineStepsStyles = variants({
       place.paddedBar,
     ),
     title: arc(type.label),
-    list: arc(plainList, layout.column),
+    list: arc(plainList, layout.column, layout.container),
     step: arc(layout.column, { "& + &": { borderBlockStart: `1px solid ${tokens.border}` } }),
     trigger: arc(
       layout.row,
@@ -122,7 +123,18 @@ export const pipelineStepsStyles = variants({
     chevron: arc(expandChevron, layout.noShrink, square.x4, fg.muted),
     statusIcon: arc(layout.noShrink, glyph.md, fg.tone),
     stepIndex: arc(type.meta, type.numeric, layout.noShrink),
-    stepName: arc(type.label, layout.grow, truncate, { minInlineSize: "min(12ch, 40%)" }),
+    // A narrow side bar gives up the name's and the detail's width, never a
+    // number's: under the container's `md` step the detail and the cost move
+    // to a line of their own under the name.
+    text: arc(layout.row, gap[2], layout.grow, layout.minZero, {
+      [on.cqBelowMd]: { flexDirection: "column", alignItems: "stretch", gap: "0px" },
+    }),
+    stepName: arc(type.label, truncate, layout.minZero, {
+      flex: "1 1 auto",
+      minInlineSize: "min(12ch, 40%)",
+      [on.cqBelowMd]: { minInlineSize: "0px" },
+    }),
+    meta: arc(layout.row, gap[2], layout.minZero, { flex: "0 1000 auto" }),
     duration: arc(type.meta, type.numeric, layout.noShrink),
     logPane: arc(surface.sunken, edge.top, layout.column, { maxHeight: "22rem" }),
     logToolbar: arc(layout.row, layout.between, edge.bottom, place.paddedStrip),
@@ -138,15 +150,27 @@ export const pipelineStepsStyles = variants({
     }),
     lineText: arc(type.written, layout.minZero),
     stepIcon: arc(layout.inlineCentre, layout.noShrink, fg.muted, glyph.sm),
-    detail: arc(type.meta, fg.muted, truncate, layout.minZero, { flexShrink: "1000" }),
-    // What a narrow side bar gives up first: the detail, then the cost.
-    cost: arc(type.meta, type.numeric, fg.muted, truncate, layout.minZero, { flexShrink: "100" }),
+    detail: arc(type.meta, fg.muted, truncate, layout.minZero, {
+      flex: "0 1 auto",
+      [on.cqBelowMd]: { flexGrow: "1" },
+    }),
+    cost: arc(type.meta, type.numeric, fg.muted, layout.noShrink, layout.nowrap),
     outcome: arc(type.meta, layout.noShrink, layout.nowrap),
     targets: arc(plainList, layout.column, { paddingBlockEnd: space.x1 }),
     target: arc(layout.row, gap[2], {
       minBlockSize: "22px",
       paddingInlineStart: "calc(var(--spacing) * 12)",
       paddingInlineEnd: space.x3,
+      [on.cqBelowMd]: { flexWrap: "wrap", rowGap: "0px" },
+    }),
+    // Under the label, past its glyph, once the row is too narrow for both.
+    targetNote: arc(layout.row, gap[2], layout.grow, layout.minZero, {
+      flexBasis: "0px",
+      [on.cqBelowMd]: {
+        order: "1",
+        flexBasis: "100%",
+        paddingInlineStart: `calc(${space.x3_5} + ${space.x2})`,
+      },
     }),
     targetIcon: arc(layout.inlineCentre, layout.noShrink, glyph.sm, fg.tone),
     targetLabel: arc(type.meta, layout.noShrink, { minInlineSize: "4.5rem" }),
@@ -429,19 +453,29 @@ export function PipelineSteps(props: PipelineStepsProps) {
                         {step().icon}
                       </span>
                     </Show>
-                    <span class={rowCls().stepName} title={step().name}>
-                      {step().name}
-                    </span>
-                    <Show when={step().detail}>
-                      {(detail: () => string) => (
-                        <span class={rowCls().detail} title={detail()}>
-                          {detail()}
+                    <span class={rowCls().text} data-slot="pipeline-step-text">
+                      <span class={rowCls().stepName} title={step().name}>
+                        {step().name}
+                      </span>
+                      <Show when={step().detail !== undefined || step().cost !== undefined}>
+                        <span class={rowCls().meta} data-slot="pipeline-step-meta">
+                          <Show when={step().detail}>
+                            {(detail: () => string) => (
+                              <span class={rowCls().detail} title={detail()}>
+                                {detail()}
+                              </span>
+                            )}
+                          </Show>
+                          <Show when={step().cost}>
+                            {(cost: () => string) => (
+                              <span class={rowCls().cost} data-slot="pipeline-step-cost">
+                                {cost()}
+                              </span>
+                            )}
+                          </Show>
                         </span>
-                      )}
-                    </Show>
-                    <Show when={step().cost}>
-                      {(cost: () => string) => <span class={rowCls().cost}>{cost()}</span>}
-                    </Show>
+                      </Show>
+                    </span>
                     <Show when={step().outcome}>
                       {(outcome: () => string) => (
                         <span class={rowCls().outcome} data-slot="pipeline-step-outcome">
@@ -482,17 +516,21 @@ export function PipelineSteps(props: PipelineStepsProps) {
                                 <StepGlyph status={target().status} />
                               </span>
                               <span class={targetCls().targetLabel}>{target().label}</span>
-                              <span class={targetCls().detail} title={target().detail}>
-                                {target().detail ?? ""}
+                              <span class={targetCls().targetNote} data-slot="pipeline-target-note">
+                                <span class={targetCls().detail} title={target().detail}>
+                                  {target().detail ?? ""}
+                                </span>
+                                <Show when={target().location}>
+                                  {(location: () => SourceLocation) => (
+                                    <LocationLink location={location()} classes={targetCls()} />
+                                  )}
+                                </Show>
                               </span>
-                              <Show when={target().location}>
-                                {(location: () => SourceLocation) => (
-                                  <LocationLink location={location()} classes={targetCls()} />
-                                )}
-                              </Show>
                               <Show when={target().cost}>
                                 {(cost: () => string) => (
-                                  <span class={targetCls().cost}>{cost()}</span>
+                                  <span class={targetCls().cost} data-slot="pipeline-target-cost">
+                                    {cost()}
+                                  </span>
                                 )}
                               </Show>
                               <Show when={target().outcome}>
