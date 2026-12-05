@@ -10,9 +10,11 @@
  */
 
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { createRoot, flush } from "@barqjs/core";
+import { DEV, createRoot, flush, untrack } from "@barqjs/core";
+import { element, hydrate } from "@barqjs/web";
 
 import { clientHeadAssets } from "./components.ts";
+import { resolveHead } from "./head.ts";
 import { memoryHistory } from "./history.ts";
 import { type RouterState, createRouter } from "./router.ts";
 
@@ -25,6 +27,7 @@ const state = {
 
 afterEach(() => {
   document.getElementById("barq-css")?.remove();
+  document.getElementById("barq-css-atoms")?.remove();
 });
 
 test("is the text the document holds when the head renders, not when the router loaded", () => {
@@ -41,6 +44,46 @@ test("is the text the document holds when the head renders, not when the router 
     });
     dispose();
   });
+});
+
+test("keeps the atoms element @barqjs/css emptied in dev, so the claim still meets it", () => {
+  const atoms = document.createElement("style");
+  atoms.id = "barq-css-atoms";
+  document.head.append(atoms);
+  createRoot((dispose) => {
+    const assets = clientHeadAssets(state);
+    const tags = resolveHead([], { inlineCss: assets.inlineCss });
+    expect(tags.map((tag) => tag.identity)).toContain("style:barq-css-atoms");
+    const renderTree = assets.tagTree!(() => tags) as () => Element[];
+    expect(renderTree()).toContain(atoms);
+    dispose();
+  });
+});
+
+test("claims the server's sheets where they stand while hydrating, so the next tag meets its own", () => {
+  const root = document.createElement("div");
+  root.innerHTML =
+    '<section><style id="barq-css">.a{color:red}</style><style id="barq-css-atoms"></style><meta name="boot"></section>';
+  document.body.append(root);
+  const served = [...root.querySelectorAll("section > *")];
+  const capture = DEV.diagnostics.capture();
+  const dispose = hydrate(() => {
+    const assets = clientHeadAssets(state);
+    return element("section", {
+      children: () => [
+        () =>
+          untrack(() => assets.tagTree!(() => resolveHead([], { inlineCss: assets.inlineCss }))),
+        () => element("meta", { name: "boot" }),
+      ],
+    });
+  }, root);
+  try {
+    expect(capture.stop().map((event) => event.message)).toEqual([]);
+    expect([...root.querySelectorAll("section > *")]).toEqual(served);
+  } finally {
+    dispose();
+    root.remove();
+  }
 });
 
 test("an explicit sheet still wins over the document's", () => {

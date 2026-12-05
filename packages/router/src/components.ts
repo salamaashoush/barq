@@ -600,7 +600,15 @@ export function clientHeadAssets(
     // painted its rules into this element, and claiming the element with the
     // import-time text wrote them back out of the document.
     get inlineCss() {
-      return options.inlineCss ?? inlineFromDocument();
+      if (options.inlineCss !== undefined) return options.inlineCss;
+      const live = inlineFromDocument();
+      // In dev `@barqjs/css` moves the atoms into an adopted sheet and empties
+      // the server's `#barq-css-atoms` rather than removing it, so the element
+      // is still in `<head>`. Left out of the list for being empty, the claim
+      // met it where the next tag was expected and every page hydrated cold.
+      return live.atoms === "" && document.getElementById("barq-css-atoms") !== null
+        ? { ...live, atoms: " " }
+        : live;
     },
     // Read live from the DOM (like `inlineCss`), not from import-time `served`,
     // so rules retired out of `#barq-css-late` during hydration (e.g. a theme
@@ -658,7 +666,15 @@ export function clientHeadAssets(
         // A key twice in ONE list is two tags, not one node in two places, and
         // handing `insert` the same node twice loses one of them.
         let node = kept.has(key) ? undefined : held.get(key);
-        if (node === undefined && stableStyle && typeof tag.attrs?.id === "string") {
+        // While hydrating, `element` claims the server's node at its place in
+        // `<head>`; taking it by id instead left the claim behind it, so the
+        // shell's next tag met this `<style>` and the page hydrated cold.
+        if (
+          node === undefined &&
+          stableStyle &&
+          !isHydrating() &&
+          typeof tag.attrs?.id === "string"
+        ) {
           // `@barqjs/css`'s `paint()` may have inserted `#barq-css` or
           // `#barq-css-atoms` dynamically on a route whose SSR document had
           // none. Claim that live node instead of creating a duplicate
