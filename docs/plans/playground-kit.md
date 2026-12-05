@@ -1,6 +1,6 @@
 # Playground kit
 
-A design for review. Nothing here is built. It proposes the primitives barq
+A design, accepted; phases 1 to 6 are built. It proposes the primitives barq
 needs so that a browser playground for a language and a chain is
 configuration plus domain adapters, with no layout, widgets or CSS of its
 own, and no code repeated between the two playgrounds that exist today:
@@ -1445,6 +1445,71 @@ Not built: hovering a `node` to highlight it in the preview (the hook has no
 map keys as their text), and moonproof's adoption (its agent). kadena-rs keeps
 its Code tab's outline on `TreeView` and its table rows on `DataTable` as
 section bodies.
+
+## Phase 5, as built
+
+Items 13 (projects and tests; the preview is `playground-preview-and-quality.md`'s)
+and 14, with these changes from the sketches:
+
+- `projectStore(namespace)` keeps each project's whole tree, binary files as
+  bytes (`fs.tree()`), in IndexedDB through `indexedKeyValueStore`, with an
+  index of summaries so the list reads no trees. `list()` is reactive; besides
+  `load`, `save` and `remove` it has `rename` and `duplicate`, and `data(id)`
+  is a key-value store of what else is kept with the project (kadena-rs's
+  chain state), removed with it. `last()` is a `persisted` signal.
+- `projectZip(name, tree)` and `readProjectZip(bytes)` are fflate's, binary
+  files kept; `readProjectFiles(list)` reads a ZIP, a folder or loose files,
+  text as text when it is UTF-8 with no NUL, and leaves `node_modules`,
+  `.git` and `__MACOSX` out. `treeOfPaths` (arc-workbench) builds a tree from
+  files listed by path, for a scaffold and an archive alike.
+- The dialog is `ProjectsDialog` rather than `WorkspacePicker`: New (a
+  template, named through `SlugField`, or an example, on one
+  `TemplateGallery` with categories), Saved (open, rename, duplicate,
+  download, delete; the project open now downloads or shares) and Import.
+- `runTestFile` became `previewTests`, a `TestProvider` that runs a file in a
+  fresh module worker of the preview origin on the preview's own build:
+  `previewServer`'s `tests` (`isTestFile`) builds the test files beside the
+  pages, and a test that does not compile is a problem of the tests
+  (`status().tests`), not of the pages. A hidden frame of the origin starts
+  the workers; `hostPreview` takes `owns`, so its host and the preview's
+  serve one window. The runner (`PREVIEW_TESTS`, an origin file) is what a
+  test imports as `vitest`, `@rstest/core`, `@jest/globals` or `bun:test`;
+  each test is reported as it runs, located by where `test()` was called,
+  its failure's stack traced through the server's source maps. `services`
+  are calls only the tests make (kadena-rs signs with development keys
+  there). `discoverTests` reads a file's tests before a run with the
+  runner's ids; `workspaceTests` holds every provider's files (a language's
+  own scripts beside TypeScript) for a Tests view on `TestResults`.
+- `createPlayground(options)` returns the workspace, documents, projects,
+  client, tests, preview, log and layout at once, and `App` draws them with
+  the app's slots as props (views, panels, editors, title and status bar
+  items, problems, tasks, file icons, editor actions and annotations), so
+  slots can read the app's state, which is built after the playground it
+  uses. Options carry the adapters: `language` (with its `monaco`),
+  `examples`, `templates`, `repl`, `tests`, `preview` (origin, `present`,
+  adapter, npm, tests-only services), `settings`, `onOpen`, `documentOf` and
+  `onClose`. Networks and wallets stay the app's: arc's pickers already take
+  them as data, and a playground-level adapter would only pass them on.
+- Found on the way. TestResults asked its container query of the container
+  above its body, so in a side bar it drew results beside the tree. An
+  optional peer the project never installs sent the npm install to the
+  registry; it now fails its import as Node's lookup does. A project with no
+  `package.json` got a lock for the host packages its adapter imports. And
+  `portTransport` moved to arc-code's CodeMirror-free entry. A signal's
+  write lands at the next flush, so state read right after it is written
+  (the project in front, the preview's runner) is held in a plain variable
+  as well.
+
+kadena-rs's `App.tsx` went from 3,969 lines to 641 of configuration, with
+the Pact domain in `pact/domain.tsx`; `projects.ts`, `idb.ts`,
+`chain-store.ts`, `ProjectDialog.tsx`, `test-bundler.ts` and `ts-tests.ts`
+are gone, 2,467 lines net. Its tests import `@pact-toolbox/vitest`, an env
+module of fixtures on the preview's runner, and `@pact-toolbox/node` is a
+host package over the wasm runtime. Not built: moonproof's adoption (its
+agent), `import.meta.env`, `vi.mock` and Jest's `jest` object, snapshots,
+the `@barqjs/vite` client disposing the root on HMR (kadena-rs's `main.tsx`
+keeps its teardown), and moving a browser's saved projects from kadena-rs's
+old IndexedDB store, which stays where it was.
 
 ## Phase 6, as built
 

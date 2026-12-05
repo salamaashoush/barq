@@ -756,7 +756,8 @@ edit to a component refreshes in place with the wallet still connected.
 Not built or not verified: live networks through the preview (the services
 route to the playground's remote deploy and call, unexercised without a
 network; joining a contract the preview did not deploy fails there);
-TypeScript tests in a preview worker (moonproof's still run in the host);
+moonproof's TypeScript tests in a preview worker (they still run in the host;
+`previewTests`, kit phase 5, runs kadena-rs's there);
 `import.meta.glob` with `query` is dropped by Vite 8's bundled dev mode, so
 moonproof reads the host packages through a plugin's virtual module.
 
