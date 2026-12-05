@@ -1,4 +1,14 @@
-import { type Accessor, type Child, Match, Show, Switch, children, untrack } from "@barqjs/core";
+import {
+  type Accessor,
+  type Child,
+  Loading,
+  Match,
+  Show,
+  Switch,
+  children,
+  lazy,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { mediaQuery } from "@barqjs/primitives/media";
 import { type Breakpoint, breakpointQuery } from "@barqjs/ui/conditions";
@@ -12,15 +22,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@barqjs/ui/dialog";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@barqjs/ui/drawer";
 import {
   Popover,
   PopoverContent,
@@ -73,7 +74,19 @@ export const responsiveOverlayStyles = variants({
   defaults: { presentation: "dialog" },
 });
 
-type Slots = ReturnType<typeof responsiveOverlayStyles>;
+export type ResponsiveOverlaySlots = ReturnType<typeof responsiveOverlayStyles>;
+type Slots = ResponsiveOverlaySlots;
+
+// A sheet is drawn only on a phone or under a finger, so its drawer code is
+// fetched there, when one first renders, and a desktop page never pays for it.
+// Its trigger while the sheet's code is on its way: a tap then opens the sheet
+// as soon as it lands rather than doing nothing. Heard while capturing, since
+// a pressed button stops the click from bubbling.
+const waiting = arc({ display: "contents" });
+
+const OverlaySheet = lazy(() => import("./responsive-overlay-sheet.tsx"), {
+  export: "OverlaySheet",
+});
 
 export interface ResponsiveOverlayProps extends Customisable<Slots> {
   /** Names the overlay. */
@@ -168,25 +181,34 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
   return (
     <Switch>
       <Match when={presentation() === "sheet"}>
-        <Drawer open={isOpen()} onOpenChange={setOpen}>
-          <Show when={!trigger.isEmpty()}>
-            <DrawerTrigger>{props.trigger}</DrawerTrigger>
-          </Show>
-          <DrawerContent class={root()} data-slot="responsive-overlay" data-presentation="sheet">
-            <DrawerHeader class={cls().header}>
-              <DrawerTitle class={cls().title}>{props.heading}</DrawerTitle>
-              <Given part={props.description}>
-                {(description) => (
-                  <DrawerDescription class={cls().description}>{description()}</DrawerDescription>
-                )}
-              </Given>
-            </DrawerHeader>
+        <Loading
+          fallback={
+            <Show when={!trigger.isEmpty()}>
+              <span
+                class={waiting}
+                ref={(element: HTMLElement) =>
+                  element.addEventListener("click", () => setOpen(true), { capture: true })
+                }
+              >
+                {props.trigger}
+              </span>
+            </Show>
+          }
+        >
+          <OverlaySheet
+            open={isOpen()}
+            onOpenChange={setOpen}
+            hasTrigger={!trigger.isEmpty()}
+            trigger={props.trigger}
+            heading={props.heading}
+            description={props.description}
+            footer={props.footer}
+            classes={cls()}
+            root={root()}
+          >
             {body()}
-            <Given part={props.footer}>
-              {(footer) => <DrawerFooter class={cls().footer}>{footer()}</DrawerFooter>}
-            </Given>
-          </DrawerContent>
-        </Drawer>
+          </OverlaySheet>
+        </Loading>
       </Match>
       <Match when={presentation() === "popover"}>
         <Popover isOpen={isOpen()} onOpenChange={setOpen}>

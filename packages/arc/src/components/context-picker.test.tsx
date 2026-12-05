@@ -41,6 +41,23 @@ function options(): string[] {
 }
 
 describe("ContextPicker", () => {
+  // First in the file, so the options' module is still on its way when the
+  // popover opens and focus lands on the popover itself.
+  test("the filter takes focus once the options arrive", async () => {
+    render(() => (
+      <ContextPicker
+        label="Network"
+        groups={NETWORKS}
+        trigger={{ label: "development" }}
+        onSelect={() => {}}
+      />
+    ));
+    await user.click(screen.getByRole("button", { name: "Network: development" }));
+    await screen.findAllByRole("option");
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("combobox"));
+  });
+
   test("the button shows the choice; its options are grouped, the chosen one ticked, a disabled one says why", async () => {
     const chosen: string[] = [];
     render(() => (
@@ -57,7 +74,7 @@ describe("ContextPicker", () => {
     const trigger = screen.getByRole("button", { name: "Network: development" });
     expect(trigger.textContent).toContain("Ch 0");
     await user.click(trigger);
-    await settle();
+    await screen.findAllByRole("option");
     expect(screen.getByText("Signing as alice")).toBeDefined();
     expect(screen.getByRole("button", { name: "A node by its URL" })).toBeDefined();
     expect(options()).toEqual([
@@ -132,8 +149,7 @@ describe("quickPick", () => {
   test("asks in the palette's dialog with the same groups, and resolves what was chosen", async () => {
     render(() => <QuickPickHost />);
     const answer = quickPick({ title: "Choose network", groups: NETWORKS, value: "dev" });
-    await settle();
-    expect(screen.getByRole("dialog", { name: "Choose network" })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: "Choose network" })).toBeDefined();
     expect(options()[0]).toBe("development2 chainsCurrent");
     await user.click(screen.getByRole("option", { name: /testnet06/ }));
     expect(await answer).toBe("testnet06");
@@ -144,7 +160,7 @@ describe("quickPick", () => {
     const first = quickPick({ title: "Choose chain", groups: NETWORKS });
     const second = quickPick({ title: "Choose account", groups: NETWORKS });
     expect(await first).toBeUndefined();
-    await settle();
+    await screen.findByRole("dialog", { name: "Choose account" });
     await user.keyboard("{Escape}");
     expect(await second).toBeUndefined();
   });

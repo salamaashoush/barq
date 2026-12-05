@@ -1571,19 +1571,17 @@ export {
   scaledPreviewStyles,
 } from "./components/scaled-preview.tsx";
 export {
-  QR_MAX_BYTES,
   QrCode,
   type QrCodeProps,
   type QrCodeSlots,
-  type QrMatrix,
   QrVerificationCard,
   type QrVerificationCardProps,
   type QrVerificationSlots,
   type QrVerificationStatus,
-  encodeQrMatrix,
   qrCodeStyles,
   qrVerificationStyles,
 } from "./components/qr-code.tsx";
+export { QR_MAX_BYTES, type QrMatrix, encodeQrMatrix } from "./components/qr-encode.ts";
 export {
   type PasskeyItem,
   PasskeyManager,

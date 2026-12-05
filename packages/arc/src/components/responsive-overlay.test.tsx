@@ -81,6 +81,19 @@ describe("ResponsiveOverlay", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  // The first sheet in the file, so its code is still on its way at the tap.
+  test("a tap made while the sheet's code loads opens the sheet once it lands", async () => {
+    screenIs(true);
+    render(() => (
+      <ResponsiveOverlay heading="Filters" breakpoint="lg" trigger={<Button>Open</Button>}>
+        <p>Body</p>
+      </ResponsiveOverlay>
+    ));
+    user.tap(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("dialog", { name: "Filters" })).toBeDefined();
+    expect(overlay()?.getAttribute("data-presentation")).toBe("sheet");
+  });
+
   test("under a finger it is a sheet from the bottom, opened by a tap", async () => {
     screenIs(true);
     render(() => (
@@ -90,9 +103,8 @@ describe("ResponsiveOverlay", () => {
     ));
     await settle();
     user.tap(screen.getByRole("button", { name: "Open" }));
-    await settle();
+    expect(await screen.findByRole("dialog", { name: "Filters" })).toBeDefined();
     expect(overlay()?.getAttribute("data-presentation")).toBe("sheet");
-    expect(screen.getByRole("dialog", { name: "Filters" })).toBeDefined();
   });
 
   test("follows the caller's open state, and lays out by the reading direction", async () => {

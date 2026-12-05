@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createSignal, flush, type ParentProps } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
-import { fireEvent, render } from "@barqjs/testing";
+import { fireEvent, render, waitFor } from "@barqjs/testing";
 
 import { Button } from "@barqjs/ui/button";
 
@@ -17,7 +17,8 @@ import { HashDisplay } from "./hash-display.tsx";
 import { KeyValueEditor, formatEnvText, parseEnvText } from "./key-value-editor.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { PlanComparison, PricingPlans } from "./pricing-plans.tsx";
-import { QrCode, QrVerificationCard, encodeQrMatrix } from "./qr-code.tsx";
+import { QrCode, QrVerificationCard } from "./qr-code.tsx";
+import { encodeQrMatrix } from "./qr-encode.ts";
 import { Rubric } from "./rubric.tsx";
 import { ScaledPreview, previewFit } from "./scaled-preview.tsx";
 import { MonthCalendarGrid, WeekScheduleGrid, buildMonthCells } from "./schedule-grid.tsx";
@@ -227,7 +228,7 @@ describe("extracted product patterns", () => {
     screen.unmount();
   });
 
-  test("QrCode encodes valid ISO QR matrices (including long V14 URLs) and QrVerificationCard renders states", () => {
+  test("QrCode encodes valid ISO QR matrices (including long V14 URLs) and QrVerificationCard renders states", async () => {
     const mat = encodeQrMatrix("otpauth://totp/Arc:user@example.com?secret=JBSWY3DPEHPK3PXP");
     expect(mat.size).toBeGreaterThanOrEqual(29);
     expect(mat.modules.length).toBe(mat.size * mat.size);
@@ -250,7 +251,9 @@ describe("extracted product patterns", () => {
         />
       </div>
     ));
-    expect(screen.container.querySelectorAll('[data-slot="qr-code"] svg path').length).toBe(2);
+    await waitFor(() =>
+      expect(screen.container.querySelectorAll('[data-slot="qr-code"] svg path').length).toBe(2),
+    );
     expect(screen.container.textContent).toContain("Verified");
     screen.unmount();
   });

@@ -39,6 +39,32 @@ async function bundle(source: string): Promise<string> {
   return await result.outputs[0]!.text();
 }
 
+interface Split {
+  /** The chunk a page loads first. */
+  entry: string;
+  /** Every chunk, the entry and what it imports on demand. */
+  all: string;
+}
+
+/** As `bundle`, split as an application's bundler splits at a dynamic import. */
+async function split(source: string): Promise<Split> {
+  const entry = join(workspace, `probe${String(probes++)}.tsx`);
+  writeFileSync(entry, source.replaceAll("<arc>", root));
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: "browser",
+    conditions: ["barq"],
+    minify: false,
+    splitting: true,
+    plugins: [barqPlugin],
+    external: ["@barqjs/core", "@barqjs/web", "@barqjs/css", "@barqjs/server"],
+  });
+  if (!result.success) throw new AggregateError(result.logs, "the probe did not build");
+  const texts = await Promise.all(result.outputs.map(async (output) => await output.text()));
+  const first = result.outputs.findIndex((output) => output.kind === "entry-point");
+  return { entry: texts[first] ?? "", all: texts.join("\n") };
+}
+
 /** Which of `marks` the bundle holds, so a failure names them rather than printing the bundle. */
 function carried(out: string, marks: readonly string[]): string[] {
   return marks.filter((mark) => out.includes(mark));
@@ -99,4 +125,37 @@ test("a data table asks through no confirm() dialog of its own", async () => {
     globalThis.probe = DataTable;
   `);
   expect(carried(out, ["function ConfirmHost("])).toEqual([]);
+});
+
+const FILTER = ["function CommandInput(", "function comboBoxState("];
+const SHEET = ["function DrawerContent("];
+const ENCODER = ["function encodeQrMatrix(", "function rsGenerator("];
+
+describe("what a part fetches when it is first used", () => {
+  test("a context picker's filter arrives when it opens", async () => {
+    const out = await split(`
+      import { ContextPicker } from "<arc>";
+      globalThis.probe = ContextPicker;
+    `);
+    expect(carried(out.entry, FILTER)).toEqual([]);
+    expect(carried(out.all, FILTER)).toEqual(FILTER);
+  });
+
+  test("a responsive overlay's sheet arrives when it draws one", async () => {
+    const out = await split(`
+      import { ProviderPicker } from "<arc>";
+      globalThis.probe = ProviderPicker;
+    `);
+    expect(carried(out.entry, SHEET)).toEqual([]);
+    expect(carried(out.all, SHEET)).toEqual(SHEET);
+  });
+
+  test("a QR code's encoder arrives with the first code drawn", async () => {
+    const out = await split(`
+      import { QrCode } from "<arc>";
+      globalThis.probe = QrCode;
+    `);
+    expect(carried(out.entry, ENCODER)).toEqual([]);
+    expect(carried(out.all, ENCODER)).toEqual(ENCODER);
+  });
 });

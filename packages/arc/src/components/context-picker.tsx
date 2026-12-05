@@ -1,19 +1,8 @@
-import { type Child, For, Show, createSignal, untrack } from "@barqjs/core";
+import { type Child, Loading, Show, createSignal, lazy, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
-import { Check } from "@barqjs/lucide/icons/check";
 import { ChevronDown } from "@barqjs/lucide/icons/chevron-down";
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@barqjs/ui/command";
 import { mountHost } from "@barqjs/ui/hosts";
 import { Popover, PopoverContent, PopoverTrigger } from "@barqjs/ui/popover";
-import { srOnly } from "@barqjs/ui/sr-only";
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
@@ -35,14 +24,6 @@ import {
 } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
 import { Button } from "@barqjs/ui/button";
-import { useArcMessages } from "./messages.ts";
-import * as english from "./english.ts";
-
-const WORDS = {
-  pickerFilter: english.pickerFilter,
-  pickerNothing: english.pickerNothing,
-  pickerCurrent: english.pickerCurrent,
-};
 
 /** One choice of a context: a network, a chain, an account, a compile target. */
 export interface ContextOption {
@@ -117,9 +98,10 @@ export const contextPickerStyles = variants({
   },
 });
 
-type Slots = ReturnType<typeof contextPickerStyles>;
+export type ContextPickerSlots = ReturnType<typeof contextPickerStyles>;
+type Slots = ContextPickerSlots;
 
-const TONES: Readonly<Record<Tone, string>> = {
+export const TONES: Readonly<Record<Tone, string>> = {
   success: tones.success,
   warning: tones.warning,
   danger: tones.danger,
@@ -127,121 +109,18 @@ const TONES: Readonly<Record<Tone, string>> = {
   neutral: tones.neutral,
 };
 
-interface OptionRowProps {
-  option: ContextOption;
-  grid: boolean;
-  current: boolean;
-  classes: Slots;
-  onSelect: () => void;
-}
-
-/** One option as both the picker and `quickPick` draw it. */
-function OptionRow(props: OptionRowProps) {
-  const messages = useArcMessages(WORDS);
-  const option = props.option;
-  const c = props.classes;
-  return (
-    <CommandItem
-      value={`${option.label} ${option.id}`}
-      keywords={[
-        ...(option.keywords ?? []),
-        ...(option.description === undefined ? [] : [option.description]),
-      ]}
-      disabled={option.disabled !== undefined}
-      class={arc(c.option, props.grid && props.current ? c.chosenCell : undefined)}
-      data-slot="context-option"
-      data-current={props.current ? "" : undefined}
-      title={option.disabled}
-      onSelect={() => props.onSelect()}
-    >
-      <Show when={!props.grid}>
-        <Show
-          when={option.tone}
-          fallback={
-            <Show when={option.icon !== undefined}>
-              <span class={c.lead} aria-hidden="true">
-                {option.icon}
-              </span>
-            </Show>
-          }
-        >
-          {(tone: () => Tone) => (
-            <span class={arc(c.dot, TONES[tone()])} data-tone={tone()} aria-hidden="true" />
-          )}
-        </Show>
-      </Show>
-      <span class={c.text}>
-        <span class={c.label} data-slot="context-option-label">
-          <span class={c.labelText}>{option.label}</span>
-          <For each={option.tags ?? []}>{(tag: string) => <span class={c.tag}>{tag}</span>}</For>
-        </span>
-        <Show when={!props.grid && (option.disabled ?? option.description) !== undefined}>
-          <span class={c.description}>{option.disabled ?? option.description}</span>
-        </Show>
-      </span>
-      <Show when={!props.grid && option.meta !== undefined}>
-        <span class={c.meta}>{option.meta}</span>
-      </Show>
-      <Show when={props.current && !props.grid}>
-        <Check class={c.check} aria-hidden="true" />
-      </Show>
-      <Show when={props.current}>
-        <span class={srOnly}>{messages().pickerCurrent}</span>
-      </Show>
-    </CommandItem>
-  );
-}
-
 /** The chosen options: one, or one per group, a network and its chain. */
 export type ContextValue = string | readonly string[] | undefined;
 
-const GRID = "repeat(auto-fill, minmax(2.75rem, 1fr))";
-
-function chosen(value: ContextValue, id: string): boolean {
-  return typeof value === "string" ? value === id : (value?.includes(id) ?? false);
-}
-
-interface OptionListProps {
-  groups: readonly ContextGroup[];
-  value: ContextValue;
-  placeholder: string | undefined;
-  classes: Slots;
-  onSelect: (id: string) => void;
-}
-
-function OptionList(props: OptionListProps) {
-  const messages = useArcMessages(WORDS);
-  return (
-    <>
-      <CommandInput placeholder={props.placeholder ?? messages().pickerFilter} />
-      <CommandList class={props.classes.list}>
-        <CommandEmpty>{messages().pickerNothing}</CommandEmpty>
-        <For each={props.groups}>
-          {(group: ContextGroup) => (
-            <CommandGroup
-              heading={group.label}
-              class={props.classes.group}
-              data-layout={group.layout ?? "list"}
-              columns={group.layout === "grid" ? GRID : undefined}
-            >
-              <For each={group.options}>
-                {(option: ContextOption) => (
-                  <OptionRow
-                    option={option}
-                    grid={group.layout === "grid"}
-                    current={chosen(props.value, option.id)}
-                    classes={props.classes}
-                    onSelect={() => props.onSelect(option.id)}
-                  />
-                )}
-              </For>
-            </CommandGroup>
-          )}
-        </For>
-      </CommandList>
-    </>
-  );
-}
+// The filter, its list and the palette's dialog are command and combobox
+// code a page pays for only once a picker opens or the palette asks; hovering
+// or focusing a trigger starts the download, so the first open rarely waits.
+const PickerOptions = lazy(() => import("./context-picker-options.tsx"), {
+  export: "PickerOptions",
+});
+const QuickPickDialog = lazy(() => import("./context-picker-options.tsx"), {
+  export: "QuickPickDialog",
+});
 
 export interface ContextPickerTrigger {
   label: string;
@@ -305,6 +184,8 @@ export function ContextPicker(props: ContextPickerProps) {
           class={arc(cls().trigger, props.class, props.className)}
           data-slot="context-picker"
           aria-label={`${props.label}: ${props.trigger.label}`}
+          onPointerEnter={() => void PickerOptions.preload()}
+          onFocus={() => void PickerOptions.preload()}
         >
           <Show
             when={props.trigger.tone}
@@ -335,18 +216,19 @@ export function ContextPicker(props: ContextPickerProps) {
             </div>
           )}
         </Given>
-        <Command label={props.label} class={cls().command}>
-          <OptionList
+        <Loading fallback={<div class={cls().list} data-slot="context-picker-loading" />}>
+          <PickerOptions
+            label={props.label}
             groups={props.groups}
             value={props.value}
             placeholder={props.placeholder}
             classes={cls()}
-            onSelect={(id) => {
+            onSelect={(id: string) => {
               setOpen(false);
               props.onSelect(id);
             }}
           />
-        </Command>
+        </Loading>
         <Given part={props.footer}>
           {(footer) => (
             <div class={cls().footer} data-slot="context-picker-footer">
@@ -369,7 +251,7 @@ export interface QuickPickOptions {
   value?: ContextValue;
 }
 
-interface Asked extends QuickPickOptions {
+export interface Asked extends QuickPickOptions {
   settle: (id: string | undefined) => void;
 }
 
@@ -384,26 +266,9 @@ export function QuickPickHost() {
     question?.settle(id);
   }
   return (
-    <CommandDialog
-      isOpen={asked() !== undefined}
-      onOpenChange={(next) => {
-        if (!next) finish(undefined);
-      }}
-      title={asked()?.title}
-      data-slot="quick-pick"
-    >
-      <Show when={asked()} keyed>
-        {(question: Asked) => (
-          <OptionList
-            groups={question.groups}
-            value={question.value}
-            placeholder={question.placeholder ?? question.title}
-            classes={cls}
-            onSelect={finish}
-          />
-        )}
-      </Show>
-    </CommandDialog>
+    <Loading>
+      <QuickPickDialog question={asked()} classes={cls} onFinish={finish} />
+    </Loading>
   );
 }
 
