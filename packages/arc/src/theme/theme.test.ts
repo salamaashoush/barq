@@ -107,9 +107,19 @@ describe("scale", () => {
     expect(arcThemeValues({ base: neutralTheme }).light["text-sm"]).toBeUndefined();
   });
 
-  test("ide holds the grid at 4px whatever the density, and gives controls one corner and overlays another", () => {
+  test("ide sets a heading at 14px and a title at 16px, and takes the blur from behind a dialog", () => {
+    const { light } = arcThemeValues({ base: neutralTheme, scale: "ide" });
+    expect(light["text-lg"]).toBe("0.875rem");
+    expect(light["text-xl"]).toBe("0.875rem");
+    expect(light["text-2xl"]).toBe("1rem");
+    expect(light["blur-xs"]).toBe("0px");
+    expect(arcThemeValues({ base: neutralTheme }).light["blur-xs"]).not.toBe("0px");
+  });
+
+  test("ide leaves the step to the density, and gives controls one corner and overlays another", () => {
     const { light } = arcThemeValues({ base: neutralTheme, density: "compact", scale: "ide" });
-    expect(light.spacing).toBe("0.25rem");
+    expect(light.spacing).toBe(DENSITY.compact.spacing);
+    expect(SCALE.ide.spacing).toBeUndefined();
     expect(light.radius).toBe("0.25rem");
     for (const step of ["radius-xs", "radius-sm", "radius-md"]) {
       expect(light[step]).toBe("var(--radius)");

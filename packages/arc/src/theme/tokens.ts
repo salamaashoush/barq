@@ -152,11 +152,16 @@ export type Scale = (typeof SCALES)[number];
  *
  * `ide` sets 13px text on an 18px line where the page uses 14px on 20px, so a
  * tree row, a tab and a status item fit the same rhythm as the code beside
- * them; secondary text stays 12px in both. It also holds the grid at 4px
- * whatever the density, since a fractional step put controls at 21.6 and 25.2
- * pixels, and gives every control one corner and every overlay twice that:
- * ui's corners are fractions of `--radius`, five values on one screen.
- * `--radius` is 4px unless the theme names its own.
+ * them; secondary text stays 12px in both. A heading is 14px and a title or
+ * the one number that matters 16px, where a page sets 18 and 24: a pane is
+ * read like the code beside it, not like a dashboard. It gives every control one corner
+ * and every overlay twice that: ui's corners are fractions of `--radius`, five
+ * values on one screen. `--radius` is 4px unless the theme names its own. A
+ * dialog dims the editor behind it and does not blur it: the code stays
+ * readable under the question asked about it. The
+ * step stays the density's: an editor's chrome is `compact` by asking for it,
+ * and the parts that repeat (a row, a bar, an inset) round their multiple of
+ * the step to a whole pixel themselves.
  *
  * `touch` is a panel read at arm's length: 16px interface text on a 24px line,
  * a larger step, and `--touch-target` at 48px, so every control carrying ui's
@@ -172,8 +177,12 @@ export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
   ide: {
     "text-sm": "0.8125rem",
     "text-sm--line-height": "calc(1.125 / 0.8125)",
-    spacing: "0.25rem",
-    "card-spacing": "calc(var(--spacing) * 4)",
+    "text-lg": "0.875rem",
+    "text-lg--line-height": "calc(1.25 / 0.875)",
+    "text-xl": "0.875rem",
+    "text-xl--line-height": "calc(1.25 / 0.875)",
+    "text-2xl": "1rem",
+    "text-2xl--line-height": "calc(1.5 / 1)",
     radius: "0.25rem",
     "radius-xs": "var(--radius)",
     "radius-sm": "var(--radius)",
@@ -181,6 +190,7 @@ export const SCALE: Readonly<Record<Scale, ThemeTokens>> = {
     "radius-xl": "calc(var(--radius) * 2)",
     "radius-2xl": "calc(var(--radius) * 2)",
     "radius-4xl": "calc(var(--radius) * 2)",
+    "blur-xs": "0px",
     "touch-target": "2.75rem",
   },
   touch: {
