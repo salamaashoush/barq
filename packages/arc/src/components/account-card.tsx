@@ -16,7 +16,7 @@ export const accountCardStyles = variants({
     names: arc(layout.column, gap[0.5], layout.grow, layout.minZero),
     nameRow: arc(layout.row, layout.between, gap[2], layout.minZero),
     name: arc(type.label, type.strong, layout.minZero, layout.clip),
-    status: arc(layout.noShrink),
+    status: arc(type.meta, layout.noShrink),
     balance: arc(layout.column, gap[0.5]),
     amount: arc(type.stat, layout.inlineRow, gap[1.5], { alignItems: "baseline" }),
     unit: arc(type.sm, type.medium, fg.muted),
