@@ -9,6 +9,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@barqjs/ui/input-g
 import { Progress } from "@barqjs/ui/progress";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, interaction, layout, space, type } from "../style/index.ts";
 import { IconButton } from "./icon-button.tsx";
@@ -179,11 +180,13 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
         getTextValue={(item: ChecklistItem) => item.label}
         reorder={props.reorderable === false || props.isDisabled === true ? undefined : reordering}
         empty={
-          <Show when={props.emptyLabel !== undefined}>
-            <p class={cls().empty} data-slot="checklist-editor-empty">
-              {props.emptyLabel}
-            </p>
-          </Show>
+          <Given part={props.emptyLabel}>
+            {(emptyLabel) => (
+              <p class={cls().empty} data-slot="checklist-editor-empty">
+                {emptyLabel()}
+              </p>
+            )}
+          </Given>
         }
       >
         {(item: ChecklistItem) => (

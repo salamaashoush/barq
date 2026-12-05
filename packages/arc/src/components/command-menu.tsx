@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createEffect,
   createRoot,
   createSignal,
@@ -326,6 +327,7 @@ export interface CommandMenuProps extends Customisable<Slots> {
 export function CommandMenu(props: CommandMenuProps) {
   const router = maybeRouter();
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): Slots {
     return parts(commandMenuStyles(), props.classes);
   }
@@ -512,7 +514,9 @@ export function CommandMenu(props: CommandMenuProps) {
       </div>
       <CommandList class={cls().list}>
         <Show when={foundCount() === 0 && !searching()}>
-          <CommandEmpty class={cls().empty}>{props.empty ?? messages().noResults}</CommandEmpty>
+          <CommandEmpty class={cls().empty}>
+            {empty.isEmpty() ? messages().noResults : props.empty}
+          </CommandEmpty>
         </Show>
         <Show when={query() === "" && recents().length > 0}>
           <CommandGroup class={cls().group} heading={messages().recent}>

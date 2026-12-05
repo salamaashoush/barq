@@ -3,6 +3,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createSignal,
   onCleanup,
   untrack,
@@ -423,6 +424,8 @@ export function FileDropZone(props: FileDropZoneProps) {
   const locale = useLocale();
   const [rejections, setRejections] = createSignal<FileRejection[]>([]);
   const [over, setOver] = createSignal(false);
+  const title = children(() => props.title);
+  const hint = children(() => props.hint);
   function cls() {
     return parts(fileDropZoneStyles(), props.classes);
   }
@@ -452,8 +455,7 @@ export function FileDropZone(props: FileDropZoneProps) {
     void Promise.all(files).then(take);
   }
 
-  function hint(): Child {
-    if (props.hint !== undefined) return props.hint;
+  function limitHint(): string {
     const pieces: string[] = [];
     if (props.accept !== undefined && props.accept.length > 0) {
       pieces.push(messages().acceptedTypes(props.accept.join(", ")));
@@ -483,7 +485,11 @@ export function FileDropZone(props: FileDropZoneProps) {
           <CloudUpload />
         </span>
         <DropZoneLabel class={cls().title} data-slot="file-drop-zone-title">
-          {props.title ?? (props.multiple === false ? "Drop a file here" : messages().dropFiles)}
+          {title.isEmpty()
+            ? props.multiple === false
+              ? "Drop a file here"
+              : messages().dropFiles
+            : props.title}
         </DropZoneLabel>
         <FileTrigger
           acceptedFileTypes={props.accept}
@@ -501,9 +507,9 @@ export function FileDropZone(props: FileDropZoneProps) {
             {props.browseLabel ?? messages().chooseFiles}
           </Button>
         </FileTrigger>
-        <Show when={hint() !== ""}>
+        <Show when={!hint.isEmpty() || limitHint() !== ""}>
           <span class={cls().hint} data-slot="file-drop-zone-hint">
-            {hint()}
+            {hint.isEmpty() ? limitHint() : props.hint}
           </span>
         </Show>
       </DropZone>

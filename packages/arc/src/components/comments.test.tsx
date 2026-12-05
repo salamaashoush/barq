@@ -369,6 +369,17 @@ describe("CommentThread", () => {
     expect(slot("comment-thread")[0]?.classList.contains("mine")).toBe(true);
   });
 
+  test("hydrates a list's own empty state", async () => {
+    const result = await hydrates(`
+      import { CommentThreadList } from "<arc>";
+      export function Page() {
+        return <CommentThreadList threads={[]} empty={true ? <p>Be the first</p> : undefined} />;
+      }
+    `);
+    expect(result.container.textContent).toContain("Be the first");
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { CommentThreadList } from "<arc>";

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Checkbox } from "@barqjs/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@barqjs/ui/field";
@@ -13,6 +13,7 @@ import {
   bindField,
   fieldStyles,
 } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -116,40 +117,45 @@ interface CardProps {
 /** One option as a card: ui's field label around a horizontal field, the whole card pressable. */
 function Card(props: CardProps) {
   const id = createUniqueId();
-  const description = `${id}-description`;
+  const descriptionId = `${id}-description`;
   const title = `${id}-title`;
+  const description = children(() => props.option.description);
   return (
     <FieldLabel class={props.cls.card} for={id} data-slot="choice-card">
-      <Show when={props.option.media !== undefined}>
-        <span class={props.cls.media} data-slot="choice-card-media" aria-hidden="true">
-          {props.option.media}
-        </span>
-      </Show>
+      <Given part={props.option.media}>
+        {(media) => (
+          <span class={props.cls.media} data-slot="choice-card-media" aria-hidden="true">
+            {media()}
+          </span>
+        )}
+      </Given>
       <Field
         orientation="horizontal"
         class={props.cls.body}
         isDisabled={props.isDisabled === true || props.option.isDisabled === true}
       >
-        <Show when={props.option.icon !== undefined}>
-          <span class={props.cls.icon} data-slot="choice-card-icon" aria-hidden="true">
-            {props.option.icon}
-          </span>
-        </Show>
+        <Given part={props.option.icon}>
+          {(icon) => (
+            <span class={props.cls.icon} data-slot="choice-card-icon" aria-hidden="true">
+              {icon()}
+            </span>
+          )}
+        </Given>
         <FieldContent>
           <FieldTitle class={props.cls.title} id={title} data-slot="choice-card-title">
             {props.option.label}
           </FieldTitle>
-          <Show when={props.option.description !== undefined}>
+          <Show when={!description.isEmpty()}>
             <FieldDescription
               class={props.cls.description}
-              id={description}
+              id={descriptionId}
               data-slot="choice-card-description"
             >
               {props.option.description}
             </FieldDescription>
           </Show>
         </FieldContent>
-        {props.control(id, title, props.option.description === undefined ? undefined : description)}
+        {props.control(id, title, description.isEmpty() ? undefined : descriptionId)}
       </Field>
     </FieldLabel>
   );
@@ -172,6 +178,7 @@ export interface RadioCardsProps extends CardsProps, FieldValueProps<string | nu
  */
 export function RadioCards(props: RadioCardsProps) {
   const of = bindField<string | null>(props, null);
+  const description = children(() => props.description);
   function cls() {
     return parts({ ...fieldStyles(), ...choiceCardsStyles() }, props.classes);
   }
@@ -189,7 +196,7 @@ export function RadioCards(props: RadioCardsProps) {
         data-slot="radio-cards-group"
         style={cardVars(props)}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={of.value()}
         name={of.name()}
         isDisabled={props.isDisabled}
@@ -233,6 +240,7 @@ export interface CheckboxCardsProps extends CardsProps, FieldValueProps<readonly
  */
 export function CheckboxCards(props: CheckboxCardsProps) {
   const of = bindField<readonly string[]>(props, []);
+  const description = children(() => props.description);
   function cls() {
     return parts({ ...fieldStyles(), ...choiceCardsStyles() }, props.classes);
   }
@@ -261,7 +269,7 @@ export function CheckboxCards(props: CheckboxCardsProps) {
         role="group"
         style={cardVars(props)}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
       >
         <For each={props.options}>
           {(option: ChoiceOption) => (

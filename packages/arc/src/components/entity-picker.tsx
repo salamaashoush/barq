@@ -19,6 +19,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, glyph, layout, space, type } from "../style/index.ts";
 import { HighlightMatches } from "./highlight-matches.tsx";
@@ -459,9 +460,11 @@ export function EntityPicker(props: EntityPickerProps) {
       <span id={describedBy} class={srOnly}>
         {full() ? messages().tooManyTags(max()) : ""}
       </span>
-      <Show when={props.description !== undefined}>
-        <FieldDescription class={cls().description}>{props.description}</FieldDescription>
-      </Show>
+      <Given part={props.description}>
+        {(description) => (
+          <FieldDescription class={cls().description}>{description()}</FieldDescription>
+        )}
+      </Given>
       <Show when={props.errorMessage !== undefined}>
         <FieldError class={cls().error}>{props.errorMessage}</FieldError>
       </Show>

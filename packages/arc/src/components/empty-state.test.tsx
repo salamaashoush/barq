@@ -141,6 +141,29 @@ describe("EmptyState", () => {
     expect(body?.nextElementSibling?.getAttribute("data-slot")).toBe("empty-content");
   });
 
+  test("a server's own parts are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { EmptyState } from "<arc>";
+      export function Page() {
+        return (
+          <EmptyState
+            icon={true ? <svg data-icon="" /> : undefined}
+            heading={true ? <span>No invoices</span> : undefined}
+            description={true ? <span>Make the first one.</span> : undefined}
+            actions={true ? <button type="button">New invoice</button> : undefined}
+          >
+            {true ? <p>Invoices you send land here.</p> : undefined}
+          </EmptyState>
+        );
+      }
+    `);
+    expect(result.container.querySelector("[data-icon]")).not.toBeNull();
+    expect(result.container.textContent).toContain("Make the first one.");
+    expect(result.container.querySelector('[data-slot="empty-state-body"]')).not.toBeNull();
+    expect(result.container.textContent).toContain("New invoice");
+    result.unmount();
+  });
+
   test("a server's empty states are hydrated in place", async () => {
     const result = await hydrates(`
       import { EmptyState } from "<arc>";

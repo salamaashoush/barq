@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { AnyFormApi } from "@barqjs/form";
 import { Check } from "@barqjs/lucide/icons/check";
@@ -16,6 +16,7 @@ import { Separator } from "@barqjs/ui/separator";
 import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -221,24 +222,30 @@ export function AuthLayout(props: AuthLayoutProps) {
     <div class={arc(cls().root, props.class, props.className)} data-slot="auth-layout">
       <main class={cls().main} data-slot="auth-layout-main">
         <div class={cls().content} data-slot="auth-layout-content">
-          <Show when={props.brand !== undefined}>
-            <div class={cls().brand} data-slot="auth-layout-brand">
-              {props.brand}
-            </div>
-          </Show>
+          <Given part={props.brand}>
+            {(brand) => (
+              <div class={cls().brand} data-slot="auth-layout-brand">
+                {brand()}
+              </div>
+            )}
+          </Given>
           {props.children}
-          <Show when={props.footer !== undefined}>
-            <footer class={cls().footer} data-slot="auth-layout-footer">
-              {props.footer}
-            </footer>
-          </Show>
+          <Given part={props.footer}>
+            {(footer) => (
+              <footer class={cls().footer} data-slot="auth-layout-footer">
+                {footer()}
+              </footer>
+            )}
+          </Given>
         </div>
       </main>
-      <Show when={props.aside !== undefined}>
-        <aside class={cls().aside} data-slot="auth-layout-aside">
-          {props.aside}
-        </aside>
-      </Show>
+      <Given part={props.aside}>
+        {(aside) => (
+          <aside class={cls().aside} data-slot="auth-layout-aside">
+            {aside()}
+          </aside>
+        )}
+      </Given>
     </div>
   );
 }
@@ -257,11 +264,13 @@ function Header(props: HeaderProps) {
       <h1 class={props.classes.heading} data-slot="auth-heading">
         {props.heading}
       </h1>
-      <Show when={props.description !== undefined}>
-        <p class={props.classes.description} data-slot="auth-description">
-          {props.description}
-        </p>
-      </Show>
+      <Given part={props.description}>
+        {(description) => (
+          <p class={props.classes.description} data-slot="auth-description">
+            {description()}
+          </p>
+        )}
+      </Given>
     </header>
   );
 }
@@ -274,16 +283,20 @@ interface ProvidersProps {
 function Providers(props: ProvidersProps) {
   const messages = useArcMessages(WORDS);
   return (
-    <Show when={props.children !== undefined}>
-      <div class={props.classes.providers} data-slot="auth-providers">
-        {props.children}
-      </div>
-      <div class={props.classes.divider} data-slot="auth-divider" role="presentation">
-        <Separator class={layout.grow} />
-        <span>{messages().or}</span>
-        <Separator class={layout.grow} />
-      </div>
-    </Show>
+    <Given part={props.children}>
+      {(providers) => (
+        <>
+          <div class={props.classes.providers} data-slot="auth-providers">
+            {providers()}
+          </div>
+          <div class={props.classes.divider} data-slot="auth-divider" role="presentation">
+            <Separator class={layout.grow} />
+            <span>{messages().or}</span>
+            <Separator class={layout.grow} />
+          </div>
+        </>
+      )}
+    </Given>
   );
 }
 
@@ -435,6 +448,7 @@ interface TextValue {
  */
 export function SignInForm(props: SignInFormProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -491,7 +505,7 @@ export function SignInForm(props: SignInFormProps) {
         }
       >
         <Header
-          heading={props.heading ?? messages().signIn}
+          heading={heading.isEmpty() ? messages().signIn : props.heading}
           description={props.description}
           classes={cls()}
         />
@@ -585,9 +599,9 @@ export function SignInForm(props: SignInFormProps) {
             </Show>
           </div>
         </Show>
-        <Show when={props.footer !== undefined}>
-          <div class={cls().description}>{props.footer}</div>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => <div class={cls().description}>{footer()}</div>}
+        </Given>
       </Show>
     </section>
   );
@@ -632,6 +646,7 @@ interface CheckedValue {
 /** A new account: a name, an email, a password held to its rules with a confirmation, and terms. */
 export function SignUpForm(props: SignUpFormProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -662,7 +677,7 @@ export function SignUpForm(props: SignUpFormProps) {
         }
       >
         <Header
-          heading={props.heading ?? messages().signUp}
+          heading={heading.isEmpty() ? messages().signUp : props.heading}
           description={props.description}
           classes={cls()}
         />
@@ -751,23 +766,25 @@ export function SignUpForm(props: SignUpFormProps) {
                 />
               )}
             </form.AppField>
-            <Show when={props.terms !== undefined}>
-              <form.AppField
-                name="terms"
-                validators={{
-                  onSubmit: ({ value }: CheckedValue) =>
-                    value ? undefined : messages().termsRequired,
-                }}
-              >
-                {(field) => <field.CheckboxField label={<span>{props.terms}</span>} />}
-              </form.AppField>
-            </Show>
+            <Given part={props.terms}>
+              {(terms) => (
+                <form.AppField
+                  name="terms"
+                  validators={{
+                    onSubmit: ({ value }: CheckedValue) =>
+                      value ? undefined : messages().termsRequired,
+                  }}
+                >
+                  {(field) => <field.CheckboxField label={<span>{terms()}</span>} />}
+                </form.AppField>
+              )}
+            </Given>
             <form.SubmitButton>{messages().signUp}</form.SubmitButton>
           </form>
         </form.AppForm>
-        <Show when={props.footer !== undefined}>
-          <div class={cls().description}>{props.footer}</div>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => <div class={cls().description}>{footer()}</div>}
+        </Given>
       </Show>
     </section>
   );
@@ -786,6 +803,8 @@ export interface ForgotPasswordFormProps extends Customisable<Slots> {
 /** Ask for a reset link by email, answered the same whether or not the account exists. */
 export function ForgotPasswordForm(props: ForgotPasswordFormProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
+  const description = children(() => props.description);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -811,8 +830,10 @@ export function ForgotPasswordForm(props: ForgotPasswordFormProps) {
         }
       >
         <Header
-          heading={props.heading ?? messages().forgotPasswordHeading}
-          description={props.description ?? messages().forgotPasswordDescription}
+          heading={heading.isEmpty() ? messages().forgotPasswordHeading : props.heading}
+          description={
+            description.isEmpty() ? messages().forgotPasswordDescription : props.description
+          }
           classes={cls()}
         />
         <form.AppForm>
@@ -845,9 +866,9 @@ export function ForgotPasswordForm(props: ForgotPasswordFormProps) {
             <form.SubmitButton>{messages().sendResetLink}</form.SubmitButton>
           </form>
         </form.AppForm>
-        <Show when={props.footer !== undefined}>
-          <div class={cls().description}>{props.footer}</div>
-        </Show>
+        <Given part={props.footer}>
+          {(footer) => <div class={cls().description}>{footer()}</div>}
+        </Given>
       </Show>
     </section>
   );
@@ -864,6 +885,7 @@ export interface ResetPasswordFormProps extends Customisable<Slots> {
 /** Choose a new password from an emailed link, held to its rules and confirmed. */
 export function ResetPasswordForm(props: ResetPasswordFormProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -890,7 +912,10 @@ export function ResetPasswordForm(props: ResetPasswordFormProps) {
           </div>
         }
       >
-        <Header heading={props.heading ?? messages().resetPassword} classes={cls()} />
+        <Header
+          heading={heading.isEmpty() ? messages().resetPassword : props.heading}
+          classes={cls()}
+        />
         <form.AppForm>
           <form
             class={cls().form}
@@ -978,6 +1003,8 @@ export interface TwoFactorFormProps extends Customisable<Slots> {
  */
 export function TwoFactorForm(props: TwoFactorFormProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
+  const description = children(() => props.description);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -1008,10 +1035,13 @@ export function TwoFactorForm(props: TwoFactorFormProps) {
   return (
     <section class={arc(cls().form, props.class, props.className)} data-slot="two-factor-form">
       <Header
-        heading={props.heading ?? messages().twoFactorHeading}
+        heading={heading.isEmpty() ? messages().twoFactorHeading : props.heading}
         description={
-          props.description ??
-          (recovery() ? messages().recoveryDescription : messages().twoFactorDescription)
+          description.isEmpty()
+            ? recovery()
+              ? messages().recoveryDescription
+              : messages().twoFactorDescription
+            : props.description
         }
         classes={cls()}
       />
@@ -1126,6 +1156,7 @@ export interface RecoveryCodesProps extends Customisable<Slots> {
 /** One-time recovery codes to keep: copied together, downloaded as a file, acknowledged. */
 export function RecoveryCodes(props: RecoveryCodesProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -1147,7 +1178,7 @@ export function RecoveryCodes(props: RecoveryCodesProps) {
       data-slot="recovery-codes"
     >
       <Header
-        heading={props.heading ?? messages().recoveryCodes}
+        heading={heading.isEmpty() ? messages().recoveryCodes : props.heading}
         description={messages().recoveryCodesDescription}
         classes={cls()}
       />
@@ -1190,6 +1221,8 @@ export interface PasskeyPromptProps extends Customisable<Slots> {
 /** Sign in or confirm with a passkey: what it is, one button, and another way. */
 export function PasskeyPrompt(props: PasskeyPromptProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
+  const description = children(() => props.description);
   function cls(): Slots {
     return parts(authStyles(), props.classes);
   }
@@ -1213,8 +1246,8 @@ export function PasskeyPrompt(props: PasskeyPromptProps) {
           <KeyRound />
         </span>
         <Header
-          heading={props.heading ?? messages().passkeyHeading}
-          description={props.description ?? messages().passkeyDescription}
+          heading={heading.isEmpty() ? messages().passkeyHeading : props.heading}
+          description={description.isEmpty() ? messages().passkeyDescription : props.description}
           classes={cls()}
         />
       </div>

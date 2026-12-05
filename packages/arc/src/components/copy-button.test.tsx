@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush } from "@barqjs/core";
 import { ariaViolations, render, screen, tick, user, waitFor } from "@barqjs/testing";
 
+import { hydrates } from "../test-arc.ts";
 import { CopyButton } from "./copy-button.tsx";
 
 const written: string[] = [];
@@ -93,5 +94,20 @@ describe("CopyButton", () => {
     expect(button.getAttribute("aria-label")).toBeNull();
     expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(await ariaViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("CopyButton on the server", () => {
+  test("a label given as a part is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { CopyButton } from "<arc>";
+      export function Page() {
+        return <CopyButton value="sk_live_1">{true ? <span>Copy key</span> : undefined}</CopyButton>;
+      }
+    `);
+    const button = result.container.querySelector('[data-slot="copy-button"]');
+    expect(button?.textContent).toContain("Copy key");
+    expect(button?.getAttribute("aria-label")).toBeNull();
+    result.unmount();
   });
 });

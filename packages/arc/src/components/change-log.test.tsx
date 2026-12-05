@@ -177,6 +177,34 @@ describe("ChangeLog", () => {
 });
 
 describe("a change log hydrates", () => {
+  test("an entry's target and reason, and a log's own empty state", async () => {
+    const result = await hydrates(`
+      import { ChangeLog } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <ChangeLog
+              timeZone="UTC"
+              now="2026-03-04T12:00:00.000Z"
+              entries={[
+                { id: "1", action: "renamed", target: <b>Homepage</b>, reason: <span>A typo</span>, time: "2026-03-04T09:30:00.000Z" },
+              ]}
+            />
+            <ChangeLog entries={[]} empty={true ? <span>No history yet</span> : undefined} />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="change-log-target"]')?.textContent).toBe(
+      "Homepage",
+    );
+    expect(result.container.querySelector('[data-slot="change-log-reason"]')?.textContent).toBe(
+      "A typo",
+    );
+    expect(result.container.textContent).toContain("No history yet");
+    result.unmount();
+  });
+
   test("what the server wrote", async () => {
     const result = await hydrates(`
       import { ChangeLog } from "<arc>";

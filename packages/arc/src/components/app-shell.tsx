@@ -3,6 +3,7 @@ import {
   For,
   type JSXElement,
   Show,
+  children,
   createSignal,
   createUniqueId,
   untrack,
@@ -36,6 +37,7 @@ import {
 import { getRequestEvent, isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -213,6 +215,7 @@ function rememberedOpen(): boolean {
  */
 export function AppShell(props: AppShellProps) {
   const mainId = createUniqueId();
+  const trail = children(() => props.trail);
   const initiallyOpen = untrack(() => props.defaultOpen) ?? rememberedOpen();
   const messages = useArcMessages(WORDS);
   function cls(): Slots {
@@ -236,9 +239,7 @@ export function AppShell(props: AppShellProps) {
         variant={props.variant ?? "sidebar"}
         side={props.side ?? "left"}
       >
-        <Show when={props.header}>
-          <SidebarHeader>{props.header}</SidebarHeader>
-        </Show>
+        <Given part={props.header}>{(header) => <SidebarHeader>{header()}</SidebarHeader>}</Given>
         <SidebarContent>
           <nav
             class={cls().nav}
@@ -251,9 +252,7 @@ export function AppShell(props: AppShellProps) {
           </nav>
           {props.sidebar}
         </SidebarContent>
-        <Show when={props.footer}>
-          <SidebarFooter>{props.footer}</SidebarFooter>
-        </Show>
+        <Given part={props.footer}>{(footer) => <SidebarFooter>{footer()}</SidebarFooter>}</Given>
         <SidebarRail />
       </Sidebar>
       <SidebarInset class={cls().inset}>
@@ -261,13 +260,15 @@ export function AppShell(props: AppShellProps) {
           <SidebarTrigger />
           <Separator orientation="vertical" class={cls().divider} />
           <div class={cls().trail} data-slot="app-shell-trail">
-            {props.trail === undefined ? <Breadcrumbs /> : props.trail}
+            {trail.isEmpty() ? <Breadcrumbs /> : props.trail}
           </div>
-          <Show when={props.actions}>
-            <div class={cls().actions} data-slot="app-shell-actions">
-              {props.actions}
-            </div>
-          </Show>
+          <Given part={props.actions}>
+            {(actions) => (
+              <div class={cls().actions} data-slot="app-shell-actions">
+                {actions()}
+              </div>
+            )}
+          </Given>
         </header>
         <div id={mainId} tabIndex={-1} class={cls().main} data-slot="app-shell-main">
           {props.children}
@@ -321,7 +322,7 @@ function NavEntry(props: NavEntryProps) {
   const [expanded, setExpanded] = createSignal(true);
   const link = item.to === undefined ? undefined : routerLink({ ...item, to: item.to });
   const disclosure = link === undefined && item.items !== undefined;
-  const describedBy = item.badge === undefined ? undefined : badgeId;
+  const badge = children(() => item.badge);
 
   return (
     <SidebarMenuItem>
@@ -330,7 +331,7 @@ function NavEntry(props: NavEntryProps) {
           tooltip={item.label}
           aria-expanded={disclosure ? (expanded() ? "true" : "false") : undefined}
           aria-controls={disclosure ? subId : undefined}
-          aria-describedby={describedBy}
+          aria-describedby={badge.isEmpty() ? undefined : badgeId}
           onClick={() => setExpanded((open) => !open)}
         >
           {Icon === undefined ? null : <Icon />}
@@ -351,7 +352,7 @@ function NavEntry(props: NavEntryProps) {
           href={link.href()}
           isActive={isNavActive(item.isActive, link)}
           aria-current={isNavActive(item.isActive, link) ? "page" : undefined}
-          aria-describedby={describedBy}
+          aria-describedby={badge.isEmpty() ? undefined : badgeId}
           onClick={(event: MouseEvent) => {
             link.onClick(event);
             closeSheet(sidebar);
@@ -365,8 +366,8 @@ function NavEntry(props: NavEntryProps) {
           </span>
         </SidebarMenuButton>
       )}
-      <Show when={item.badge !== undefined}>
-        <SidebarMenuBadge id={badgeId}>{item.badge}</SidebarMenuBadge>
+      <Show when={!badge.isEmpty()}>
+        <SidebarMenuBadge id={badgeId}>{badge()}</SidebarMenuBadge>
       </Show>
       <Show when={item.items !== undefined && item.items.length > 0}>
         <SidebarMenuSub id={subId} hidden={disclosure && !expanded()}>

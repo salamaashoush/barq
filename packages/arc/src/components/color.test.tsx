@@ -42,6 +42,22 @@ describe("colour values", () => {
 });
 
 describe("ColorSwatches", () => {
+  test("a label given only sometimes leaves the swatches named while it is absent", async () => {
+    const [own, setOwn] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ColorSwatches
+        colors={["#E11D48"]}
+        label={own() === undefined ? undefined : <span>{own()}</span>}
+      />
+    ));
+    await settle();
+    expect(screen.getByRole("listbox", { name: "Colour swatches" })).toBeDefined();
+
+    setOwn("Tag");
+    await settle();
+    expect(screen.getByRole("listbox", { name: "Tag" })).toBeDefined();
+  });
+
   test("is a listbox named by its label, each swatch named by its colour or its label", async () => {
     const chosen: (string | null)[] = [];
     render(() => (
@@ -275,6 +291,30 @@ describe("ColorPicker", () => {
     expect(by("color-swatches")?.classList.contains("sl")).toBe(true);
     expect(by("color-swatches-item")?.classList.contains("si")).toBe(true);
     expect(by("color-swatch")?.classList.contains("ss")).toBe(true);
+  });
+
+  test("hydrates a label and descriptions given as parts", async () => {
+    const result = await hydrates(`
+      import { ColorField, ColorPicker, ColorSwatches } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <ColorSwatches
+              label={true ? <span>Tag</span> : undefined}
+              description={true ? <span>Pick one.</span> : undefined}
+              colors={["#E11D48"]}
+            />
+            <ColorField label="Accent" description={true ? <span>Hex.</span> : undefined} />
+            <ColorPicker label="Brand" description={true ? <span>The logo's.</span> : undefined} />
+          </div>
+        );
+      }
+    `);
+    const swatches = result.container.querySelector('[role="listbox"]');
+    expect(swatches?.getAttribute("aria-labelledby")).not.toBeNull();
+    expect(swatches?.getAttribute("aria-describedby")).not.toBeNull();
+    expect(result.container.textContent).toContain("The logo's.");
+    result.unmount();
   });
 
   test("hydrates what the server wrote", async () => {

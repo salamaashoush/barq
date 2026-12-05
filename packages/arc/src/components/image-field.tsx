@@ -13,6 +13,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -700,9 +701,11 @@ export function ImageField(props: ImageFieldProps) {
       <Show when={props.name !== undefined}>
         <input type="hidden" name={props.name} value={value() ?? ""} />
       </Show>
-      <Show when={props.description !== undefined}>
-        <FieldDescription class={cls().description}>{props.description}</FieldDescription>
-      </Show>
+      <Given part={props.description}>
+        {(description) => (
+          <FieldDescription class={cls().description}>{description()}</FieldDescription>
+        )}
+      </Given>
       <Show when={props.errorMessage !== undefined || rejected() !== null}>
         <FieldError class={cls().error}>{props.errorMessage ?? rejected()}</FieldError>
       </Show>

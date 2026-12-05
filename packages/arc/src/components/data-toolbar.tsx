@@ -20,6 +20,7 @@ import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { arc as arcTokens } from "../theme/tokens.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type Bound, bound, useSearchParam, withoutParams } from "../lib/search-state.ts";
 import {
@@ -477,11 +478,13 @@ export function DataToolbar(props: DataToolbarProps) {
               </For>
             </div>
           </Show>
-          <Show when={props.period !== undefined}>
-            <div class={cls().period} data-slot="data-toolbar-period">
-              {props.period}
-            </div>
-          </Show>
+          <Given part={props.period}>
+            {(period) => (
+              <div class={cls().period} data-slot="data-toolbar-period">
+                {period()}
+              </div>
+            )}
+          </Given>
           <Show when={isFiltered()}>
             <Button
               variant="ghost"

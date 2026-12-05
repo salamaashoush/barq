@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
@@ -8,6 +8,27 @@ import { Banner, InlineAlert, alertStyles } from "./alert.tsx";
 import { provideArcMessages } from "./messages.ts";
 
 describe("InlineAlert", () => {
+  test("a title or actions given only sometimes draw no wrapper while absent", async () => {
+    const [failed, setFailed] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <InlineAlert
+        tone="danger"
+        title={failed() === undefined ? undefined : <span>{failed()}</span>}
+        actions={failed() === undefined ? undefined : <button type="button">Retry</button>}
+      >
+        Try again.
+      </InlineAlert>
+    ));
+    await settle();
+    expect(document.querySelector('[data-slot$="-title"]')).toBeNull();
+    expect(document.querySelector('[data-slot$="-actions"]')).toBeNull();
+
+    setFailed("Failed");
+    await settle();
+    expect(document.querySelector('[data-slot$="-title"]')?.textContent).toBe("Failed");
+    expect(document.querySelector('[data-slot$="-actions"]')).not.toBeNull();
+  });
+
   test("a toned message with a title, an icon and actions; danger interrupts, the rest wait", async () => {
     render(() => (
       <>
@@ -131,6 +152,31 @@ describe("Banner", () => {
     await settle();
     expect(dismissed).toBe(1);
     expect(document.querySelector('[data-slot="banner"]')).toBeNull();
+  });
+
+  test("hydrates an alert's icon, title, message and actions given as parts", async () => {
+    const result = await hydrates(`
+      import { InlineAlert } from "<arc>";
+      export function Page() {
+        return (
+          <InlineAlert
+            tone="info"
+            icon={true ? <svg data-icon="" /> : undefined}
+            title={true ? <span>Heads up</span> : undefined}
+            actions={true ? <button type="button">Retry</button> : undefined}
+          >
+            {true ? <span>The run is late.</span> : undefined}
+          </InlineAlert>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot$="-title"]')?.textContent).toBe("Heads up");
+    expect(result.container.querySelector('[data-slot$="-description"]')?.textContent).toBe(
+      "The run is late.",
+    );
+    expect(result.container.querySelector('[data-slot$="-actions"]')).not.toBeNull();
+    expect(result.container.querySelector("[data-icon]")).not.toBeNull();
+    result.unmount();
   });
 
   test("hydrates what the server wrote, banner and inline alert", async () => {

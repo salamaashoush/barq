@@ -1,4 +1,4 @@
-import { type Child, For, Show } from "@barqjs/core";
+import { type Child, For, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Ellipsis } from "@barqjs/lucide/icons/ellipsis";
 import { Button, type ButtonVariant } from "@barqjs/ui/button";
@@ -13,6 +13,7 @@ import { on } from "@barqjs/ui/conditions";
 import { toast } from "@barqjs/ui/sonner";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { fg, gap, glyph, layout, space, target } from "../style/index.ts";
 import { type ConfirmOptions, confirm } from "./confirm.tsx";
@@ -110,6 +111,7 @@ const ICON_SIZES = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg
  */
 export function ActionMenu(props: ActionMenuProps) {
   const messages = useArcMessages(WORDS);
+  const trigger = children(() => props.trigger);
   function cls(): Slots {
     return parts(actionMenuStyles(), props.classes);
   }
@@ -153,7 +155,8 @@ export function ActionMenu(props: ActionMenuProps) {
     <Show when={props.actions.length > 0}>
       <DropdownMenu>
         <DropdownMenuTrigger>
-          <Show when={props.trigger === undefined} fallback={props.trigger}>
+          {/* Drawn as given, so it builds inside the trigger's slot and takes its press. */}
+          <Show when={trigger.isEmpty()} fallback={props.trigger}>
             <Button
               class={arc(cls().trigger, props.class, props.className)}
               data-slot="action-menu-trigger"
@@ -204,11 +207,13 @@ function ActionItem(props: ActionItemProps) {
       href={props.action.tone === "danger" ? undefined : props.action.href}
       onAction={() => void props.run(props.action)}
     >
-      <Show when={props.action.icon !== undefined}>
-        <span class={props.cls.icon} aria-hidden="true">
-          {props.action.icon}
-        </span>
-      </Show>
+      <Given part={props.action.icon}>
+        {(icon) => (
+          <span class={props.cls.icon} aria-hidden="true">
+            {icon()}
+          </span>
+        )}
+      </Given>
       {props.action.label}
     </DropdownMenuItem>
   );

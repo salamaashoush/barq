@@ -4,6 +4,7 @@ import type { ColumnVisibilityState } from "@barqjs/table";
 import { ariaViolations, render, screen, tick, user, waitFor } from "@barqjs/testing";
 import { renderRoute } from "@barqjs/testing/router";
 
+import { hydrates } from "../test-arc.ts";
 import { DataToolbar, type DataToolbarFilter } from "./data-toolbar.tsx";
 
 async function settle(): Promise<void> {
@@ -174,5 +175,20 @@ describe("DataToolbar", () => {
     expect(screen.getByRole("button", { name: "Archive" })).toBeDefined();
     await user.click(screen.getByRole("button", { name: "Clear selection" }));
     expect(cleared).toBe(1);
+  });
+});
+
+describe("DataToolbar on the server", () => {
+  test("a period given as a part is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { DataToolbar } from "<arc>";
+      export function Page() {
+        return <DataToolbar period={true ? <span>This week</span> : undefined} />;
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="data-toolbar-period"]')?.textContent).toBe(
+      "This week",
+    );
+    result.unmount();
   });
 });

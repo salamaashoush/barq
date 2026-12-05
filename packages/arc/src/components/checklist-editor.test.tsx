@@ -180,6 +180,19 @@ describe("ChecklistEditor", () => {
 });
 
 describe("a checklist editor hydrates", () => {
+  test("an empty list's own line", async () => {
+    const result = await hydrates(`
+      import { ChecklistEditor } from "<arc>";
+      export function Page() {
+        return <ChecklistEditor label="Subtasks" defaultValue={[]} emptyLabel={true ? <span>No subtasks</span> : undefined} />;
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="checklist-editor-empty"]')?.textContent,
+    ).toBe("No subtasks");
+    result.unmount();
+  });
+
   test("what the server wrote", async () => {
     const result = await hydrates(`
       import { ChecklistEditor } from "<arc>";

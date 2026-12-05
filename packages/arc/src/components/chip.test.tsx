@@ -179,6 +179,17 @@ describe("Chip", () => {
     ).toBe(true);
   });
 
+  test("hydrates an icon given as a part", async () => {
+    const result = await hydrates(`
+      import { Chip } from "<arc>";
+      export function Page() {
+        return <Chip icon={true ? <svg data-icon="" /> : undefined}>Design</Chip>;
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="chip-icon"]')).not.toBeNull();
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { Chip } from "<arc>";

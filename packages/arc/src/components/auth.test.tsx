@@ -324,6 +324,39 @@ describe("the auth templates", () => {
     expect(slot("auth-layout")?.classList.contains("mine")).toBe(true);
   });
 
+  test("hydrate a layout's and a form's parts given conditionally", async () => {
+    const result = await hydrates(`
+      import { AuthLayout, ForgotPasswordForm, SignInForm } from "<arc>";
+      export function Page() {
+        return (
+          <AuthLayout
+            brand={true ? <span>Acme</span> : undefined}
+            footer={true ? <span>Terms</span> : undefined}
+            aside={true ? <p>Welcome</p> : undefined}
+          >
+            <SignInForm
+              onSubmit={() => {}}
+              heading={true ? <span>Welcome back</span> : undefined}
+              description={true ? <span>Use your work email.</span> : undefined}
+              footer={true ? <span>No account?</span> : undefined}
+            />
+            <ForgotPasswordForm onSubmit={() => {}} description={true ? <span>We will email you.</span> : undefined} />
+          </AuthLayout>
+        );
+      }
+    `);
+    expect(result.container.querySelector("h1")?.textContent).toBe("Welcome back");
+    expect(result.container.querySelector('[data-slot="auth-layout-brand"]')?.textContent).toBe(
+      "Acme",
+    );
+    expect(result.container.querySelector('[data-slot="auth-layout-footer"]')?.textContent).toBe(
+      "Terms",
+    );
+    expect(result.container.querySelector('[data-slot="auth-layout-aside"]')).not.toBeNull();
+    expect(result.container.textContent).toContain("We will email you.");
+    result.unmount();
+  });
+
   test("hydrate what the server wrote", async () => {
     const result = await hydrates(`
       import { AuthLayout, SignInForm } from "<arc>";

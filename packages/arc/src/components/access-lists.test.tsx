@@ -163,6 +163,20 @@ const APPS: readonly ConnectedApp[] = [
 ];
 
 describe("ConnectedAppsList", () => {
+  test("an empty state given only sometimes leaves the default while it is absent", async () => {
+    const [own, setOwn] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ConnectedAppsList apps={[]} empty={own() === undefined ? undefined : <p>{own()}</p>} />
+    ));
+    await settle();
+    expect(screen.getByText("No applications connected")).toBeDefined();
+
+    setOwn("Nothing connects yet");
+    await settle();
+    expect(screen.getByText("Nothing connects yet")).toBeDefined();
+    expect(screen.queryByText("No applications connected")).toBeNull();
+  });
+
   test("each app with its access, its state and Disconnect, asked first", async () => {
     const gone: string[] = [];
     render(() => (
@@ -253,6 +267,18 @@ function viewport(width: number): void {
 
 describe("access lists on the server", () => {
   afterEach(() => viewport(1024));
+
+  test("a list's own empty state is hydrated in place", async () => {
+    viewport(375);
+    const result = await hydrates(`
+      import { ConnectedAppsList } from "<arc>";
+      export function Page() {
+        return <ConnectedAppsList apps={[]} empty={true ? <p>Nothing connects yet</p> : undefined} />;
+      }
+    `);
+    expect(result.container.textContent).toContain("Nothing connects yet");
+    result.unmount();
+  });
 
   test("are hydrated in place", async () => {
     viewport(375);

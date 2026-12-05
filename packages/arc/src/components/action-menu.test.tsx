@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 import { toast } from "@barqjs/ui/sonner";
@@ -30,6 +30,23 @@ function actions(log: string[], fail = false): MenuAction[] {
 }
 
 describe("ActionMenu", () => {
+  test("a trigger given only sometimes leaves the default button while it is absent", async () => {
+    const [own, setOwn] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ActionMenu
+        actions={[{ id: "rename", label: "Rename", onAction: () => {} }]}
+        trigger={own() === undefined ? undefined : <button type="button">{own()}</button>}
+      />
+    ));
+    await settle();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeDefined();
+
+    setOwn("Manage");
+    await settle();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Manage" })).toBeDefined();
+  });
+
   test("regular actions first, destructive after a separator, from the keyboard", async () => {
     const log: string[] = [];
     render(() => (
@@ -140,6 +157,24 @@ describe("ActionMenu", () => {
     await user.click(button);
     await settle();
     expect(screen.getByRole("menuitem", { name: "فتح" }).classList.contains("it")).toBe(true);
+  });
+
+  test("a server's own trigger is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ActionMenu } from "<arc>";
+      import { Button } from "@barqjs/ui/button";
+      export function Page() {
+        return (
+          <ActionMenu
+            actions={[{ id: "a", label: "Rename", icon: <svg data-icon="" />, onAction: () => {} }]}
+            trigger={true ? <Button variant="outline">Manage</Button> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.textContent).toBe("Manage");
+    expect(result.container.querySelector('[data-slot="action-menu-trigger"]')).toBeNull();
+    result.unmount();
   });
 
   test("a server's trigger is hydrated in place", async () => {

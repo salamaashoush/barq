@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { CircleAlert } from "@barqjs/lucide/icons/circle-alert";
 import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
@@ -9,6 +9,7 @@ import { Button } from "@barqjs/ui/button";
 import { on } from "@barqjs/ui/conditions";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -115,6 +116,7 @@ interface AlertBodyProps {
 function AlertBody(props: AlertProps & AlertBodyProps) {
   const messages = useArcMessages(WORDS);
   const [shown, setShown] = createSignal(true);
+  const icon = children(() => props.icon);
   function tone(): Tone {
     return props.tone ?? "info";
   }
@@ -135,25 +137,31 @@ function AlertBody(props: AlertProps & AlertBodyProps) {
       >
         <Show when={props.icon !== null}>
           <span class={cls().icon} data-slot={`${props.slot}-icon`} aria-hidden="true">
-            {props.icon ?? ICONS[tone()]()}
+            {icon.isEmpty() ? ICONS[tone()]() : icon()}
           </span>
         </Show>
         <div class={cls().content} data-slot={`${props.slot}-content`}>
-          <Show when={props.title !== undefined}>
-            <p class={cls().title} data-slot={`${props.slot}-title`}>
-              {props.title}
-            </p>
-          </Show>
-          <Show when={props.children !== undefined}>
-            <div class={cls().description} data-slot={`${props.slot}-description`}>
-              {props.children}
-            </div>
-          </Show>
-          <Show when={props.actions !== undefined}>
-            <div class={cls().actions} data-slot={`${props.slot}-actions`}>
-              {props.actions}
-            </div>
-          </Show>
+          <Given part={props.title}>
+            {(title) => (
+              <p class={cls().title} data-slot={`${props.slot}-title`}>
+                {title()}
+              </p>
+            )}
+          </Given>
+          <Given part={props.children}>
+            {(message) => (
+              <div class={cls().description} data-slot={`${props.slot}-description`}>
+                {message()}
+              </div>
+            )}
+          </Given>
+          <Given part={props.actions}>
+            {(actions) => (
+              <div class={cls().actions} data-slot={`${props.slot}-actions`}>
+                {actions()}
+              </div>
+            )}
+          </Given>
         </div>
         <Show when={props.onDismiss !== undefined}>
           <Button

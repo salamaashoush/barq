@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createEffect,
   createMemo,
   createSignal,
@@ -533,6 +534,7 @@ type Slots = ReturnType<typeof dataTableStyles>;
  */
 export function DataTable<T extends RowData>(props: DataTableProps<T>) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function labels(): Required<DataTableLabels> {
     return {
       selectAll: messages().selectAll,
@@ -897,7 +899,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
           data-slot="data-table-body"
           renderEmpty={
             <div class={cls().empty} data-slot="data-table-empty">
-              {props.empty ?? <EmptyState heading={messages().nothingHere} />}
+              {empty.isEmpty() ? <EmptyState heading={messages().nothingHere} /> : empty()}
             </div>
           }
         >

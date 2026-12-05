@@ -1,4 +1,4 @@
-import { type Child, For, Show } from "@barqjs/core";
+import { type Child, For, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { DateRange } from "@barqjs/aria/calendar";
 import { controllable } from "@barqjs/aria/utils";
@@ -7,6 +7,7 @@ import { Bot } from "@barqjs/lucide/icons/bot";
 import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, glyph, layout, rounded, square, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
@@ -275,6 +276,7 @@ const NO_FILTER: ChangeLogFilter = { actors: [], range: null };
  */
 export function ChangeLog(props: ChangeLogProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): ChangeLogSlots {
     return parts(changeLogStyles(), props.classes);
   }
@@ -346,7 +348,7 @@ export function ChangeLog(props: ChangeLogProps) {
         timeFormat="absolute"
         timeZone={props.timeZone}
         now={props.now}
-        empty={props.empty ?? messages().noChanges}
+        empty={empty.isEmpty() ? messages().noChanges : props.empty}
         onLoadMore={props.onLoadMore}
         isLoadingMore={props.isLoadingMore}
       />
@@ -396,12 +398,16 @@ function ChangeTitle(props: ChangeEntryProps) {
   return (
     <>
       {props.entry.action}
-      <Show when={props.entry.target !== undefined}>
-        {" "}
-        <span class={props.classes.target} data-slot="change-log-target">
-          {props.entry.target}
-        </span>
-      </Show>
+      <Given part={props.entry.target}>
+        {(target) => (
+          <>
+            {" "}
+            <span class={props.classes.target} data-slot="change-log-target">
+              {target()}
+            </span>
+          </>
+        )}
+      </Given>
     </>
   );
 }
@@ -409,11 +415,13 @@ function ChangeTitle(props: ChangeEntryProps) {
 function ChangeBody(props: ChangeEntryProps) {
   return (
     <div class={props.classes.entry} data-slot="change-log-entry">
-      <Show when={props.entry.reason !== undefined}>
-        <p class={props.classes.reason} dir="auto" data-slot="change-log-reason">
-          {props.entry.reason}
-        </p>
-      </Show>
+      <Given part={props.entry.reason}>
+        {(reason) => (
+          <p class={props.classes.reason} dir="auto" data-slot="change-log-reason">
+            {reason()}
+          </p>
+        )}
+      </Given>
       <Show when={props.entry.changes !== undefined && props.entry.changes.length > 0}>
         <FieldChanges changes={props.entry.changes ?? []} />
       </Show>

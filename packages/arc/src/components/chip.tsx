@@ -8,6 +8,7 @@ import { contrast } from "@barqjs/ui/shared-contrast";
 import { when } from "@barqjs/ui/shared-when";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -212,10 +213,14 @@ export function Chip(props: ChipProps) {
             <Check />
           </span>
         </Show>
-        <Show when={props.icon !== undefined && !showCheck()}>
-          <span class={cls().icon} data-slot="chip-icon" aria-hidden="true">
-            {props.icon}
-          </span>
+        <Show when={!showCheck()}>
+          <Given part={props.icon}>
+            {(icon) => (
+              <span class={cls().icon} data-slot="chip-icon" aria-hidden="true">
+                {icon()}
+              </span>
+            )}
+          </Given>
         </Show>
         <span class={cls().label} id={labelId} data-slot="chip-label">
           {props.children}

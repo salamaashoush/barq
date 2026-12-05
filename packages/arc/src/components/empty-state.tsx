@@ -1,4 +1,4 @@
-import { type Child, Match, Show, Switch } from "@barqjs/core";
+import { type Child, Match, Show, Switch, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { useLocale } from "@barqjs/aria/i18n";
 import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
@@ -16,6 +16,7 @@ import {
 import type { UiProps } from "@barqjs/ui/props";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, glyph, layout, place, space, tone, type } from "../style/index.ts";
 import { arc as arcTokens } from "../theme/tokens.ts";
@@ -167,6 +168,10 @@ export interface EmptyStateProps extends Omit<UiProps, "class" | "className">, C
 export function EmptyState(props: EmptyStateProps) {
   const messages = useArcMessages(WORDS);
   const locale = useLocale();
+  const icon = children(() => props.icon);
+  const ownHeading = children(() => props.heading);
+  const ownDescription = children(() => props.description);
+  const actions = children(() => props.actions);
   function kind(): EmptyStateKind {
     return props.kind ?? "empty";
   }
@@ -186,20 +191,24 @@ export function EmptyState(props: EmptyStateProps) {
   }
   // A section's heading already names what is missing, so only a kind is marked there.
   function ownIcon(): boolean {
-    return placement() === "page" && props.icon !== undefined;
+    return placement() === "page" && !icon.isEmpty();
   }
   function hasIcon(): boolean {
     return ownIcon() || kind() !== "empty";
   }
   function heading(): Child {
-    if (props.heading !== undefined) return props.heading;
+    if (!ownHeading.isEmpty()) return ownHeading();
     if (kind() === "done") return messages().allDone;
     if (kind() === "restricted") return messages().restrictedHeading;
     if (kind() === "filtered") return messages().noMatchesHeading;
     return messages().nothingHere;
   }
+  function described(): boolean {
+    if (!ownDescription.isEmpty()) return true;
+    return (kind() === "filtered" && placement() === "page") || kind() === "restricted";
+  }
   function description(): Child | undefined {
-    if (props.description !== undefined) return props.description;
+    if (!ownDescription.isEmpty()) return ownDescription();
     if (kind() === "filtered" && placement() === "page") return messages().noMatchesDescription;
     if (kind() !== "restricted") return undefined;
     const names = props.grantedBy ?? [];
@@ -223,7 +232,7 @@ export function EmptyState(props: EmptyStateProps) {
         <Show when={hasIcon()}>
           <EmptyMedia variant="icon" class={cls().media} aria-hidden="true">
             <Switch>
-              <Match when={ownIcon()}>{props.icon}</Match>
+              <Match when={ownIcon()}>{icon()}</Match>
               <Match when={kind() === "done"}>
                 <CircleCheck />
               </Match>
@@ -243,16 +252,18 @@ export function EmptyState(props: EmptyStateProps) {
             </span>
           </Show>
         </EmptyTitle>
-        <Show when={description() !== undefined}>
+        <Show when={described()}>
           <EmptyDescription class={cls().description}>{description()}</EmptyDescription>
         </Show>
       </EmptyHeader>
-      <Show when={props.children !== undefined}>
-        <div class={cls().body} data-slot="empty-state-body">
-          {props.children}
-        </div>
-      </Show>
-      <Show when={props.actions !== undefined || clearable()}>
+      <Given part={props.children}>
+        {(body) => (
+          <div class={cls().body} data-slot="empty-state-body">
+            {body()}
+          </div>
+        )}
+      </Given>
+      <Show when={!actions.isEmpty() || clearable()}>
         <EmptyContent class={cls().actions}>
           <Show when={clearable()}>
             <Button
@@ -263,7 +274,7 @@ export function EmptyState(props: EmptyStateProps) {
               {messages().clearFilters}
             </Button>
           </Show>
-          {props.actions}
+          {actions()}
         </EmptyContent>
       </Show>
     </Empty>

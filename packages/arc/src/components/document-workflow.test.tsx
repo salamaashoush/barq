@@ -123,6 +123,25 @@ describe("DocumentWorkflowBar", () => {
     ).toBe(true);
   });
 
+  test("a server's own start and publish labels are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { DocumentWorkflowBar, useDocumentWorkflow } from "<arc>";
+      export function Page() {
+        const fresh = useDocumentWorkflow({ stage: () => "none" });
+        const draft = useDocumentWorkflow({ stage: () => "draft" });
+        return (
+          <div>
+            <DocumentWorkflowBar workflow={fresh} onSave={() => {}} startLabel={true ? <span>Begin</span> : undefined} />
+            <DocumentWorkflowBar workflow={draft} onSave={() => {}} onPublish={() => {}} publishLabel={true ? <span>Ship</span> : undefined} />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("Begin");
+    expect(result.container.textContent).toContain("Ship");
+    result.unmount();
+  });
+
   test("a server's workflow bar is hydrated in place", async () => {
     const result = await hydrates(`
       import { DocumentWorkflowBar, useDocumentWorkflow } from "<arc>";

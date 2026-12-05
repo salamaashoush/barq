@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal, createUniqueId } from "@barqjs/core";
+import { type Child, Show, children, createSignal, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { controllable } from "@barqjs/aria/utils";
 import { CircleCheck } from "@barqjs/lucide/icons/circle-check";
@@ -90,6 +90,8 @@ export interface ConnectionTestDialogProps extends Customisable<Slots & Classes<
  */
 export function ConnectionTestDialog(props: ConnectionTestDialogProps) {
   const messages = useArcMessages(WORDS);
+  const heading = children(() => props.heading);
+  const testLabel = children(() => props.testLabel);
   const formId = createUniqueId();
   const wiring = fieldWiring(
     () => [],
@@ -150,14 +152,14 @@ export function ConnectionTestDialog(props: ConnectionTestDialogProps) {
           data-slot="connection-test-run"
           isPending={pending()}
         >
-          {props.testLabel ?? messages().test}
+          {testLabel.isEmpty() ? messages().test : props.testLabel}
         </Button>
       </>
     );
   }
   return (
     <ResponsiveOverlay
-      heading={props.heading ?? messages().testConnection}
+      heading={heading.isEmpty() ? messages().testConnection : props.heading}
       description={props.description}
       trigger={props.trigger}
       open={isOpen()}

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Button } from "@barqjs/ui/button";
 import { Checkbox } from "@barqjs/ui/checkbox";
@@ -118,10 +118,12 @@ interface RowProps {
 /** One option: its control beside its label, its description and its caveat. */
 function Row(props: RowProps) {
   const id = createUniqueId();
+  const description = children(() => props.option.description);
+  const caveat = children(() => props.option.caveat);
   function describedBy(): string | undefined {
     const ids = [
-      props.option.description === undefined ? "" : `${id}-description`,
-      props.option.caveat === undefined ? "" : `${id}-caveat`,
+      description.isEmpty() ? "" : `${id}-description`,
+      caveat.isEmpty() ? "" : `${id}-caveat`,
     ].filter((one) => one !== "");
     return ids.length === 0 ? undefined : ids.join(" ");
   }
@@ -137,7 +139,7 @@ function Row(props: RowProps) {
         <FieldLabel class={props.cls.optionLabel} for={id} data-slot="choice-group-label">
           {props.option.label}
         </FieldLabel>
-        <Show when={props.option.description !== undefined}>
+        <Show when={!description.isEmpty()}>
           <FieldDescription
             class={props.cls.optionDescription}
             id={`${id}-description`}
@@ -146,7 +148,7 @@ function Row(props: RowProps) {
             {props.option.description}
           </FieldDescription>
         </Show>
-        <Show when={props.option.caveat !== undefined}>
+        <Show when={!caveat.isEmpty()}>
           <p class={props.cls.caveat} id={`${id}-caveat`} data-slot="choice-group-caveat">
             {props.option.caveat}
           </p>
@@ -165,12 +167,13 @@ interface ReadOnlyProps {
 
 function ReadOnly(props: ReadOnlyProps) {
   const messages = useArcMessages(WORDS);
+  const emptyLabel = children(() => props.emptyLabel);
   return (
     <Show
       when={props.chosen.length > 0}
       fallback={
         <p class={props.cls.empty} data-slot="choice-group-empty">
-          {props.emptyLabel ?? messages().noneChosen}
+          {emptyLabel.isEmpty() ? messages().noneChosen : emptyLabel()}
         </p>
       }
     >
@@ -205,6 +208,7 @@ export interface CheckboxGroupFieldProps extends GroupCommon, FieldValueProps<re
 export function CheckboxGroupField(props: CheckboxGroupFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
+  const description = children(() => props.description);
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);
   function cls(): GroupSlots {
@@ -288,7 +292,7 @@ export function CheckboxGroupField(props: CheckboxGroupFieldProps) {
               : { "--choice-column-min": props.minColumnWidth }
           }
           aria-labelledby={of.ids.label}
-          aria-describedby={wiring.describedBy(props.description !== undefined)}
+          aria-describedby={wiring.describedBy(!description.isEmpty())}
           aria-required={props.isRequired === true ? true : undefined}
           aria-invalid={wiring.isInvalid() ? true : undefined}
         >
@@ -350,6 +354,7 @@ export interface RadioGroupFieldProps extends GroupCommon, FieldValueProps<strin
  */
 export function RadioGroupField(props: RadioGroupFieldProps) {
   const of = bindField<string | null>(props, null);
+  const description = children(() => props.description);
   function cls(): GroupSlots {
     return parts(
       { ...fieldStyles(), ...choiceGroupStyles({ layout: props.layout ?? "column" }) },
@@ -393,7 +398,7 @@ export function RadioGroupField(props: RadioGroupFieldProps) {
               : { "--choice-column-min": props.minColumnWidth }
           }
           aria-labelledby={of.ids.label}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           orientation={props.layout === "row" ? "horizontal" : "vertical"}
           value={of.value()}
           name={of.name()}

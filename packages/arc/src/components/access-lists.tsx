@@ -1,4 +1,4 @@
-import { type Child, Match, Show, Switch } from "@barqjs/core";
+import { type Child, Match, Show, Switch, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Monitor } from "@barqjs/lucide/icons/monitor";
 import { Smartphone } from "@barqjs/lucide/icons/smartphone";
@@ -336,6 +336,7 @@ export interface ConnectedAppsListProps extends Customisable<Slots> {
  */
 export function ConnectedAppsList(props: ConnectedAppsListProps) {
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): Slots {
     return parts(accessListStyles(), props.classes);
   }
@@ -492,7 +493,11 @@ export function ConnectedAppsList(props: ConnectedAppsListProps) {
         skeletonRows={3}
         rowActions={props.onDisconnect === undefined ? undefined : actions}
         empty={
-          props.empty ?? <EmptyState placement="section" heading={messages().noConnectedApps} />
+          empty.isEmpty() ? (
+            <EmptyState placement="section" heading={messages().noConnectedApps} />
+          ) : (
+            props.empty
+          )
         }
         card={{
           title: (app: ConnectedApp) => app.name,

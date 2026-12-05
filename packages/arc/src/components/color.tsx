@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type Color, type ColorChannel, type ColorSpace, parseColor } from "@barqjs/aria/color";
 import {
@@ -472,6 +472,8 @@ export interface ColorSwatchesProps
 export function ColorSwatches(props: ColorSwatchesProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string | null>(props, null);
+  const label = children(() => props.label);
+  const description = children(() => props.description);
   function cls() {
     return parts({ ...fieldStyles(), ...colorSwatchesStyles() }, props.classes);
   }
@@ -482,13 +484,13 @@ export function ColorSwatches(props: ColorSwatchesProps) {
         value={of.value()}
         size={props.size}
         shape={props.shape}
-        class={props.label === undefined ? arc(props.class, props.className) : undefined}
+        class={label.isEmpty() ? arc(props.class, props.className) : undefined}
         classes={{ list: cls().list, item: cls().item, swatch: cls().swatch }}
         aria-label={
-          props.label === undefined ? (props["aria-label"] ?? messages().colourSwatches) : undefined
+          label.isEmpty() ? (props["aria-label"] ?? messages().colourSwatches) : undefined
         }
-        aria-labelledby={props.label === undefined ? undefined : of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-labelledby={label.isEmpty() ? undefined : of.ids.label}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onChange={(value) => {
           of.change(value);
           of.blur();
@@ -497,7 +499,7 @@ export function ColorSwatches(props: ColorSwatchesProps) {
     );
   }
   return (
-    <Show when={props.label !== undefined} fallback={list()}>
+    <Show when={!label.isEmpty()} fallback={list()}>
       <Frame
         of={of}
         label={props.label}
@@ -723,6 +725,7 @@ export interface ColorFieldProps
  */
 export function ColorField(props: ColorFieldProps) {
   const of = bindField<string | null>(props, null);
+  const description = children(() => props.description);
   function cls() {
     return parts({ ...fieldStyles(), ...colorFieldStyles() }, props.classes);
   }
@@ -745,7 +748,7 @@ export function ColorField(props: ColorFieldProps) {
           isDisabled={props.isDisabled}
           isRequired={props.isRequired}
           isInvalid={of.isInvalid()}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           onChange={(color: Color | null) => of.change(color === null ? null : colorValue(color))}
           onBlur={of.blur}
         />
@@ -781,6 +784,7 @@ export interface ColorPickerProps
 export function ColorPicker(props: ColorPickerProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string | null>(props, null);
+  const description = children(() => props.description);
   const [open, setOpen] = createSignal(false);
   function cls() {
     return parts(
@@ -816,7 +820,7 @@ export function ColorPicker(props: ColorPickerProps) {
             variant="outline"
             isDisabled={props.isDisabled}
             aria-labelledby={`${of.ids.label} ${of.ids.control}`}
-            aria-describedby={of.describedBy(props.description !== undefined)}
+            aria-describedby={of.describedBy(!description.isEmpty())}
             aria-invalid={of.isInvalid() ? true : undefined}
           >
             <Chip class={arc(colorStyles().swatch, cls().chip)} color={of.value()} />

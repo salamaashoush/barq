@@ -239,6 +239,23 @@ describe("EntityPicker", () => {
     ).toBe(true);
   });
 
+  test("hydrates a description given as a part", async () => {
+    const result = await hydrates(`
+      import { EntityPicker } from "${HERE}/entity-picker.tsx";
+      export function Page() {
+        return (
+          <EntityPicker
+            label="Owner"
+            search={async () => []}
+            description={true ? <span>Who answers for it.</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("Who answers for it.");
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { EntityPicker } from "${HERE}/entity-picker.tsx";

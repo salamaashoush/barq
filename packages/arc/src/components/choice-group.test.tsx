@@ -205,6 +205,30 @@ const PROJECTS: ChecklistOption[] = [
 ];
 
 describe("ChecklistField", () => {
+  test("a warning given only sometimes leaves the summary while it is absent", async () => {
+    const [over, setOver] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ChecklistField
+        label="Rows"
+        options={[{ value: "a", label: "Alpha" }]}
+        summary="One chosen."
+        warning={over() === undefined ? undefined : <span>{over()}</span>}
+      />
+    ));
+    await settle();
+    expect(document.querySelector('[data-slot="checklist-field-summary"]')?.textContent).toBe(
+      "One chosen.",
+    );
+    expect(document.querySelector('[data-slot="checklist-field-warning"]')).toBeNull();
+
+    setOver("Too many.");
+    await settle();
+    expect(document.querySelector('[data-slot="checklist-field-warning"]')?.textContent).toBe(
+      "Too many.",
+    );
+    expect(document.querySelector('[data-slot="checklist-field-summary"]')).toBeNull();
+  });
+
   test("rows of checkboxes with what they carry at their end, held in row order", async () => {
     const [chosen, setChosen] = createSignal<readonly string[]>([]);
     render(() => (
@@ -475,6 +499,46 @@ describe("ThemePicker", () => {
 });
 
 describe("choice fields on the server", () => {
+  test("hydrate a field's description, warning, row parts and empty line", async () => {
+    const result = await hydrates(`
+      import { ChecklistField, CheckboxGroupField, RadioGroupField } from "<arc>";
+      export function Page() {
+        return (
+          <div>
+            <CheckboxGroupField
+              label="Many"
+              description={true ? <span>Pick any.</span> : undefined}
+              options={[{ value: "a", label: "Alpha", description: <span>First.</span>, caveat: <span>Slower.</span> }]}
+            />
+            <RadioGroupField label="One" options={[]} isReadOnly emptyLabel={true ? <span>Not set</span> : undefined} />
+            <ChecklistField
+              label="Rows"
+              description={true ? <span>Tick them.</span> : undefined}
+              options={[{ value: "a", label: "Alpha", icon: <svg data-icon="" />, meta: <span>3 checks</span> }]}
+              warning={true ? <span>Too many.</span> : undefined}
+              summary="One chosen."
+            />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="choice-group-caveat"]')?.textContent).toBe(
+      "Slower.",
+    );
+    expect(result.container.querySelector('[data-slot="choice-group-empty"]')?.textContent).toBe(
+      "Not set",
+    );
+    expect(result.container.querySelector('[data-slot="checklist-field-icon"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="checklist-field-meta"]')?.textContent).toBe(
+      "3 checks",
+    );
+    expect(
+      result.container.querySelector('[data-slot="checklist-field-warning"]')?.textContent,
+    ).toBe("Too many.");
+    expect(result.container.querySelector('[data-slot="checklist-field-summary"]')).toBeNull();
+    result.unmount();
+  });
+
   test("hydrate what the server wrote", async () => {
     const result = await hydrates(`
       import { colorScheme } from "@barqjs/primitives/color-scheme";

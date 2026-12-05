@@ -7,6 +7,7 @@ import { type AnyRouteDefinition, Outlet } from "@barqjs/router";
 import { ariaViolations, cleanup, screen, user, waitFor, within } from "@barqjs/testing";
 import { renderRoute } from "@barqjs/testing/router";
 
+import { hydrates } from "../test-arc.ts";
 import { AppShell, type AppShellProps, type NavGroup } from "./app-shell.tsx";
 
 const NAVIGATION: NavGroup[] = [
@@ -254,5 +255,33 @@ describe("AppShell on a narrow viewport", () => {
     flush();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     view.unmount();
+  });
+});
+
+describe("AppShell on the server", () => {
+  test("its parts are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { AppShell } from "<arc>";
+      export function Page() {
+        return (
+          <AppShell
+            navigation={[{ items: [{ label: "Inbox", badge: true ? <span>3</span> : undefined }] }]}
+            header={true ? <span>Acme</span> : undefined}
+            footer={true ? <span>Salama Ashoush</span> : undefined}
+            trail={true ? <span>Checks</span> : undefined}
+            actions={true ? <button type="button">Help</button> : undefined}
+          >
+            <p>Page</p>
+          </AppShell>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="app-shell-trail"]')?.textContent).toBe(
+      "Checks",
+    );
+    expect(result.container.querySelector('[data-slot="app-shell-actions"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-sidebar="menu-badge"]')?.textContent).toBe("3");
+    expect(result.container.textContent).toContain("Salama Ashoush");
+    result.unmount();
   });
 });

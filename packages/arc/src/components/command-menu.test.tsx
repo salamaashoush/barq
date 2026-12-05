@@ -586,3 +586,25 @@ describe("CommandMenu sources", () => {
     view.unmount();
   });
 });
+
+describe("CommandMenu's empty line", () => {
+  test("one given only sometimes leaves the default while it is absent", async () => {
+    const [own, setOwn] = createSignal<string | undefined>(undefined);
+    const view = render(() => (
+      <CommandMenu
+        open
+        registered={false}
+        groups={[]}
+        empty={own() === undefined ? undefined : <span>{own()}</span>}
+      />
+    ));
+    await settle();
+    expect(screen.getByText("No results found.")).toBeDefined();
+
+    setOwn("Nothing to run here");
+    await settle();
+    expect(screen.getByText("Nothing to run here")).toBeDefined();
+    expect(screen.queryByText("No results found.")).toBeNull();
+    view.unmount();
+  });
+});

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { createSignal } from "@barqjs/core";
 import { destroyAnnouncer } from "@barqjs/aria/live";
 import { ariaViolations, render, screen, user, waitFor, within } from "@barqjs/testing";
 
@@ -80,5 +81,27 @@ describe("ConnectionTestDialog on the server", () => {
     `);
     expect(result.container.textContent).toContain("Test");
     result.unmount();
+  });
+});
+
+describe("ConnectionTestDialog's heading and test label", () => {
+  test("given only sometimes, they leave the defaults while absent", async () => {
+    const [own, setOwn] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ConnectionTestDialog
+        defaultOpen
+        heading={own() === undefined ? undefined : <span>{own()}</span>}
+        testLabel={own() === undefined ? undefined : <span>Probe it</span>}
+        onTest={() => Promise.resolve({ ok: true, message: "Fine." })}
+      />
+    ));
+    await settle();
+    const dialog = await waitFor(() => screen.getByRole("dialog", { name: "Test the connection" }));
+    expect(within(dialog).getByRole("button", { name: "Test" })).toBeDefined();
+
+    setOwn("Test vault-prod");
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Test vault-prod" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Probe it" })).toBeDefined();
   });
 });

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo, createSignal, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { filter } from "@barqjs/aria/i18n";
 import { announce } from "@barqjs/aria/live";
@@ -22,6 +22,7 @@ import {
   fieldStyles,
   withOwnErrors,
 } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   edge,
@@ -157,6 +158,9 @@ function textOf(option: ChecklistOption): string {
 export function ChecklistField(props: ChecklistFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly string[]>(props, []);
+  const description = children(() => props.description);
+  const emptyLabel = children(() => props.emptyLabel);
+  const warning = children(() => props.warning);
   const match = filter({ sensitivity: "base" });
   const [query, setQuery] = createSignal("");
   const [draft, setDraft] = createSignal("");
@@ -250,7 +254,9 @@ export function ChecklistField(props: ChecklistFieldProps) {
           fallback={
             <p class={cls().empty} data-slot="checklist-field-empty">
               {rows().length === 0 || props.isReadOnly === true
-                ? (props.emptyLabel ?? messages().nothingHere)
+                ? emptyLabel.isEmpty()
+                  ? messages().nothingHere
+                  : props.emptyLabel
                 : messages().noMatches}
             </p>
           }
@@ -260,7 +266,7 @@ export function ChecklistField(props: ChecklistFieldProps) {
             data-slot="checklist-field-list"
             role="group"
             aria-labelledby={of.ids.label}
-            aria-describedby={wiring.describedBy(props.description !== undefined)}
+            aria-describedby={wiring.describedBy(!description.isEmpty())}
           >
             <For each={shown()}>
               {(row: ChecklistOption) => (
@@ -280,19 +286,27 @@ export function ChecklistField(props: ChecklistFieldProps) {
                         onChange={(on: boolean) => toggle(row.value, on)}
                       />
                     </Show>
-                    <Show when={row.icon !== undefined}>
-                      <span class={cls().icon} data-slot="checklist-field-icon" aria-hidden="true">
-                        {row.icon}
-                      </span>
-                    </Show>
+                    <Given part={row.icon}>
+                      {(icon) => (
+                        <span
+                          class={cls().icon}
+                          data-slot="checklist-field-icon"
+                          aria-hidden="true"
+                        >
+                          {icon()}
+                        </span>
+                      )}
+                    </Given>
                     <span class={cls().label} data-slot="checklist-field-label">
                       {row.label}
                     </span>
-                    <Show when={row.meta !== undefined}>
-                      <span class={cls().meta} data-slot="checklist-field-meta">
-                        {row.meta}
-                      </span>
-                    </Show>
+                    <Given part={row.meta}>
+                      {(meta) => (
+                        <span class={cls().meta} data-slot="checklist-field-meta">
+                          {meta()}
+                        </span>
+                      )}
+                    </Given>
                   </label>
                 </li>
               )}
@@ -332,13 +346,15 @@ export function ChecklistField(props: ChecklistFieldProps) {
         </p>
       </Show>
       <Show
-        when={props.warning !== undefined}
+        when={!warning.isEmpty()}
         fallback={
-          <Show when={props.summary !== undefined}>
-            <p class={cls().summary} data-slot="checklist-field-summary">
-              {props.summary}
-            </p>
-          </Show>
+          <Given part={props.summary}>
+            {(summary) => (
+              <p class={cls().summary} data-slot="checklist-field-summary">
+                {summary()}
+              </p>
+            )}
+          </Given>
         }
       >
         <p class={cls().warning} data-slot="checklist-field-warning">

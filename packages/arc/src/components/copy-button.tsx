@@ -1,4 +1,4 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Check } from "@barqjs/lucide/icons/check";
 import { Copy } from "@barqjs/lucide/icons/copy";
@@ -58,6 +58,7 @@ export interface CopyButtonProps extends Customisable<Slots> {
 export function CopyButton(props: CopyButtonProps) {
   const copier = clipboard({ resetAfter: props.resetAfter ?? 2000 });
   const messages = useArcMessages(WORDS);
+  const text = children(() => props.children);
   function cls(): Slots {
     return parts(copyButtonStyles(), props.classes);
   }
@@ -81,16 +82,16 @@ export function CopyButton(props: CopyButtonProps) {
     <span class={arc(cls().root, props.class, props.className)} data-slot="copy-button-root">
       <Button
         variant={props.variant ?? "ghost"}
-        size={props.size ?? (props.children === undefined ? "icon-sm" : "sm")}
+        size={props.size ?? (text.isEmpty() ? "icon-sm" : "sm")}
         class={cls().button}
         isDisabled={props.disabled}
-        aria-label={props.children === undefined ? (props.label ?? messages().copy) : undefined}
+        aria-label={text.isEmpty() ? (props.label ?? messages().copy) : undefined}
         data-slot="copy-button"
         data-copied={copier.copied() ? "" : undefined}
         onPress={copy}
       >
         {copier.copied() ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        <Show when={props.children !== undefined}>{props.children}</Show>
+        {text()}
       </Button>
       <span role="status" class={cls().status} data-slot="copy-button-status">
         {message()}

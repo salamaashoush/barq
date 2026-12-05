@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { JSX } from "@barqjs/web";
 import { filter as localeFilter } from "@barqjs/aria/i18n";
@@ -1021,6 +1021,7 @@ export interface CommentThreadListProps extends CommentHandlers, Customisable<Sl
 export function CommentThreadList(props: CommentThreadListProps) {
   const Composer = props.composer ?? CommentComposer;
   const messages = useArcMessages(WORDS);
+  const empty = children(() => props.empty);
   function cls(): Slots {
     return parts(commentsStyles(), props.classes);
   }
@@ -1109,7 +1110,7 @@ export function CommentThreadList(props: CommentThreadListProps) {
       </div>
       <Show
         when={visible().length > 0 || starting().length > 0}
-        fallback={props.empty ?? <EmptyState heading={messages().noComments} />}
+        fallback={empty.isEmpty() ? <EmptyState heading={messages().noComments} /> : empty()}
       >
         <ul class={cls().list} data-slot="comment-thread-items">
           <For each={visible()}>

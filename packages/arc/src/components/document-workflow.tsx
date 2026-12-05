@@ -1,4 +1,12 @@
-import { type Accessor, type Child, For, Show, createSignal, createUniqueId } from "@barqjs/core";
+import {
+  type Accessor,
+  type Child,
+  For,
+  Show,
+  children,
+  createSignal,
+  createUniqueId,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Lock } from "@barqjs/lucide/icons/lock";
 import { Send } from "@barqjs/lucide/icons/send";
@@ -118,6 +126,8 @@ export interface DocumentWorkflowBarProps extends Customisable<Slots> {
  */
 export function DocumentWorkflowBar(props: DocumentWorkflowBarProps) {
   const messages = useArcMessages(WORDS);
+  const startLabel = children(() => props.startLabel);
+  const publishLabel = children(() => props.publishLabel);
   const stageId = createUniqueId();
   const heldId = createUniqueId();
   const [saving, setSaving] = createSignal(false, { ownedWrite: true });
@@ -182,7 +192,11 @@ export function DocumentWorkflowBar(props: DocumentWorkflowBarProps) {
             isDisabled={started() && (!props.workflow.changed() || props.workflow.locked())}
             onPress={() => void save()}
           >
-            {started() ? messages().save : (props.startLabel ?? messages().startDocument)}
+            {started()
+              ? messages().save
+              : startLabel.isEmpty()
+                ? messages().startDocument
+                : startLabel()}
           </Button>
           <Show when={props.onPublish !== undefined && started()}>
             <Button
@@ -194,7 +208,7 @@ export function DocumentWorkflowBar(props: DocumentWorkflowBarProps) {
               onPress={() => void publish()}
             >
               <Send aria-hidden="true" />
-              {props.publishLabel ?? messages().publish}
+              {publishLabel.isEmpty() ? messages().publish : publishLabel()}
             </Button>
           </Show>
         </div>

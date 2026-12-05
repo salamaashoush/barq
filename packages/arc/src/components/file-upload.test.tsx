@@ -256,6 +256,28 @@ describe("FileUpload", () => {
     expect(by("upload-queue-meta")?.classList.contains("m")).toBe(true);
   });
 
+  test("hydrates a title and hint given as parts", async () => {
+    const result = await hydrates(`
+      import { FileUpload } from "<arc>";
+      export function Page() {
+        return (
+          <FileUpload
+            upload={() => Promise.resolve()}
+            title={true ? <span>Drop logos</span> : undefined}
+            hint={true ? <span>PNG only</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="file-drop-zone-title"]')?.textContent).toBe(
+      "Drop logos",
+    );
+    expect(result.container.querySelector('[data-slot="file-drop-zone-hint"]')?.textContent).toBe(
+      "PNG only",
+    );
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { FileUpload } from "<arc>";

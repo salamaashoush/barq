@@ -1,4 +1,4 @@
-import { type Child, Show } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { contrast } from "@barqjs/ui/shared-contrast";
@@ -153,8 +153,9 @@ export interface IndicatorProps extends Customisable<Slots> {
 export function Indicator(props: IndicatorProps) {
   const messages = useArcMessages(WORDS);
   const format = numberFormatter();
+  const anchor = children(() => props.children);
   function anchored(): boolean {
-    return props.children !== undefined;
+    return !anchor.isEmpty();
   }
   function dot(): boolean {
     return props.dot === true;
@@ -191,7 +192,7 @@ export function Indicator(props: IndicatorProps) {
       data-slot="indicator"
       data-tone={props.tone ?? "neutral"}
     >
-      {props.children}
+      {anchor()}
       <Show when={shown()}>
         <span
           class={cls().badge}

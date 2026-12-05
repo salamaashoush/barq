@@ -796,6 +796,27 @@ describe("DataTable as a tree", () => {
 });
 
 describe("DataTable on a server", () => {
+  test("hydrates a table's own empty state", async () => {
+    const result = await hydrates(`
+      import { DataTable } from "<arc>";
+      export function Page() {
+        return (
+          <DataTable
+            label="Teams"
+            columns={[{ accessorKey: "name", header: "Team" }]}
+            data={[]}
+            getRowId={(team) => team.id}
+            empty={true ? <p>No teams yet</p> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="data-table-empty"]')?.textContent).toBe(
+      "No teams yet",
+    );
+    result.unmount();
+  });
+
   test("hydrates a cell that renders a component of its own", async () => {
     const result = await hydrates(`
       import { DataTable, Status } from "<arc>";

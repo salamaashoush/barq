@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ArrowLeft } from "@barqjs/lucide/icons/arrow-left";
 import { ArrowRight } from "@barqjs/lucide/icons/arrow-right";
@@ -259,11 +259,16 @@ export interface DocsLayoutProps extends Customisable<DocsLayoutSlots> {
  * footer cards, and a right sticky table of contents.
  */
 export function DocsLayout(props: DocsLayoutProps) {
+  const sidebar = children(() => props.sidebar);
+  const breadcrumbs = children(() => props.breadcrumbs);
+  const header = children(() => props.header);
+  const actions = children(() => props.actions);
+  const toc = children(() => props.toc);
   function cls(): DocsLayoutSlots {
     return parts(
       docsLayoutStyles({
-        hasSidebar: props.sidebar !== undefined,
-        hasToc: props.toc !== undefined,
+        hasSidebar: !sidebar.isEmpty(),
+        hasToc: !toc.isEmpty(),
         sticky: props.sticky !== false,
       }),
       props.classes,
@@ -276,27 +281,21 @@ export function DocsLayout(props: DocsLayoutProps) {
       class={arc(cls().root, props.class, props.className)}
       data-slot="docs-layout"
     >
-      <Show when={props.sidebar !== undefined}>
+      <Show when={!sidebar.isEmpty()}>
         <aside class={cls().sidebar} aria-label="Documentation navigation" data-slot="docs-sidebar">
-          {props.sidebar}
+          {sidebar()}
         </aside>
       </Show>
 
       <article class={cls().main} data-slot="docs-main">
-        <Show
-          when={
-            props.breadcrumbs !== undefined ||
-            props.header !== undefined ||
-            props.actions !== undefined
-          }
-        >
+        <Show when={!breadcrumbs.isEmpty() || !header.isEmpty() || !actions.isEmpty()}>
           <header class={cls().header}>
-            <Show when={props.breadcrumbs !== undefined}>{props.breadcrumbs}</Show>
+            {breadcrumbs()}
             <div class={cls().headerTop}>
-              <Show when={props.header !== undefined}>
-                <div class={cls().headerContent}>{props.header}</div>
+              <Show when={!header.isEmpty()}>
+                <div class={cls().headerContent}>{header()}</div>
               </Show>
-              <Show when={props.actions !== undefined}>{props.actions}</Show>
+              {actions()}
             </div>
           </header>
         </Show>
@@ -310,9 +309,9 @@ export function DocsLayout(props: DocsLayoutProps) {
         />
       </article>
 
-      <Show when={props.toc !== undefined}>
+      <Show when={!toc.isEmpty()}>
         <aside class={cls().toc} aria-label="On this page" data-slot="docs-toc">
-          {props.toc}
+          {toc()}
         </aside>
       </Show>
     </div>

@@ -121,6 +121,30 @@ describe("CheckboxCards", () => {
     expect(screen.getByRole("checkbox").closest(".k")).not.toBeNull();
   });
 
+  test("hydrates a card's media, icon and description, and the field's description", async () => {
+    const result = await hydrates(`
+      import { RadioCards } from "<arc>";
+      export function Page() {
+        return (
+          <RadioCards
+            label="Plan"
+            description={true ? <span>Billed monthly.</span> : undefined}
+            options={[
+              { value: "a", label: "A", media: <img alt="" src="data:," />, icon: <svg data-icon="" />, description: "First." },
+            ]}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="choice-card-media"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="choice-card-icon"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="choice-card-description"]')).not.toBeNull();
+    expect(
+      result.container.querySelector('[role="radiogroup"]')?.getAttribute("aria-describedby"),
+    ).not.toBeNull();
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { CheckboxCards, RadioCards } from "<arc>";

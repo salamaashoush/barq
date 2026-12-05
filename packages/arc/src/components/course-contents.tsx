@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { Circle } from "@barqjs/lucide/icons/circle";
@@ -164,6 +164,7 @@ function StateGlyph(props: StateGlyphProps) {
  * chapter timestamps under the currently active lesson.
  */
 export function CourseContents(props: CourseContentsProps) {
+  const emptyText = children(() => props.emptyText);
   function initialOpen(): ReadonlySet<string> {
     const active = props.groups.find((g) => g.items.some((i) => i.current === true));
     if (active !== undefined) return new Set([active.id]);
@@ -222,7 +223,9 @@ export function CourseContents(props: CourseContentsProps) {
                 <Show
                   when={group.items.length > 0}
                   fallback={
-                    <p class={baseCls().empty}>{props.emptyText ?? "No items in this section."}</p>
+                    <p class={baseCls().empty}>
+                      {emptyText.isEmpty() ? "No items in this section." : props.emptyText}
+                    </p>
                   }
                 >
                   <ol class={baseCls().itemList}>

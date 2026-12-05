@@ -248,6 +248,23 @@ describe("ImageCropper", () => {
     }
   });
 
+  test("hydrates a description given as a part", async () => {
+    const result = await hydrates(`
+      import { ImageField } from "${HERE}/image-field.tsx";
+      export function Page() {
+        return (
+          <ImageField
+            label="Logo"
+            upload={async () => "/x.png"}
+            description={true ? <span>Square works best.</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("Square works best.");
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { ImageField } from "${HERE}/image-field.tsx";
