@@ -107,6 +107,23 @@ describe("scale", () => {
     expect(arcThemeValues({ base: neutralTheme }).light["text-sm"]).toBeUndefined();
   });
 
+  test("ide holds the grid at 4px whatever the density, and gives controls one corner and overlays another", () => {
+    const { light } = arcThemeValues({ base: neutralTheme, density: "compact", scale: "ide" });
+    expect(light.spacing).toBe("0.25rem");
+    expect(light.radius).toBe("0.25rem");
+    for (const step of ["radius-xs", "radius-sm", "radius-md"]) {
+      expect(light[step]).toBe("var(--radius)");
+    }
+    for (const step of ["radius-xl", "radius-2xl", "radius-4xl"]) {
+      expect(light[step]).toBe("calc(var(--radius) * 2)");
+    }
+  });
+
+  test("ide keeps a corner the theme names", () => {
+    const { light } = arcThemeValues({ base: neutralTheme, radius: "0.375rem", scale: "ide" });
+    expect(light.radius).toBe("0.375rem");
+  });
+
   test("gives way to a token the app names itself", () => {
     const { light } = arcThemeValues({
       base: neutralTheme,

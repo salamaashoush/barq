@@ -332,6 +332,13 @@ type RowItem =
 /** A cell's room, which the header's cells, the body's and the pager share. */
 const cellPad = arc(place.padded);
 
+/**
+ * A compact table's row: an editor's 24px, the least a pointer target may be.
+ * The comfortable row's eleven steps shrank only to 40px with compact's
+ * smaller step.
+ */
+const COMPACT_ROW = "1.5rem";
+
 /** Numbers sit at the end, in the column and in its header alike. */
 const aligned = arc({ '[data-align="end"]': { justifyContent: "flex-end", textAlign: "end" } });
 
@@ -364,6 +371,7 @@ export const dataTableStyles = variants({
       borderStartStartRadius: radius.lgInner,
       borderStartEndRadius: radius.lgInner,
       '& > [role="row"]': { minHeight: space.x9 },
+      '[data-density="compact"] & > [role="row"]': { minHeight: COMPACT_ROW },
     }),
     body: arc(layout.relative),
     row: arc(
@@ -380,6 +388,7 @@ export const dataTableStyles = variants({
       {
         gridTemplateColumns: "var(--arc-data-table-columns)",
         minHeight: space.x11,
+        '[data-density="compact"] &': { minHeight: COMPACT_ROW },
         "[data-href]": { cursor: "pointer" },
       },
     ),
@@ -415,6 +424,7 @@ export const dataTableStyles = variants({
       cellPad,
       aligned,
       {
+        '[data-density="compact"] &': { paddingBlock: space.x0_5 },
         '[data-align="end"]': { fontVariantNumeric: "tabular-nums" },
         '[role="rowheader"]': {
           fontWeight: "var(--font-weight-medium)",

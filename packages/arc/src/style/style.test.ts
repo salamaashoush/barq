@@ -4,6 +4,7 @@ import { box } from "@barqjs/ui/shared-box";
 import { ring } from "@barqjs/ui/shared-ring";
 import { text } from "@barqjs/ui/shared-text";
 
+import { arcLayer } from "../layer.ts";
 import {
   control,
   edge,
@@ -67,6 +68,18 @@ describe("arc's style", () => {
       .filter((rule) => rule.includes("min-block-size"))
       .map((rule) => rule.slice(rule.indexOf("min-block-size:"), -1));
     expect(heights).toEqual([`min-block-size:${space.x8}`, "min-block-size:2.75rem"]);
+  });
+
+  test("a bare control takes the size composed after it", () => {
+    const sheet = collectCss();
+    function ruleOf(one: string): string {
+      const at = sheet.indexOf(`.${one}{`);
+      return sheet.slice(at, sheet.indexOf("}", at) + 1);
+    }
+    expect(classesOf(control.bare).filter((one) => ruleOf(one).includes("{font:"))).toEqual([]);
+    const composed = classesOf(arcLayer(control.bare, type.meta));
+    for (const one of classesOf(type.meta)) expect(composed).toContain(one);
+    expect(composed.filter((one) => ruleOf(one).includes("font-size:inherit"))).toEqual([]);
   });
 
   test("a tone sets the three properties its children draw in", () => {

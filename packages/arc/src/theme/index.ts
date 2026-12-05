@@ -76,6 +76,7 @@ export function arcThemeValues(selection: ArcThemeSelection): ArcThemeValues {
     ...ARC_LIGHT,
     ...(selection.density === undefined ? {} : DENSITY[selection.density]),
     ...(selection.scale === undefined ? {} : SCALE[selection.scale]),
+    ...(selection.radius === undefined ? {} : { radius: selection.radius }),
     ...selection.tokens?.light,
     ...(high ? ARC_CONTRAST_LIGHT : {}),
   };

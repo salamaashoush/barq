@@ -1,3 +1,4 @@
+import { collectCss } from "@barqjs/css";
 import { describe, expect, test } from "bun:test";
 import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
@@ -161,6 +162,7 @@ describe("DataTable states", () => {
     expect(document.querySelector('[data-slot="data-table"]')?.getAttribute("data-density")).toBe(
       "compact",
     );
+    expect(collectCss()).toMatch(/\[data-density="compact"\] \.[\w-]+\{min-height:1\.5rem\}/);
   });
 
   test("totals sit under the rows in the columns they sum", () => {

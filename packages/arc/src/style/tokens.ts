@@ -33,14 +33,17 @@ export const space = {
   x16: "calc(var(--spacing) * 16)",
 } as const;
 
-/** Corners, as steps of the theme's `--radius`. */
+/**
+ * Corners, as ui's corner tokens, so a scale that sets those (the IDE's one
+ * corner for controls and one for overlays) sets arc's with them.
+ */
 export const radius = {
-  xs: "calc(var(--radius) * 0.5)",
-  sm: "calc(var(--radius) * 0.6)",
+  xs: "var(--radius-xs)",
+  sm: "var(--radius-sm)",
   md: tokens.radius,
-  lg: "calc(var(--radius) * 1.4)",
-  lgInner: "calc(var(--radius) * 1.4 - 1px)",
-  xl: "calc(var(--radius) * 2)",
+  lg: "var(--radius-xl)",
+  lgInner: "calc(var(--radius-xl) - 1px)",
+  xl: "var(--radius-2xl)",
   full: "9999px",
 } as const;
 

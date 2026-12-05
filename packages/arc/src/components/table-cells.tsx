@@ -6,7 +6,17 @@ import { tokens } from "@barqjs/ui/theme/tokens";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
-import { fg, gap, layout, place, plainList, space, truncate, type } from "../style/index.ts";
+import {
+  control,
+  fg,
+  gap,
+  layout,
+  place,
+  plainList,
+  space,
+  truncate,
+  type,
+} from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { ResponsiveOverlay } from "./responsive-overlay.tsx";
 import * as english from "./english.ts";
@@ -78,12 +88,9 @@ export const overflowListStyles = variants({
         color: tokens.mutedForeground,
       },
     }),
-    more: arc(type.numeric, place.unpadded, {
+    more: arc(type.numeric, place.unpadded, control.inheritFont, {
       display: "inline",
       verticalAlign: "baseline",
-      fontSize: "inherit",
-      lineHeight: "inherit",
-      fontWeight: "inherit",
       textUnderlineOffset: "0.2em",
       textDecorationColor: "currentColor",
       height: "auto",

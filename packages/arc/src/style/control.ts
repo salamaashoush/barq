@@ -20,8 +20,21 @@ const boxedButton = arc(rounded.sm, edge.none, bg.transparent, target.size, {
   marginBlock: space.x0_5,
 });
 
+/**
+ * The font around it. Longhands rather than `font`, so a size or a weight
+ * composed after it (`type.meta`) replaces one of them; a `font` shorthand
+ * kept its 16px against `type.meta`'s 12px.
+ */
+const inheritFont = arc({
+  fontFamily: "inherit",
+  fontSize: "inherit",
+  fontStyle: "inherit",
+  fontWeight: "inherit",
+  lineHeight: "inherit",
+});
+
 /** The text around it, in its colour and its font. */
-const inheritText = arc(fg.inherit, { font: "inherit" });
+const inheritText = arc(fg.inherit, inheritFont);
 
 const bare = arc(bg.transparent, edge.none, inheritText, interaction.pressable, place.unpadded);
 
@@ -38,6 +51,8 @@ const quietInset = arc({
 export const control = {
   /** A `<button>` drawn as nothing but its content: no fill, no edge, no padding, the text around it. */
   bare,
+  /** A control's text in the font around it, its own colour kept: a link-like button inside a sentence. */
+  inheritFont,
   /**
    * A box of typed segments, a date's or a time's: an input's edge, the
    * focused segment filled, the empty ones muted, and a finger's height under
@@ -63,7 +78,7 @@ export const control = {
       gap: "1px",
       paddingInline: space.x2_5,
       '& [role="spinbutton"]': {
-        borderRadius: "calc(var(--radius) * 0.5)",
+        borderRadius: "var(--radius-xs)",
         paddingInline: "1px",
         outline: "none",
       },
@@ -86,7 +101,7 @@ export const control = {
   filter: arc(inputVariants(), {
     flex: "1 1 12rem",
     minWidth: "0px",
-    height: "calc(var(--spacing) * 7)",
+    height: "calc(var(--spacing) * 6)",
     borderRadius: "min(var(--radius-md), 10px)",
     paddingInline: space.x2,
   }),
