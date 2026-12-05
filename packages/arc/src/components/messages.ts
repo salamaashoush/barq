@@ -1491,6 +1491,8 @@ export interface ArcMessages {
   /** Names a provider's accounts, listed to choose one. */
   providerAccounts: (name: string) => string;
   providerNewAccount: string;
+  /** A connection runs while its pairing code is shown. */
+  providerWaiting: (name: string) => string;
   approvalRefused: string;
 }
 

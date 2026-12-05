@@ -1797,4 +1797,5 @@ export const providerFailed: ArcMessages["providerFailed"] = (name) =>
 export const providerUse: ArcMessages["providerUse"] = (name) => `Use ${name}`;
 export const providerAccounts: ArcMessages["providerAccounts"] = (name) => `Accounts in ${name}`;
 export const providerNewAccount: ArcMessages["providerNewAccount"] = "New account";
+export const providerWaiting: ArcMessages["providerWaiting"] = (name) => `Waiting for ${name}…`;
 export const approvalRefused: ArcMessages["approvalRefused"] = "Refused";

@@ -38,6 +38,7 @@ const WORDS = {
   providerUse: english.providerUse,
   providerAccounts: english.providerAccounts,
   providerNewAccount: english.providerNewAccount,
+  providerWaiting: english.providerWaiting,
   retry: english.retry,
   cancel: english.cancel,
   goBack: english.goBack,
@@ -65,6 +66,12 @@ export interface ProviderOption {
    * account chosen there is the one connected.
    */
   accounts?: readonly ProviderAccount[];
+  /**
+   * Its accounts end with a row that makes a new one and connects it,
+   * through the picker's `createAccount`: `true` for the default words, or
+   * its own ("New in-app wallet").
+   */
+  newAccount?: boolean | string;
 }
 
 /** One account a provider holds, such as a vault's. */
@@ -95,6 +102,7 @@ export const providerPickerStyles = variants({
     searching: arc(layout.row, gap[2], type.body, fg.muted),
     icon: arc(layout.centre, place.fill, { "& > svg": { inlineSize: "100%", blockSize: "100%" } }),
     back: arc(layout.selfStart),
+    waiting: arc(layout.row, layout.between, gap[2]),
   },
 });
 
@@ -113,13 +121,20 @@ export interface ProviderPickerProps extends Customisable<Slots> {
    * picker closes once it resolves, and shows why once it rejects.
    */
   connect: (id: string, account?: string) => Promise<unknown>;
-  /** Makes a new account in a provider that lists accounts and connects it, from a row under them. */
+  /** Makes a new account in a provider whose `newAccount` asks for one, and connects it. */
   createAccount?: (id: string) => Promise<unknown>;
   /** Puts a failure in words; left out, the error's own message under "Could not connect to …". */
   failure?: (error: unknown, provider: ProviderOption) => ProviderFailure;
-  /** Stops a connection while it runs, for a provider that can be stopped. */
+  /**
+   * Stops a connection while it runs, for a provider that can be stopped.
+   * Whatever the connection then answers is let go, so it shows no failure.
+   */
   onCancel?: (id: string) => void;
-  /** In place of the list, with a way back to it: a pairing code to scan. */
+  /**
+   * In place of the list, with a way back to it: a pairing code to scan.
+   * While a connection runs beside it, the picker says it is waiting, with
+   * Cancel; Back stops that connection too.
+   */
   detail?: Child;
   onBack?: () => void;
   /** Along the foot: what signing here means, a link to learn more. */
@@ -220,12 +235,26 @@ export function ProviderPicker(props: ProviderPickerProps) {
     try {
       if (next.account === null) await props.createAccount?.(next.provider);
       else await props.connect(next.provider, next.account);
-      props.onOpenChange(false);
+      if (connecting() === next) props.onOpenChange(false);
     } catch (error) {
-      setFailed(described(error, provider, next));
+      if (connecting() === next) setFailed(described(error, provider, next));
     } finally {
-      setConnecting(undefined);
+      if (connecting() === next) setConnecting(undefined);
     }
+  }
+
+  /** Stops the connection running and lets go of whatever it answers. */
+  function cancel(): void {
+    const now = connecting();
+    if (now === undefined) return;
+    setConnecting(undefined);
+    props.onCancel?.(now.provider);
+  }
+
+  function back(): void {
+    cancel();
+    setFailed(undefined);
+    props.onBack?.();
   }
 
   function connectingTo(provider: string, account?: string | null): boolean {
@@ -291,11 +320,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
                   meta={state(provider)}
                   actions={
                     connectingTo(provider.id) && props.onCancel !== undefined ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onPress={() => props.onCancel?.(provider.id)}
-                      >
+                      <Button size="xs" variant="ghost" onPress={cancel}>
                         {messages().cancel}
                       </Button>
                     ) : undefined
@@ -345,11 +370,17 @@ export function ProviderPicker(props: ProviderPickerProps) {
   }
 
   function accounts(provider: () => ProviderOption): Child {
+    function newWords(): string {
+      const fresh = provider().newAccount;
+      return typeof fresh === "string" ? fresh : messages().providerNewAccount;
+    }
     function key(account: ProviderAccount | null): string {
       return account === null ? "new" : `account:${account.id}`;
     }
     function rows(): readonly (ProviderAccount | null)[] {
-      return [...(provider().accounts ?? []), ...(props.createAccount === undefined ? [] : [null])];
+      const fresh = provider().newAccount;
+      const offered = props.createAccount !== undefined && fresh !== undefined && fresh !== false;
+      return [...(provider().accounts ?? []), ...(offered ? [null] : [])];
     }
     return (
       <>
@@ -361,7 +392,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
           aria-label={messages().providerAccounts(provider().name)}
           items={rows()}
           getKey={key}
-          getTextValue={(account) => account?.name ?? messages().providerNewAccount}
+          getTextValue={(account) => account?.name ?? newWords()}
           disabledKeys={connecting() === undefined ? [] : rows().map(key)}
           onAction={(id) => {
             const chosen = String(id);
@@ -375,7 +406,7 @@ export function ProviderPicker(props: ProviderPickerProps) {
           {(account) =>
             account === null ? (
               <ListItem
-                title={messages().providerNewAccount}
+                title={newWords()}
                 media={<Plus aria-hidden="true" />}
                 meta={
                   connectingTo(provider().id, null) ? (
@@ -468,12 +499,27 @@ export function ProviderPicker(props: ProviderPickerProps) {
           }
         >
           <Show when={props.onBack !== undefined}>
-            <Button size="xs" variant="ghost" class={cls().back} onPress={() => props.onBack?.()}>
+            <Button size="xs" variant="ghost" class={cls().back} onPress={back}>
               <ArrowLeft aria-hidden="true" />
               {messages().goBack}
             </Button>
           </Show>
           {detail()}
+          <Show when={find(connecting()?.provider)}>
+            {(provider: () => ProviderOption) => (
+              <div class={cls().waiting} data-slot="provider-picker-waiting">
+                <p class={cls().searching} role="status">
+                  <Spinner />
+                  {messages().providerWaiting(provider().name)}
+                </p>
+                <Show when={props.onCancel !== undefined}>
+                  <Button size="xs" variant="ghost" onPress={cancel}>
+                    {messages().cancel}
+                  </Button>
+                </Show>
+              </div>
+            )}
+          </Show>
         </Show>
       </div>
     </ResponsiveOverlay>

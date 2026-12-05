@@ -178,6 +178,7 @@ describe("ProviderPicker", () => {
       id: "vault",
       name: "In-app vault",
       available: true,
+      newAccount: true,
       accounts: [
         { id: "a1", name: "Main", address: "mn_addr_test1qqq5b4c3a2e1f0d9", active: true },
         { id: "a2", name: "Savings", description: "Not opened yet" },
@@ -234,6 +235,90 @@ describe("ProviderPicker", () => {
     await user.click(screen.getByText("New account"));
     await waitFor(() => expect(open()).toBe(false));
     expect(made).toEqual(["vault"]);
+  });
+
+  test("only a provider that asks for it offers a new account, in its own words", async () => {
+    const providers: ProviderOption[] = [
+      {
+        id: "vault",
+        name: "Vault",
+        available: true,
+        newAccount: "New in-app wallet",
+        accounts: [],
+      },
+      { id: "keys", name: "Key file", available: true, accounts: [{ id: "k1", name: "Imported" }] },
+    ];
+    render(() => (
+      <ProviderPicker
+        open
+        onOpenChange={() => {}}
+        providers={providers}
+        connect={async () => {}}
+        createAccount={async () => {}}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByText("Vault"));
+    await settle();
+    expect(screen.getByText("New in-app wallet")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    await settle();
+    await user.click(screen.getByText("Key file"));
+    await settle();
+    expect(screen.getByText("Imported")).toBeDefined();
+    expect(screen.queryByText("New account")).toBeNull();
+    expect(screen.queryByText("New in-app wallet")).toBeNull();
+  });
+
+  test("a pairing in progress says it waits, and Cancel or Back stop it without a failure", async () => {
+    const cancelled: string[] = [];
+    let backs = 0;
+    const pending: ((error: Error) => void)[] = [];
+    const [pairing, setPairing] = createSignal<string | undefined>(undefined);
+    const pairs: ProviderOption = { id: "wc", name: "WalletConnect", available: true };
+    render(() => (
+      <ProviderPicker
+        open
+        onOpenChange={() => {}}
+        providers={[pairs, ...FOUND]}
+        connect={(id) =>
+          new Promise((_, reject) => {
+            if (id === "wc") setPairing("wc:abc");
+            pending.push(reject);
+          })
+        }
+        onCancel={(id) => {
+          cancelled.push(id);
+          pending.shift()?.(new Error("cancelled by the reader"));
+        }}
+        detail={pairing() === undefined ? undefined : <p>{`Scan ${pairing() ?? ""}`}</p>}
+        onBack={() => {
+          backs++;
+          setPairing(undefined);
+        }}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByText("WalletConnect"));
+    await waitFor(() => expect(screen.getByText("Scan wc:abc")).toBeDefined());
+    expect(screen.getByText("Waiting for WalletConnect…").getAttribute("role")).toBe("status");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await settle();
+    expect(cancelled).toEqual(["wc"]);
+    expect(screen.queryByText("Waiting for WalletConnect…")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    setPairing(undefined);
+    await settle();
+    await user.click(screen.getByText("WalletConnect"));
+    await waitFor(() => expect(screen.getByText("Waiting for WalletConnect…")).toBeDefined());
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    await settle();
+    expect(backs).toBe(1);
+    expect(cancelled).toEqual(["wc", "wc"]);
+    expect(screen.getByText("eckoWALLET")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("a heading given only sometimes leaves the default while it is absent", async () => {
