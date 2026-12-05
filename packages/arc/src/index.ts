@@ -609,6 +609,13 @@ export {
   personAvatarStyles,
 } from "./components/person-avatar.tsx";
 export {
+  AccountAvatar,
+  type AccountAvatarProps,
+  type AccountColours,
+  accountAvatarStyles,
+  accountColours,
+} from "./components/account-avatar.tsx";
+export {
   type DataView,
   DataViews,
   type DataViewsProps,
@@ -846,6 +853,13 @@ export {
   withArcForm,
 } from "./components/form.tsx";
 export { ArcProvider, type ArcProviderProps } from "./components/provider.tsx";
+export {
+  type IslandHandle,
+  type IslandOptions,
+  type IslandScheme,
+  defineIsland,
+  mountIsland,
+} from "./components/island.tsx";
 export {
   Breadcrumbs,
   type BreadcrumbsProps,
@@ -1526,11 +1540,26 @@ export {
   type ApprovalItem,
   type ApprovalNotice,
   type ApprovalRequester,
+  type ApprovalRequest,
   ApprovalReview,
   type ApprovalReviewProps,
   type ApprovalReviewSlots,
+  approvalDialogStyles,
   approvalReviewStyles,
+  requestApproval,
 } from "./components/approval-review.tsx";
+export {
+  type ProviderFailure,
+  type ProviderOption,
+  ProviderPicker,
+  type ProviderPickerProps,
+  providerPickerStyles,
+} from "./components/provider-picker.tsx";
+export {
+  AccountCard,
+  type AccountCardProps,
+  accountCardStyles,
+} from "./components/account-card.tsx";
 export {
   type PreviewDimensions,
   type PreviewFit,

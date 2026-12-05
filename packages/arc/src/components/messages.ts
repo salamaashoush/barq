@@ -1460,6 +1460,21 @@ export interface ArcMessages {
   /** Names the values a symbol's page keeps in view. */
   symbolPinned: string;
   symbolChoose: string;
+  providerHeading: string;
+  providerReady: string;
+  providerConnected: string;
+  providerConnecting: string;
+  /** Names the providers found on this device. */
+  providerAvailable: string;
+  /** Names the providers that are not. */
+  providerMore: string;
+  providerGet: string;
+  providerMissing: string;
+  providerSearching: string;
+  providerNone: string;
+  providerFailed: (name: string) => string;
+  providerUse: (name: string) => string;
+  approvalRefused: string;
 }
 
 /** Every message in English, for a translation to start from. A component carries only its own. */

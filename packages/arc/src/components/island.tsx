@@ -1,0 +1,209 @@
+import { type Child, type JSXElement, createEffect, createSignal, onCleanup } from "@barqjs/core";
+import { enableShadowDOM } from "@barqjs/aria";
+import { withPortalTarget } from "@barqjs/aria/overlays";
+import { mirrorDocumentStyles } from "@barqjs/css";
+import { neutralTheme } from "@barqjs/ui/theme";
+import { render } from "@barqjs/web";
+
+import { type ArcThemeSelection, arcThemeCss } from "../theme/index.ts";
+import { ArcProvider } from "./provider.tsx";
+
+/** Light or dark, or whichever the page around the island shows. */
+export type IslandScheme = "host" | "light" | "dark";
+
+export interface IslandOptions<P> {
+  /**
+   * The island's compiled stylesheet, for a page with none of barq's styles:
+   * a React or plain page. Left out, the document's own styles are mirrored
+   * into the island, which is what a barq page wants.
+   */
+  styles?: string;
+  /** The island's theme, from its props. @default neutral */
+  theme?: (props: P) => ArcThemeSelection | undefined;
+  /** @default "host" */
+  scheme?: (props: P) => IslandScheme | undefined;
+}
+
+/** Unmounts the island; `update` changes its props without closing what it has open. */
+export type IslandHandle<P> = (() => void) & {
+  update: (next: Partial<P>) => void;
+};
+
+const SHELL = "arc-island";
+
+// `:root` matches nothing inside a shadow root, so the tokens a stylesheet
+// declares there are declared on the island's host instead.
+function hosted(styles: string): string {
+  return styles.replace(/:root(?![\w-])/g, ":host");
+}
+
+function hostIsDark(doc: Document): boolean {
+  const root = doc.documentElement;
+  const named = `${root.className} ${root.dataset.theme ?? ""} ${root.style.colorScheme}`;
+  if (/(^|\s)dark(\s|$)/.test(named)) return true;
+  if (/(^|\s)light(\s|$)/.test(named)) return false;
+  return doc.defaultView?.matchMedia("(prefers-color-scheme: dark)").matches ?? false;
+}
+
+/** The host page's scheme as it changes: its `<html>` class, `data-theme` or `color-scheme`, else the system's. */
+function followHost(doc: Document): () => boolean {
+  const [dark, setDark] = createSignal(hostIsDark(doc));
+  function read(): void {
+    setDark(hostIsDark(doc));
+  }
+  const observer = new MutationObserver(read);
+  observer.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "data-theme", "style"],
+  });
+  const media = doc.defaultView?.matchMedia("(prefers-color-scheme: dark)");
+  media?.addEventListener("change", read);
+  onCleanup(() => {
+    observer.disconnect();
+    media?.removeEventListener("change", read);
+  });
+  return dark;
+}
+
+/**
+ * Mounts arc inside a shadow root, so a widget works on a React, Vue or plain
+ * page without its styles reaching the page or the page's reaching it: a
+ * wallet's connect dialog, a support chat. `container` is the host element,
+ * or a new one at the end of `<body>`.
+ *
+ * ```ts
+ * const island = mountIsland(slot, { open: false }, (props) => <Connect open={props().open} />, {
+ *   styles: compiledCss,
+ * });
+ * island.update({ open: true });
+ * ```
+ *
+ * The island has its own `ArcProvider`: its theme, written for its shadow
+ * root alone, and its dialogs, menus and toasts drawn inside it. Its scheme
+ * follows the page's `<html>` (a `dark` or `light` class, `data-theme`, or
+ * `color-scheme`) and the system's, unless `scheme` names one.
+ */
+export function mountIsland<P extends object>(
+  container: HTMLElement | undefined,
+  props: P,
+  view: (props: () => P) => Child,
+  options: IslandOptions<P> = {},
+): IslandHandle<P> {
+  const created = container === undefined;
+  const host = container ?? document.createElement("div");
+  const doc = host.ownerDocument;
+  if (created) doc.body.append(host);
+
+  enableShadowDOM();
+  const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+
+  const own: Element[] = [];
+  let stopMirror: (() => void) | undefined;
+  if (options.styles !== undefined) {
+    const sheet = doc.createElement("style");
+    sheet.textContent = hosted(options.styles);
+    own.push(sheet);
+    root.append(sheet);
+  } else {
+    stopMirror = mirrorDocumentStyles(root);
+  }
+  const themeSheet = doc.createElement("style");
+  const shell = doc.createElement("div");
+  shell.className = SHELL;
+  const content = doc.createElement("div");
+  const overlays = doc.createElement("div");
+  shell.append(content, overlays);
+  own.push(themeSheet, shell);
+  root.append(themeSheet, shell);
+  themeSheet.textContent = `.${SHELL}, .${SHELL} > div { display: contents; }\n.${SHELL} { font-family: var(--font-sans); color: var(--foreground); -webkit-font-smoothing: antialiased; }`;
+
+  // Boxed: `createSignal` takes a function for a computed value, and the props may be one.
+  const [held, setHeld] = createSignal({ props });
+  function read(): P {
+    return held().props;
+  }
+
+  const dispose = render(() => {
+    const hostDark = followHost(doc);
+    const base = themeSheet.textContent ?? "";
+    createEffect(
+      () => options.theme?.(read()),
+      (theme) => {
+        themeSheet.textContent = `${base}\n${arcThemeCss({
+          ...(theme ?? { base: neutralTheme }),
+          scope: `.${SHELL}`,
+          dark: ".dark",
+        })}`;
+      },
+    );
+    createEffect(
+      () => {
+        const scheme = options.scheme?.(read()) ?? "host";
+        return scheme === "host" ? hostDark() : scheme === "dark";
+      },
+      (dark) => {
+        shell.classList.toggle("dark", dark);
+      },
+    );
+    return withPortalTarget(
+      () => overlays,
+      () => <ArcProvider colorScheme={false}>{view(read)}</ArcProvider>,
+    ) as JSXElement;
+  }, content);
+
+  const handle = (() => {
+    dispose();
+    stopMirror?.();
+    for (const element of own) element.remove();
+    if (created) host.remove();
+  }) as IslandHandle<P>;
+  handle.update = (next) => {
+    setHeld((previous) => ({ props: { ...previous.props, ...next } }));
+  };
+  return handle;
+}
+
+/**
+ * Registers a custom element that mounts an island, for a page of any
+ * framework: `<my-widget>` with its props set through its `props` property.
+ * Setting `props` again updates the island; `undefined` unmounts it.
+ */
+export function defineIsland<P extends object>(
+  tag: string,
+  view: (props: () => P) => Child,
+  options: IslandOptions<P> = {},
+): void {
+  if (typeof customElements === "undefined" || customElements.get(tag) !== undefined) return;
+  class IslandElement extends HTMLElement {
+    #props: P | undefined;
+    #island: IslandHandle<P> | undefined;
+
+    get props(): P | undefined {
+      return this.#props;
+    }
+
+    set props(value: P | undefined) {
+      this.#props = value;
+      if (value === undefined) {
+        this.#island?.();
+        this.#island = undefined;
+      } else if (this.#island !== undefined) {
+        this.#island.update(value);
+      } else if (this.isConnected) {
+        this.#island = mountIsland(this, value, view, options);
+      }
+    }
+
+    connectedCallback(): void {
+      if (this.#island === undefined && this.#props !== undefined) {
+        this.#island = mountIsland(this, this.#props, view, options);
+      }
+    }
+
+    disconnectedCallback(): void {
+      this.#island?.();
+      this.#island = undefined;
+    }
+  }
+  customElements.define(tag, IslandElement);
+}

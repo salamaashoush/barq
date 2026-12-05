@@ -1766,3 +1766,17 @@ export const catalogNoMatches: ArcMessages["catalogNoMatches"] = "Nothing has th
 export const symbolOverview: ArcMessages["symbolOverview"] = "Overview";
 export const symbolPinned: ArcMessages["symbolPinned"] = "Kept in view";
 export const symbolChoose: ArcMessages["symbolChoose"] = "Choose one from the list.";
+export const providerHeading: ArcMessages["providerHeading"] = "Connect a wallet";
+export const providerReady: ArcMessages["providerReady"] = "Ready";
+export const providerConnected: ArcMessages["providerConnected"] = "Connected";
+export const providerConnecting: ArcMessages["providerConnecting"] = "Connecting…";
+export const providerAvailable: ArcMessages["providerAvailable"] = "On this device";
+export const providerMore: ArcMessages["providerMore"] = "More";
+export const providerGet: ArcMessages["providerGet"] = "Get";
+export const providerMissing: ArcMessages["providerMissing"] = "Not found";
+export const providerSearching: ArcMessages["providerSearching"] = "Looking for wallets…";
+export const providerNone: ArcMessages["providerNone"] = "No wallets found";
+export const providerFailed: ArcMessages["providerFailed"] = (name) =>
+  `Could not connect to ${name}`;
+export const providerUse: ArcMessages["providerUse"] = (name) => `Use ${name}`;
+export const approvalRefused: ArcMessages["approvalRefused"] = "Refused";

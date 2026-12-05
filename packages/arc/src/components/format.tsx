@@ -330,7 +330,8 @@ export function RelativeTime(props: RelativeTimeProps) {
 }
 
 export interface FormattedNumberProps extends FormattedProps {
-  value: number;
+  /** A number, or a decimal's text, formatted exactly: a balance past a float's precision. */
+  value: number | string;
   /** Anything `Intl.NumberFormat` takes: a percent, a unit, compact notation, a sign. */
   options?: Intl.NumberFormatOptions;
   /**
@@ -361,7 +362,7 @@ export function FormattedNumber(props: FormattedNumberProps) {
       id={props.id}
       data-slot="formatted-number"
     >
-      {format().format(props.value)}
+      {format().format(props.value as number | Intl.StringNumericLiteral)}
     </span>
   );
 }
