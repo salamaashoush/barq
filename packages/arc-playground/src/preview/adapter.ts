@@ -52,6 +52,13 @@ export interface PreviewAdapter {
    * rebuilds when what it reads changes.
    */
   env?: () => Readonly<Record<string, string>>;
+  /**
+   * Variables `import.meta.env` gives every module over the workspace's
+   * `.env` files, as the shell's environment overrides them under Vite: the
+   * network the playground has chosen, as `VITE_NETWORK`. Reactive: the
+   * preview rebuilds when they change.
+   */
+  importMetaEnv?: () => Readonly<Record<string, string>>;
 }
 
 /** The route of `routes` that answers `url` (`/chainweb/0.0/...`), if any. */

@@ -482,6 +482,35 @@ interface Bridged {
   setNetwork: (id: string) => void;
 }
 
+test("gives import.meta.env the workspace's VITE_ variables, as Vite's dev server does", async () => {
+  const fs = virtualFs({
+    "index.html":
+      '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
+    ".env": 'VITE_NETWORK=undeployed\nVITE_TITLE="My dApp"\nSECRET=hidden\n',
+    ".env.local": "VITE_TITLE=Local\n",
+    src: { "main.ts": "console.log(import.meta.env.VITE_NETWORK, import.meta.env.VITE_TITLE, import.meta.env);\n" },
+  });
+  const [network, setNetwork] = createRoot(() => createSignal<string | undefined>(undefined));
+  const server = serve(fs, 20, {
+    importMetaEnv: (): Record<string, string> => {
+      const chosen = network();
+      return chosen === undefined ? {} : { VITE_NETWORK: chosen };
+    },
+  });
+  expect((await server.build()).state).toBe("ready");
+  let main = await text(server, "/src/main.ts", "script");
+  expect(main).toContain('"undeployed"');
+  expect(main).toContain('"Local"');
+  expect(main).toContain("DEV: true");
+  expect(main).not.toContain("hidden");
+  setNetwork("preprod");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect((await server.build()).state).toBe("ready");
+  main = await text(server, "/src/main.ts", "script");
+  expect(main).toContain('"preprod"');
+  expect(main).not.toContain('"undeployed"');
+});
+
 describe("adapter", () => {
   function bridged(): Bridged {
     const [network, setNetwork] = createRoot(() => createSignal("simulator"));

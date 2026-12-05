@@ -47,6 +47,8 @@ export interface CompileContext {
    * declares no component.
    */
   refresh?: ((path: string, code: string) => Promise<string | undefined>) | undefined;
+  /** What `import.meta.env` is in every module, as Vite's dev server gives it. */
+  env?: Readonly<Record<string, string | boolean>> | undefined;
 }
 
 export interface CompiledCode {
@@ -277,6 +279,7 @@ export async function compileModule(
       logLevel: "silent",
       ...(context.tsconfig === undefined ? {} : { tsconfigRaw: context.tsconfig }),
       ...(jsxSet ? {} : { jsx: "automatic" as const }),
+      ...(context.env === undefined ? {} : { define: { "import.meta.env": JSON.stringify(context.env) } }),
       plugins: [resolverPlugin(path, context, packages, files)],
     });
     code = result.outputFiles?.[0]?.text ?? "";
@@ -441,4 +444,39 @@ export async function compileCssModule(
   } catch (error) {
     return { problems: problemsOf(path, error) };
   }
+}
+
+/** The `.env` files Vite reads in development, the later overriding the earlier. */
+const ENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local"];
+
+/** `KEY=value` lines of a `.env` file, quotes taken off a quoted value. */
+function parseEnvFile(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?([\w.-]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m === null) continue;
+    const [, key = "", raw = ""] = m;
+    const quoted = /^(["'`])([\s\S]*)\1$/.exec(raw);
+    out[key] = quoted ? (quoted[2] ?? "") : raw.replace(/\s+#.*$/, "");
+  }
+  return out;
+}
+
+/**
+ * `import.meta.env` as Vite's dev server makes it: the `VITE_` variables of
+ * the workspace's `.env` files, then `given` over them as the shell's
+ * environment is, and Vite's own `MODE`, `DEV`, `PROD`, `SSR` and `BASE_URL`.
+ */
+export function importMetaEnv(
+  read: (path: string) => string | undefined,
+  given: Readonly<Record<string, string>> = {},
+): Record<string, string | boolean> {
+  const vars: Record<string, string> = {};
+  for (const file of ENV_FILES) {
+    const text = read(file);
+    if (text !== undefined) Object.assign(vars, parseEnvFile(text));
+  }
+  Object.assign(vars, given);
+  const exposed = Object.fromEntries(Object.entries(vars).filter(([key]) => key.startsWith("VITE_")));
+  return { ...exposed, MODE: "development", DEV: true, PROD: false, SSR: false, BASE_URL: "/" };
 }

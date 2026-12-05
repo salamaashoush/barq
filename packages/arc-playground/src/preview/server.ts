@@ -11,6 +11,7 @@ import {
   compileCssModule,
   compileJson,
   compileModule,
+  importMetaEnv,
   loadEsbuild,
   resolveImport,
   sourceReferences,
@@ -572,7 +573,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
           ? "json"
           : undefined;
     if (kind === undefined) return undefined;
-    const key = `${kind === "code" ? `${context.tsconfig ?? ""}\0${String(context.refresh !== undefined)}` : ""}\0${text}`;
+    const key = `${kind === "code" ? `${context.tsconfig ?? ""}\0${String(context.refresh !== undefined)}\0${JSON.stringify(context.env ?? {})}` : ""}\0${text}`;
     const hit = cache.get(path);
     if (hit?.key === key && (await resolvesAsBefore(hit.compiled, context))) return hit.compiled;
     const result =
@@ -613,6 +614,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       return {
         paths,
         tsconfig: fs.read("tsconfig.json"),
+        env: importMetaEnv((path) => fs.read(path), options.adapter?.importMetaEnv?.()),
         packageJson: fs.read("package.json"),
         lock: fs.read(LOCK_FILE),
         contents: paths.map((path) => {
@@ -651,6 +653,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       isFile: (path) => known.has(path),
       imports: { ...runnerImports, ...envImports, ...imports },
       tsconfig: read.tsconfig,
+      env: read.env,
       resolvePackage: session?.importUrl,
       refresh: refreshes ? refresh : undefined,
     };
@@ -960,7 +963,12 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   }
 
   const stop = fs.onChange(schedule);
-  const readEnv = options.adapter?.env;
+  const envModules = options.adapter?.env;
+  const envVars = options.adapter?.importMetaEnv;
+  const readEnv =
+    envModules === undefined && envVars === undefined
+      ? undefined
+      : () => [envModules?.(), envVars?.()];
   const stopEnv =
     readEnv === undefined
       ? undefined
