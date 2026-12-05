@@ -424,6 +424,16 @@ describe("pan: cancellation", () => {
     expect(log).toEqual(["start", "pan:20,0", "cancel"]);
   });
 
+  test("not the implicit capture a touch hands over from what it pressed", () => {
+    const { log, inner } = panned();
+    // A touch is captured by its target at pointerdown; capturing the pan's
+    // element moves it, and the old target hears that it lost it.
+    inner.dispatchEvent(pointer("lostpointercapture", { x: 20, y: 0 }));
+    moveTo({ x: 30, y: 0 });
+    up({ x: 30, y: 0 });
+    expect(log).toEqual(["start", "pan:20,0", "pan:30,0", "end"]);
+  });
+
   test("Escape, which the pan takes for itself", () => {
     const { log } = panned();
     let reached = false;

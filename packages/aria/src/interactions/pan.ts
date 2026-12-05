@@ -296,7 +296,11 @@ export function pan(options: PanOptions): PanResult {
 
   function onLostCapture(raw: Event): void {
     const event = raw as PointerEvent;
-    if (gesture?.panning === true && event.pointerId === gesture.id) cancel();
+    // Only the capture this pan took. A touch is captured by what it pressed,
+    // and handing that over to the pan's element fires this on the old target,
+    // which bubbles here.
+    if (gesture?.panning !== true || event.pointerId !== gesture.id) return;
+    if (event.target === gesture.element) cancel();
   }
 
   function onKeyDown(raw: Event): void {
