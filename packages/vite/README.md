@@ -70,11 +70,29 @@ the same here.
 - `linked`: a barq checkout the app's `@barqjs/*` packages are linked from
   (`link:../barq/packages/arc`). Its files are served, and every package
   the app and those packages both depend on (the runtime, an editor) is
-  deduplicated, so the page loads one copy of each.
+  deduplicated, so the page loads one copy of each. Set
+  `"preserveSymlinks": true` in the app's `tsconfig.json` too: TypeScript
+  otherwise follows the link into the checkout's own `node_modules`, finds a
+  second copy of Vite there, and rejects `plugins: [barq()]` with TS2769 when
+  the two `Plugin` types differ. With it, types resolve from the app as
+  modules do.
 - `dev`: resolve the development builds under `vite dev` and compile with
   the dev-only diagnostics. On by default; no effect on `vite build`.
 - `bundledDev`: bundle the client graph with Rolldown during `vite dev`
   (Vite 8 `experimental.bundledDev`, skipped in test runs). On by default.
+  Vite then serves only the HTML pages the bundle has as inputs, so a second
+  page is an entry of `build.rolldownOptions.input`, in dev as in build:
+
+  ```ts
+  build: {
+    rolldownOptions: {
+      input: { index: "index.html", specimen: "specimen/index.html" },
+    },
+  },
+  ```
+
+  Without it, `/specimen/index.html` is answered with `index.html` under `vite dev`, and
+  `vite build` leaves the page out.
 - `refresh`: `{ disabled: true }` turns off replacing an edited component
   in place.
 - `conditions`: export conditions every environment resolves first. A

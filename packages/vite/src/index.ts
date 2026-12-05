@@ -100,7 +100,9 @@ export interface BarqOptions {
   readonly dev?: boolean;
   /**
    * Bundle the client graph with Rolldown during `vite dev` (Vite 8 full
-   * bundle mode) instead of serving hundreds of unbundled ESM modules.
+   * bundle mode) instead of serving hundreds of unbundled ESM modules. Only
+   * the bundle's inputs are served as pages, so an app with a second HTML page
+   * names each in `build.rolldownOptions.input`, as its build already must.
    * @default true
    */
   readonly bundledDev?: boolean;
@@ -123,7 +125,9 @@ export interface BarqOptions {
   /**
    * A barq checkout the app's `@barqjs/*` packages are linked from
    * (`link:../barq/packages/arc`): its files are served, and each package
-   * the app shares with them loads once.
+   * the app shares with them loads once. The app's `tsconfig.json` sets
+   * `preserveSymlinks` as well, or TypeScript resolves the plugin's Vite types
+   * from the checkout's own copy and `plugins: [barq()]` fails to type-check.
    */
   readonly linked?: string;
 }

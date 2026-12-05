@@ -49,7 +49,7 @@ export default defineConfig({
 | `start` | `false` | Enables `@barqjs/start` (server functions, API routes, dev middleware, `vite preview`, dual client/server `vite build`). Accepts `true` or `{ prerender, server, spa, allowedOrigins, importProtection, buildId, verify, env, srcDirectory, outputDirectory }`. |
 | `router` | auto (`src/routes`) | Generates `src/routeTree.gen.ts`, enables route code splitting, and feeds route patterns to `BARQ013`. Pass `false` to disable or `{ routesDir, routeTree, codeSplitting }` to customize. |
 | `dev` | `true` | Resolves `"development"` export conditions and enables dev-only diagnostics during `vite dev`. |
-| `bundledDev` | `true` | Enables Vite 8's Rolldown bundled dev mode (`experimental.bundledDev`) during `vite dev` (skipped in test runs). Set `false` to serve unbundled ESM modules. |
+| `bundledDev` | `true` | Enables Vite 8's Rolldown bundled dev mode (`experimental.bundledDev`) during `vite dev` (skipped in test runs). Set `false` to serve unbundled ESM modules. Only the bundle's inputs are served as pages, so a second HTML page is an entry of `build.rolldownOptions.input`. |
 | `refresh` | enabled | Pass `{ disabled: true }` to disable in-place component HMR. |
 | `conditions` | `[]` | Extra export conditions applied to **both** client and SSR environments (unlike top-level `resolve.conditions`). |
 | `compiler` | `{}` | Forwards options to `@barqjs/compiler`: `strictCss`, `checks`, `defaultCategory`, `diagnostics`, `routes`, `compilePackages`, `resolveImports`, `target`, `moduleSource`, `coreSource`, `renderers`, `boundaries`, `intrinsics`, `preloadHelper`. |
