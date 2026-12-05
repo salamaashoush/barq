@@ -1,6 +1,7 @@
 # Playground preview, console and design quality
 
-A design, accepted; phases 1 to 4 are built (3.3, 3.6a, 3.6b). It refines section 13
+A design, accepted; phases 1 to 5 are built (3.3, 3.6a, 3.6b, 3.6c), phase 5 for
+moonproof only. It refines section 13
 ("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
 so that the shared playground runs real apps the way StackBlitz does,
 shows their console the way a browser's devtools do, and holds one
@@ -679,6 +680,92 @@ hook, so its modules get `import.meta.hot` like any other. An adapter's
 `env` (virtual modules) should be served as workspace modules, so an edit to
 what they read is a hot update rather than a reload.
 
+### 3.6c Built in phase 5: the bridges
+
+What 3.7 sketched, as built in `@barqjs/arc-playground` and used by
+moonproof's playground. kadena-rs is not integrated yet.
+
+```ts
+interface PreviewAdapter {
+  routes?: readonly { prefix: string; handle: (request: Request) => Promise<Response> | Response }[];
+  services?: Readonly<Record<string, (args: unknown, caller: { session; context }) => unknown>>;
+  providers?: readonly string[];                   // specifiers loaded before the page's own scripts
+  env?: () => Readonly<Record<string, string>>;    // virtual modules: specifier to source
+}
+previewServer({ fs, npm: { packages }, adapter });  // hostPreview reads server.adapter
+```
+
+- Routes: `hostPreview` answers a request below a route's `prefix` with the
+  handler, given a `Request` at its address on the preview origin with its
+  method, headers and body, before the workspace. Network events name them
+  `source: "route"`.
+- Services: a realm's hook keeps a `PreviewBridge` at
+  `globalThis[Symbol.for(PREVIEW_BRIDGE_KEY)]` (`"barq-preview:bridge"`);
+  `call(service, args)` sends a `call` event over the realm's console port and
+  the session answers with a `reply` command (the `Reply` type now serves both
+  directions). Values cross by structured clone; a value that cannot is a
+  rejection in the page, an unknown service or a thrown error is a rejection
+  with its message. Workers and pages opened in a tab call the same way.
+- Providers: specifiers resolved like an import (an `env` module, a workspace
+  path, an npm or host package) and loaded as module scripts after the import
+  map and React's refresh preamble. One that does not resolve fails the build;
+  a change to the list reloads.
+- `env`: virtual modules by the specifier the app imports, served as workspace
+  modules at `/@env/<specifier>.ts`, in the import map and in every module's
+  import rewriting, so a change to what `env` reads (it runs in an effect) is a
+  hot update of the modules importing them. `import.meta.env` is not built.
+- Host packages stay `npm.packages`; the adapter has no second spelling of
+  them. `entry` is not built: a project's page is its `index.html`, so
+  moonproof's counter example gained `index.html`, `src/main.tsx` and
+  `package.json`.
+- Host-to-page events are not built. State the page reads synchronously goes
+  through an `env` module that a provider loads and that accepts its own
+  updates (moonproof's `virtual:moonproof/state`), which covers what
+  `onDeployed` was for.
+- A build now compiles what the pages reach, as a dev server does: from each
+  HTML file's `src`/`href` and inline module imports, the `env` modules and
+  the providers, through imports and `new URL(..., import.meta.url)` and
+  `new Worker("...")` references, following a module that does not compile by
+  the references in its source. A test or a Node script in the workspace no
+  longer fails the build or installs its packages; asked for as a module, a
+  file nothing reached answers 404 with why. A file the pages stop reaching
+  keeps the module it last compiled to, so it is not counted as changed.
+- `resolveImport` maps an import-map specifier before treating it as a URL, as
+  the browser does: `virtual:app/network` has a scheme.
+- Gallery: the Preview bridges group (its own route, see 3.6b) runs a wallet
+  whose signatures are approved in the host, a balance route and a network
+  `env` module that switches in place.
+
+moonproof (`playground/src/preview/adapter.ts`): the preview is a
+`PreviewFrame` with `previewServer`, `previewConsole` (a Console panel beside
+the REPL, which is now named so) and the overlay. Host packages are
+`@moonproof/react`, `@moonproof/wallet` and `@moonproof/wallet-ui` as built in
+the repository, and `@moonproof/wasm`, which is `moonproof-shim.ts` (the one
+simulator module the TypeScript tests use too) behind a host whose calls are
+`moonproof.*` services and whose synchronous reads are the state provider's
+snapshot. The wallet provider puts the playground's wallet on
+`window.midnight["moonproof-playground"]` as an extension would, each DApp
+Connector method a `wallet.call` service, so the app's own
+`MidnightWalletRegistry` and `ConnectButton` find it. `/contracts/` is a route
+to the playground's compiled artifacts. Measured in a production build: the
+counter example connects, deploys and increments into the playground's
+simulator and run log, from the frame and from a tab of its own; its logs and
+an uncaught error reach the Console with mapped stacks and the overlay; an
+edit to a component refreshes in place with the wallet still connected.
+
+Not built or not verified: live networks through the preview (the services
+route to the playground's remote deploy and call, unexercised without a
+network; joining a contract the preview did not deploy fails there);
+TypeScript tests in a preview worker (moonproof's still run in the host);
+`import.meta.glob` with `query` is dropped by Vite 8's bundled dev mode, so
+moonproof reads the host packages through a plugin's virtual module.
+
+What kadena-rs needs: `packages` for the `@pact-toolbox/*` builds through
+`npm.packages`; a `/chainweb/` route to the session worker; `env` for
+`virtual:pact-toolbox/network` with the preview origin as the node URL; a
+provider for the dev wallet whose requests are services, the approval UI kept
+in the host; its scaffolds already have `index.html`.
+
 ### 3.7 Network, node and wallet bridging
 
 The current bridge shares JavaScript objects with the preview through
@@ -866,7 +953,8 @@ error of about a fifth.
    graph, reload as the fallback with the console preserved; Fast Refresh
    with `react-refresh` and a refresh transform loaded only for React
    projects.
-5. Domain bridges (kadena-rs 2.5; moonproof 3). Routes, services,
+5. Domain bridges (kadena-rs 2.5; moonproof 3; barq and moonproof built, see
+   3.6c). Routes, services,
    providers, packages and env as in 3.9; tests in a preview worker.
    moonproof's preview moves from the host realm into a frame.
 6. Design quality (barq 3 to 4; each app 1). The census, the gallery
