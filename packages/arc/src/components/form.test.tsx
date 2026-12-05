@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { type Child, type Incoming, type JSXElement, flush, type ParentProps } from "@barqjs/core";
+import {
+  type Child,
+  type Incoming,
+  type JSXElement,
+  createSignal,
+  flush,
+  type ParentProps,
+} from "@barqjs/core";
 import { type ZonedDateTime, parseDate, parseZonedDateTime } from "@barqjs/aria/date";
 import { ariaViolations, render, screen, tick, user, waitFor } from "@barqjs/testing";
 
+import { hydrates } from "../test-arc.ts";
 import { createArcForm, setServerErrors, useArcField, useArcForm } from "./form.tsx";
 
 async function settle(): Promise<void> {
@@ -508,5 +516,109 @@ describe("createArcForm", () => {
     expect(() => createArcForm({ fieldComponents: { TextField: () => null } })).toThrow(
       "arc already has a field named TextField",
     );
+  });
+});
+
+describe("parts given only sometimes", () => {
+  test("a description left out wires none, and an empty label falls back to arc's words", async () => {
+    const [said, setSaid] = createSignal(false);
+    render(() => {
+      const live = useArcForm(() => ({
+        defaultValues: { name: "", seats: 1, terms: false, plan: null as string | null },
+      }));
+      return (
+        <Shell form={live}>
+          <live.AppField name="name">
+            {(field) => (
+              <field.TextField
+                label="Name"
+                description={said() ? <span>As on the invoice.</span> : undefined}
+              />
+            )}
+          </live.AppField>
+          <live.AppField name="seats">
+            {(field) => (
+              <field.NumberField
+                label="Seats"
+                description={said() ? <span>One per person.</span> : undefined}
+              />
+            )}
+          </live.AppField>
+          <live.AppField name="terms">
+            {(field) => (
+              <field.CheckboxField
+                label="Terms"
+                description={said() ? <span>Read them first.</span> : undefined}
+              />
+            )}
+          </live.AppField>
+          <live.AppField name="plan">
+            {(field) => (
+              <field.ComboboxField
+                label="Plan"
+                options={PLANS}
+                description={said() ? <span>Billed monthly.</span> : undefined}
+                emptyLabel={said() ? <span>No such plan</span> : undefined}
+              />
+            )}
+          </live.AppField>
+        </Shell>
+      );
+    });
+    await settle();
+    const controls = [
+      screen.getByRole("textbox", { name: "Name" }),
+      screen.getByRole("spinbutton", { name: "Seats" }),
+      screen.getByRole("checkbox", { name: "Terms" }),
+      screen.getByRole("combobox", { name: "Plan" }),
+    ];
+    for (const control of controls) expect(control.hasAttribute("aria-describedby")).toBe(false);
+    await user.type(controls[3] as HTMLElement, "zzz");
+    await settle();
+    await waitFor(() => expect(document.body.textContent).toContain("No matches"));
+
+    setSaid(true);
+    await settle();
+    expect(controls.map((control) => describedBy(control))).toEqual([
+      ["As on the invoice."],
+      ["One per person."],
+      ["Read them first."],
+      ["Billed monthly."],
+    ]);
+    await waitFor(() => expect(document.body.textContent).toContain("No such plan"));
+  });
+
+  test("a server's fields with their descriptions given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { useArcForm } from "<arc>";
+      export function Page() {
+        const form = useArcForm(() => ({ defaultValues: { name: "", seats: 1, terms: false } }));
+        return (
+          <form.AppForm>
+            <form>
+              <form.AppField name="name">
+                {(field) => <field.TextField label="Name" description={true ? <span>As on the invoice.</span> : undefined} />}
+              </form.AppField>
+              <form.AppField name="seats">
+                {(field) => <field.NumberField label="Seats" description={true ? <span>One per person.</span> : undefined} />}
+              </form.AppField>
+              <form.AppField name="terms">
+                {(field) => <field.CheckboxField label="Terms" description={true ? <span>Read them first.</span> : undefined} />}
+              </form.AppField>
+              <form.SubmitButton>{true ? <span>Create</span> : undefined}</form.SubmitButton>
+            </form>
+          </form.AppForm>
+        );
+      }
+    `);
+    const described = [...result.container.querySelectorAll("[aria-describedby]")].map(
+      (control) =>
+        result.container.querySelector(
+          `#${CSS.escape(control.getAttribute("aria-describedby") ?? "")}`,
+        )?.textContent,
+    );
+    expect(described).toEqual(["As on the invoice.", "One per person.", "Read them first."]);
+    expect(result.container.querySelector("button")?.textContent).toBe("Create");
+    result.unmount();
   });
 });

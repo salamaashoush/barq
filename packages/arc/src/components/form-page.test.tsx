@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { type AnyRouteDefinition, Outlet } from "@barqjs/router";
 import { ariaViolations, render, screen, user, waitFor } from "@barqjs/testing";
@@ -223,6 +223,109 @@ describe("FormActionBar", () => {
     await settle();
     expect(name.value).toBe("Acme");
     expect(screen.getByRole("button", { name: "Save window" }).getAttribute("type")).toBe("submit");
+  });
+});
+
+describe("FormActionBar's parts given only sometimes", () => {
+  test("a note or label left out says what is unsaved and falls back to arc's words", async () => {
+    const [own, setOwn] = createSignal(false);
+    render(() => {
+      const form = useArcForm(() => ({ defaultValues: { name: "Acme" } }));
+      return (
+        <form.AppForm>
+          <form>
+            <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
+            <FormActionBar
+              note={own() ? <span>Draft kept</span> : undefined}
+              submitLabel={own() ? <span>Publish</span> : undefined}
+              cancelLabel={own() ? <span>Back</span> : undefined}
+              onCancel={() => {}}
+            />
+          </form>
+        </form.AppForm>
+      );
+    });
+    await settle();
+    await user.type(screen.getByRole("textbox", { name: "Name" }), " Ltd");
+    await settle();
+    const note = document.querySelector('[data-slot="form-action-bar-note"]') as HTMLElement;
+    expect(note.textContent).toBe("Unsaved changes");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+
+    setOwn(true);
+    await settle();
+    expect(note.textContent).toBe("Draft kept");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Back" })).toBeDefined();
+  });
+
+  test("a server's bar with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { FormActionBar, useArcForm } from "<arc>";
+      export function Page() {
+        const form = useArcForm(() => ({ defaultValues: { name: "Acme" } }));
+        return (
+          <form.AppForm>
+            <form>
+              <FormActionBar
+                note={true ? <span>Draft kept</span> : undefined}
+                submitLabel={true ? <span>Publish</span> : undefined}
+                cancelLabel={true ? <span>Back</span> : undefined}
+                onCancel={() => {}}
+              />
+            </form>
+          </form.AppForm>
+        );
+      }
+    `);
+    const bar = result.container.querySelector('[data-slot="form-action-bar"]');
+    expect(bar?.querySelector('[data-slot="form-action-bar-note"]')?.textContent).toBe(
+      "Draft kept",
+    );
+    expect(bar?.textContent).toContain("Publish");
+    expect(bar?.textContent).toContain("Back");
+    result.unmount();
+  });
+});
+
+describe("ErrorSummary's parts given only sometimes", () => {
+  test("a heading or failure left out keeps arc's heading and draws no failure line", async () => {
+    const [said, setSaid] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <ErrorSummary
+        problems={[]}
+        heading={said() === undefined ? undefined : <span>Fix these</span>}
+        failure={said() === undefined ? undefined : <span>{said()}</span>}
+      />
+    ));
+    await settle();
+    const summary = screen.getByRole("alert", { name: "There is a problem" });
+    expect(summary.querySelector("p")).toBeNull();
+
+    setSaid("The server refused the change.");
+    await settle();
+    expect(screen.getByRole("alert", { name: "Fix these" })).toBe(summary);
+    expect(summary.querySelector("p")?.textContent).toBe("The server refused the change.");
+  });
+
+  test("a server's summary with its parts given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ErrorSummary } from "<arc>";
+      export function Page() {
+        return (
+          <ErrorSummary
+            problems={[{ id: "email-control", label: "Email", message: "Enter an email" }]}
+            heading={true ? <span>Fix these</span> : undefined}
+            failure={true ? <span>The server refused the change.</span> : undefined}
+          />
+        );
+      }
+    `);
+    const summary = result.container.querySelector('[data-slot="error-summary"]');
+    expect(summary?.querySelector("h2")?.textContent).toBe("Fix these");
+    expect(summary?.querySelector("p")?.textContent).toBe("The server refused the change.");
+    result.unmount();
   });
 });
 
