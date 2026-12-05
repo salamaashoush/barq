@@ -35,8 +35,8 @@ top:
 
 - five tones, `success`, `warning`, `danger`, `info` and `neutral`, each as the
   tone, a `-foreground` for text and a `-subtle` fill;
-- `sunken`, `link`, `faint-foreground`, `border-strong`, `selection`,
-  `overlay` and two shadow colours;
+- `sunken`, `link`, `faint-foreground`, `border-strong`, `meter-track`,
+  `selection`, `overlay` and two shadow colours;
 - code colours (`code-keyword`, `code-string`, ...);
 - motion (`duration-fast`, `duration-base`, `duration-slow`, `ease-standard`)
   and stacking (`z-sticky`, `z-header`, `z-popover`, `z-overlay`, `z-toast`).

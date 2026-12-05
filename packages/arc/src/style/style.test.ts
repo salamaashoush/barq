@@ -6,6 +6,7 @@ import { text } from "@barqjs/ui/shared-text";
 
 import { arcLayer } from "../layer.ts";
 import {
+  bg,
   control,
   edge,
   focus,
@@ -55,6 +56,14 @@ describe("arc's style", () => {
     expect(sheet).toMatch(/@media \(pointer: coarse\)\{\.[\w-]+\{min-block-size:2\.75rem\}/);
     expect(classesOf(motion.colours).length).toBeGreaterThan(2);
     expect(classesOf(target.size).length).toBe(4);
+  });
+
+  test("a meter's track is a token, so a palette chosen by any selector reaches it", () => {
+    const rules = collectCss();
+    for (const one of classesOf(bg.meterTrack)) {
+      expect(rules).toContain(`.${one}{background-color:var(--meter-track, var(--border))}`);
+      expect(rules).not.toMatch(new RegExp(`\\.dark[^{]*\\.${one}`));
+    }
   });
 
   test("a box of segments is an input's height, its own height replacing a target's", () => {

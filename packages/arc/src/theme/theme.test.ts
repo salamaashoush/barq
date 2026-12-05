@@ -184,6 +184,12 @@ describe("contrast", () => {
   });
 });
 
+test("carries the meter track, light and dark", () => {
+  const { light, dark } = arcThemeValues({ base: neutralTheme });
+  expect(light["meter-track"]).toBe("var(--border)");
+  expect(dark["meter-track"]).toBe("color-mix(in oklab, var(--foreground) 18%, transparent)");
+});
+
 test("carries a second, emphasized curve beside the standard one", () => {
   const { light } = arcThemeValues({ base: neutralTheme });
   expect(light["ease-standard"]).toBeDefined();

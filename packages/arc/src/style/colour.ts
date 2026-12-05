@@ -54,13 +54,8 @@ export const bg = arc.create({
   },
   /** Strong divider/bar fill for signal meters, timelines, and empty uptime bars. */
   track: { backgroundColor: "var(--border-strong, var(--border))" },
-  /** Meter track fill that stays visible in dark mode. */
-  meterTrack: {
-    backgroundColor: tokens.border,
-    ":is(.dark *)": {
-      backgroundColor: "color-mix(in oklab, var(--foreground) 18%, transparent)",
-    },
-  },
+  /** Meter track fill, a token so a palette chosen by any selector sets it. */
+  meterTrack: { backgroundColor: "var(--meter-track, var(--border))" },
   /** Translucent hairline divider fill between bar segments. */
   segmentTrack: { backgroundColor: "color-mix(in oklab, var(--foreground) 12%, transparent)" },
   /** Frosted sticky bar backing over scrolling content. */
