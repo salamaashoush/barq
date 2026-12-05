@@ -1,4 +1,12 @@
-import { type Child, For, Show, createSignal, createUniqueId, onCleanup } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  children,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { announce } from "@barqjs/aria/live";
 import { Eye } from "@barqjs/lucide/icons/eye";
@@ -262,6 +270,10 @@ export function OneTimeSecret(props: OneTimeSecretProps) {
   const messages = useArcMessages(WORDS);
   const checkId = createUniqueId();
   const [stored, setStored] = createSignal(false);
+  const heading = children(() => props.heading);
+  const hint = children(() => props.hint);
+  const acknowledgeLabel = children(() => props.acknowledgeLabel);
+  const doneLabel = children(() => props.doneLabel);
   function cls(): OneTimeSlots {
     return parts(oneTimeSecretStyles({ tone: props.tone ?? "success" }), props.classes);
   }
@@ -273,10 +285,14 @@ export function OneTimeSecret(props: OneTimeSecretProps) {
       data-tone={props.tone ?? "success"}
     >
       <p class={cls().heading} data-slot="one-time-secret-heading">
-        {props.heading ?? messages().newSecretHeading}
+        <Show when={!heading.isEmpty()} fallback={messages().newSecretHeading}>
+          {heading()}
+        </Show>
       </p>
       <p class={cls().hint} data-slot="one-time-secret-hint">
-        {props.hint ?? messages().shownOnce}
+        <Show when={!hint.isEmpty()} fallback={messages().shownOnce}>
+          {hint()}
+        </Show>
       </p>
       <div class={cls().secret} data-slot="one-time-secret-value">
         <code class={cls().value} dir="ltr">
@@ -301,7 +317,11 @@ export function OneTimeSecret(props: OneTimeSecretProps) {
       <Show when={props.onDone !== undefined}>
         <div class={cls().acknowledge} data-slot="one-time-secret-acknowledge">
           <Checkbox id={checkId} isSelected={stored()} onChange={setStored} />
-          <Label for={checkId}>{props.acknowledgeLabel ?? messages().storedItSafely}</Label>
+          <Label for={checkId}>
+            <Show when={!acknowledgeLabel.isEmpty()} fallback={messages().storedItSafely}>
+              {acknowledgeLabel()}
+            </Show>
+          </Label>
         </div>
         <Button
           class={cls().done}
@@ -309,7 +329,9 @@ export function OneTimeSecret(props: OneTimeSecretProps) {
           isDisabled={!stored()}
           onPress={() => props.onDone?.()}
         >
-          {props.doneLabel ?? messages().done}
+          <Show when={!doneLabel.isEmpty()} fallback={messages().done}>
+            {doneLabel()}
+          </Show>
         </Button>
       </Show>
     </section>

@@ -63,6 +63,27 @@ describe("PanelToolbar", () => {
     expect(screen.getByRole("heading").classList.contains("own-heading")).toBe(true);
   });
 
+  test("a server's toolbar with every part given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { PanelToolbar } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <PanelToolbar
+            heading={shown ? <span>Keys</span> : undefined}
+            headingId="keys"
+            description={shown ? <span>Keys this runner pool accepts.</span> : undefined}
+            actions={shown ? <button type="button">New key</button> : undefined}
+          />
+        );
+      }
+    `);
+    for (const part of ["heading", "description", "actions"]) {
+      expect(result.container.querySelector(`[data-slot="panel-toolbar-${part}"]`)).not.toBeNull();
+    }
+    result.unmount();
+  });
+
   test("a server's toolbar is hydrated in place", async () => {
     const result = await hydrates(`
       import { PanelToolbar } from "<arc>";

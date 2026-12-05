@@ -251,6 +251,43 @@ describe("RepeaterField", () => {
     await settle();
     expect(rows()).toEqual(["a", "b"]);
   });
+
+  test("a description or empty line given only sometimes is drawn and pointed at only while given", async () => {
+    const [note, setNote] = createSignal<string | undefined>(undefined);
+    const [rows, setRows] = createSignal<readonly string[]>([]);
+    render(() => (
+      <RepeaterField<string>
+        label="Options"
+        newRow={() => ""}
+        value={rows()}
+        onChange={setRows}
+        description={note() === undefined ? undefined : <>{note()}</>}
+        emptyLabel={note() === undefined ? undefined : <>No options yet.</>}
+      >
+        {(row) => <input aria-label="Option" value={row.value()} />}
+      </RepeaterField>
+    ));
+    await settle();
+    expect(document.querySelector('[data-slot="repeater-empty"]')).toBeNull();
+    setRows(["a"]);
+    await settle();
+    expect(
+      document.querySelector('[data-slot="repeater-list"]')?.hasAttribute("aria-describedby"),
+    ).toBe(false);
+
+    setNote("One per line.");
+    await settle();
+    const description = document.querySelector("[data-slot=field-description]");
+    expect(description?.textContent).toBe("One per line.");
+    expect(
+      document.querySelector('[data-slot="repeater-list"]')?.getAttribute("aria-describedby"),
+    ).toBe(description?.id);
+    setRows([]);
+    await settle();
+    expect(document.querySelector('[data-slot="repeater-empty"]')?.textContent).toBe(
+      "No options yet.",
+    );
+  });
 });
 
 interface Fee {
@@ -323,6 +360,43 @@ describe("CollectionField", () => {
 });
 
 describe("form structure on the server", () => {
+  test("a server's repeater with its description and empty line given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { RepeaterField } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <div>
+            <RepeaterField
+              label="Options"
+              defaultValue={["a"]}
+              newRow={() => ""}
+              description={shown ? <span>One per line.</span> : undefined}
+            >
+              {(row) => <input aria-label="Option" value={row.value()} />}
+            </RepeaterField>
+            <RepeaterField
+              label="Hosts"
+              defaultValue={[]}
+              newRow={() => ""}
+              emptyLabel={shown ? <span>No hosts yet.</span> : undefined}
+            >
+              {(row) => <input aria-label="Host" value={row.value()} />}
+            </RepeaterField>
+          </div>
+        );
+      }
+    `);
+    const description = result.container.querySelector("[data-slot=field-description]");
+    expect(
+      result.container
+        .querySelector('[data-slot="repeater-list"]')
+        ?.getAttribute("aria-describedby"),
+    ).toContain(description?.id ?? "missing");
+    expect(result.container.querySelector('[data-slot="repeater-empty"]')).not.toBeNull();
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { OptionGroup, RepeaterField } from "<arc>";

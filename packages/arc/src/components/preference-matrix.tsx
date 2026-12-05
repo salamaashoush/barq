@@ -6,6 +6,7 @@ import { Select, SelectItem } from "@barqjs/ui/select";
 
 import { arcLayer as arc } from "../layer.ts";
 import { type FieldValueProps, bindField } from "../lib/field.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bg, edge, fg, gap, layout, place, plainList, space, type } from "../style/index.ts";
 import type { FieldOption } from "./form.tsx";
@@ -295,9 +296,9 @@ export function PreferenceMatrix(props: PreferenceMatrixProps) {
               <tr class={arc(cls().row, cls().groupRow)} data-group="">
                 <th scope={showGroupRow(group) ? "row" : "rowgroup"} class={cls().rowHeader}>
                   <span class={cls().groupLabel}>{group.label}</span>
-                  <Show when={group.description !== undefined}>
-                    <span class={cls().rowDescription}>{group.description}</span>
-                  </Show>
+                  <Given part={group.description}>
+                    {(description) => <span class={cls().rowDescription}>{description()}</span>}
+                  </Given>
                 </th>
                 <Show
                   when={showGroupRow(group)}
@@ -313,9 +314,9 @@ export function PreferenceMatrix(props: PreferenceMatrixProps) {
                   <tr class={cls().row} data-slot="preference-matrix-row">
                     <th scope="row" class={cls().rowHeader}>
                       <span class={cls().rowLabel}>{kind.label}</span>
-                      <Show when={kind.description !== undefined}>
-                        <span class={cls().rowDescription}>{kind.description}</span>
-                      </Show>
+                      <Given part={kind.description}>
+                        {(description) => <span class={cls().rowDescription}>{description()}</span>}
+                      </Given>
                       <Show when={kind.locked !== undefined}>
                         <span
                           class={arc(cls().rowDescription, cls().locked)}

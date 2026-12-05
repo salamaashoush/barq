@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createSignal, type ParentProps } from "@barqjs/core";
+import { createSignal, flush, type ParentProps } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { fireEvent, render } from "@barqjs/testing";
 
@@ -460,6 +460,70 @@ describe("extracted product patterns", () => {
     expect(result.container.querySelector('[data-slot="setup-guide"]')).not.toBeNull();
     expect(result.container.querySelector('[data-slot="qr-code"] svg')).not.toBeNull();
     expect(result.container.querySelector('[data-slot="month-calendar-grid"]')).not.toBeNull();
+    result.unmount();
+  });
+
+  test("a QR card's message or a grid's leading tiles given only sometimes fall back while absent", () => {
+    const [folder, setFolder] = createSignal<string | undefined>(undefined);
+    const screen = render(() => (
+      <div>
+        <QrVerificationCard
+          value="openid4vp://verify?nonce=42"
+          status="pending"
+          message={folder() === undefined ? undefined : <>Open {folder()} on your phone</>}
+        />
+        <MediaGrid
+          label="Media"
+          items={[]}
+          tile={{ src: () => null, title: () => "" }}
+          leading={folder() === undefined ? undefined : <li>{folder()}</li>}
+          empty={{ title: "Nothing uploaded" }}
+        />
+      </div>
+    ));
+    expect(screen.container.textContent).toContain("Scan the QR code with your mobile app");
+    expect(screen.container.textContent).toContain("Nothing uploaded");
+    expect(screen.container.querySelector('[data-slot="media-grid-list"]')).toBeNull();
+
+    setFolder("Wallet");
+    flush();
+    expect(screen.container.textContent).toContain("Open Wallet on your phone");
+    expect(screen.container.textContent).not.toContain("Scan the QR code");
+    expect(screen.container.querySelector('[data-slot="media-grid-list"]')?.textContent).toContain(
+      "Wallet",
+    );
+    screen.unmount();
+  });
+
+  test("a server's QR card and grid with their parts given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { MediaGrid, QrVerificationCard } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <div>
+            <QrVerificationCard
+              value="openid4vp://verify?nonce=42"
+              status="pending"
+              message={shown ? <span>Open the wallet</span> : undefined}
+              hint={shown ? <span>It expires in a minute</span> : undefined}
+            />
+            <MediaGrid
+              label="Media"
+              items={[{ id: "1", name: "Photo" }]}
+              tile={{ src: () => null, title: (i) => i.name }}
+              leading={shown ? <li>Folder</li> : undefined}
+            />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("Open the wallet");
+    expect(result.container.textContent).toContain("It expires in a minute");
+    expect(
+      result.container.querySelector('[data-slot="media-grid-list"]')?.firstElementChild
+        ?.textContent,
+    ).toBe("Folder");
     result.unmount();
   });
 });

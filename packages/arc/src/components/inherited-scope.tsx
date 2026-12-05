@@ -1,7 +1,8 @@
-import { type Child, For, Show, createUniqueId } from "@barqjs/core";
+import { type Child, For, Show, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, layout, place, space, surface, type } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
@@ -70,6 +71,7 @@ export interface InheritedScopeListProps extends Customisable<Slots> {
 export function InheritedScopeList(props: InheritedScopeListProps) {
   const messages = useArcMessages(WORDS);
   const ownId = createUniqueId();
+  const ownHeading = children(() => props.ownHeading);
   function cls(): Slots {
     return parts(inheritedScopeListStyles(), props.classes);
   }
@@ -81,11 +83,11 @@ export function InheritedScopeList(props: InheritedScopeListProps) {
       <section
         class={cls().own}
         data-slot="inherited-scope-own"
-        aria-labelledby={props.ownHeading === undefined ? undefined : ownId}
+        aria-labelledby={ownHeading.isEmpty() ? undefined : ownId}
       >
-        <Show when={props.ownHeading !== undefined}>
+        <Show when={!ownHeading.isEmpty()}>
           <span role="heading" aria-level={level()} class={cls().heading} id={ownId}>
-            {props.ownHeading}
+            {ownHeading()}
           </span>
         </Show>
         {props.own}
@@ -130,11 +132,13 @@ export function InheritedScopeList(props: InheritedScopeListProps) {
           );
         }}
       </For>
-      <Show when={props.note !== undefined}>
-        <p class={cls().note} data-slot="inherited-scope-note">
-          {props.note}
-        </p>
-      </Show>
+      <Given part={props.note}>
+        {(note) => (
+          <p class={cls().note} data-slot="inherited-scope-note">
+            {note()}
+          </p>
+        )}
+      </Given>
     </div>
   );
 }

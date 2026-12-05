@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal, flush } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, within } from "@barqjs/testing";
 
@@ -96,6 +96,57 @@ describe("InheritedScopeList", () => {
     ] as const) {
       expect(document.querySelector(`[data-slot="${slot}"]`)?.classList.contains(cls)).toBe(true);
     }
+  });
+
+  test("a heading or note given only sometimes draws and names nothing while it is absent", () => {
+    const [scope, setScope] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <InheritedScopeList
+        ownHeading={scope() === undefined ? undefined : <>{scope()}</>}
+        own={<p>Own</p>}
+        inherited={[]}
+        note={scope() === undefined ? undefined : <>Fallback</>}
+      />
+    ));
+    const own = document.querySelector('[data-slot="inherited-scope-own"]');
+    expect(own?.hasAttribute("aria-labelledby")).toBe(false);
+    expect(document.querySelector('[role="heading"]')).toBeNull();
+    expect(document.querySelector('[data-slot="inherited-scope-note"]')).toBeNull();
+
+    setScope("This project");
+    flush();
+    const heading = document.querySelector('[role="heading"]');
+    expect(heading?.textContent).toBe("This project");
+    expect(own?.getAttribute("aria-labelledby")).toBe(heading?.id);
+    expect(document.querySelector('[data-slot="inherited-scope-note"]')?.textContent).toBe(
+      "Fallback",
+    );
+  });
+
+  test("a server's list with its own heading and note is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { InheritedScopeList } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <InheritedScopeList
+            ownHeading={shown ? <span>This project</span> : undefined}
+            own={<p>Own</p>}
+            inherited={[{ id: "org", owner: "Acme", content: <p>Theirs</p> }]}
+            note={shown ? <span>Fallback</span> : undefined}
+          />
+        );
+      }
+    `);
+    const heading = result.container.querySelector('[role="heading"]');
+    expect(heading?.textContent).toBe("This project");
+    expect(
+      result.container
+        .querySelector('[data-slot="inherited-scope-own"]')
+        ?.getAttribute("aria-labelledby"),
+    ).toBe(heading?.id);
+    expect(result.container.querySelector('[data-slot="inherited-scope-note"]')).not.toBeNull();
+    result.unmount();
   });
 
   test("hydrates what the server wrote", async () => {

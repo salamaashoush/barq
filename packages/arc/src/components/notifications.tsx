@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal, untrack } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { dateFormatter, useLocale } from "@barqjs/aria/i18n";
 import { Bell } from "@barqjs/lucide/icons/bell";
@@ -213,6 +213,7 @@ export function NotificationFeed(props: NotificationFeedProps) {
   const [ownFilter, setOwnFilter] = createSignal<NotificationFilter>(
     untrack(() => props.defaultFilter) ?? "all",
   );
+  const empty = children(() => props.empty);
   function filter(): NotificationFilter {
     return props.filter ?? ownFilter();
   }
@@ -318,14 +319,19 @@ export function NotificationFeed(props: NotificationFeedProps) {
         <Show
           when={shown().length > 0}
           fallback={
-            props.empty ?? (
-              <EmptyState
-                icon={<Bell />}
-                heading={
-                  filter() === "unread" ? messages().allCaughtUp : messages().noNotifications
-                }
-              />
-            )
+            <Show
+              when={!empty.isEmpty()}
+              fallback={
+                <EmptyState
+                  icon={<Bell />}
+                  heading={
+                    filter() === "unread" ? messages().allCaughtUp : messages().noNotifications
+                  }
+                />
+              }
+            >
+              {empty()}
+            </Show>
           }
         >
           <ul class={cls().groups} data-slot="notification-feed-groups">

@@ -1,4 +1,4 @@
-import { type Child, Show, flush, untrack } from "@barqjs/core";
+import { type Child, Show, children, flush, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { numberFormatter } from "@barqjs/aria/i18n";
 import { announce } from "@barqjs/aria/live";
@@ -113,6 +113,7 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly EntityOption[]>(props, []);
   const position = numberFormatter();
+  const emptyLabel = children(() => props.emptyLabel);
   let root: HTMLElement | undefined;
   function cls(): Slots {
     return parts({ ...fieldStyles(), ...orderedMemberListStyles() }, props.classes);
@@ -191,7 +192,9 @@ export function OrderedMemberList(props: OrderedMemberListProps) {
           reorder={props.isDisabled === true || props.draggable === false ? undefined : reordering}
           empty={
             <p class={cls().empty} data-slot="ordered-member-list-empty">
-              {props.emptyLabel ?? messages().noMembers}
+              <Show when={!emptyLabel.isEmpty()} fallback={messages().noMembers}>
+                {emptyLabel()}
+              </Show>
             </p>
           }
         >

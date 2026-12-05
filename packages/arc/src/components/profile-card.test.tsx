@@ -99,6 +99,27 @@ describe("ProfileCard", () => {
     expect(slot("profile-card-name")?.classList.contains("n")).toBe(true);
   });
 
+  test("a server's card with its title, actions and about is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ProfileCard } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <ProfileCard
+            person={{ name: "Salama Ashoush" }}
+            title={shown ? <span>Engineering</span> : undefined}
+            actions={shown ? <button type="button">Message</button> : undefined}
+            about={shown ? <span>Builds the design system.</span> : undefined}
+          />
+        );
+      }
+    `);
+    for (const part of ["title", "actions", "about"]) {
+      expect(result.container.querySelector(`[data-slot="profile-card-${part}"]`)).not.toBeNull();
+    }
+    result.unmount();
+  });
+
   test("hydrates what the server wrote", async () => {
     const result = await hydrates(`
       import { ProfileCard } from "<arc>";

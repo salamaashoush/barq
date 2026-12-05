@@ -146,6 +146,28 @@ describe("OneTimeSecret", () => {
     );
   });
 
+  test("words given only sometimes leave the defaults while they are absent", async () => {
+    const own: boolean = false;
+    render(() => (
+      <OneTimeSecret
+        value="secret"
+        heading={own ? <b>Key k8s-prod</b> : undefined}
+        hint={own ? <b>Copy it</b> : undefined}
+        acknowledgeLabel={own ? <b>Saved</b> : undefined}
+        doneLabel={own ? <b>Close</b> : undefined}
+        onDone={() => {}}
+      />
+    ));
+    await settle();
+    function text(slot: string): string | null | undefined {
+      return document.querySelector(`[data-slot="one-time-secret-${slot}"]`)?.textContent;
+    }
+    expect(text("heading")).toBe("Copy your new secret");
+    expect(text("hint")).toBe("Copy it now. It is not shown again.");
+    expect(text("acknowledge")).toBe("I have stored it somewhere safe");
+    expect(text("done")).toBe("Done");
+  });
+
   test("a secret handed to the next page is taken once", () => {
     handOffSecret("tunnel-1", "tk_123");
     expect(takeSecret("tunnel-1")).toBe("tk_123");
@@ -208,6 +230,32 @@ describe("secret display on the server", () => {
       }
     `);
     expect(result.container.textContent).toContain("ak_live_1");
+    result.unmount();
+  });
+
+  test("a one-time secret in the caller's words is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { OneTimeSecret } from "<arc>";
+      const own: boolean = true;
+      export function Page() {
+        return (
+          <OneTimeSecret
+            value="ak_live_1"
+            heading={own ? <b>Key k8s-prod</b> : undefined}
+            hint={own ? <b>Copy it</b> : undefined}
+            acknowledgeLabel={own ? <b>Saved</b> : undefined}
+            doneLabel={own ? <b>Close</b> : undefined}
+            onDone={() => {}}
+          />
+        );
+      }
+    `);
+    expect([...result.container.querySelectorAll("b")].map((one) => one.textContent)).toEqual([
+      "Key k8s-prod",
+      "Copy it",
+      "Saved",
+      "Close",
+    ]);
     result.unmount();
   });
 });

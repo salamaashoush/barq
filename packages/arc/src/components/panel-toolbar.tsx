@@ -1,9 +1,10 @@
-import { type Child, Show, cells } from "@barqjs/core";
+import { type Child, cells } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { UiProps } from "@barqjs/ui/props";
 import { type RenderPart, uiProps } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import { fg, gap, layout, space, type } from "../style/index.ts";
 
@@ -64,42 +65,48 @@ export function PanelToolbar(props: PanelToolbarProps) {
   return (
     <div {...uiProps("panel-toolbar", () => cls().root, cells(props))}>
       <div class={cls().text} data-slot="panel-toolbar-text">
-        <Show when={props.heading !== undefined}>
-          {heading === undefined ? (
-            <h2 id={props.headingId} class={cls().heading} data-slot="panel-toolbar-heading">
-              {props.heading}
-            </h2>
-          ) : (
-            rendered(
-              heading,
-              {
-                class: cls().heading,
-                "data-slot": "panel-toolbar-heading",
-                ...(props.headingId === undefined ? {} : { id: props.headingId }),
-              },
-              props.heading,
+        <Given part={props.heading}>
+          {(content) =>
+            heading === undefined ? (
+              <h2 id={props.headingId} class={cls().heading} data-slot="panel-toolbar-heading">
+                {content()}
+              </h2>
+            ) : (
+              rendered(
+                heading,
+                {
+                  class: cls().heading,
+                  "data-slot": "panel-toolbar-heading",
+                  ...(props.headingId === undefined ? {} : { id: props.headingId }),
+                },
+                content(),
+              )
             )
-          )}
-        </Show>
-        <Show when={props.description !== undefined}>
-          {description === undefined ? (
-            <p class={cls().description} data-slot="panel-toolbar-description">
-              {props.description}
-            </p>
-          ) : (
-            rendered(
-              description,
-              { class: cls().description, "data-slot": "panel-toolbar-description" },
-              props.description,
+          }
+        </Given>
+        <Given part={props.description}>
+          {(content) =>
+            description === undefined ? (
+              <p class={cls().description} data-slot="panel-toolbar-description">
+                {content()}
+              </p>
+            ) : (
+              rendered(
+                description,
+                { class: cls().description, "data-slot": "panel-toolbar-description" },
+                content(),
+              )
             )
-          )}
-        </Show>
+          }
+        </Given>
       </div>
-      <Show when={props.actions !== undefined}>
-        <div class={cls().actions} data-slot="panel-toolbar-actions">
-          {props.actions}
-        </div>
-      </Show>
+      <Given part={props.actions}>
+        {(actions) => (
+          <div class={cls().actions} data-slot="panel-toolbar-actions">
+            {actions()}
+          </div>
+        )}
+      </Given>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal, flush } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 
@@ -96,6 +96,23 @@ describe("RecordSection", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("actions given only sometimes draw no actions part while they are absent", () => {
+    const [can, setCan] = createSignal(false);
+    render(() => (
+      <RecordSection
+        heading="Contact"
+        actions={can() ? <button type="button">Call</button> : undefined}
+      >
+        <p>Salama</p>
+      </RecordSection>
+    ));
+    expect(document.querySelector('[data-slot="panel-toolbar-actions"]')).toBeNull();
+
+    setCan(true);
+    flush();
+    expect(document.querySelector('[data-slot="panel-toolbar-actions"]')?.textContent).toBe("Call");
+  });
+
   test("with nothing to do there is no actions part, and each look has its own classes", () => {
     render(() => (
       <>
@@ -129,6 +146,27 @@ describe("RecordSection", () => {
     ));
     const header = slot("record-section-header") as HTMLElement;
     expect(header.lastElementChild?.getAttribute("data-slot")).toBe("panel-toolbar-actions");
+  });
+
+  test("a server's record with a rail and section actions given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { RecordLayout, RecordSection } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <RecordLayout rail={shown ? <p>Owner: Salama</p> : undefined}>
+            <RecordSection heading="Lines" actions={shown ? <button type="button">Add line</button> : undefined}>
+              <p>Two lines.</p>
+            </RecordSection>
+          </RecordLayout>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="record-layout-rail"]')).not.toBeNull();
+    expect(result.container.querySelector('[data-slot="panel-toolbar-actions"]')?.textContent).toBe(
+      "Add line",
+    );
+    result.unmount();
   });
 
   test("a server's record page is hydrated in place", async () => {

@@ -38,6 +38,7 @@ import { tokens } from "@barqjs/ui/theme/tokens";
 import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { type SearchParamState, useSearchParam } from "../lib/search-state.ts";
 import {
@@ -1006,11 +1007,13 @@ export function ResponsiveTabs(props: ResponsiveTabsProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </Show>
-        <Show when={props.actions !== undefined}>
-          <div class={cls().actions} data-slot="responsive-tabs-actions">
-            {props.actions}
-          </div>
-        </Show>
+        <Given part={props.actions}>
+          {(actions) => (
+            <div class={cls().actions} data-slot="responsive-tabs-actions">
+              {actions()}
+            </div>
+          )}
+        </Given>
       </div>
       <Show when={props.children !== undefined}>
         <TabsContent<TabItem>

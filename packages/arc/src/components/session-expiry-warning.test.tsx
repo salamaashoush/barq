@@ -77,6 +77,21 @@ describe("SessionExpiryWarning", () => {
     expect(ended).toBe(1);
   });
 
+  test("an extend label given only sometimes leaves Keep alive while it is absent", async () => {
+    const own: boolean = false;
+    const now = Date.now();
+    render(() => (
+      <SessionExpiryWarning
+        expiresAt={now + 120_000}
+        now={now}
+        onExtend={() => {}}
+        extendLabel={own ? <b>Stay</b> : undefined}
+      />
+    ));
+    await settle();
+    expect(screen.getByRole("button", { name: "Keep alive" })).toBeDefined();
+  });
+
   test("a server's warning, measured from the request's time, is hydrated in place", async () => {
     const result = await hydrates(`
       import { SessionExpiryWarning } from "<arc>";
@@ -91,6 +106,25 @@ describe("SessionExpiryWarning", () => {
       }
     `);
     expect(result.container.textContent).toContain("Your session ends in");
+    result.unmount();
+  });
+
+  test("a server's warning in the caller's words is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { SessionExpiryWarning } from "<arc>";
+      const own: boolean = true;
+      export function Page() {
+        return (
+          <SessionExpiryWarning
+            expiresAt={Date.now() + 120_000}
+            now={Date.now()}
+            onExtend={() => {}}
+            extendLabel={own ? <b>Stay</b> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector("button b")?.textContent).toBe("Stay");
     result.unmount();
   });
 });

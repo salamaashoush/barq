@@ -166,12 +166,49 @@ describe("ResponsiveOverlay", () => {
     expect(root.querySelector('[data-slot="dialog-footer"]')).not.toBeNull();
   });
 
+  test("a trigger given only sometimes draws no control while it is absent", async () => {
+    screenIs(false);
+    const [editable, setEditable] = createSignal(false);
+    render(() => (
+      <ResponsiveOverlay
+        heading="Filters"
+        breakpoint="sm"
+        trigger={editable() ? <Button>Open</Button> : undefined}
+      >
+        <p>Body</p>
+      </ResponsiveOverlay>
+    ));
+    await settle();
+    expect(screen.queryByRole("button")).toBeNull();
+
+    setEditable(true);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await settle();
+    expect(overlay()?.getAttribute("data-presentation")).toBe("dialog");
+  });
+
   test("hydrates the wide presentation the server wrote", async () => {
     const result = await hydrates(`
       import { Button, ResponsiveOverlay } from "<arc>";
       export function Page() {
         return (
           <ResponsiveOverlay heading="Filters" trigger={<Button>Open</Button>}>
+            <p>Body</p>
+          </ResponsiveOverlay>
+        );
+      }
+    `);
+    expect(result.container.querySelector("button")?.textContent).toBe("Open");
+    result.unmount();
+  });
+
+  test("a trigger given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Button, ResponsiveOverlay } from "<arc>";
+      export function Page() {
+        return (
+          <ResponsiveOverlay heading="Filters" trigger={true ? <Button>Open</Button> : undefined}>
             <p>Body</p>
           </ResponsiveOverlay>
         );

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { on } from "@barqjs/ui/conditions";
 
@@ -109,6 +109,8 @@ export function PermissionScopePicker(props: PermissionScopePickerProps) {
   const of = bindField<readonly string[]>(props, []);
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);
+  const description = children(() => props.description);
+  const blockedReason = children(() => props.blockedReason);
   function cls(): Slots {
     return parts({ ...fieldStyles(), ...permissionScopePickerStyles() }, props.classes);
   }
@@ -132,7 +134,11 @@ export function PermissionScopePicker(props: PermissionScopePickerProps) {
         props.audience === "agent"
           ? (scope.agentDescription ?? scope.description)
           : scope.description,
-      caveat: blocked(scope) ? (props.blockedReason ?? messages().scopeOutsideRole) : undefined,
+      caveat: blocked(scope)
+        ? blockedReason.isEmpty()
+          ? messages().scopeOutsideRole
+          : props.blockedReason
+        : undefined,
       isDisabled: blocked(scope),
     }));
   }
@@ -176,7 +182,7 @@ export function PermissionScopePicker(props: PermissionScopePickerProps) {
         role="group"
         data-slot="permission-scope-picker-groups"
         aria-labelledby={of.ids.label}
-        aria-describedby={wiring.describedBy(props.description !== undefined)}
+        aria-describedby={wiring.describedBy(!description.isEmpty())}
         aria-required={props.isRequired === true ? true : undefined}
         aria-invalid={wiring.isInvalid() ? true : undefined}
       >

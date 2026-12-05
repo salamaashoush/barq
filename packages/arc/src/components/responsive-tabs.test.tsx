@@ -315,6 +315,27 @@ describe("ResponsiveTabs", () => {
     expect(slot("indicator").classList.contains("c")).toBe(true);
   });
 
+  test("a server's tab row with its actions given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { ResponsiveTabs } from "<arc>";
+      const items = [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }];
+      const shown = true;
+      export function Page() {
+        return (
+          <ResponsiveTabs
+            aria-label="Sections"
+            items={items}
+            actions={shown ? <button type="button">Close panel</button> : undefined}
+          >
+            {(tab) => <p>{tab.label} body</p>}
+          </ResponsiveTabs>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="responsive-tabs-actions"]')).not.toBeNull();
+    result.unmount();
+  });
+
   test("hydrates what the server wrote, every tab in the row", async () => {
     const result = await hydrates(`
       import { ResponsiveTabs, Indicator } from "<arc>";

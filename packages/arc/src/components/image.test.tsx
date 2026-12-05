@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { DEV, type ParentProps } from "@barqjs/core";
+import { DEV, type ParentProps, createSignal } from "@barqjs/core";
 import { collectCss } from "@barqjs/css";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen } from "@barqjs/testing";
@@ -120,6 +120,20 @@ describe("Image", () => {
     expect(own?.textContent).toBe("no picture");
   });
 
+  test("a fallback given only sometimes says so in arc's words while it is absent", async () => {
+    const [own, setOwn] = createSignal(false);
+    render(() => (
+      <Image src="/missing.jpg" alt="" fallback={own() ? <span>no picture</span> : undefined} />
+    ));
+    slot("image-img").dispatchEvent(new Event("error"));
+    await settle();
+    expect(slot("image-fallback").textContent).toBe("Image unavailable");
+
+    setOwn(true);
+    await settle();
+    expect(slot("image-fallback").textContent).toBe("no picture");
+  });
+
   test("a colour placeholder, a fit, a corner and a class per part", () => {
     render(() => (
       <Image
@@ -152,6 +166,17 @@ describe("Image", () => {
       }
     `);
     expect(result.container.querySelector("img")?.getAttribute("alt")).toBe("A");
+    result.unmount();
+  });
+
+  test("a fallback given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { Image } from "<arc>";
+      export function Page() {
+        return <Image src="/a.jpg" alt="A" fallback={true ? <span>no picture</span> : undefined} />;
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="image-img"]')).not.toBeNull();
     result.unmount();
   });
 });

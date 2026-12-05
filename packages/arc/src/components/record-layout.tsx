@@ -1,10 +1,11 @@
-import { type Child, Show, createUniqueId } from "@barqjs/core";
+import { type Child, Show, children, createUniqueId } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Pencil } from "@barqjs/lucide/icons/pencil";
 import { Button } from "@barqjs/ui/button";
 import { on } from "@barqjs/ui/conditions";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, gap, layout, space, surface } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
@@ -107,15 +108,17 @@ export function RecordLayout(props: RecordLayoutProps) {
       <div class={cls().main} data-slot="record-layout-main">
         {props.children}
       </div>
-      <Show when={props.rail !== undefined}>
-        <aside
-          class={cls().rail}
-          data-slot="record-layout-rail"
-          aria-label={props.railLabel ?? messages().details}
-        >
-          {props.rail}
-        </aside>
-      </Show>
+      <Given part={props.rail}>
+        {(rail) => (
+          <aside
+            class={cls().rail}
+            data-slot="record-layout-rail"
+            aria-label={props.railLabel ?? messages().details}
+          >
+            {rail()}
+          </aside>
+        )}
+      </Given>
     </div>
   );
 }
@@ -174,6 +177,7 @@ export interface RecordSectionProps extends Customisable<SectionSlots> {
  */
 export function RecordSection(props: RecordSectionProps) {
   const headingId = `${props.id ?? createUniqueId()}-heading`;
+  const actions = children(() => props.actions);
   function cls(): SectionSlots {
     return parts(recordSectionStyles({ variant: props.variant }), props.classes);
   }
@@ -186,7 +190,7 @@ export function RecordSection(props: RecordSectionProps) {
       aria-labelledby={headingId}
     >
       <Show
-        when={props.actions !== undefined || props.onEdit !== undefined}
+        when={!actions.isEmpty() || props.onEdit !== undefined}
         fallback={
           <PanelToolbar
             class={cls().header}
@@ -205,7 +209,7 @@ export function RecordSection(props: RecordSectionProps) {
           description={props.description}
           actions={
             <SectionActions
-              actions={props.actions}
+              actions={actions()}
               onEdit={props.onEdit}
               editLabel={props.editLabel}
               class={cls().edit}

@@ -1,4 +1,4 @@
-import { type Child, For, Show, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Check } from "@barqjs/lucide/icons/check";
 import { CircleAlert } from "@barqjs/lucide/icons/circle-alert";
@@ -175,6 +175,7 @@ export interface MediaGridProps<T extends Identifiable> extends Customisable<Med
 export function MediaGrid<T extends Identifiable>(props: MediaGridProps<T>) {
   const [checked, setChecked] = createSignal<ReadonlySet<string>>(new Set(), { ownedWrite: true });
   const [anchorId, setAnchorId] = createSignal<string | undefined>(undefined, { ownedWrite: true });
+  const leading = children(() => props.leading);
 
   function cls(): MediaGridSlots {
     return parts(mediaGridStyles({ shape: props.shape }), props.classes);
@@ -253,7 +254,7 @@ export function MediaGrid<T extends Identifiable>(props: MediaGridProps<T>) {
       props.loading !== true &&
       props.items.length === 0 &&
       (props.uploads?.items.length ?? 0) === 0 &&
-      props.leading === undefined
+      leading.isEmpty()
     );
   }
 
@@ -280,7 +281,7 @@ export function MediaGrid<T extends Identifiable>(props: MediaGridProps<T>) {
         }
       >
         <ul aria-label={props.label} class={cls().grid} data-slot="media-grid-list">
-          <Show when={props.leading !== undefined}>{props.leading}</Show>
+          {leading()}
 
           <Show when={props.uploads !== undefined}>
             <For each={props.uploads?.items ?? []}>

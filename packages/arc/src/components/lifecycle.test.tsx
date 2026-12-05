@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user } from "@barqjs/testing";
 
 import { hydrates, settle } from "../test-arc.ts";
+import * as english from "./english.ts";
 import { LifecycleNotice, RestoreButton } from "./lifecycle.tsx";
 
 describe("RestoreButton", () => {
@@ -101,6 +102,43 @@ describe("LifecycleNotice", () => {
     const banner = document.querySelector('[data-slot="banner"]') as HTMLElement;
     expect(banner.classList.contains("mine")).toBe(true);
     expect(banner.textContent).toContain("٢٠٢٦");
+  });
+
+  test("a description given only sometimes says what the state means while it is absent", async () => {
+    const [why, setWhy] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <LifecycleNotice
+        state="archived"
+        at="2026-03-01T10:00:00.000Z"
+        name="Checkout"
+        description={why() === undefined ? undefined : <span>{why()}</span>}
+      />
+    ));
+    await settle();
+    expect(document.body.textContent).toContain(english.archivedHint);
+
+    setWhy("Replaced by Checkout v2.");
+    await settle();
+    expect(document.body.textContent).toContain("Replaced by Checkout v2.");
+    expect(document.body.textContent).not.toContain(english.archivedHint);
+  });
+
+  test("a description given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { LifecycleNotice } from "<arc>";
+      export function Page() {
+        return (
+          <LifecycleNotice
+            state="archived"
+            at="2026-03-01T10:00:00.000Z"
+            name="Checkout"
+            description={true ? <span>Replaced by Checkout v2.</span> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.textContent).toContain("Replaced by Checkout v2.");
+    result.unmount();
   });
 
   test("a server's notice is hydrated in place", async () => {

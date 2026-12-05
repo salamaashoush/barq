@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Link2 } from "@barqjs/lucide/icons/link-2";
 import { Mail } from "@barqjs/lucide/icons/mail";
@@ -300,6 +300,7 @@ export function PendingInvites(props: PendingInvitesProps) {
   const [busy, setBusy] = createSignal<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = createSignal<string | null>(null);
   const keep = { get: busy, set: setBusy };
+  const empty = children(() => props.empty);
 
   async function revoke(invite: PendingInvite): Promise<void> {
     const sure = await confirm({
@@ -322,7 +323,14 @@ export function PendingInvites(props: PendingInvitesProps) {
         aria-label={messages().pendingInvites}
         items={props.invites}
         getTextValue={(invite: PendingInvite) => invite.email}
-        empty={props.empty ?? <EmptyState heading={messages().noPendingInvites} />}
+        empty={
+          <Show
+            when={!empty.isEmpty()}
+            fallback={<EmptyState heading={messages().noPendingInvites} />}
+          >
+            {empty()}
+          </Show>
+        }
       >
         {(invite: PendingInvite) => (
           <ListItem

@@ -1,4 +1,4 @@
-import { type Accessor, type Child, For, Show, flush, untrack } from "@barqjs/core";
+import { type Accessor, type Child, For, Show, children, flush, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { announce } from "@barqjs/aria/live";
 import { ArrowDown } from "@barqjs/lucide/icons/arrow-down";
@@ -9,6 +9,7 @@ import { getBy } from "@barqjs/form";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import {
   type ArcFieldProps,
   type FieldSlots,
@@ -107,6 +108,7 @@ export interface RepeaterFieldProps<T>
 export function RepeaterField<T>(props: RepeaterFieldProps<T>) {
   const messages = useArcMessages(WORDS);
   const of = bindField<readonly T[]>(props, []);
+  const description = children(() => props.description);
   const array = arrayFieldOf(of);
   let list: HTMLElement | undefined;
   let adder: HTMLButtonElement | undefined;
@@ -195,18 +197,20 @@ export function RepeaterField<T>(props: RepeaterFieldProps<T>) {
       <Show
         when={rows().length > 0}
         fallback={
-          <Show when={props.emptyLabel !== undefined}>
-            <p class={cls().empty} data-slot="repeater-empty">
-              {props.emptyLabel}
-            </p>
-          </Show>
+          <Given part={props.emptyLabel}>
+            {(emptyLabel) => (
+              <p class={cls().empty} data-slot="repeater-empty">
+                {emptyLabel()}
+              </p>
+            )}
+          </Given>
         }
       >
         <ol
           class={cls().list}
           data-slot="repeater-list"
           aria-labelledby={of.ids.label}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           ref={(element: HTMLElement) => {
             list = element;
           }}

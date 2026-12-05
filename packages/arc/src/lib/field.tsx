@@ -14,6 +14,7 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@
 
 import { arcLayer as arc } from "../layer.ts";
 import { gap, layout, truncate, type } from "../style/index.ts";
+import { Given } from "./given.tsx";
 import { type Customisable, parts } from "./parts.ts";
 
 export const {
@@ -285,11 +286,13 @@ export function Frame(props: FrameProps) {
   }
   function description() {
     return (
-      <Show when={props.description !== undefined}>
-        <FieldDescription class={cls().description} id={of.ids.description}>
-          {props.description}
-        </FieldDescription>
-      </Show>
+      <Given part={props.description}>
+        {(content) => (
+          <FieldDescription class={cls().description} id={of.ids.description}>
+            {content()}
+          </FieldDescription>
+        )}
+      </Given>
     );
   }
   return (

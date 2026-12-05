@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { flush } from "@barqjs/core";
+import { createSignal, flush } from "@barqjs/core";
 import { ariaViolations, render, screen, tick, user, within } from "@barqjs/testing";
 
+import { hydrates } from "../test-arc.ts";
 import {
   type CallableSignature,
   type InvokeArguments,
@@ -219,5 +220,44 @@ describe("InvokeForm", () => {
     render(form);
     await settle();
     expect(input("account").value).toBe("bob");
+  });
+
+  test("actions given only sometimes draw no strip at the head while they are absent", async () => {
+    const [watching, setWatching] = createSignal(false);
+    render(() => (
+      <InvokeForm
+        signature={{ id: "coin.details", name: "details", kind: "read", params: [] }}
+        modes={[{ id: "read", label: "Read" }]}
+        invoke={() => Promise.resolve({ ok: true })}
+        actions={watching() ? <button type="button">Watch</button> : undefined}
+      />
+    ));
+    await settle();
+    const head = document.querySelector('[data-slot="invoke-form-head"]') as HTMLElement;
+    expect(head.children.length).toBe(3);
+
+    setWatching(true);
+    await settle();
+    expect(head.children.length).toBe(4);
+    expect(head.lastElementChild?.textContent).toBe("Watch");
+  });
+
+  test("actions given conditionally are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { InvokeForm } from "<arc>";
+      export function Page() {
+        return (
+          <InvokeForm
+            signature={{ id: "coin.details", name: "details", kind: "read", params: [] }}
+            modes={[{ id: "read", label: "Read" }]}
+            invoke={() => Promise.resolve({ ok: true })}
+            actions={true ? <button type="button">Watch</button> : undefined}
+          />
+        );
+      }
+    `);
+    const head = result.container.querySelector('[data-slot="invoke-form-head"]');
+    expect(head?.lastElementChild?.textContent).toBe("Watch");
+    result.unmount();
   });
 });

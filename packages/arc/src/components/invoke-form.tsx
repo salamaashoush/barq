@@ -6,6 +6,7 @@ import { Badge } from "@barqjs/ui/badge";
 import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { edge, fg, gap, layout, space, truncate, type } from "../style/index.ts";
 import { ActionMenu } from "./action-menu.tsx";
@@ -471,9 +472,9 @@ export function InvokeForm(props: InvokeFormProps) {
         <span class={cls().doc} title={props.signature.doc}>
           {props.signature.doc ?? ""}
         </span>
-        <Show when={props.actions !== undefined}>
-          <span class={cls().actions}>{props.actions}</span>
-        </Show>
+        <Given part={props.actions}>
+          {(actions) => <span class={cls().actions}>{actions()}</span>}
+        </Given>
       </div>
       <Show when={props.signature.params.length > 0}>
         <div class={cls().params} data-slot="invoke-form-params">

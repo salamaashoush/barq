@@ -8,6 +8,7 @@ import { Skeleton } from "@barqjs/ui/skeleton";
 import type { RenderPart } from "@barqjs/ui/slot";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import {
   edge,
@@ -295,11 +296,13 @@ export function ProfileCard(props: ProfileCardProps) {
                   nameContent(),
                 )
               )}
-              <Show when={props.title !== undefined}>
-                <p class={cls().title} data-slot="profile-card-title">
-                  {props.title}
-                </p>
-              </Show>
+              <Given part={props.title}>
+                {(title) => (
+                  <p class={cls().title} data-slot="profile-card-title">
+                    {title()}
+                  </p>
+                )}
+              </Given>
             </div>
           </div>
           <Show when={props.presence}>
@@ -312,11 +315,13 @@ export function ProfileCard(props: ProfileCardProps) {
               />
             )}
           </Show>
-          <Show when={props.actions !== undefined}>
-            <div class={cls().actions} data-slot="profile-card-actions">
-              {props.actions}
-            </div>
-          </Show>
+          <Given part={props.actions}>
+            {(actions) => (
+              <div class={cls().actions} data-slot="profile-card-actions">
+                {actions()}
+              </div>
+            )}
+          </Given>
           <Show when={(props.contacts ?? []).length > 0 || props.timeZone !== undefined}>
             <ul
               class={arc(cls().contacts, cls().section)}
@@ -359,12 +364,14 @@ export function ProfileCard(props: ProfileCardProps) {
               </Show>
             </ul>
           </Show>
-          <Show when={props.about !== undefined}>
-            <div class={cls().section} data-slot="profile-card-about">
-              <h3 class={cls().sectionHeading}>{messages().about}</h3>
-              <p class={arc(cls().about, layout.flush)}>{props.about}</p>
-            </div>
-          </Show>
+          <Given part={props.about}>
+            {(about) => (
+              <div class={cls().section} data-slot="profile-card-about">
+                <h3 class={cls().sectionHeading}>{messages().about}</h3>
+                <p class={arc(cls().about, layout.flush)}>{about()}</p>
+              </div>
+            )}
+          </Given>
         </Show>
       </Show>
     </section>

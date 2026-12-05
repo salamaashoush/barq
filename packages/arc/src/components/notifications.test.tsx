@@ -133,6 +133,14 @@ describe("NotificationFeed", () => {
     expect(screen.getByText("You're all caught up")).toBeDefined();
   });
 
+  test("an empty part given only sometimes leaves the default while it is absent", () => {
+    const custom: boolean = false;
+    render(() => (
+      <NotificationFeed items={[]} now={NOW} empty={custom ? <p>Inbox zero</p> : undefined} />
+    ));
+    expect(screen.getByText("No notifications yet")).toBeDefined();
+  });
+
   test("loading draws placeholders, and Load more asks for the next page", async () => {
     let more = 0;
     const [loading, setLoading] = createSignal(true);
@@ -242,6 +250,24 @@ describe("NotificationCenter", () => {
     expect(
       result.container.querySelector('[data-slot="notification-feed-heading"]')?.textContent,
     ).toBe("Today");
+    result.unmount();
+  });
+
+  test("a server's own empty part is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { NotificationFeed } from "<arc>";
+      const custom: boolean = true;
+      export function Page() {
+        return (
+          <NotificationFeed
+            now={new Date("2026-05-10T12:00:00Z")}
+            items={[]}
+            empty={custom ? <p data-testid="zero">Inbox zero</p> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector("[data-testid=zero]")?.textContent).toBe("Inbox zero");
     result.unmount();
   });
 });

@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal } from "@barqjs/core";
+import { type Child, Show, children, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Archive } from "@barqjs/lucide/icons/archive";
 import { ArchiveRestore } from "@barqjs/lucide/icons/archive-restore";
@@ -185,10 +185,14 @@ function NoticeTitle(props: LifecycleNoticeProps) {
 
 function NoticeBody(props: LifecycleNoticeProps) {
   const messages = useArcMessages(WORDS);
+  const description = children(() => props.description);
   return (
     <>
-      {props.description ??
-        (props.state === "deleted" ? messages().deletedHint : messages().archivedHint)}
+      {description.isEmpty()
+        ? props.state === "deleted"
+          ? messages().deletedHint
+          : messages().archivedHint
+        : description()}
       <Show when={props.state === "deleted" && props.purgeAt !== undefined}>
         {" "}
         <Sentence words={messages().purgedIn}>

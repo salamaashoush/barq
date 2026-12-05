@@ -1,4 +1,4 @@
-import type { Child } from "@barqjs/core";
+import { type Child, Show, children } from "@barqjs/core";
 
 import type { Customisable } from "../lib/parts.ts";
 import type { Tone } from "../theme/tokens.ts";
@@ -77,6 +77,7 @@ export interface MetricRatingProps extends Customisable<Slots> {
  */
 export function MetricRating(props: MetricRatingProps) {
   const messages = useArcMessages(WORDS);
+  const label = children(() => props.children);
   return (
     <Status
       tone={RATING_TONE[props.rating]}
@@ -87,7 +88,9 @@ export function MetricRating(props: MetricRatingProps) {
       data-slot="metric-rating"
       data-rating={props.rating}
     >
-      {props.children ?? ratingLabel(messages(), props.rating)}
+      <Show when={!label.isEmpty()} fallback={ratingLabel(messages(), props.rating)}>
+        {label()}
+      </Show>
     </Status>
   );
 }

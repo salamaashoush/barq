@@ -1,4 +1,13 @@
-import { type Child, Match, Switch, createEffect, createSignal, untrack } from "@barqjs/core";
+import {
+  type Child,
+  Match,
+  Show,
+  Switch,
+  children,
+  createEffect,
+  createSignal,
+  untrack,
+} from "@barqjs/core";
 import { isServer } from "@barqjs/web";
 import { Button } from "@barqjs/ui/button";
 
@@ -61,6 +70,7 @@ export interface SessionExpiryWarningProps extends Customisable<AlertSlots> {
 export function SessionExpiryWarning(props: SessionExpiryWarningProps) {
   const messages = useArcMessages(WORDS);
   const [pending, setPending] = createSignal(false, { ownedWrite: true });
+  const extendLabel = children(() => props.extendLabel);
   const clock = useClock(
     () => props.now,
     () => true,
@@ -119,7 +129,12 @@ export function SessionExpiryWarning(props: SessionExpiryWarningProps) {
                 isPending={pending()}
                 onPress={() => void extend()}
               >
-                {props.extendLabel ?? (idle() ? messages().keepAlive : messages().extendSession)}
+                <Show
+                  when={!extendLabel.isEmpty()}
+                  fallback={idle() ? messages().keepAlive : messages().extendSession}
+                >
+                  {extendLabel()}
+                </Show>
               </Button>
             )
           }

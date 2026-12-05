@@ -47,4 +47,22 @@ describe("MetricRating", () => {
     expect(result.container.querySelector('[data-rating="poor"]')?.textContent).toBe("Poor");
     result.unmount();
   });
+
+  test("words given only sometimes leave the rating's own while they are absent", () => {
+    const own: boolean = false;
+    render(() => <MetricRating rating="good">{own ? <b>Fast</b> : undefined}</MetricRating>);
+    expect(document.querySelector("[data-rating]")?.textContent).toBe("Good");
+  });
+
+  test("a server's rating in the caller's words is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { MetricRating } from "<arc>";
+      const own: boolean = true;
+      export function Page() {
+        return <MetricRating rating="good">{own ? <b>Fast</b> : undefined}</MetricRating>;
+      }
+    `);
+    expect(result.container.querySelector('[data-rating="good"] b')?.textContent).toBe("Fast");
+    result.unmount();
+  });
 });

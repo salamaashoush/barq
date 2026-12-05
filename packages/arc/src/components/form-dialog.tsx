@@ -1,4 +1,12 @@
-import { type Child, Show, createSignal, createUniqueId, provide, untrack } from "@barqjs/core";
+import {
+  type Child,
+  Show,
+  children,
+  createSignal,
+  createUniqueId,
+  provide,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { AnyFormApi } from "@barqjs/form";
 import type { Breakpoint } from "@barqjs/ui/conditions";
@@ -118,6 +126,10 @@ export function FormDialog(props: FormDialogProps) {
   const hasRouter = maybeRouter() !== undefined;
   const messages = useArcMessages(WORDS);
   const [done, setDone] = createSignal(false, { ownedWrite: true });
+  const loadError = children(() => props.loadError);
+  const doneLabel = children(() => props.doneLabel);
+  const cancelLabel = children(() => props.cancelLabel);
+  const submitLabel = children(() => props.submitLabel);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     open: () => props.open,
@@ -137,7 +149,7 @@ export function FormDialog(props: FormDialogProps) {
     return parts(formDialogStyles(), props.classes);
   }
   function ready(): boolean {
-    return props.loading !== true && props.loadError === undefined;
+    return props.loading !== true && loadError.isEmpty();
   }
   function showsResult(): boolean {
     return done() && props.result !== undefined;
@@ -156,7 +168,7 @@ export function FormDialog(props: FormDialogProps) {
         when={!showsResult()}
         fallback={
           <Button onPress={() => setOpen(false)} data-slot="form-dialog-done">
-            {props.doneLabel ?? messages().done}
+            {doneLabel.isEmpty() ? messages().done : props.doneLabel}
           </Button>
         }
       >
@@ -174,7 +186,7 @@ export function FormDialog(props: FormDialogProps) {
           class={cls().cancel}
           data-slot="form-dialog-cancel"
         >
-          {props.cancelLabel ?? messages().cancel}
+          {cancelLabel.isEmpty() ? messages().cancel : props.cancelLabel}
         </Button>
         <Button
           type="submit"
@@ -185,7 +197,7 @@ export function FormDialog(props: FormDialogProps) {
           class={cls().submit}
           data-slot="form-dialog-submit"
         >
-          {props.submitLabel ?? messages().save}
+          {submitLabel.isEmpty() ? messages().save : props.submitLabel}
         </Button>
       </Show>
     );

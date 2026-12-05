@@ -222,6 +222,32 @@ describe("StoredSecretField", () => {
     await settle();
     expect(screen.getByText("Type the secret.")).toBeDefined();
   });
+
+  test("parts given only sometimes leave no line and the defaults while they are absent", async () => {
+    const own: boolean = false;
+    render(() => (
+      <div>
+        <StoredSecretField
+          label="Key"
+          defaultValue=""
+          description={own ? <span>From the provider</span> : undefined}
+        />
+        <StoredSecretField
+          label="Token"
+          stored={{ hint: "abcd" }}
+          forgettable
+          value={null}
+          forgottenText={own ? <b>Gone</b> : undefined}
+          keepLabel={own ? <b>Undo</b> : undefined}
+        />
+      </div>
+    ));
+    await settle();
+    expect(screen.getByLabelText("Key").hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector('[data-slot="stored-secret-field-state"]')).toBeNull();
+    expect(screen.getByText("It is forgotten once you save.")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeDefined();
+  });
 });
 
 describe("SecretReferenceField", () => {
@@ -364,6 +390,40 @@ describe("secret fields on the server", () => {
       }
     `);
     expect(result.container.textContent).toContain("x7Qa");
+    result.unmount();
+  });
+
+  test("their descriptions and words in the caller's are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { CopyableField, SecretField, SecretReferenceField, StoredSecretField } from "<arc>";
+      const own: boolean = true;
+      export function Page() {
+        return (
+          <div>
+            <SecretField label="Token" defaultValue="abc" description={own ? <b>One</b> : undefined} />
+            <StoredSecretField label="Signing" stored={{ hint: "x7Qa" }} forgettable defaultValue=""
+              description={own ? <b>Two</b> : undefined} forgetLabel={own ? <b>Drop</b> : undefined} />
+            <StoredSecretField label="Old" stored={{ hint: "abcd" }} forgettable value={null}
+              forgottenText={own ? <b>Gone</b> : undefined} keepLabel={own ? <b>Undo</b> : undefined} />
+            <SecretReferenceField label="Key" secrets={["A"]} defaultValue="" description={own ? <b>Three</b> : undefined} />
+            <CopyableField label="ID" value="eu-west" description={own ? <b>Four</b> : undefined} />
+          </div>
+        );
+      }
+    `);
+    expect([...result.container.querySelectorAll("b")].map((one) => one.textContent)).toEqual([
+      "One",
+      "Two",
+      "Drop",
+      "Gone",
+      "Undo",
+      "Three",
+      "Four",
+    ]);
+    for (const field of result.container.querySelectorAll("input[aria-describedby]")) {
+      const id = field.getAttribute("aria-describedby")?.split(" ")[0] ?? "";
+      expect(result.container.querySelector(`[id="${id}"]`)).not.toBeNull();
+    }
     result.unmount();
   });
 });

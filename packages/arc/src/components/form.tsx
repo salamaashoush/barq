@@ -1,4 +1,4 @@
-import { type Child, For, Show, createMemo, createSignal } from "@barqjs/core";
+import { type Child, For, Show, children, createMemo, createSignal } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type CalendarDate, type ZonedDateTime, now, toTimeZone } from "@barqjs/aria/date";
 import { DateField as AriaDateField } from "@barqjs/aria/datefield";
@@ -110,6 +110,7 @@ export interface TextFieldProps extends ArcFieldProps {
  */
 export function TextField(props: TextFieldProps) {
   const of = control<string>();
+  const description = children(() => props.description);
   function dir(): TextDirection | undefined {
     const kind = props.type ?? "text";
     if (kind === "email" || kind === "url" || kind === "tel") return "ltr";
@@ -131,7 +132,7 @@ export function TextField(props: TextFieldProps) {
         disabled={props.isDisabled}
         required={props.isRequired}
         aria-invalid={of.isInvalid() ? true : undefined}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onInput={(event: Event) => of.change((event.currentTarget as HTMLInputElement).value)}
         onBlur={of.blur}
       />
@@ -153,6 +154,7 @@ export interface PasswordFieldProps extends ArcFieldProps {
 export function PasswordField(props: PasswordFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = control<string>();
+  const description = children(() => props.description);
   const [shown, setShown] = createSignal(false);
   return (
     <Frame of={of} label={props.label} description={props.description} field={props}>
@@ -167,7 +169,7 @@ export function PasswordField(props: PasswordFieldProps) {
           disabled={props.isDisabled}
           required={props.isRequired}
           aria-invalid={of.isInvalid() ? true : undefined}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           onInput={(event: Event) => of.change((event.currentTarget as HTMLInputElement).value)}
           onBlur={of.blur}
         />
@@ -205,6 +207,7 @@ export interface NumberFieldProps extends ArcFieldProps {
 /** A number, held as `undefined` while the field is empty. */
 export function NumberField(props: NumberFieldProps) {
   const of = control<number | undefined>();
+  const description = children(() => props.description);
   function read(event: Event): number | undefined {
     const raw = (event.currentTarget as HTMLInputElement).value;
     if (raw.trim() === "") return undefined;
@@ -226,7 +229,7 @@ export function NumberField(props: NumberFieldProps) {
         disabled={props.isDisabled}
         required={props.isRequired}
         aria-invalid={of.isInvalid() ? true : undefined}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onInput={(event: Event) => of.change(read(event))}
         onBlur={of.blur}
       />
@@ -269,6 +272,7 @@ export interface TextareaFieldProps extends ArcFieldProps {
 /** Text over several lines, in the direction of what is typed. */
 export function TextareaField(props: TextareaFieldProps) {
   const of = control<string>();
+  const description = children(() => props.description);
   return (
     <Frame of={of} label={props.label} description={props.description} field={props}>
       <Textarea
@@ -284,7 +288,7 @@ export function TextareaField(props: TextareaFieldProps) {
         disabled={props.isDisabled}
         required={props.isRequired}
         aria-invalid={of.isInvalid() ? true : undefined}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onInput={(event: Event) => of.change((event.currentTarget as HTMLTextAreaElement).value)}
         onBlur={of.blur}
       />
@@ -295,6 +299,7 @@ export function TextareaField(props: TextareaFieldProps) {
 /** A setting that is on or off, beside its label. */
 export function SwitchField(props: ArcFieldProps) {
   const of = control<boolean>();
+  const description = children(() => props.description);
   return (
     <Frame of={of} label={props.label} description={props.description} field={props} inline>
       <Switch
@@ -303,7 +308,7 @@ export function SwitchField(props: ArcFieldProps) {
         name={of.field().name}
         isSelected={of.field().state.value}
         isDisabled={props.isDisabled}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onChange={(checked: boolean) => {
           of.change(checked);
           of.blur();
@@ -316,6 +321,7 @@ export function SwitchField(props: ArcFieldProps) {
 /** Something agreed to or chosen, beside its label. */
 export function CheckboxField(props: ArcFieldProps) {
   const of = control<boolean>();
+  const description = children(() => props.description);
   return (
     <Frame of={of} label={props.label} description={props.description} field={props} inline>
       <Checkbox
@@ -326,7 +332,7 @@ export function CheckboxField(props: ArcFieldProps) {
         isDisabled={props.isDisabled}
         isRequired={props.isRequired}
         isInvalid={of.isInvalid()}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onChange={(checked: boolean) => {
           of.change(checked);
           of.blur();
@@ -407,6 +413,7 @@ function entriesOf(options: readonly FieldOption[]): SelectEntry[] {
 export function SelectField(props: SelectFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = control<string | null>();
+  const description = children(() => props.description);
   function options(): FieldOption[] {
     const held = of.field().state.value;
     const extra: FieldOption[] = [];
@@ -441,7 +448,7 @@ export function SelectField(props: SelectFieldProps) {
           .filter((option) => option.isDisabled === true)
           .map((option) => option.value)}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         onValueChange={(value: string) => {
           of.change(value === NONE ? null : value);
           of.blur();
@@ -470,6 +477,7 @@ export interface ComboboxFieldProps extends ArcFieldProps {
 /** One of many values, found by typing. Held as the option's `value`, or `null`. */
 export function ComboboxField(props: ComboboxFieldProps) {
   const of = control<string | null>();
+  const description = children(() => props.description);
   function chosen(): FieldOption | null {
     return props.options.find((option) => option.value === of.field().state.value) ?? null;
   }
@@ -484,7 +492,7 @@ export function ComboboxField(props: ComboboxFieldProps) {
         emptyLabel={props.emptyLabel}
         isDisabled={props.isDisabled}
         isRequired={props.isRequired}
-        hasDescription={props.description !== undefined}
+        hasDescription={!description.isEmpty()}
       />
     </Frame>
   );
@@ -505,6 +513,7 @@ interface ComboboxOverProps {
 function ComboboxOver(props: ComboboxOverProps) {
   const messages = useArcMessages(WORDS);
   const of = props.of;
+  const emptyLabel = children(() => props.emptyLabel);
   return (
     <Combobox
       items={props.options}
@@ -527,7 +536,11 @@ function ComboboxOver(props: ComboboxOverProps) {
         aria-describedby={of.describedBy(props.hasDescription)}
       />
       <ComboboxContent>
-        <ComboboxEmpty>{props.emptyLabel ?? messages().noMatches}</ComboboxEmpty>
+        <ComboboxEmpty>
+          <Show when={!emptyLabel.isEmpty()} fallback={messages().noMatches}>
+            {props.emptyLabel}
+          </Show>
+        </ComboboxEmpty>
         <ComboboxList>
           {(option: FieldOption) => (
             <ComboboxItem value={option} disabled={option.isDisabled}>
@@ -576,6 +589,7 @@ export interface TimeZoneFieldProps extends ArcFieldProps {
 export function TimeZoneField(props: TimeZoneFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = control<string | null>();
+  const description = children(() => props.description);
   const base = timeZoneOptions();
   const options = createMemo((): FieldOption[] => {
     const held = of.field().state.value;
@@ -595,7 +609,7 @@ export function TimeZoneField(props: TimeZoneFieldProps) {
         placeholder={props.placeholder ?? messages().searchTimeZones}
         isDisabled={props.isDisabled}
         isRequired={props.isRequired}
-        hasDescription={props.description !== undefined}
+        hasDescription={!description.isEmpty()}
       />
     </Frame>
   );
@@ -604,12 +618,13 @@ export function TimeZoneField(props: TimeZoneFieldProps) {
 /** A day, typed segment by segment. Held as a `CalendarDate`, or `null`. */
 export function DateField(props: ArcFieldProps) {
   const of = control<CalendarDate | null>();
+  const description = children(() => props.description);
   return (
     <Frame of={of} label={props.label} description={props.description} field={props} labelledById>
       <AriaDateField<CalendarDate>
         class={arc(chrome.segmented, props.classes?.control)}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={of.field().state.value ?? null}
         granularity="day"
         name={of.field().name}
@@ -642,6 +657,7 @@ export interface DateTimeFieldProps extends ArcFieldProps {
  */
 export function DateTimeField(props: DateTimeFieldProps) {
   const of = control<ZonedDateTime | null>();
+  const description = children(() => props.description);
   function shown(): ZonedDateTime | null {
     const value = of.field().state.value ?? null;
     if (value === null || props.timeZone === undefined) return value;
@@ -657,7 +673,7 @@ export function DateTimeField(props: DateTimeFieldProps) {
       <AriaDateField<ZonedDateTime>
         class={arc(chrome.segmented, props.classes?.control)}
         aria-labelledby={of.ids.label}
-        aria-describedby={of.describedBy(props.description !== undefined)}
+        aria-describedby={of.describedBy(!description.isEmpty())}
         value={shown()}
         placeholderValue={placeholder()}
         granularity={props.granularity ?? "minute"}
@@ -690,6 +706,7 @@ export interface SubmitButtonProps extends Customisable<RootSlots> {
 export function SubmitButton(props: SubmitButtonProps) {
   const messages = useArcMessages(WORDS);
   const form = useArcFormContext();
+  const label = children(() => props.children);
   const state = form.useSelector((current) => ({
     canSubmit: current.canSubmit,
     isSubmitting: current.isSubmitting,
@@ -703,7 +720,7 @@ export function SubmitButton(props: SubmitButtonProps) {
       isDisabled={!state().canSubmit}
       data-slot="submit-button"
     >
-      {props.children ?? messages().save}
+      {label.isEmpty() ? messages().save : label()}
     </Button>
   );
 }

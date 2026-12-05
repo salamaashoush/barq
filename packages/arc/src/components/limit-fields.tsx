@@ -1,4 +1,4 @@
-import { type Child, Show, createSignal, untrack } from "@barqjs/core";
+import { type Child, Show, children, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { NumberField as AriaNumberField } from "@barqjs/aria/numberfield";
 import { Minus } from "@barqjs/lucide/icons/minus";
@@ -6,6 +6,7 @@ import { Plus } from "@barqjs/lucide/icons/plus";
 import { Switch } from "@barqjs/ui/switch";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import {
   type ArcFieldProps,
   type FieldSlots,
@@ -134,6 +135,7 @@ export interface OptionalLimitFieldProps
 export function OptionalLimitField(props: OptionalLimitFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<number | null>(props, null);
+  const description = children(() => props.description);
   const [last, setLast] = createSignal<number | null>(untrack(of.value) ?? null);
   function cls(): LimitSlots {
     return parts({ ...fieldStyles(), ...optionalLimitFieldStyles() }, props.classes);
@@ -168,7 +170,7 @@ export function OptionalLimitField(props: OptionalLimitFieldProps) {
           placeholder={blank() ? (props.placeholder ?? messages().noLimit) : undefined}
           isDisabled={props.isDisabled === true || (!blank() && !isOn())}
           isInvalid={of.isInvalid()}
-          describedBy={of.describedBy(props.description !== undefined)}
+          describedBy={of.describedBy(!description.isEmpty())}
           onChange={(value) => {
             if (value !== null) setLast(value);
             if (value !== null || blank()) of.change(value);
@@ -193,7 +195,7 @@ export function OptionalLimitField(props: OptionalLimitFieldProps) {
             id={of.ids.control}
             class={cls().control}
             aria-labelledby={of.ids.label}
-            aria-describedby={of.describedBy(props.description !== undefined)}
+            aria-describedby={of.describedBy(!description.isEmpty())}
             isSelected={isOn()}
             isDisabled={props.isDisabled}
             onChange={turn}
@@ -258,6 +260,7 @@ export interface PairedNumberFieldProps
 export function PairedNumberField(props: PairedNumberFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<NumberPair | null>(props, null);
+  const description = children(() => props.description);
   const held = untrack(of.value) ?? null;
   const [first, setFirst] = createSignal<number | null>(held === null ? null : held[0]);
   const [second, setSecond] = createSignal<number | null>(held === null ? null : held[1]);
@@ -301,7 +304,7 @@ export function PairedNumberField(props: PairedNumberFieldProps) {
         placeholder={props.placeholders?.[index]}
         isDisabled={props.isDisabled}
         isInvalid={wiring.isInvalid()}
-        describedBy={wiring.describedBy(props.description !== undefined)}
+        describedBy={wiring.describedBy(!description.isEmpty())}
         onChange={(value) => set(index, value)}
         onBlur={blur}
       />
@@ -327,11 +330,13 @@ export function PairedNumberField(props: PairedNumberFieldProps) {
           {props.separator ?? "×"}
         </span>
         {part(1)}
-        <Show when={props.unit !== undefined}>
-          <span class={cls().unit} data-slot="paired-number-unit">
-            {props.unit}
-          </span>
-        </Show>
+        <Given part={props.unit}>
+          {(unit) => (
+            <span class={cls().unit} data-slot="paired-number-unit">
+              {unit()}
+            </span>
+          )}
+        </Given>
       </div>
       <Show when={of.name() !== undefined}>
         <input type="hidden" name={of.name()} value={(of.value() ?? []).join(",")} />

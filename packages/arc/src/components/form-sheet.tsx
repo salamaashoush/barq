@@ -1,4 +1,4 @@
-import { type Child, Show, createUniqueId, provide, untrack } from "@barqjs/core";
+import { type Child, Show, children, createUniqueId, provide, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { AnyFormApi } from "@barqjs/form";
 import { Button } from "@barqjs/ui/button";
@@ -116,8 +116,11 @@ export function FormSheet(props: FormSheetProps) {
     messages,
     closeOnSubmit: () => props.closeOnSubmit !== false,
   });
+  const loadError = children(() => props.loadError);
+  const cancelLabel = children(() => props.cancelLabel);
+  const submitLabel = children(() => props.submitLabel);
   function ready(): boolean {
-    return props.loading !== true && props.loadError === undefined;
+    return props.loading !== true && loadError.isEmpty();
   }
 
   return (
@@ -150,7 +153,7 @@ export function FormSheet(props: FormSheetProps) {
               class={cls().cancel}
               data-slot="form-sheet-cancel"
             >
-              {props.cancelLabel ?? messages().cancel}
+              {cancelLabel.isEmpty() ? messages().cancel : props.cancelLabel}
             </Button>
             <Button
               type="submit"
@@ -161,7 +164,7 @@ export function FormSheet(props: FormSheetProps) {
               class={cls().submit}
               data-slot="form-sheet-submit"
             >
-              {props.submitLabel ?? messages().save}
+              {submitLabel.isEmpty() ? messages().save : props.submitLabel}
             </Button>
           </>
         }

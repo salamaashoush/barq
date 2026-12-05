@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type ParentProps } from "@barqjs/core";
+import { type ParentProps, createSignal, flush } from "@barqjs/core";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, within } from "@barqjs/testing";
 import { srOnly } from "@barqjs/ui/sr-only";
@@ -28,6 +28,31 @@ describe("PageHeader", () => {
     render(() => <PageHeader heading="Plain" />);
     expect(document.querySelector('[data-slot="page-header-description"]')).toBeNull();
     expect(document.querySelector('[data-slot="page-header-actions"]')).toBeNull();
+  });
+
+  test("a part given only sometimes draws no wrapper while it is absent", () => {
+    const [record, setRecord] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <PageHeader
+        heading="Checkout API"
+        media={record() === undefined ? undefined : <img alt="" src="data:," />}
+        mark={record() === undefined ? undefined : <span>●</span>}
+        badges={record() === undefined ? undefined : <span>{record()}</span>}
+        description={record() === undefined ? undefined : <span>Watched</span>}
+        actions={record() === undefined ? undefined : <button type="button">Run now</button>}
+      />
+    ));
+    const slots = ["media", "mark", "badges", "description", "actions"];
+    for (const slot of slots) {
+      expect(document.querySelector(`[data-slot="page-header-${slot}"]`)).toBeNull();
+    }
+
+    setRecord("HTTP");
+    flush();
+    for (const slot of slots) {
+      expect(document.querySelector(`[data-slot="page-header-${slot}"]`)).not.toBeNull();
+    }
+    expect(document.querySelector('[data-slot="page-header-badges"]')?.textContent).toBe("HTTP");
   });
 });
 

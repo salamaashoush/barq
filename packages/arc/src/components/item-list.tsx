@@ -37,6 +37,7 @@ import { dayKey } from "./format.tsx";
 import { Spinner } from "@barqjs/ui/spinner";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   control,
@@ -573,40 +574,50 @@ export function ListItem(props: ListItemProps) {
       variant={props.variant}
       size={props.size ?? "sm"}
     >
-      <Show when={props.media !== undefined}>
-        <ItemMedia
-          class={cls().media}
-          data-slot="list-item-media"
-          variant={props.mediaVariant ?? "icon"}
-        >
-          {props.media}
-        </ItemMedia>
-      </Show>
+      <Given part={props.media}>
+        {(media) => (
+          <ItemMedia
+            class={cls().media}
+            data-slot="list-item-media"
+            variant={props.mediaVariant ?? "icon"}
+          >
+            {media()}
+          </ItemMedia>
+        )}
+      </Given>
       <ItemContent class={cls().content} data-slot="list-item-content">
         <ItemTitle class={cls().title} data-slot="list-item-title">
           {props.title}
         </ItemTitle>
-        <Show when={props.description !== undefined}>
-          <ItemDescription class={cls().description} data-slot="list-item-description">
-            {props.description}
-          </ItemDescription>
-        </Show>
+        <Given part={props.description}>
+          {(description) => (
+            <ItemDescription class={cls().description} data-slot="list-item-description">
+              {description()}
+            </ItemDescription>
+          )}
+        </Given>
       </ItemContent>
-      <Show when={props.meta !== undefined}>
-        <span class={cls().meta} data-slot="list-item-meta">
-          {props.meta}
-        </span>
-      </Show>
-      <Show when={props.actions !== undefined}>
-        <ItemActions class={cls().actions} data-slot="list-item-actions">
-          {props.actions}
-        </ItemActions>
-      </Show>
-      <Show when={props.footer !== undefined}>
-        <ItemFooter class={cls().footer} data-slot="list-item-footer">
-          {props.footer}
-        </ItemFooter>
-      </Show>
+      <Given part={props.meta}>
+        {(meta) => (
+          <span class={cls().meta} data-slot="list-item-meta">
+            {meta()}
+          </span>
+        )}
+      </Given>
+      <Given part={props.actions}>
+        {(actions) => (
+          <ItemActions class={cls().actions} data-slot="list-item-actions">
+            {actions()}
+          </ItemActions>
+        )}
+      </Given>
+      <Given part={props.footer}>
+        {(footer) => (
+          <ItemFooter class={cls().footer} data-slot="list-item-footer">
+            {footer()}
+          </ItemFooter>
+        )}
+      </Given>
     </Item>
   );
 }

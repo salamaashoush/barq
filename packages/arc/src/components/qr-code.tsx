@@ -1,4 +1,4 @@
-import { type Child, Show, createMemo } from "@barqjs/core";
+import { type Child, Show, children, createMemo } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { CheckCircle2 } from "@barqjs/lucide/icons/check-circle-2";
 import { RefreshCw } from "@barqjs/lucide/icons/refresh-cw";
@@ -8,6 +8,7 @@ import { Button } from "@barqjs/ui/button";
 import { Spinner } from "@barqjs/ui/spinner";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -692,6 +693,7 @@ export interface QrVerificationCardProps extends Customisable<QrVerificationSlot
  * launch button, copyable manual fallback code, and retry action.
  */
 export function QrVerificationCard(props: QrVerificationCardProps) {
+  const message = children(() => props.message);
   function cls(): QrVerificationSlots {
     return parts(qrVerificationStyles({ status: props.status }), props.classes);
   }
@@ -743,10 +745,8 @@ export function QrVerificationCard(props: QrVerificationCardProps) {
       </div>
 
       <div class={arc(layout.column, gap[1])}>
-        <p class={cls().message}>{props.message ?? defaultMessage()}</p>
-        <Show when={props.hint !== undefined}>
-          <p class={cls().hint}>{props.hint}</p>
-        </Show>
+        <p class={cls().message}>{message.isEmpty() ? defaultMessage() : message()}</p>
+        <Given part={props.hint}>{(hint) => <p class={cls().hint}>{hint()}</p>}</Given>
       </div>
 
       <Show when={props.manualCode !== undefined && props.status === "pending"}>

@@ -2,6 +2,7 @@ import {
   type Child,
   For,
   Show,
+  children,
   createEffect,
   createSignal,
   createUniqueId,
@@ -15,6 +16,7 @@ import { Button } from "@barqjs/ui/button";
 
 import { arcLayer as arc } from "../layer.ts";
 import { focusFirstInvalid } from "../lib/form-surface.tsx";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   bg,
@@ -129,6 +131,7 @@ function goTo(event: MouseEvent, id: string): void {
 export function ErrorSummary(props: ErrorSummaryProps) {
   const messages = useArcMessages(WORDS);
   const headingId = createUniqueId();
+  const heading = children(() => props.heading);
   function cls(): Slots {
     return parts(formPageStyles(), props.classes);
   }
@@ -142,11 +145,9 @@ export function ErrorSummary(props: ErrorSummaryProps) {
     >
       <h2 id={headingId} class={cls().summaryHeading}>
         <CircleAlert aria-hidden="true" class={cls().summaryIcon} />
-        {props.heading ?? messages().errorSummary}
+        {heading.isEmpty() ? messages().errorSummary : heading()}
       </h2>
-      <Show when={props.failure !== undefined}>
-        <p class={type.body}>{props.failure}</p>
-      </Show>
+      <Given part={props.failure}>{(failure) => <p class={type.body}>{failure()}</p>}</Given>
       <Show when={props.problems.length > 0}>
         <ul class={cls().summaryList}>
           <For each={props.problems}>
@@ -239,11 +240,11 @@ export function FormActionBar(props: FormActionBarProps) {
     isSubmitting: current.isSubmitting,
     canSubmit: current.canSubmit,
   }));
+  const note = children(() => props.note);
+  const cancelLabel = children(() => props.cancelLabel);
+  const submitLabel = children(() => props.submitLabel);
   function cls(): Slots {
     return parts(formPageStyles(), props.classes);
-  }
-  function note(): Child {
-    return props.note;
   }
   return (
     <div
@@ -252,7 +253,7 @@ export function FormActionBar(props: FormActionBarProps) {
       data-dirty={state().isDirty ? "" : undefined}
     >
       <span class={cls().note} role="status" data-slot="form-action-bar-note">
-        <Show when={props.note === undefined && state().isDirty} fallback={note()}>
+        <Show when={note.isEmpty() && state().isDirty} fallback={note()}>
           <Status tone="warning">{messages().unsavedChanges}</Status>
         </Show>
       </span>
@@ -267,7 +268,7 @@ export function FormActionBar(props: FormActionBarProps) {
               onPress={() => form.reset()}
               data-slot="form-action-bar-discard"
             >
-              {props.cancelLabel ?? messages().discardChanges}
+              {cancelLabel.isEmpty() ? messages().discardChanges : cancelLabel()}
             </Button>
           </Show>
         }
@@ -278,7 +279,7 @@ export function FormActionBar(props: FormActionBarProps) {
           onPress={() => props.onCancel?.()}
           data-slot="form-action-bar-cancel"
         >
-          {props.cancelLabel ?? messages().cancel}
+          {cancelLabel.isEmpty() ? messages().cancel : cancelLabel()}
         </Button>
       </Show>
       <Show when={props.secondary !== undefined}>
@@ -299,7 +300,7 @@ export function FormActionBar(props: FormActionBarProps) {
         isDisabled={!state().canSubmit}
         data-slot="form-action-bar-submit"
       >
-        {props.submitLabel ?? messages().save}
+        {submitLabel.isEmpty() ? messages().save : submitLabel()}
       </Button>
     </div>
   );

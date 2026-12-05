@@ -141,6 +141,26 @@ describe("PairedNumberField", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("a description or unit given only sometimes is drawn and pointed at only while given", async () => {
+    const [hint, setHint] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <PairedNumberField
+        label="Viewport"
+        labels={["Width", "Height"]}
+        description={hint() === undefined ? undefined : <>{hint()}</>}
+        unit={hint() === undefined ? undefined : <>pixels</>}
+      />
+    ));
+    await settle();
+    expect(amount("Width").hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector('[data-slot="paired-number-unit"]')).toBeNull();
+
+    setHint("The browser window.");
+    await settle();
+    expect(accessibleDescription(amount("Width"))).toBe("The browser window.");
+    expect(document.querySelector('[data-slot="paired-number-unit"]')?.textContent).toBe("pixels");
+  });
+
   test("shows a held pair, and holds the form's value", async () => {
     let read: () => unknown = () => undefined;
     render(() => {
@@ -212,6 +232,42 @@ describe("colour contrast", () => {
 });
 
 describe("number pairs and limits on the server", () => {
+  test("a server's fields with a description and a unit are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { OptionalLimitField, PairedNumberField } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <div>
+            <OptionalLimitField
+              label="Alert"
+              amountLabel="Minutes"
+              sentence={(part) => "After " + part + " minutes"}
+              defaultValue={10}
+              description={shown ? <span>When no runner is online.</span> : undefined}
+            />
+            <PairedNumberField
+              label="Viewport"
+              labels={["Width", "Height"]}
+              defaultValue={[1280, 720]}
+              description={shown ? <span>The browser window.</span> : undefined}
+              unit={shown ? <span>pixels</span> : undefined}
+            />
+          </div>
+        );
+      }
+    `);
+    const descriptions = result.container.querySelectorAll("[data-slot=field-description]");
+    expect(descriptions).toHaveLength(2);
+    for (const description of descriptions) {
+      expect(
+        result.container.querySelector(`[aria-describedby~="${description.id}"]`),
+      ).not.toBeNull();
+    }
+    expect(result.container.querySelector('[data-slot="paired-number-unit"]')).not.toBeNull();
+    result.unmount();
+  });
+
   test("hydrate what the server wrote", async () => {
     const result = await hydrates(`
       import { ColorField, OptionalLimitField, PairedNumberField } from "<arc>";

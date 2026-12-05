@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flush, type ParentProps } from "@barqjs/core";
+import { createSignal, flush, type ParentProps } from "@barqjs/core";
 import type { Key } from "@barqjs/aria/collections";
 import { provideLocale } from "@barqjs/aria/i18n";
 import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
@@ -187,6 +187,64 @@ describe("List", () => {
     const lists = document.querySelectorAll('[data-slot="list"]');
     expect(lists[1]?.classList.contains("mine")).toBe(true);
     expect(lists[1]?.classList.contains("r")).toBe(true);
+  });
+
+  test("an item's parts given only sometimes draw no wrapper while they are absent", () => {
+    const [state, setState] = createSignal<string | undefined>(undefined);
+    render(() => (
+      <List aria-label="Runs" items={[{ id: "a", name: "Nightly" }]}>
+        {(item) => (
+          <ListItem
+            title={item.name}
+            media={state() === undefined ? undefined : <span>N</span>}
+            description={state() === undefined ? undefined : <>{state()}</>}
+            meta={state() === undefined ? undefined : <>now</>}
+            actions={state() === undefined ? undefined : <button type="button">Open</button>}
+            footer={state() === undefined ? undefined : <>Kept</>}
+          />
+        )}
+      </List>
+    ));
+    const slots = ["media", "description", "meta", "actions", "footer"];
+    for (const part of slots) {
+      expect(document.querySelector(`[data-slot="list-item-${part}"]`)).toBeNull();
+    }
+
+    setState("Passed");
+    flush();
+    for (const part of slots) {
+      expect(document.querySelector(`[data-slot="list-item-${part}"]`)).not.toBeNull();
+    }
+    expect(document.querySelector('[data-slot="list-item-description"]')?.textContent).toBe(
+      "Passed",
+    );
+  });
+
+  test("a server's item with every part given is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { List, ListItem } from "<arc>";
+      const shown = true;
+      export function Page() {
+        return (
+          <List aria-label="Runs" items={[{ id: "a", name: "Nightly" }]}>
+            {(item) => (
+              <ListItem
+                title={item.name}
+                media={shown ? <span>N</span> : undefined}
+                description={shown ? <span>Passed</span> : undefined}
+                meta={shown ? <span>now</span> : undefined}
+                actions={shown ? <button type="button">Open</button> : undefined}
+                footer={shown ? <span>Kept</span> : undefined}
+              />
+            )}
+          </List>
+        );
+      }
+    `);
+    for (const part of ["media", "description", "meta", "actions", "footer"]) {
+      expect(result.container.querySelector(`[data-slot="list-item-${part}"]`)).not.toBeNull();
+    }
+    result.unmount();
   });
 
   test("hydrates what the server wrote", async () => {

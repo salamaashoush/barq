@@ -1,4 +1,4 @@
-import { type Accessor, type Child, Match, Show, Switch, untrack } from "@barqjs/core";
+import { type Accessor, type Child, Match, Show, Switch, children, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { mediaQuery } from "@barqjs/primitives/media";
 import { type Breakpoint, breakpointQuery } from "@barqjs/ui/conditions";
@@ -137,6 +137,7 @@ export function useCompactOverlay(breakpoint: Accessor<Breakpoint>): Accessor<bo
 export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
   const messages = useArcMessages(WORDS);
   const compact = useCompactOverlay(() => props.breakpoint ?? "md");
+  const trigger = children(() => props.trigger);
   const { isOpen, setOpen } = openState({
     param: untrack(() => props.param),
     also: untrack(() => props.clearParams),
@@ -165,7 +166,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
     <Switch>
       <Match when={presentation() === "sheet"}>
         <Drawer open={isOpen()} onOpenChange={setOpen}>
-          <Show when={props.trigger !== undefined}>
+          <Show when={!trigger.isEmpty()}>
             <DrawerTrigger>{props.trigger}</DrawerTrigger>
           </Show>
           <DrawerContent class={root()} data-slot="responsive-overlay" data-presentation="sheet">
@@ -186,7 +187,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
       </Match>
       <Match when={presentation() === "popover"}>
         <Popover isOpen={isOpen()} onOpenChange={setOpen}>
-          <Show when={props.trigger !== undefined}>
+          <Show when={!trigger.isEmpty()}>
             <PopoverTrigger>{props.trigger}</PopoverTrigger>
           </Show>
           <PopoverContent
@@ -216,7 +217,7 @@ export function ResponsiveOverlay(props: ResponsiveOverlayProps) {
       </Match>
       <Match when={presentation() === "dialog"}>
         <Dialog isOpen={isOpen()} onOpenChange={setOpen}>
-          <Show when={props.trigger !== undefined}>
+          <Show when={!trigger.isEmpty()}>
             <DialogTrigger>{props.trigger}</DialogTrigger>
           </Show>
           <DialogContent

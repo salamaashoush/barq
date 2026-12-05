@@ -1,4 +1,4 @@
-import { type Child, Show, createEffect, createSignal, untrack } from "@barqjs/core";
+import { type Child, Show, children, createEffect, createSignal, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { ImageOff } from "@barqjs/lucide/icons/image-off";
 import { ref as makeRef } from "@barqjs/primitives/refs";
@@ -109,6 +109,7 @@ export function Image(props: ImageProps) {
   const messages = useArcMessages(WORDS);
   const node = makeRef<HTMLImageElement>();
   const [status, setStatus] = createSignal<ImageStatus>("loading", { ownedWrite: true });
+  const fallback = children(() => props.fallback);
   function settle(next: ImageStatus): void {
     if (untrack(status) === next) return;
     setStatus(next);
@@ -187,11 +188,13 @@ export function Image(props: ImageProps) {
           aria-label={props.alt === "" ? undefined : props.alt}
           aria-hidden={props.alt === "" ? "true" : undefined}
         >
-          {props.fallback ?? (
+          {fallback.isEmpty() ? (
             <>
               <ImageOff aria-hidden="true" />
               <span>{messages().imageUnavailable}</span>
             </>
+          ) : (
+            fallback()
           )}
         </span>
       </Show>

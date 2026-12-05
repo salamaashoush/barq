@@ -156,6 +156,20 @@ describe("OrderedMemberList", () => {
     );
   });
 
+  test("an empty label given only sometimes leaves the default while it is absent", () => {
+    const custom: boolean = false;
+    render(() => (
+      <OrderedMemberList
+        label="Escalation"
+        search={search}
+        emptyLabel={custom ? <em>Nobody on call</em> : undefined}
+      />
+    ));
+    expect(document.querySelector('[data-slot="ordered-member-list-empty"]')?.textContent).toBe(
+      "No members yet.",
+    );
+  });
+
   test("rows drag by their handle from the keyboard", async () => {
     const seen: string[][] = [];
     render(() => <Rotation seen={seen} />);
@@ -216,6 +230,26 @@ describe("an ordered member list hydrates", () => {
     expect(
       result.container.querySelectorAll('[data-slot="ordered-member-list-member"]'),
     ).toHaveLength(2);
+    result.unmount();
+  });
+
+  test("a server's own empty label is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { OrderedMemberList } from "<arc>";
+      const custom: boolean = true;
+      export function Page() {
+        return (
+          <OrderedMemberList
+            label="Turn order"
+            search={async () => []}
+            emptyLabel={custom ? <em>Nobody on call</em> : undefined}
+          />
+        );
+      }
+    `);
+    expect(
+      result.container.querySelector('[data-slot="ordered-member-list-empty"] em')?.textContent,
+    ).toBe("Nobody on call");
     result.unmount();
   });
 });

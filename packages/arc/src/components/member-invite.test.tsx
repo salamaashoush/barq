@@ -173,6 +173,38 @@ describe("PendingInvites", () => {
     render(() => <PendingInvites invites={[]} roles={ROLES} />);
     expect(screen.getByText("No pending invitations")).toBeDefined();
   });
+
+  test("an empty part given only sometimes leaves the default while it is absent", () => {
+    const custom: boolean = false;
+    render(() => (
+      <PendingInvites
+        invites={[]}
+        roles={ROLES}
+        empty={custom ? <p>Nobody waiting</p> : undefined}
+      />
+    ));
+    expect(screen.getByText("No pending invitations")).toBeDefined();
+  });
+
+  test("a server's own empty part is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { PendingInvites } from "${HERE}/member-invite.tsx";
+      const custom: boolean = true;
+      export function Page() {
+        return (
+          <PendingInvites
+            roles={[{ value: "member", label: "Member" }]}
+            invites={[]}
+            empty={custom ? <p data-testid="nobody">Nobody waiting</p> : undefined}
+          />
+        );
+      }
+    `);
+    expect(result.container.querySelector("[data-testid=nobody]")?.textContent).toBe(
+      "Nobody waiting",
+    );
+    result.unmount();
+  });
 });
 
 describe("InviteLinks", () => {

@@ -1,4 +1,12 @@
-import { type Child, Show, createSignal, createUniqueId, flush, untrack } from "@barqjs/core";
+import {
+  type Child,
+  Show,
+  children,
+  createSignal,
+  createUniqueId,
+  flush,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { Eye } from "@barqjs/lucide/icons/eye";
 import { EyeOff } from "@barqjs/lucide/icons/eye-off";
@@ -114,6 +122,7 @@ export interface SecretFieldProps
 export function SecretField(props: SecretFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
+  const description = children(() => props.description);
   const switchId = createUniqueId();
   const [shown, setShown] = createSignal(false);
   const [several, setSeveral] = createSignal(
@@ -150,7 +159,7 @@ export function SecretField(props: SecretFieldProps) {
       disabled: props.isDisabled,
       required: props.isRequired,
       "aria-invalid": of.isInvalid() ? true : undefined,
-      "aria-describedby": of.describedBy(props.description !== undefined),
+      "aria-describedby": of.describedBy(!description.isEmpty()),
       onBlur: of.blur,
     } as const;
   }
@@ -300,6 +309,10 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
   const submitted = useSubmitted(of as Binding<unknown>);
   const [touched, setTouched] = createSignal(false);
   const [shown, setShown] = createSignal(false);
+  const description = children(() => props.description);
+  const forgetLabel = children(() => props.forgetLabel);
+  const forgottenText = children(() => props.forgottenText);
+  const keepLabel = children(() => props.keepLabel);
   let input: HTMLInputElement | undefined;
   function cls(): StoredSlots {
     return parts({ ...fieldStyles(), ...storedSecretFieldStyles() }, props.classes);
@@ -320,7 +333,7 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
     return [];
   });
   function hasState(): boolean {
-    return !forgotten() && (kept() !== undefined || props.description !== undefined);
+    return !forgotten() && (kept() !== undefined || !description.isEmpty());
   }
   function placeholder(): string | undefined {
     if (props.placeholder !== undefined) return props.placeholder;
@@ -357,7 +370,11 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
         when={!forgotten()}
         fallback={
           <p class={cls().forgotten} data-slot="stored-secret-field-forgotten">
-            <span id={of.ids.control}>{props.forgottenText ?? messages().forgottenOnSave}</span>
+            <span id={of.ids.control}>
+              <Show when={!forgottenText.isEmpty()} fallback={messages().forgottenOnSave}>
+                {forgottenText()}
+              </Show>
+            </span>
             <Button
               variant="link"
               size="sm"
@@ -371,7 +388,9 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
                 input?.focus();
               }}
             >
-              {props.keepLabel ?? messages().keepIt}
+              <Show when={!keepLabel.isEmpty()} fallback={messages().keepIt}>
+                {keepLabel()}
+              </Show>
             </Button>
           </p>
         }
@@ -425,7 +444,7 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
       <Show when={hasState()}>
         <div class={cls().state} data-slot="stored-secret-field-state">
           <span class={cls().stateText} id={of.ids.description}>
-            <Show when={props.description !== undefined}>{props.description} </Show>
+            <Show when={!description.isEmpty()}>{description()} </Show>
             {state()}
           </span>
           <Show when={props.forgettable === true && kept() !== undefined}>
@@ -441,7 +460,9 @@ export function StoredSecretField(props: StoredSecretFieldProps) {
                 of.blur();
               }}
             >
-              {props.forgetLabel ?? messages().forgetIt}
+              <Show when={!forgetLabel.isEmpty()} fallback={messages().forgetIt}>
+                {forgetLabel()}
+              </Show>
             </Button>
           </Show>
         </div>
@@ -507,6 +528,7 @@ export interface SecretReferenceFieldProps
 export function SecretReferenceField(props: SecretReferenceFieldProps) {
   const messages = useArcMessages(WORDS);
   const of = bindField<string>(props, "");
+  const description = children(() => props.description);
   function cls(): ReferenceSlots {
     return parts({ ...fieldStyles(), ...secretReferenceFieldStyles() }, props.classes);
   }
@@ -559,7 +581,7 @@ export function SecretReferenceField(props: SecretReferenceFieldProps) {
         isRequired={props.isRequired}
         isInvalid={wiring.isInvalid()}
         aria-labelledby={of.ids.label}
-        aria-describedby={wiring.describedBy(props.description !== undefined)}
+        aria-describedby={wiring.describedBy(!description.isEmpty())}
         class={arc(cls().select, cls().control)}
         data-slot="secret-reference-field-select"
         onValueChange={(value: string) => {
@@ -618,6 +640,7 @@ export function CopyableField(props: CopyableFieldProps) {
     () => [],
     () => false,
   );
+  const description = children(() => props.description);
   function cls(): CopyableSlots {
     return parts(
       { ...fieldStyles(), ...copyableFieldStyles({ mono: props.mono !== false }) },
@@ -650,7 +673,7 @@ export function CopyableField(props: CopyableFieldProps) {
           dir="ltr"
           spellCheck={false}
           disabled={props.isDisabled}
-          aria-describedby={of.describedBy(props.description !== undefined)}
+          aria-describedby={of.describedBy(!description.isEmpty())}
           onFocus={(event: FocusEvent) => (event.currentTarget as HTMLInputElement).select()}
         />
         <InputGroupAddon align="inline-end">

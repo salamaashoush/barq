@@ -171,6 +171,52 @@ describe("FormDialog", () => {
   });
 });
 
+describe("FormDialog's parts given only sometimes", () => {
+  test("labels and a load error left out fall back to arc's words and the fields", async () => {
+    const [custom, setCustom] = createSignal(false);
+    render(() => {
+      const form = useArcForm(() => ({ defaultValues: { title: "" } }));
+      return (
+        <FormDialog
+          form={form}
+          heading="Rename"
+          defaultOpen
+          submitLabel={custom() ? <span>Rename</span> : undefined}
+          cancelLabel={custom() ? <span>Keep it</span> : undefined}
+          loadError={custom() ? <span>Gone</span> : undefined}
+        >
+          <form.AppField name="title">{(field) => <field.TextField label="Title" />}</form.AppField>
+        </FormDialog>
+      );
+    });
+    await settle();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeDefined();
+
+    setCustom(true);
+    await settle();
+    expect(screen.getByRole("button", { name: "Rename" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeDefined();
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  });
+
+  test("a trigger given conditionally is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { FormDialog, useArcForm } from "<arc>";
+      import { Button } from "@barqjs/ui/button";
+      export function Page() {
+        const form = useArcForm(() => ({ defaultValues: { title: "" } }));
+        return <FormDialog form={form} heading="New key" trigger={true ? <Button>New key</Button> : undefined}>
+          <form.AppField name="title">{(field) => <field.TextField label="Name" />}</form.AppField>
+        </FormDialog>;
+      }
+    `);
+    expect(result.container.querySelector("button")?.textContent).toBe("New key");
+    result.unmount();
+  });
+});
+
 describe("FormSheet's draft line and loading", () => {
   test("a status line in the foot, read politely, and skeletons while its record loads", async () => {
     const [loading, setLoading] = createSignal(true);

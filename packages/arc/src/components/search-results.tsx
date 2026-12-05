@@ -8,6 +8,7 @@ import { Button } from "@barqjs/ui/button";
 import { Skeleton } from "@barqjs/ui/skeleton";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
 import {
   fg,
@@ -297,9 +298,9 @@ function SearchStatus(props: SearchStatusProps) {
     <Show
       when={!props.idle}
       fallback={
-        <Show when={owner.idle !== undefined}>
-          <div data-slot="search-results-idle">{owner.idle}</div>
-        </Show>
+        <Given part={owner.idle}>
+          {(idle) => <div data-slot="search-results-idle">{idle()}</div>}
+        </Given>
       }
     >
       <div class={cls().error} role="alert" data-slot="search-results-error">
@@ -398,11 +399,13 @@ function SearchResultRow(props: SearchResultRowProps) {
         if (props.result.href === undefined) owner.onOpen?.(props.result, props.kind?.id ?? "");
       }}
     >
-      <Show when={(props.result.media ?? props.kind?.icon) !== undefined}>
-        <span class={cls().media} data-slot="search-results-media" aria-hidden="true">
-          {props.result.media ?? props.kind?.icon}
-        </span>
-      </Show>
+      <Given part={props.result.media ?? props.kind?.icon}>
+        {(media) => (
+          <span class={cls().media} data-slot="search-results-media" aria-hidden="true">
+            {media()}
+          </span>
+        )}
+      </Given>
       <span class={cls().body}>
         <span class={cls().title} dir="auto" data-slot="search-results-title">
           <HighlightMatches text={props.result.title} query={owner.query} />
@@ -418,11 +421,13 @@ function SearchResultRow(props: SearchResultRowProps) {
           </span>
         </Show>
       </span>
-      <Show when={props.result.meta !== undefined}>
-        <span class={cls().meta} data-slot="search-results-meta">
-          {props.result.meta}
-        </span>
-      </Show>
+      <Given part={props.result.meta}>
+        {(meta) => (
+          <span class={cls().meta} data-slot="search-results-meta">
+            {meta()}
+          </span>
+        )}
+      </Given>
     </Link>
   );
 }

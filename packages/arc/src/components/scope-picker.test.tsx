@@ -108,6 +108,25 @@ describe("PermissionScopePicker", () => {
     expect(ticked(screen.getByRole("checkbox", { name: "checks:write" }))).toBe(true);
   });
 
+  test("a description or reason given only sometimes is not wired, nor said, while it is absent", async () => {
+    const said: boolean = false;
+    render(() => (
+      <PermissionScopePicker
+        label="Scopes"
+        groups={SCOPES}
+        allowed={["checks:read"]}
+        description={said ? <span>What the key may do</span> : undefined}
+        blockedReason={said ? <span>Ask an owner</span> : undefined}
+      />
+    ));
+    await settle();
+    const panel = document.querySelector('[data-slot="permission-scope-picker-groups"]');
+    expect(panel?.hasAttribute("aria-describedby")).toBe(false);
+    expect(accessibleDescription(screen.getByRole("checkbox", { name: "admin" }))).toContain(
+      "Your role here does not include this.",
+    );
+  });
+
   test("required, it asks for one once the form is submitted", async () => {
     function Form() {
       const form = useArcForm(() => ({ defaultValues: { scopes: [] as readonly string[] } }));
@@ -175,6 +194,33 @@ describe("scope and credential pickers on the server", () => {
       }
     `);
     expect(result.container.textContent).toContain("checks:write");
+    result.unmount();
+  });
+
+  test("a scope picker's description and reason are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { PermissionScopePicker } from "<arc>";
+      const GROUPS = [{ label: "Checks", scopes: [{ value: "checks:read" }, { value: "checks:write" }] }];
+      const said: boolean = true;
+      export function Page() {
+        return (
+          <PermissionScopePicker
+            label="Scopes"
+            groups={GROUPS}
+            allowed={["checks:read"]}
+            description={said ? <span>What the key may do</span> : undefined}
+            blockedReason={said ? <em>Ask an owner</em> : undefined}
+          />
+        );
+      }
+    `);
+    const panel = result.container.querySelector('[data-slot="permission-scope-picker-groups"]');
+    const described = panel?.getAttribute("aria-describedby") ?? "";
+    expect(described).not.toBe("");
+    expect(result.container.querySelector(`[id="${described}"]`)?.textContent).toBe(
+      "What the key may do",
+    );
+    expect(result.container.querySelector("em")?.textContent).toBe("Ask an owner");
     result.unmount();
   });
 });

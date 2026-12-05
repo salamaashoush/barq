@@ -153,6 +153,20 @@ describe("SearchResults", () => {
     );
   });
 
+  test("an idle part given only sometimes draws no wrapper while it is absent", async () => {
+    const hint: boolean = false;
+    render(() => (
+      <SearchResults
+        query=""
+        kinds={KINDS}
+        groups={[]}
+        idle={hint ? <p>Type to search.</p> : undefined}
+      />
+    ));
+    await settle();
+    expect(document.querySelector('[data-slot="search-results-idle"]')).toBeNull();
+  });
+
   test("right to left, counts in the locale's digits", async () => {
     render(() => (
       <Arabic>
@@ -183,6 +197,41 @@ describe("search results hydrate", () => {
     `);
     expect(result.container.querySelectorAll('[data-slot="search-results-result"]')).toHaveLength(
       2,
+    );
+    result.unmount();
+  });
+
+  test("an idle part, and a result's media and meta, are hydrated in place", async () => {
+    const result = await hydrates(`
+      import { SearchResults } from "<arc>";
+      const given: boolean = true;
+      export function Page() {
+        return (
+          <div>
+            <SearchResults
+              query=""
+              kinds={[{ id: "students", label: "Students" }]}
+              groups={[]}
+              idle={given ? <p>Type to search.</p> : undefined}
+            />
+            <SearchResults
+              query="salma"
+              kinds={[{ id: "students", label: "Students" }]}
+              groups={[{ kind: "students", results: [{ id: "s1", title: "Salma Hassan", href: "/students/s1",
+                media: given ? <b>S</b> : undefined, meta: given ? <i>Year 4</i> : undefined }] }]}
+            />
+          </div>
+        );
+      }
+    `);
+    expect(result.container.querySelector('[data-slot="search-results-idle"]')?.textContent).toBe(
+      "Type to search.",
+    );
+    expect(result.container.querySelector('[data-slot="search-results-media"]')?.textContent).toBe(
+      "S",
+    );
+    expect(result.container.querySelector('[data-slot="search-results-meta"]')?.textContent).toBe(
+      "Year 4",
     );
     result.unmount();
   });

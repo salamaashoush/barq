@@ -50,6 +50,37 @@ function sheet(): HTMLElement | null {
   return screen.queryByRole("dialog", { name: "Edit customer" });
 }
 
+describe("FormSheet's parts given only sometimes", () => {
+  test("labels and a load error left out fall back to arc's words and the fields", async () => {
+    const [custom, setCustom] = createSignal(false);
+    render(() => {
+      const form = useArcForm(() => ({ defaultValues: { name: "Acme" } }));
+      return (
+        <FormSheet
+          form={form}
+          heading="Edit customer"
+          defaultOpen
+          submitLabel={custom() ? <span>Update</span> : undefined}
+          cancelLabel={custom() ? <span>Keep it</span> : undefined}
+          loadError={custom() ? <span>Gone</span> : undefined}
+        >
+          <form.AppField name="name">{(field) => <field.TextField label="Name" />}</form.AppField>
+        </FormSheet>
+      );
+    });
+    await settle();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDefined();
+
+    setCustom(true);
+    await settle();
+    expect(screen.getByRole("button", { name: "Update" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeDefined();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+  });
+});
+
 describe("FormSheet", () => {
   test("is a dialog holding the form, with Save and Cancel at its foot", async () => {
     render(() => <Editor />);

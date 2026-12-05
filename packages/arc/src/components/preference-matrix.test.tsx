@@ -201,4 +201,24 @@ describe("PreferenceMatrix", () => {
     expect(result.container.textContent).toContain("Mentions");
     result.unmount();
   });
+
+  test("a server's table with described groups and kinds is hydrated in place", async () => {
+    const result = await hydrates(`
+      import { PreferenceMatrix } from "<arc>";
+      const said: boolean = true;
+      export function Page() {
+        return <PreferenceMatrix label="Notifications"
+          channels={[{ id: "email", label: "Email" }]}
+          groups={[{ id: "g", label: "Work", description: said ? <em>Your team</em> : undefined,
+            kinds: [{ id: "a", label: "Mentions", description: said ? <em>Someone names you</em> : undefined },
+              { id: "b", label: "Assigned" }] }]}
+          defaultValue={{ a: { email: true } }} />;
+      }
+    `);
+    expect([...result.container.querySelectorAll("th em")].map((one) => one.textContent)).toEqual([
+      "Your team",
+      "Someone names you",
+    ]);
+    result.unmount();
+  });
 });

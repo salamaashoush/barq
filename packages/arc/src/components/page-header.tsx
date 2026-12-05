@@ -5,6 +5,7 @@ import { type RenderPart, uiProps } from "@barqjs/ui/slot";
 import { srOnly } from "@barqjs/ui/sr-only";
 
 import { arcLayer as arc } from "../layer.ts";
+import { Given } from "../lib/given.tsx";
 import { type Customisable, parts, rendered } from "../lib/parts.ts";
 import { fg, gap, glyph, layout, plainList, rounded, space, type } from "../style/index.ts";
 import type { Tone } from "../theme/tokens.ts";
@@ -136,19 +137,23 @@ export function PageHeader(props: PageHeaderProps) {
   }
   return (
     <header {...uiProps("page-header", () => cls().root, cells(props))}>
-      <Show when={props.media !== undefined}>
-        <div class={cls().media} data-slot="page-header-media">
-          {props.media}
-        </div>
-      </Show>
+      <Given part={props.media}>
+        {(media) => (
+          <div class={cls().media} data-slot="page-header-media">
+            {media()}
+          </div>
+        )}
+      </Given>
       <div class={cls().text} data-slot="page-header-text">
-        <Show when={props.leading}>{props.leading}</Show>
+        {props.leading}
         <div class={cls().titleRow} data-slot="page-header-title-row">
-          <Show when={props.mark !== undefined}>
-            <span class={cls().mark} data-slot="page-header-mark">
-              {props.mark}
-            </span>
-          </Show>
+          <Given part={props.mark}>
+            {(mark) => (
+              <span class={cls().mark} data-slot="page-header-mark">
+                {mark()}
+              </span>
+            )}
+          </Given>
           {title === undefined ? (
             <h1 class={cls().title} data-slot="page-header-title">
               {props.heading}
@@ -156,11 +161,13 @@ export function PageHeader(props: PageHeaderProps) {
           ) : (
             rendered(title, { class: cls().title, "data-slot": "page-header-title" }, props.heading)
           )}
-          <Show when={props.badges !== undefined}>
-            <span class={cls().badges} data-slot="page-header-badges">
-              {props.badges}
-            </span>
-          </Show>
+          <Given part={props.badges}>
+            {(badges) => (
+              <span class={cls().badges} data-slot="page-header-badges">
+                {badges()}
+              </span>
+            )}
+          </Given>
         </div>
         <Show when={facts().length > 0}>
           <dl class={cls().facts} data-slot="page-header-facts">
@@ -174,19 +181,21 @@ export function PageHeader(props: PageHeaderProps) {
             </For>
           </dl>
         </Show>
-        <Show when={props.description}>
-          {description === undefined ? (
-            <p class={cls().description} data-slot="page-header-description">
-              {props.description}
-            </p>
-          ) : (
-            rendered(
-              description,
-              { class: cls().description, "data-slot": "page-header-description" },
-              props.description,
+        <Given part={props.description}>
+          {(content) =>
+            description === undefined ? (
+              <p class={cls().description} data-slot="page-header-description">
+                {content()}
+              </p>
+            ) : (
+              rendered(
+                description,
+                { class: cls().description, "data-slot": "page-header-description" },
+                content(),
+              )
             )
-          )}
-        </Show>
+          }
+        </Given>
         <Show when={alerts().length > 0}>
           <ul class={cls().alerts} data-slot="page-header-alerts">
             <For each={alerts}>
@@ -208,11 +217,13 @@ export function PageHeader(props: PageHeaderProps) {
           </ul>
         </Show>
       </div>
-      <Show when={props.actions}>
-        <div class={cls().actions} data-slot="page-header-actions">
-          {props.actions}
-        </div>
-      </Show>
+      <Given part={props.actions}>
+        {(actions) => (
+          <div class={cls().actions} data-slot="page-header-actions">
+            {actions()}
+          </div>
+        )}
+      </Given>
     </header>
   );
 }
