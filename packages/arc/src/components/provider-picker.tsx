@@ -307,7 +307,14 @@ export function ProviderPicker(props: ProviderPickerProps) {
               items={available()}
               getKey={(provider) => provider.id}
               getTextValue={(provider) => provider.name}
-              disabledKeys={connecting() === undefined ? [] : available().map((one) => one.id)}
+              // Every row but the one connecting, whose Cancel has to stay pressable.
+              disabledKeys={
+                connecting() === undefined
+                  ? []
+                  : available()
+                      .filter((one) => !connectingTo(one.id))
+                      .map((one) => one.id)
+              }
               onAction={(key) => choose(String(key))}
               section={() => ({ id: "available", label: messages().providerAvailable })}
             >

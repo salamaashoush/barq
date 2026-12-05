@@ -271,6 +271,39 @@ describe("ProviderPicker", () => {
     expect(screen.queryByText("New in-app wallet")).toBeNull();
   });
 
+  test("the row that is connecting stays enabled, so its Cancel can be pressed, and the others wait", async () => {
+    const cancelled: string[] = [];
+    const pending: ((error: Error) => void)[] = [];
+    const first: ProviderOption = { id: "one", name: "First wallet", available: true };
+    const second: ProviderOption = { id: "two", name: "Second wallet", available: true };
+    render(() => (
+      <ProviderPicker
+        open
+        onOpenChange={() => {}}
+        providers={[first, second]}
+        connect={() =>
+          new Promise((_, reject) => {
+            pending.push(reject);
+          })
+        }
+        onCancel={(id) => {
+          cancelled.push(id);
+          pending.shift()?.(new Error("cancelled by the reader"));
+        }}
+      />
+    ));
+    await settle();
+    await user.click(screen.getByText("First wallet"));
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    expect(cancel.closest("[data-disabled], [aria-disabled=true]")).toBeNull();
+    expect(
+      screen.getByText("Second wallet").closest("[data-disabled], [aria-disabled=true]"),
+    ).not.toBeNull();
+    await user.click(cancel);
+    await settle();
+    expect(cancelled).toEqual(["one"]);
+  });
+
   test("a pairing in progress says it waits, and Cancel or Back stop it without a failure", async () => {
     const cancelled: string[] = [];
     let backs = 0;
