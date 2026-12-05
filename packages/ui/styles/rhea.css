@@ -35,7 +35,7 @@
       background-color: var(--color-white);
       --ui-shadow: 0 4px 6px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: color-mix(in srgb, #000 10%, transparent);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--color-black) 10%, transparent);
@@ -50,7 +50,7 @@
       }
       @media (hover: hover) {
         &:hover {
-          --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(4px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+          --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(4px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
           box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
           --ui-ring-color: var(--ring);
         }
@@ -61,7 +61,7 @@
         }
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(4px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(4px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -81,13 +81,13 @@
       border-radius: calc(var(--radius) * 1.8);
       border-style: var(--ui-border-style);
       border-width: 2px;
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *) {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &) {
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -96,7 +96,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -125,7 +125,7 @@
         border-color: var(--primary);
         background-color: var(--primary);
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *):where([data-selected]) {
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &):where([data-selected]) {
         border-color: var(--primary);
       }
       &:where(:not([data-selected])) {
@@ -135,7 +135,7 @@
           background-color: color-mix(in oklab, var(--input) 90%, transparent);
         }
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *):where(:not([data-selected])) {
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &):where(:not([data-selected])) {
         border-color: transparent;
       }
     }
@@ -150,7 +150,7 @@
       }
       &[data-focus-visible] {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -159,7 +159,7 @@
       }
       &[data-invalid] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -190,11 +190,11 @@
       &:not(:is(.dark *)) {
         background-clip: padding-box;
       }
-      &:is(:where([data-slot="switch"])[data-size="default"] *) {
+      :is(:where([data-slot="switch"])[data-size="default"] &) {
         width: calc(var(--spacing) * 4);
         height: calc(var(--spacing) * 4);
       }
-      &:is(:where([data-slot="switch"])[data-size="sm"] *) {
+      :is(:where([data-slot="switch"])[data-size="sm"] &) {
         width: calc(var(--spacing) * 3);
         height: calc(var(--spacing) * 3);
       }
@@ -248,14 +248,14 @@
       @supports (color: color-mix(in lab, red, red)) {
         background-color: color-mix(in oklab, var(--input) 90%, transparent);
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *) {
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &) {
         border-color: transparent;
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -264,7 +264,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -293,7 +293,7 @@
     [data-slot="radio-group-item"] {
       &[data-focus-visible] {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -302,7 +302,7 @@
       }
       &[data-invalid] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -370,19 +370,19 @@
       transition-property: box-shadow;
       transition-timing-function: var(--ui-ease, var(--default-transition-timing-function));
       transition-duration: var(--ui-duration, var(--default-transition-duration));
-      &:is(:where([data-slot="field"]):has(:disabled) *) {
+      :is(:where([data-slot="field"]):has(:disabled) &) {
         opacity: 50%;
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *) {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &) {
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *):not(:where([data-selected]), :where([data-selected])) {
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &):not(:where([data-selected]), :where([data-selected])) {
         border-color: transparent;
       }
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -391,7 +391,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -416,7 +416,7 @@
         background-color: var(--primary);
         color: var(--primary-foreground);
       }
-      &:is(:where([data-slot="field-label"]):has(:is(:focus-visible)) *):where([data-selected]) {
+      :is(:where([data-slot="field-label"]):has(:is(:focus-visible)) &):where([data-selected]) {
         border-color: var(--primary);
       }
       &:is(.dark *):where([data-selected]) {
@@ -427,7 +427,7 @@
     [data-slot="checkbox"] {
       &[data-focus-visible] {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -436,7 +436,7 @@
       }
       &[data-invalid] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -485,7 +485,7 @@
       font-weight: var(--font-weight-medium);
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -498,7 +498,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -835,7 +835,7 @@
       }
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -844,7 +844,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -890,7 +890,7 @@
       transition-duration: 200ms;
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -899,7 +899,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -945,7 +945,7 @@
       transition-duration: 200ms;
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -954,7 +954,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1015,7 +1015,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -1123,11 +1123,45 @@
       padding: var(--spacing);
     }
 
+    [data-slot="select-item-text"] {
+      display: flex;
+      flex: 1;
+      gap: calc(var(--spacing) * 2);
+    }
+
     [data-slot="select-separator"] {
       margin-inline: calc(var(--spacing) * -1);
       margin-block: var(--spacing);
       height: 1px;
       background-color: var(--border);
+    }
+
+    [data-slot="select-scroll-up-button"] {
+      z-index: 10;
+      display: flex;
+      cursor: default;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--popover);
+      padding-block: var(--spacing);
+      & svg:not([class*='size-']) {
+        width: calc(var(--spacing) * 4);
+        height: calc(var(--spacing) * 4);
+      }
+    }
+
+    [data-slot="select-scroll-down-button"] {
+      z-index: 10;
+      display: flex;
+      cursor: default;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--popover);
+      padding-block: var(--spacing);
+      & svg:not([class*='size-']) {
+        width: calc(var(--spacing) * 4);
+        height: calc(var(--spacing) * 4);
+      }
     }
 
     [data-slot="native-select"] {
@@ -1172,7 +1206,7 @@
       }
       &:focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1181,7 +1215,7 @@
       }
       &[aria-invalid="true"] {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1222,7 +1256,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -1347,7 +1381,7 @@
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
       color: var(--muted-foreground);
-      &:is(:where([data-slot="combobox-content"])[data-empty] *) {
+      :is(:where([data-slot="combobox-content"])[data-empty] &) {
         display: flex;
       }
     }
@@ -1381,7 +1415,7 @@
       }
     }
 
-    [data-slot="combobox-trigger"][data-variant="icon"] {
+    [data-slot="combobox-trigger-icon"] {
       width: calc(var(--spacing) * 4);
       height: calc(var(--spacing) * 4);
       color: var(--muted-foreground);
@@ -1413,7 +1447,7 @@
       transition-duration: 200ms;
       &:focus-within {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1422,7 +1456,7 @@
       }
       &:has([aria-invalid="true"]) {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1503,12 +1537,12 @@
       transition-duration: 200ms;
       :where([data-slot="combobox-content"]) &:focus-within {
         border-color: inherit;
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:has(:is([data-slot=input-group-control]:focus-visible)) {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1517,7 +1551,7 @@
       }
       &:has(:is([data-slot][aria-invalid=true])) {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1561,7 +1595,7 @@
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="input-group"])[data-disabled="true"] *) {
+      :is(:where([data-slot="input-group"])[data-disabled="true"] &) {
         opacity: 50%;
       }
       :is(& *)[data-slot="kbd"] {
@@ -1601,7 +1635,7 @@
     [data-slot="input-group-addon"][data-align="block-start"] {
       padding-inline: calc(var(--spacing) * 2.5);
       padding-top: calc(var(--spacing) * 2);
-      &:is(:where([data-slot="input-group"]):has( > input) *) {
+      :is(:where([data-slot="input-group"]):has( > input) &) {
         padding-top: calc(var(--spacing) * 2);
       }
       &:is(.border-b) {
@@ -1612,7 +1646,7 @@
     [data-slot="input-group-addon"][data-align="block-end"] {
       padding-inline: calc(var(--spacing) * 2.5);
       padding-bottom: calc(var(--spacing) * 2);
-      &:is(:where([data-slot="input-group"]):has( > input) *) {
+      :is(:where([data-slot="input-group"]):has( > input) &) {
         padding-bottom: calc(var(--spacing) * 2);
       }
       &:is(.border-t) {
@@ -1675,13 +1709,13 @@
       background-color: transparent;
       --ui-shadow: 0 0 #0000;
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &[aria-invalid="true"] {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:is(.dark *) {
@@ -1697,13 +1731,13 @@
       padding-block: calc(var(--spacing) * 2);
       --ui-shadow: 0 0 #0000;
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &[aria-invalid="true"] {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(0px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:is(.dark *) {
@@ -1719,7 +1753,7 @@
       border-radius: calc(var(--radius) * 1.8);
       &:has([aria-invalid="true"]) {
         border-color: var(--destructive);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--destructive);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1770,7 +1804,7 @@
       }
       &[data-active="true"] {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1856,7 +1890,7 @@
       gap: calc(var(--spacing) * 2);
       --ui-leading: var(--leading-snug);
       line-height: var(--leading-snug);
-      &:is(:where([data-slot="field"])[data-disabled="true"] *) {
+      :is(:where([data-slot="field"])[data-disabled="true"] &) {
         opacity: 50%;
       }
       &:has(:where([data-selected]), :where([data-selected])) {
@@ -1882,7 +1916,7 @@
       }
       &:has( > [data-slot=field]):has(:is(:focus-visible)) {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -1911,7 +1945,7 @@
       line-height: var(--leading-snug);
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
-      &:is(:where([data-slot="field"])[data-disabled="true"] *) {
+      :is(:where([data-slot="field"])[data-disabled="true"] &) {
         opacity: 50%;
       }
     }
@@ -1931,7 +1965,7 @@
       height: calc(var(--spacing) * 5);
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
-      &:is(:where([data-slot="field-group"])[data-variant="outline"] *) {
+      :is(:where([data-slot="field-group"])[data-variant="outline"] &) {
         margin-bottom: calc(var(--spacing) * -2);
       }
     }
@@ -1954,10 +1988,10 @@
     [data-slot="tabs-list"] {
       border-radius: calc(var(--radius) * 1.8);
       padding: 3px;
-      &:is(:where([data-slot="tabs"]):where([data-orientation="horizontal"]) *) {
+      :is(:where([data-slot="tabs"]):where([data-orientation="horizontal"]) &) {
         height: calc(var(--spacing) * 8);
       }
-      &:is(:where([data-slot="tabs"]):where([data-orientation="vertical"]) *) {
+      :is(:where([data-slot="tabs"]):where([data-orientation="vertical"]) &) {
         padding: var(--spacing);
       }
       &[data-variant="line"] {
@@ -1977,7 +2011,7 @@
       line-height: var(--ui-leading, var(--text-sm--line-height));
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
-      &:is(:where([data-slot="tabs"]):where([data-orientation="vertical"]) *) {
+      :is(:where([data-slot="tabs"]):where([data-orientation="vertical"]) &) {
         padding-inline: calc(var(--spacing) * 3);
         padding-block: calc(var(--spacing) * 0.5);
       }
@@ -2003,7 +2037,7 @@
       color: var(--card-foreground);
       --ui-shadow: 0 1px 3px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -2135,8 +2169,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
       &:where([data-state="open"]), &:where([data-open]:not([data-open="false"])) {
@@ -2159,7 +2193,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 20px 25px -5px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -2210,11 +2244,11 @@
         column-gap: calc(var(--spacing) * 6);
       }
       @media (width >= 40rem) {
-        &:is(:where([data-slot="alert-dialog-content"])[data-size="default"] *) {
+        :is(:where([data-slot="alert-dialog-content"])[data-size="default"] &) {
           place-items: start;
           text-align: left;
         }
-        &:is(:where([data-slot="alert-dialog-content"])[data-size="default"] *):has([data-slot="alert-dialog-media"]) {
+        :is(:where([data-slot="alert-dialog-content"])[data-size="default"] &):has([data-slot="alert-dialog-media"]) {
           grid-template-rows: auto 1fr;
         }
       }
@@ -2230,7 +2264,7 @@
       border-radius: calc(infinity * 1px);
       background-color: var(--muted);
       @media (width >= 40rem) {
-        &:is(:where([data-slot="alert-dialog-content"])[data-size="default"] *) {
+        :is(:where([data-slot="alert-dialog-content"])[data-size="default"] &) {
           grid-row: span 2 / span 2;
         }
       }
@@ -2246,7 +2280,7 @@
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
       @media (width >= 40rem) {
-        &:is(:where([data-slot="alert-dialog-content"])[data-size="default"] *):is(:where([data-slot="alert-dialog-content"]):has([data-slot="alert-dialog-media"]) *) {
+        :is(:where([data-slot="alert-dialog-content"]):has([data-slot="alert-dialog-media"]) :is(:where([data-slot="alert-dialog-content"])[data-size="default"] &)) {
           grid-column-start: 2;
         }
       }
@@ -2326,7 +2360,7 @@
     [data-slot="alert-title"] {
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
-      &:is(:where([data-slot="alert"]):has( > svg) *) {
+      :is(:where([data-slot="alert"]):has( > svg) &) {
         grid-column-start: 2;
       }
     }
@@ -2394,11 +2428,11 @@
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
       color: var(--muted-foreground);
-      &:is(:where([data-slot="avatar-group"]):has([data-size="lg"]) *) {
+      :is(:where([data-slot="avatar-group"]):has([data-size="lg"]) &) {
         width: calc(var(--spacing) * 10);
         height: calc(var(--spacing) * 10);
       }
-      &:is(:where([data-slot="avatar-group"]):has([data-size="sm"]) *) {
+      :is(:where([data-slot="avatar-group"]):has([data-size="sm"]) &) {
         width: calc(var(--spacing) * 6);
         height: calc(var(--spacing) * 6);
       }
@@ -2406,11 +2440,11 @@
         width: calc(var(--spacing) * 4);
         height: calc(var(--spacing) * 4);
       }
-      &:is(:where([data-slot="avatar-group"]):has([data-size="lg"]) *) > svg {
+      :is(:where([data-slot="avatar-group"]):has([data-size="lg"]) &) > svg {
         width: calc(var(--spacing) * 5);
         height: calc(var(--spacing) * 5);
       }
-      &:is(:where([data-slot="avatar-group"]):has([data-size="sm"]) *) > svg {
+      :is(:where([data-slot="avatar-group"]):has([data-size="sm"]) &) > svg {
         width: calc(var(--spacing) * 3);
         height: calc(var(--spacing) * 3);
       }
@@ -2726,13 +2760,13 @@
       --ui-tracking: var(--tracking-widest);
       letter-spacing: var(--tracking-widest);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="command-item"]):where([data-selected]:not([data-selected="false"])) *) {
+      :is(:where([data-slot="command-item"]):where([data-selected]:not([data-selected="false"])) &) {
         color: var(--foreground);
       }
     }
 
     [data-slot="command-shortcut"] {
-      &:is(:where([data-slot="command-item"])[data-focused] *) {
+      :is(:where([data-slot="command-item"])[data-focused] &) {
         color: var(--foreground);
       }
     }
@@ -2745,7 +2779,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -2915,7 +2949,7 @@
       --ui-tracking: var(--tracking-widest);
       letter-spacing: var(--tracking-widest);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="context-menu-item"]):focus *) {
+      :is(:where([data-slot="context-menu-item"]):focus &) {
         color: var(--accent-foreground);
       }
     }
@@ -2952,7 +2986,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -3008,8 +3042,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
       &:where([data-state="open"]), &:where([data-open]:not([data-open="false"])) {
@@ -3036,7 +3070,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 20px 25px -5px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -3117,8 +3151,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
     }
@@ -3182,26 +3216,26 @@
     }
 
     [data-slot="drawer-handle"] {
-      &:is(:where([data-slot="drawer-content"])[data-swipe-axis="x"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-axis="x"] &) {
         height: 100%;
         width: calc(var(--spacing) * 3);
         align-items: center;
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-axis="y"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-axis="y"] &) {
         height: calc(var(--spacing) * 3);
         width: 100%;
         justify-content: center;
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-direction="down"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-direction="down"] &) {
         align-items: flex-end;
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-direction="left"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-direction="left"] &) {
         justify-content: flex-start;
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-direction="right"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-direction="right"] &) {
         justify-content: flex-end;
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-direction="up"] *) {
+      :is(:where([data-slot="drawer-content"])[data-swipe-direction="up"] &) {
         align-items: flex-start;
       }
       &::after {
@@ -3211,12 +3245,12 @@
         border-radius: calc(infinity * 1px);
         background-color: var(--muted);
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-axis="x"] *)::after {
+      :is(:where([data-slot="drawer-content"])[data-swipe-axis="x"] &)::after {
         content: var(--ui-content);
         height: 100px;
         width: calc(var(--spacing) * 1.5);
       }
-      &:is(:where([data-slot="drawer-content"])[data-swipe-axis="y"] *)::after {
+      :is(:where([data-slot="drawer-content"])[data-swipe-axis="y"] &)::after {
         content: var(--ui-content);
         height: calc(var(--spacing) * 1.5);
         width: 100px;
@@ -3279,7 +3313,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -3458,7 +3492,7 @@
       --ui-tracking: var(--tracking-widest);
       letter-spacing: var(--tracking-widest);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="dropdown-menu-item"]):focus *) {
+      :is(:where([data-slot="dropdown-menu-item"]):focus &) {
         color: var(--accent-foreground);
       }
     }
@@ -3499,7 +3533,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -3597,7 +3631,7 @@
 
     [data-slot="item-media"] {
       gap: calc(var(--spacing) * 2);
-      &:is(:where([data-slot="item"]):has([data-slot="item-description"]) *) {
+      :is(:where([data-slot="item"]):has([data-slot="item-description"]) &) {
         --ui-translate-y: calc(var(--spacing) * 0.5);
         translate: var(--ui-translate-x) var(--ui-translate-y);
         align-self: flex-start;
@@ -3620,11 +3654,11 @@
       height: calc(var(--spacing) * 10);
       overflow: hidden;
       border-radius: calc(var(--radius) * 1.4);
-      &:is(:where([data-slot="item"])[data-size="sm"] *) {
+      :is(:where([data-slot="item"])[data-size="sm"] &) {
         width: calc(var(--spacing) * 8);
         height: calc(var(--spacing) * 8);
       }
-      &:is(:where([data-slot="item"])[data-size="xs"] *) {
+      :is(:where([data-slot="item"])[data-size="xs"] &) {
         width: calc(var(--spacing) * 6);
         height: calc(var(--spacing) * 6);
         border-radius: var(--radius);
@@ -3638,7 +3672,7 @@
 
     [data-slot="item-content"] {
       gap: var(--spacing);
-      &:is(:where([data-slot="item"])[data-size="xs"] *) {
+      :is(:where([data-slot="item"])[data-size="xs"] &) {
         gap: calc(var(--spacing) * 0.5);
       }
     }
@@ -3735,16 +3769,16 @@
       line-height: 1;
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
-      &:is(:where(.group)[data-disabled="true"] *) {
+      :is(:where(.group)[data-disabled="true"] &) {
         opacity: 50%;
       }
-      &:is(:where(.peer):disabled ~ *) {
+      :is(:where(.peer):disabled ~ &) {
         opacity: 50%;
       }
     }
 
     [data-slot="label"] {
-      &:is(:where(.peer):where([data-disabled]:not([data-disabled="false"])) ~ *) {
+      :is(:where(.peer):where([data-disabled]:not([data-disabled="false"])) ~ &) {
         opacity: 50%;
       }
     }
@@ -3783,7 +3817,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -3965,7 +3999,7 @@
       --ui-tracking: var(--tracking-widest);
       letter-spacing: var(--tracking-widest);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="menubar-item"]):focus *) {
+      :is(:where([data-slot="menubar-item"]):focus &) {
         color: var(--accent-foreground);
       }
     }
@@ -4003,7 +4037,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4072,7 +4106,7 @@
         background-color: var(--muted);
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -4136,7 +4170,7 @@
         background-color: var(--muted);
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -4183,10 +4217,10 @@
       transition-duration: var(--ui-duration, var(--default-transition-duration));
       --ui-duration: 300ms;
       transition-duration: 300ms;
-      &:is(:where([data-slot="navigation-menu-trigger"])[data-state="open"] *) {
+      :is(:where([data-slot="navigation-menu-trigger"])[data-state="open"] &) {
         rotate: 180deg;
       }
-      &:is(:is(:where([data-slot="navigation-menu-trigger"]):where([data-state="open"]), :where([data-slot="navigation-menu-trigger"]):where([data-open]:not([data-open="false"]))) *) {
+      :is(:is(:where([data-slot="navigation-menu-trigger"]):where([data-state="open"]), :where([data-slot="navigation-menu-trigger"]):where([data-open]:not([data-open="false"]))) &) {
         rotate: 180deg;
       }
     }
@@ -4195,13 +4229,13 @@
       padding: calc(var(--spacing) * 1.5);
       --ui-ease: cubic-bezier(0.22,1,0.36,1);
       transition-timing-function: cubic-bezier(0.22,1,0.36,1);
-      &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *) {
+      :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &) {
         border-radius: calc(var(--radius) * 1.8);
         background-color: var(--popover);
         color: var(--popover-foreground);
         --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         --ui-ring-color: var(--foreground);
         @supports (color: color-mix(in lab, red, red)) {
           --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4229,20 +4263,20 @@
         animation: exit var(--ui-animation-duration,var(--ui-duration,.15s))var(--ui-ease,ease)var(--ui-animation-delay,0s)var(--ui-animation-iteration-count,1)var(--ui-animation-direction,normal)var(--ui-animation-fill-mode,none);
         --ui-exit-opacity: 0;
       }
-      &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *):is(.dark *) {
+      :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &):is(.dark *) {
         --ui-ring-color: var(--foreground);
         @supports (color: color-mix(in lab, red, red)) {
           --ui-ring-color: color-mix(in oklab, var(--foreground) 10%, transparent);
         }
       }
-      &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *):where([data-state="open"]), &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *):where([data-open]:not([data-open="false"])) {
+      :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &):where([data-state="open"]), :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &):where([data-open]:not([data-open="false"])) {
         animation: enter var(--ui-animation-duration,var(--ui-duration,.15s))var(--ui-ease,ease)var(--ui-animation-delay,0s)var(--ui-animation-iteration-count,1)var(--ui-animation-direction,normal)var(--ui-animation-fill-mode,none);
         --ui-enter-opacity: calc(0/100);
         --ui-enter-opacity: 0;
         --ui-enter-scale: calc(95*1%);
         --ui-enter-scale: .95;
       }
-      &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *):where([data-state="closed"]), &:is(:where([data-slot="navigation-menu"])[data-viewport="false"] *):where([data-closed]:not([data-closed="false"])) {
+      :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &):where([data-state="closed"]), :is(:where([data-slot="navigation-menu"])[data-viewport="false"] &):where([data-closed]:not([data-closed="false"])) {
         animation: exit var(--ui-animation-duration,var(--ui-duration,.15s))var(--ui-ease,ease)var(--ui-animation-delay,0s)var(--ui-animation-iteration-count,1)var(--ui-animation-direction,normal)var(--ui-animation-fill-mode,none);
         --ui-exit-opacity: calc(0/100);
         --ui-exit-opacity: 0;
@@ -4257,7 +4291,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4322,7 +4356,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4393,11 +4427,11 @@
 
     [data-slot="sidebar-inner"] {
       background-color: var(--sidebar);
-      &:is(:where(.group)[data-variant="floating"] *) {
+      :is(:where(.group)[data-variant="floating"] &) {
         border-radius: calc(var(--radius) * 1.8);
         --ui-shadow: 0 1px 3px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         --ui-ring-color: var(--sidebar-border);
       }
     }
@@ -4414,14 +4448,14 @@
     [data-slot="sidebar-inset"] {
       background-color: var(--background);
       @media (width >= 48rem) {
-        &:is(:where(.peer)[data-variant="inset"] ~ *) {
+        :is(:where(.peer)[data-variant="inset"] ~ &) {
           margin: calc(var(--spacing) * 2);
           margin-left: 0px;
           border-radius: calc(var(--radius) * 1.8);
           --ui-shadow: 0 1px 3px 0 var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
           box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         }
-        &:is(:where(.peer)[data-variant="inset"] ~ *):is(:where(.peer)[data-state="collapsed"] ~ *) {
+        :is(:where(.peer)[data-state="collapsed"] ~ :is(:where(.peer)[data-variant="inset"] ~ &)) {
           margin-left: calc(var(--spacing) * 2);
         }
       }
@@ -4497,12 +4531,12 @@
       transition-duration: 200ms;
       --ui-ease: linear;
       transition-timing-function: linear;
-      &:is(:where(.group)[data-collapsible="icon"] *) {
+      :is(:where(.group)[data-collapsible="icon"] &) {
         margin-top: calc(var(--spacing) * -8);
         opacity: 0%;
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       & > svg {
@@ -4527,7 +4561,7 @@
         }
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       & > svg {
@@ -4551,10 +4585,10 @@
       transition-duration: var(--ui-duration, var(--default-transition-duration));
       --ui-duration: 200ms;
       transition-duration: 200ms;
-      &:is(:where([data-slot="sidebar-menu-item"]):has([data-sidebar="menu-action"]) *) {
+      :is(:where([data-slot="sidebar-menu-item"]):has([data-sidebar="menu-action"]) &) {
         padding-right: calc(var(--spacing) * 8);
       }
-      &:is(:where(.group)[data-collapsible="icon"] *) {
+      :is(:where(.group)[data-collapsible="icon"] &) {
         width: calc(var(--spacing) * 8) !important;
         height: calc(var(--spacing) * 8) !important;
         padding: calc(var(--spacing) * 2) !important;
@@ -4566,7 +4600,7 @@
         }
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:active {
@@ -4644,7 +4678,7 @@
       padding-inline: calc(var(--spacing) * 3);
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
-      &:is(:where(.group)[data-collapsible="icon"] *) {
+      :is(:where(.group)[data-collapsible="icon"] &) {
         padding: 0px !important;
       }
     }
@@ -4660,17 +4694,17 @@
       color: var(--sidebar-foreground);
       --ui-ring-color: var(--sidebar-ring);
       @media (hover: hover) {
-        &:is(:where([data-slot="sidebar-menu-button"]):hover ~ *) {
+        :is(:where([data-slot="sidebar-menu-button"]):hover ~ &) {
           color: var(--sidebar-accent-foreground);
         }
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="default"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="default"] ~ &) {
         top: calc(var(--spacing) * 1.5);
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="lg"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="lg"] ~ &) {
         top: calc(var(--spacing) * 2.5);
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="sm"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="sm"] ~ &) {
         top: var(--spacing);
       }
       @media (hover: hover) {
@@ -4680,7 +4714,7 @@
         }
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       & > svg {
@@ -4704,20 +4738,20 @@
       font-weight: var(--font-weight-medium);
       color: var(--sidebar-foreground);
       @media (hover: hover) {
-        &:is(:where([data-slot="sidebar-menu-button"]):hover ~ *) {
+        :is(:where([data-slot="sidebar-menu-button"]):hover ~ &) {
           color: var(--sidebar-accent-foreground);
         }
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="default"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="default"] ~ &) {
         top: calc(var(--spacing) * 1.5);
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="lg"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="lg"] ~ &) {
         top: calc(var(--spacing) * 2.5);
       }
-      &:is(:where([data-slot="sidebar-menu-button"])[data-size="sm"] ~ *) {
+      :is(:where([data-slot="sidebar-menu-button"])[data-size="sm"] ~ &) {
         top: var(--spacing);
       }
-      &:is(:is(:where([data-slot="sidebar-menu-button"]):where([data-active="true"]), :where([data-slot="sidebar-menu-button"]):where([data-active]:not([data-active="false"]))) ~ *) {
+      :is(:is(:where([data-slot="sidebar-menu-button"]):where([data-active="true"]), :where([data-slot="sidebar-menu-button"]):where([data-active]:not([data-active="false"]))) ~ &) {
         color: var(--sidebar-accent-foreground);
       }
     }
@@ -4749,7 +4783,7 @@
       border-color: var(--sidebar-border);
       padding-inline: calc(var(--spacing) * 2.5);
       padding-block: calc(var(--spacing) * 0.5);
-      &:is(:where(.group)[data-collapsible="icon"] *) {
+      :is(:where(.group)[data-collapsible="icon"] &) {
         display: none;
       }
     }
@@ -4768,7 +4802,7 @@
         }
       }
       &:focus-visible {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
       &:active {
@@ -4806,7 +4840,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -4891,13 +4925,20 @@
       background-color: var(--primary);
     }
 
+    [data-slot="progress-label"] {
+      font-size: var(--text-sm);
+      line-height: var(--ui-leading, var(--text-sm--line-height));
+      --ui-font-weight: var(--font-weight-medium);
+      font-weight: var(--font-weight-medium);
+    }
+
     [data-slot="progress-indicator"] {
       margin-left: auto;
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
       color: var(--muted-foreground);
       --ui-numeric-spacing: tabular-nums;
-      font-variant-numeric: var(--ui-ordinal,) var(--ui-slashed-zero,) var(--ui-numeric-figure,) var(--ui-numeric-spacing,) var(--ui-numeric-fraction,);
+      font-variant-numeric: var(--ui-ordinal, ) var(--ui-slashed-zero, ) var(--ui-numeric-figure, ) var(--ui-numeric-spacing, ) var(--ui-numeric-fraction, );
     }
 
     [data-slot="resizable-handle"][data-variant="icon"] {
@@ -4905,6 +4946,27 @@
       width: var(--spacing);
       border-radius: var(--radius);
       background-color: var(--border);
+    }
+
+    [data-slot="scroll-area-scrollbar"] {
+      &:where([data-orientation="horizontal"]) {
+        height: calc(var(--spacing) * 2.5);
+        flex-direction: column;
+        border-top-style: var(--ui-border-style);
+        border-top-width: 1px;
+        border-top-color: transparent;
+      }
+      &:where([data-orientation="vertical"]) {
+        height: 100%;
+        width: calc(var(--spacing) * 2.5);
+        border-left-style: var(--ui-border-style);
+        border-left-width: 1px;
+        border-left-color: transparent;
+      }
+    }
+
+    [data-slot="scroll-area-thumb"] {
+      border-radius: calc(infinity * 1px);
     }
 
     [data-slot="separator"] {
@@ -4930,8 +4992,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
     }
@@ -5255,31 +5317,31 @@
     }
 
     [data-slot="toggle-group-item"] {
-      &:is(:where([data-slot="toggle-group"])[data-spacing="0"] *) {
+      :is(:where([data-slot="toggle-group"])[data-spacing="0"] &) {
         border-radius: 0;
         padding-inline: calc(var(--spacing) * 2);
         --ui-shadow: 0 0 #0000;
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       }
-      &:is(:where([data-slot="toggle-group"])[data-spacing="0"] *):has([data-icon="inline-end"]) {
+      :is(:where([data-slot="toggle-group"])[data-spacing="0"] &):has([data-icon="inline-end"]) {
         padding-right: calc(var(--spacing) * 1.5);
       }
-      &:is(:where([data-slot="toggle-group"])[data-spacing="0"] *):has([data-icon="inline-start"]) {
+      :is(:where([data-slot="toggle-group"])[data-spacing="0"] &):has([data-icon="inline-start"]) {
         padding-left: calc(var(--spacing) * 1.5);
       }
-      &:is(:where([data-slot="toggle-group"]):where([data-orientation="horizontal"]) *)[data-spacing="0"]:first-child {
+      :is(:where([data-slot="toggle-group"]):where([data-orientation="horizontal"]) &)[data-spacing="0"]:first-child {
         border-top-left-radius: calc(var(--radius) * 1.8);
         border-bottom-left-radius: calc(var(--radius) * 1.8);
       }
-      &:is(:where([data-slot="toggle-group"]):where([data-orientation="vertical"]) *)[data-spacing="0"]:first-child {
+      :is(:where([data-slot="toggle-group"]):where([data-orientation="vertical"]) &)[data-spacing="0"]:first-child {
         border-top-left-radius: calc(var(--radius) * 1.8);
         border-top-right-radius: calc(var(--radius) * 1.8);
       }
-      &:is(:where([data-slot="toggle-group"]):where([data-orientation="horizontal"]) *)[data-spacing="0"]:last-child {
+      :is(:where([data-slot="toggle-group"]):where([data-orientation="horizontal"]) &)[data-spacing="0"]:last-child {
         border-top-right-radius: calc(var(--radius) * 1.8);
         border-bottom-right-radius: calc(var(--radius) * 1.8);
       }
-      &:is(:where([data-slot="toggle-group"]):where([data-orientation="vertical"]) *)[data-spacing="0"]:last-child {
+      :is(:where([data-slot="toggle-group"]):where([data-orientation="vertical"]) &)[data-spacing="0"]:last-child {
         border-bottom-right-radius: calc(var(--radius) * 1.8);
         border-bottom-left-radius: calc(var(--radius) * 1.8);
       }
@@ -5446,6 +5508,21 @@
       --cell-size: calc(var(--spacing) * 8);
     }
 
+    [data-slot="calendar-dropdown-root"] {
+      border-style: var(--ui-border-style);
+      border-width: 1px;
+      border-color: transparent;
+      &:has(:focus) {
+        border-color: var(--ring);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
+        --ui-ring-color: var(--ring);
+        @supports (color: color-mix(in lab, red, red)) {
+          --ui-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
+        }
+      }
+    }
+
     [data-slot="calendar-caption-label"] {
       height: calc(var(--spacing) * 8);
       padding-right: calc(var(--spacing) * 2);
@@ -5471,7 +5548,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -5494,7 +5571,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -5547,7 +5624,7 @@
     [data-slot="bubble"] {
       max-width: 80%;
       gap: var(--spacing);
-      &:is(:where([data-slot="message"])[data-align="end"] *) {
+      :is(:where([data-slot="message"])[data-align="end"] &) {
         align-self: flex-end;
       }
       &[data-align="end"] {
@@ -5569,7 +5646,7 @@
       line-height: var(--ui-leading, var(--text-sm--line-height));
       --ui-leading: var(--leading-relaxed);
       line-height: var(--leading-relaxed);
-      &:is(:where([data-slot="bubble"])[data-align="end"] *) {
+      :is(:where([data-slot="bubble"])[data-align="end"] &) {
         align-self: flex-end;
       }
       &:is(button, a) {
@@ -5578,7 +5655,7 @@
       }
       &:is(button, a):focus-visible {
         border-color: var(--ring);
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -5715,7 +5792,7 @@
       padding-block: calc(var(--spacing) * 0.5);
       font-size: var(--text-sm);
       line-height: var(--ui-leading, var(--text-sm--line-height));
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
       --ui-ring-color: var(--card);
       &:has(:is(button)) {
@@ -5751,7 +5828,7 @@
       width: fit-content;
       border-radius: calc(var(--radius) * 1.8);
       &:focus-within {
-        --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
         box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
         --ui-ring-color: var(--ring);
         @supports (color: color-mix(in lab, red, red)) {
@@ -5816,17 +5893,17 @@
       border-radius: var(--radius);
       background-color: var(--muted);
       color: var(--foreground);
-      &:is(:where([data-slot="attachment"])[data-orientation="vertical"] *) {
+      :is(:where([data-slot="attachment"])[data-orientation="vertical"] &) {
         width: 100%;
       }
-      &:is(:where([data-slot="attachment"])[data-size="sm"] *) {
+      :is(:where([data-slot="attachment"])[data-size="sm"] &) {
         width: calc(var(--spacing) * 8);
       }
-      &:is(:where([data-slot="attachment"])[data-size="xs"] *) {
+      :is(:where([data-slot="attachment"])[data-size="xs"] &) {
         width: calc(var(--spacing) * 7);
         border-radius: calc(var(--radius) * 0.8);
       }
-      :is(&:is(:where([data-slot="attachment"])[data-orientation="vertical"] *) > *)[data-slot="spinner"] {
+      :is(:is(:where([data-slot="attachment"])[data-orientation="vertical"] &) > *)[data-slot="spinner"] {
         width: calc(var(--spacing) * 6) !important;
         height: calc(var(--spacing) * 6) !important;
       }
@@ -5834,11 +5911,11 @@
         width: calc(var(--spacing) * 4);
         height: calc(var(--spacing) * 4);
       }
-      &:is(:where([data-slot="attachment"])[data-orientation="vertical"] *) svg:not([class*='size-']) {
+      :is(:where([data-slot="attachment"])[data-orientation="vertical"] &) svg:not([class*='size-']) {
         width: calc(var(--spacing) * 6);
         height: calc(var(--spacing) * 6);
       }
-      &:is(:where([data-slot="attachment"])[data-size="xs"] *) svg:not([class*='size-']) {
+      :is(:where([data-slot="attachment"])[data-size="xs"] &) svg:not([class*='size-']) {
         width: calc(var(--spacing) * 3.5);
         height: calc(var(--spacing) * 3.5);
       }
@@ -5846,10 +5923,10 @@
 
     [data-slot="attachment-media"][data-variant="image"] {
       opacity: 60%;
-      &:is(:where([data-slot="attachment"])[data-state="done"] *) {
+      :is(:where([data-slot="attachment"])[data-state="done"] &) {
         opacity: 100%;
       }
-      &:is(:where([data-slot="attachment"])[data-state="idle"] *) {
+      :is(:where([data-slot="attachment"])[data-state="idle"] &) {
         opacity: 100%;
       }
     }
@@ -5857,7 +5934,7 @@
     [data-slot="attachment-content"] {
       --ui-leading: var(--leading-tight);
       line-height: var(--leading-tight);
-      &:is(:where([data-slot="attachment"])[data-orientation="vertical"] *) {
+      :is(:where([data-slot="attachment"])[data-orientation="vertical"] &) {
         padding-inline: var(--spacing);
       }
     }
@@ -5876,7 +5953,7 @@
     [data-slot="attachment-actions"] {
       position: relative;
       z-index: 20;
-      &:is(:where([data-slot="attachment"])[data-orientation="vertical"] *) {
+      :is(:where([data-slot="attachment"])[data-orientation="vertical"] &) {
         position: absolute;
         top: calc(var(--spacing) * 3);
         right: calc(var(--spacing) * 3);
@@ -5956,7 +6033,7 @@
     }
 
     [data-slot="marker-content"] {
-      &:is(:where([data-slot="marker"])[data-variant="separator"] *) {
+      :is(:where([data-slot="marker"])[data-variant="separator"] &) {
         flex: none;
         text-align: center;
       }
@@ -5967,6 +6044,199 @@
       @media (hover: hover) {
         :is(& > *):is(a):hover {
           color: var(--foreground);
+        }
+      }
+    }
+
+    [data-slot="questionnaire"] {
+      gap: calc(var(--spacing) * 6);
+    }
+
+    [data-slot="questionnaire-progress"] {
+      font-size: var(--text-xs);
+      line-height: var(--ui-leading, var(--text-xs--line-height));
+    }
+
+    [data-slot="questionnaire-item"] {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--spacing) * 5);
+    }
+
+    [data-slot="questionnaire-title"] {
+      font-size: var(--text-base);
+      line-height: var(--ui-leading, var(--text-base--line-height));
+      --ui-font-weight: var(--font-weight-semibold);
+      font-weight: var(--font-weight-semibold);
+      &:not(:has( ~ [data-slot=questionnaire-description])) {
+        margin-bottom: calc(var(--spacing) * 5);
+      }
+    }
+
+    [data-slot="questionnaire-description"] {
+      font-size: var(--text-sm);
+      line-height: var(--ui-leading, var(--text-sm--line-height));
+    }
+
+    [data-slot="questionnaire-choices"] {
+      gap: calc(var(--spacing) * 3);
+    }
+
+    [data-slot="questionnaire-choice"] {
+      gap: calc(var(--spacing) * 3);
+      border-radius: calc(var(--radius) * 1.8);
+      border-style: var(--ui-border-style);
+      border-width: 1px;
+      border-color: var(--input);
+      padding-inline: calc(var(--spacing) * 4);
+      padding-block: calc(var(--spacing) * 3);
+      font-size: var(--text-sm);
+      line-height: var(--ui-leading, var(--text-sm--line-height));
+      @media (hover: hover) {
+        &:hover {
+          background-color: var(--input);
+        }
+        @supports (color: color-mix(in lab, red, red)) {
+          &:hover {
+            background-color: color-mix(in oklab, var(--input) 40%, transparent);
+          }
+        }
+      }
+      &:has( > input:focus-visible) {
+        border-color: var(--ring);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
+        --ui-ring-color: var(--ring);
+        @supports (color: color-mix(in lab, red, red)) {
+          --ui-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+        }
+      }
+      &[data-invalid] {
+        border-color: var(--destructive);
+      }
+      &:where([data-selected]) {
+        border-color: var(--primary);
+        @supports (color: color-mix(in lab, red, red)) {
+          border-color: color-mix(in oklab, var(--primary) 40%, transparent);
+        }
+        background-color: var(--primary);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+        }
+      }
+    }
+
+    [data-slot="questionnaire-choice-indicator"] {
+      width: calc(var(--spacing) * 4);
+      height: calc(var(--spacing) * 4);
+      --ui-translate-y: calc(var(--spacing) * 0.45);
+      translate: var(--ui-translate-x) var(--ui-translate-y);
+      border-radius: 5px;
+      border-color: transparent;
+      background-color: var(--input);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--input) 90%, transparent);
+      }
+      :is(:where([data-slot="questionnaire-choice"]):has([data-slot="questionnaire-choice-description"]) &) {
+        --ui-translate-y: calc(var(--spacing) * 0.5);
+        translate: var(--ui-translate-x) var(--ui-translate-y);
+      }
+      :is(:is(:where([data-slot="questionnaire-choice"]):where([data-selected]), :where([data-slot="questionnaire-choice"]):where([data-selected])) &) {
+        border-color: var(--primary);
+        background-color: var(--primary);
+        color: var(--primary-foreground);
+      }
+      :is(:is(:where([data-slot="questionnaire-choice"]):where([data-selected]), :where([data-slot="questionnaire-choice"]):where([data-selected])) &:is(.dark *)) {
+        background-color: var(--primary);
+      }
+    }
+
+    [data-slot="questionnaire-choice-indicator-dot"] {
+      width: calc(var(--spacing) * 2);
+      height: calc(var(--spacing) * 2);
+      background-color: var(--primary-foreground);
+      &:is(.dark *) {
+        width: calc(var(--spacing) * 2.5);
+        height: calc(var(--spacing) * 2.5);
+      }
+    }
+
+    [data-slot="questionnaire-choice-indicator-check"] {
+      width: calc(var(--spacing) * 3.5);
+      height: calc(var(--spacing) * 3.5);
+    }
+
+    [data-slot="questionnaire-choice-description"] {
+      color: var(--muted-foreground);
+    }
+
+    [data-slot="questionnaire-input-wrapper"] {
+      width: 100%;
+    }
+
+    [data-slot="questionnaire-input"] {
+      height: calc(var(--spacing) * 8);
+      border-radius: calc(var(--radius) * 1.8);
+      border-style: var(--ui-border-style);
+      border-width: 1px;
+      border-color: transparent;
+      background-color: var(--input);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--input) 50%, transparent);
+      }
+      padding-inline: calc(var(--spacing) * 2.5);
+      padding-block: var(--spacing);
+      font-size: var(--text-base);
+      line-height: var(--ui-leading, var(--text-base--line-height));
+      --ui-duration: 200ms;
+      transition-duration: 200ms;
+      &:focus-visible {
+        border-color: var(--ring);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
+        --ui-ring-color: var(--ring);
+        @supports (color: color-mix(in lab, red, red)) {
+          --ui-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
+        }
+      }
+      &[aria-invalid="true"] {
+        border-color: var(--destructive);
+        --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(3px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+        box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
+        --ui-ring-color: var(--destructive);
+        @supports (color: color-mix(in lab, red, red)) {
+          --ui-ring-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+        }
+      }
+      @media (width >= 48rem) {
+        & {
+          font-size: var(--text-sm);
+          line-height: var(--ui-leading, var(--text-sm--line-height));
+        }
+      }
+      &:is(.dark *)[aria-invalid="true"] {
+        border-color: var(--destructive);
+        @supports (color: color-mix(in lab, red, red)) {
+          border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+        }
+        --ui-ring-color: var(--destructive);
+        @supports (color: color-mix(in lab, red, red)) {
+          --ui-ring-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+        }
+      }
+    }
+
+    [data-slot="questionnaire-error"] {
+      margin-top: calc(var(--spacing) * 2);
+      font-size: var(--text-sm);
+      line-height: var(--ui-leading, var(--text-sm--line-height));
+    }
+
+    [data-slot="questionnaire-actions"] {
+      gap: calc(var(--spacing) * 2);
+      @media (width >= 40rem) {
+        & {
+          min-height: calc(var(--spacing) * 8);
         }
       }
     }
@@ -5983,7 +6253,7 @@
 
     [data-slot="message-avatar"] {
       min-width: calc(var(--spacing) * 8);
-      &:is(:where([data-slot="message"]):has([data-slot="message-footer"]) *) {
+      :is(:where([data-slot="message"]):has([data-slot="message-footer"]) &) {
         --ui-translate-y: calc(var(--spacing) * -8);
         translate: var(--ui-translate-x) var(--ui-translate-y);
       }
@@ -5991,7 +6261,7 @@
 
     [data-slot="message-content"] {
       gap: calc(var(--spacing) * 2.5);
-      :is(&:is(:where([data-slot="message"])[data-align="end"] *) > *)[data-slot] {
+      :is(:is(:where([data-slot="message"])[data-align="end"] &) > *)[data-slot] {
         align-self: flex-end;
       }
     }
@@ -6003,7 +6273,7 @@
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="message"]):has([data-variant="ghost"]) *) {
+      :is(:where([data-slot="message"]):has([data-variant="ghost"]) &) {
         padding-inline: 0px;
       }
     }
@@ -6015,7 +6285,7 @@
       --ui-font-weight: var(--font-weight-medium);
       font-weight: var(--font-weight-medium);
       color: var(--muted-foreground);
-      &:is(:where([data-slot="message"]):has([data-variant="ghost"]) *) {
+      :is(:where([data-slot="message"]):has([data-variant="ghost"]) &) {
         padding-inline: 0px;
       }
     }
@@ -6044,8 +6314,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
     }
@@ -6058,7 +6328,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 20px 25px -5px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6107,7 +6377,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6171,7 +6441,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6232,8 +6502,8 @@
       @supports (backdrop-filter: var(--tw)) {
         & {
           --ui-backdrop-blur: blur(var(--blur-sm));
-          -webkit-backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
-          backdrop-filter: var(--ui-backdrop-blur,) var(--ui-backdrop-brightness,) var(--ui-backdrop-contrast,) var(--ui-backdrop-grayscale,) var(--ui-backdrop-hue-rotate,) var(--ui-backdrop-invert,) var(--ui-backdrop-opacity,) var(--ui-backdrop-saturate,) var(--ui-backdrop-sepia,);
+          -webkit-backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
+          backdrop-filter: var(--ui-backdrop-blur, ) var(--ui-backdrop-brightness, ) var(--ui-backdrop-contrast, ) var(--ui-backdrop-grayscale, ) var(--ui-backdrop-hue-rotate, ) var(--ui-backdrop-invert, ) var(--ui-backdrop-opacity, ) var(--ui-backdrop-saturate, ) var(--ui-backdrop-sepia, );
         }
       }
     }
@@ -6250,7 +6520,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 20px 25px -5px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6292,7 +6562,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6345,7 +6615,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6396,7 +6666,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6444,7 +6714,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6539,7 +6809,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -6562,7 +6832,7 @@
       color: var(--popover-foreground);
       --ui-shadow: 0 10px 15px -3px var(--ui-shadow-color, rgb(0 0 0 / 0.1)), 0 4px 6px -4px var(--ui-shadow-color, rgb(0 0 0 / 0.1));
       box-shadow: var(--ui-inset-shadow), var(--ui-inset-ring-shadow), var(--ui-ring-offset-shadow), var(--ui-ring-shadow), var(--ui-shadow);
-      --ui-ring-shadow: var(--ui-ring-inset,) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
+      --ui-ring-shadow: var(--ui-ring-inset, ) 0 0 0 calc(1px + var(--ui-ring-offset-width)) var(--ui-ring-color, currentcolor);
       --ui-ring-color: var(--foreground);
       @supports (color: color-mix(in lab, red, red)) {
         --ui-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent);

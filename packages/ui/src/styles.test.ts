@@ -103,6 +103,6 @@ describe("the generated stylesheets", () => {
   test("a marker resolves to the slot it names", () => {
     const sheet = readFileSync(join(STYLES, "vega.css"), "utf8");
     // `group-data-[size=sm]/card:text-sm`, which decides a small card's title.
-    expect(sheet).toContain(':is(:where([data-slot="card"])[data-size="sm"] *)');
+    expect(sheet).toContain(':is(:where([data-slot="card"])[data-size="sm"] &)');
   });
 });
