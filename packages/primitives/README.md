@@ -373,8 +373,12 @@ reactive URL moves the stream.
 import { serveSession } from "@barqjs/primitives/worker";
 
 const api = {
-  load(files: Files) { engine.load(files); },
-  run(path: string) { return engine.run(path); },
+  load(files: Files) {
+    engine.load(files);
+  },
+  run(path: string) {
+    return engine.run(path);
+  },
 };
 export type Api = typeof api;
 serveSession(api);
