@@ -16,6 +16,7 @@ import { Route as rootRoute } from "./routes/__root";
 import { Route as IndexRoute } from "./routes/index";
 import { Route as ActionsRoute } from "./routes/actions";
 import { Route as AuthRoute } from "./routes/auth";
+import { Route as BridgesRoute } from "./routes/bridges";
 import { Route as ChartsRoute } from "./routes/charts";
 import { Route as ChatRoute } from "./routes/chat";
 import { Route as CodeRoute } from "./routes/code";
@@ -66,6 +67,7 @@ export const routeTree: AnyRouteDefinition[] = [
       { ...IndexRoute.options, id: "/", path: "", src: "/src/routes/index.tsx" },
       { ...ActionsRoute.options, id: "/actions", path: "actions", src: "/src/routes/actions.tsx" },
       { ...AuthRoute.options, id: "/auth", path: "auth", src: "/src/routes/auth.tsx" },
+      { ...BridgesRoute.options, id: "/bridges", path: "bridges", src: "/src/routes/bridges.tsx" },
       { ...ChartsRoute.options, id: "/charts", path: "charts", src: "/src/routes/charts.tsx" },
       { ...ChatRoute.options, id: "/chat", path: "chat", src: "/src/routes/chat.tsx" },
       { ...CodeRoute.options, id: "/code", path: "code", src: "/src/routes/code.tsx" },
@@ -192,6 +194,7 @@ export interface FileRoutesById {
   "/": typeof IndexRoute;
   "/actions": typeof ActionsRoute;
   "/auth": typeof AuthRoute;
+  "/bridges": typeof BridgesRoute;
   "/charts": typeof ChartsRoute;
   "/chat": typeof ChatRoute;
   "/code": typeof CodeRoute;
@@ -233,6 +236,7 @@ export interface FileRouteTypes {
     | "/"
     | "/actions"
     | "/auth"
+    | "/bridges"
     | "/charts"
     | "/chat"
     | "/code"
@@ -270,6 +274,7 @@ export interface FileRouteTypes {
     | "/"
     | "/actions"
     | "/auth"
+    | "/bridges"
     | "/charts"
     | "/chat"
     | "/code"

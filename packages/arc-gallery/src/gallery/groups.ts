@@ -26,6 +26,7 @@ import { PanelsTopLeft } from "@barqjs/lucide/icons/panels-top-left";
 import { PanelBottom } from "@barqjs/lucide/icons/panel-bottom";
 import { RefreshCw } from "@barqjs/lucide/icons/refresh-cw";
 import { Palette } from "@barqjs/lucide/icons/palette";
+import { Plug } from "@barqjs/lucide/icons/plug";
 import { Settings } from "@barqjs/lucide/icons/settings";
 import { Shapes } from "@barqjs/lucide/icons/shapes";
 import { Table2 } from "@barqjs/lucide/icons/table-2";
@@ -33,6 +34,7 @@ import { TextCursorInput } from "@barqjs/lucide/icons/text-cursor-input";
 
 import { catalog as actions } from "../examples/actions/catalog.ts";
 import { catalog as auth } from "../examples/auth/catalog.ts";
+import { catalog as bridges } from "../examples/bridges/catalog.ts";
 import { catalog as charts } from "../examples/charts/catalog.ts";
 import { catalog as chat } from "../examples/chat/catalog.ts";
 import { catalog as code } from "../examples/code/catalog.ts";
@@ -122,6 +124,7 @@ export const SECTIONS: readonly Section[] = [
       { catalog: workbench, icon: PanelBottom },
       { catalog: playground, icon: MonitorPlay },
       { catalog: liveReload, icon: RefreshCw },
+      { catalog: bridges, icon: Plug },
       { catalog: diagram, icon: Shapes },
       { catalog: exampleApp, icon: LayoutDashboard },
     ],
