@@ -322,6 +322,27 @@ function parts(props: Partial<WorkbenchProps> = {}): Held {
 describe("Workbench parts", () => {
   afterEach(() => localStorage.clear());
 
+  test("the title bar's and the panel's own controls are the bars' 24px size", async () => {
+    parts({
+      brand: { title: "Calc" },
+      project: { label: "Rates", onPress: () => {} },
+      palette: true,
+    });
+    await settle();
+    const controls = [
+      ...document.querySelectorAll(
+        "[data-slot=workbench-bar] button, [data-slot=workbench-panel] [data-slot=responsive-tabs-bar] button[data-size]",
+      ),
+    ].filter((one) => one.getAttribute("role") !== "tab");
+    expect(controls.length).toBeGreaterThan(2);
+    for (const one of controls) {
+      expect([one.getAttribute("data-slot"), one.getAttribute("data-size")]).toEqual([
+        one.getAttribute("data-slot"),
+        one.getAttribute("data-size")?.startsWith("icon") === true ? "icon-xs" : "xs",
+      ]);
+    }
+  });
+
   test("an activity bar of views, the first shown in the side bar and the rest not mounted yet", async () => {
     parts();
     await settle();

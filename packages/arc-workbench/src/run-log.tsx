@@ -390,7 +390,7 @@ export function RunLog<E extends RunEntry>(props: RunLogProps<E>) {
               <ToggleGroup
                 type="multiple"
                 variant="outline"
-                size="sm"
+                size="xs"
                 class={cls().chips}
                 aria-label={messages().runLogStatus}
                 value={[...statuses()]}
@@ -413,7 +413,7 @@ export function RunLog<E extends RunEntry>(props: RunLogProps<E>) {
               <ToggleGroup
                 type="multiple"
                 variant="outline"
-                size="sm"
+                size="xs"
                 class={cls().chips}
                 aria-label={messages().runLogKind}
                 value={[...kinds()]}
@@ -449,7 +449,7 @@ export function RunLog<E extends RunEntry>(props: RunLogProps<E>) {
           <Show when={props.onClear !== undefined}>
             <IconButton
               label={messages().runLogClear}
-              size="sm"
+              size="xs"
               tooltipSide="bottom"
               isDisabled={props.entries.length === 0}
               onPress={() => props.onClear?.()}

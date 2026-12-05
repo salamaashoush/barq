@@ -267,10 +267,10 @@ export const workbenchStyles = variants({
     projectLabel: arc(truncate),
     palette: arc(fg.muted, layout.between, bg.page, layout.minZero, {
       inlineSize: "var(--palette-size, clamp(14rem, 34vw, 34rem))",
-      blockSize: space.x7,
+      blockSize: space.x6,
       fontWeight: "var(--font-weight-normal)",
       // Narrowed to its icon, the words and the keys step aside; its name stays.
-      "&[data-compact]": { inlineSize: space.x7, paddingInline: "0px", justifyContent: "center" },
+      "&[data-compact]": { inlineSize: space.x6, paddingInline: "0px", justifyContent: "center" },
       "&[data-compact] [data-slot=workbench-palette-words], &[data-compact] [data-slot=shortcut]": {
         display: "none",
       },
@@ -935,7 +935,7 @@ export function Workbench(props: WorkbenchProps) {
         <Show when={collapsed()}>
           <IconButton
             label={messages().moreActions}
-            size="sm"
+            size="xs"
             slot="workbench-bar-more"
             tooltipSide="bottom"
             aria-expanded={opened() === where}
@@ -1000,7 +1000,7 @@ export function Workbench(props: WorkbenchProps) {
                 </Show>
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   class={cls().project}
                   data-slot="workbench-project"
                   onPress={() => project().onPress()}
@@ -1016,7 +1016,7 @@ export function Workbench(props: WorkbenchProps) {
         <Show when={palette() !== undefined} fallback={<span />}>
           <Button
             variant="outline"
-            size="sm"
+            size="xs"
             class={cls().palette}
             data-slot="workbench-palette"
             data-compact={fit().palette === "icon" ? "" : undefined}
@@ -1103,7 +1103,7 @@ export function Workbench(props: WorkbenchProps) {
               {activePanel() === undefined ? undefined : panelOf(activePanel() ?? "")?.actions?.()}
               <IconButton
                 label={panelMaximised() ? messages().restorePanel : messages().maximisePanel}
-                size="sm"
+                size="xs"
                 tooltipSide="bottom"
                 onPress={toggleMaximisedPanel}
               >
@@ -1112,7 +1112,7 @@ export function Workbench(props: WorkbenchProps) {
               <IconButton
                 label={messages().hidePanel}
                 shortcut={keysText("mod+j")}
-                size="sm"
+                size="xs"
                 tooltipSide="bottom"
                 onPress={togglePanel}
               >

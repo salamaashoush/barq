@@ -526,21 +526,21 @@ export function FileExplorer(props: FileExplorerProps) {
           >
             <IconButton
               label={messages().newFile}
-              size="sm"
+              size="xs"
               onPress={() => startCreate("file", targetFolder(untrack(selected)))}
             >
               <FilePlus />
             </IconButton>
             <IconButton
               label={messages().newFolder}
-              size="sm"
+              size="xs"
               onPress={() => startCreate("folder", targetFolder(untrack(selected)))}
             >
               <FolderPlus />
             </IconButton>
             <IconButton
               label={messages().collapseFolders}
-              size="sm"
+              size="xs"
               isDisabled={opened().size === 0}
               onPress={() => setExpanded(new Set())}
             >

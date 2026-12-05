@@ -972,7 +972,7 @@ function TestDetail(props: TestDetailProps) {
       </Show>
       <Show when={props.onSelect !== undefined && location !== undefined}>
         <Button
-          size="sm"
+          size="xs"
           variant="outline"
           class={props.classes.source}
           data-slot="test-results-source"

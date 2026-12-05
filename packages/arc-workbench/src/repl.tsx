@@ -1077,7 +1077,7 @@ export function Repl(props: ReplProps) {
             fallback={
               <IconButton
                 label={messages().replRun}
-                size="sm"
+                size="xs"
                 isDisabled={isDisabled() || value().trim() === ""}
                 onPress={submit}
               >
@@ -1085,13 +1085,13 @@ export function Repl(props: ReplProps) {
               </IconButton>
             }
           >
-            <IconButton label={messages().replStop} size="sm" onPress={stop}>
+            <IconButton label={messages().replStop} size="xs" onPress={stop}>
               <Square />
             </IconButton>
           </Show>
           <IconButton
             label={messages().replClear}
-            size="sm"
+            size="xs"
             isDisabled={entries().length === 0}
             onPress={clear}
           >
@@ -1100,7 +1100,7 @@ export function Repl(props: ReplProps) {
           <CopyButton
             value={plain()}
             label={messages().replCopy}
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost"
             disabled={entries().length === 0}
           />

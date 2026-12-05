@@ -271,7 +271,7 @@ export function PreviewFrame(props: PreviewFrameProps) {
           }}
         />
         <NativeSelect
-          size="sm"
+          size="xs"
           class={cls().device}
           aria-label={messages().device}
           value={String(width() ?? "")}

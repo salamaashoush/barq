@@ -173,7 +173,7 @@ export function StackTrace(props: StackTraceProps) {
         <header class={cls().header}>
           <span class={cls().title}>{props.title ?? "Stack trace"}</span>
           <Show when={hasMixedFrames()}>
-            <Button type="button" size="sm" variant="ghost" onPress={() => setInAppOnly((v) => !v)}>
+            <Button type="button" size="xs" variant="ghost" onPress={() => setInAppOnly((v) => !v)}>
               {inAppOnly() ? "Show all frames" : "App frames only"}
             </Button>
           </Show>

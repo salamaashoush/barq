@@ -1094,7 +1094,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                     {own.actions?.()}
                     <IconButton
                       label={messages.copyRepl}
-                      size="sm"
+                      size="xs"
                       tooltipSide="bottom"
                       onPress={() => {
                         const text = repl()?.plainText() ?? "";
@@ -1109,7 +1109,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                     </IconButton>
                     <IconButton
                       label={messages.clearRepl}
-                      size="sm"
+                      size="xs"
                       tooltipSide="bottom"
                       onPress={() => repl()?.clear()}
                     >
@@ -1168,7 +1168,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           actions: () => (
             <IconButton
               label={messages.clearOutput}
-              size="sm"
+              size="xs"
               tooltipSide="bottom"
               isDisabled={output().length === 0}
               onPress={() => setOutput([])}
@@ -1248,7 +1248,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
               {props.barEnd}
               <Show when={present()}>
                 <Button
-                  size="sm"
+                  size="xs"
                   variant={layout()?.asideOpen() === true ? "secondary" : "outline"}
                   onPress={() => layout()?.toggleAside()}
                 >
@@ -1259,7 +1259,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
               <ToolbarSeparator />
               <IconButton
                 label={messages.download}
-                size="sm"
+                size="xs"
                 tooltipSide="bottom"
                 onPress={downloadCurrent}
               >
@@ -1274,12 +1274,12 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                   ? {}
                   : { description: messages.shareLeftOut(binaries()) })}
                 trigger={
-                  <IconButton label={messages.share} size="sm" tooltipSide="bottom">
+                  <IconButton label={messages.share} size="xs" tooltipSide="bottom">
                     <Share2 />
                   </IconButton>
                 }
               />
-              <ThemeToggle size="icon-sm" />
+              <ThemeToggle size="icon-xs" />
             </>
           }
           status={

@@ -271,8 +271,9 @@ export const consoleLogStyles = variants({
     root: arc(layout.column, layout.minZero, layout.clip, surface.bordered, surface.sunken),
     toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
       boxSizing: "border-box",
-      minBlockSize: "calc(var(--spacing) * 11 + 1px)",
-      padding: space.x2,
+      minBlockSize: "calc(var(--spacing) * 8 + 1px)",
+      paddingBlock: space.x1,
+      paddingInline: space.x2,
     }),
     levels: arc(layout.minZero, layout.scrollInline),
     level: arc({}),
@@ -350,13 +351,11 @@ export const consoleLogStyles = variants({
     }),
     locationLink: arc(control.bare, rounded.xs, focus.visible, interaction.hoverText, {
       cursor: "pointer",
-      font: "inherit",
     }),
     stack: arc(layout.column, { paddingInlineStart: "2ch" }),
     stackFrame: arc(fg.muted),
     library: arc(control.bare, rounded.xs, focus.visible, fg.faint, interaction.hoverText, {
       textAlign: "start",
-      font: "inherit",
       fontStyle: "italic",
     }),
     libraryFrame: arc(fg.faint),
@@ -1219,7 +1218,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
           </Show>
           <Show when={(props.contexts?.length ?? 0) > 1}>
             <NativeSelect
-              size="sm"
+              size="xs"
               class={cls().context}
               data-slot="console-log-context"
               aria-label={messages().logContext}
@@ -1240,7 +1239,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
             <ToggleGroup
               type="multiple"
               variant="outline"
-              size="sm"
+              size="xs"
               class={cls().levels}
               aria-label={messages().logLevels}
               value={[...levels()]}
@@ -1270,7 +1269,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
           <Show when={hasTime()}>
             <Toggle
               variant="outline"
-              size="sm"
+              size="xs"
               class={cls().follow}
               data-slot="console-log-timestamps"
               pressed={timeShown()}
@@ -1283,7 +1282,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
           <Show when={props.onPreserveLogChange !== undefined}>
             <Toggle
               variant="outline"
-              size="sm"
+              size="xs"
               class={cls().follow}
               data-slot="console-log-preserve"
               pressed={props.preserveLog === true}
@@ -1295,7 +1294,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
           </Show>
           <Toggle
             variant="outline"
-            size="sm"
+            size="xs"
             class={cls().follow}
             pressed={follow()}
             onPressedChange={(on: boolean) => setFollow(on)}
@@ -1305,6 +1304,7 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
           </Toggle>
           <CopyButton
             value={copied()}
+            size="icon-xs"
             label={messages().copyLog}
             class={cls().copy}
             disabled={shown().length === 0}
