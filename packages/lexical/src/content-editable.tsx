@@ -1,4 +1,5 @@
 import { Show, createEffect, createSignal, isBlock, omit, untrack } from "@barqjs/core";
+import { serverRendering } from "@barqjs/core/internal";
 import { type JSX, isHydrating, isServer, onHydrationEnd } from "@barqjs/web";
 import type { LexicalEditor } from "lexical";
 
@@ -84,9 +85,12 @@ export function ContentEditableElement(props: ContentEditableElementProps): JSX.
   }
 
   // Only a server and a page claiming its markup draw the static document.
+  // A server render in a process with a DOM, a test's, has `isServer` false,
+  // so the render itself is asked too.
+  const server = isServer || serverRendering();
   const given = untrack(() => props.serverContent !== undefined);
-  const claiming = given && !isServer && isHydrating();
-  const [held, setHeld] = createSignal(given && (isServer || claiming));
+  const claiming = given && !server && isHydrating();
+  const [held, setHeld] = createSignal(given && (server || claiming));
   let root: HTMLDivElement | null = null;
 
   // A root element needs a window. One cloned from a template belongs to the
