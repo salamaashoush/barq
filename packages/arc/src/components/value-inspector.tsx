@@ -469,15 +469,19 @@ function InspectorTree(props: ValueInspectorTreeProps) {
   }
 
   if (!isServer) {
-    createEffect(root, (row) => {
-      setLoads(new Map());
-      if (!showsRoot()) load(row);
-      for (const id of opening()) {
-        const found = byId(row, id);
-        if (found !== undefined) load(found);
-      }
-      return undefined;
-    });
+    // Runs for a new root only: what it reads to load the rows (the levels
+    // to open, a value to compare) is read once here, not followed.
+    createEffect(root, (row) =>
+      untrack(() => {
+        setLoads(new Map());
+        if (!showsRoot()) load(row);
+        for (const id of opening()) {
+          const found = byId(row, id);
+          if (found !== undefined) load(found);
+        }
+        return undefined;
+      }),
+    );
   }
 
   function opening(): string[] {
