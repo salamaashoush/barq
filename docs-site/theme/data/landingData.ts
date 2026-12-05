@@ -670,6 +670,10 @@ export const ARC_SUBPACKAGES: ArcSubpackage[] = [
     summary: 'Terminal emulator, virtual POSIX shell, and browser VM integration',
   },
   {
+    name: '@barqjs/arc-wallet',
+    summary: 'Wallet UI: connect dialog, account menu, amounts & a themed island',
+  },
+  {
     name: '@barqjs/arc-workbench',
     summary: 'IDE chrome: Workbench, REPL, FileExplorer, ProblemsPanel & StatusBar',
   },

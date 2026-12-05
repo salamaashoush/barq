@@ -12,6 +12,7 @@
       "@barqjs/arc-monaco",
       "@barqjs/arc-playground",
       "@barqjs/arc-terminal",
+      "@barqjs/arc-wallet",
       "@barqjs/arc-workbench",
       "@barqjs/aria",
       "@barqjs/cli",

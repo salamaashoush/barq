@@ -261,6 +261,7 @@
         "@barqjs/arc-monaco": "workspace:*",
         "@barqjs/arc-playground": "workspace:*",
         "@barqjs/arc-terminal": "workspace:*",
+        "@barqjs/arc-wallet": "workspace:*",
         "@barqjs/arc-workbench": "workspace:*",
         "@barqjs/aria": "workspace:*",
         "@barqjs/core": "workspace:*",
@@ -369,10 +370,18 @@
         "@barqjs/css": ">=0.2.0-next.4",
         "@barqjs/lucide": ">=0.2.0-next.4",
         "@barqjs/primitives": ">=0.2.0-next.4",
+        "@barqjs/testing": ">=0.2.0-next.4",
         "@barqjs/ui": ">=0.2.0-next.4",
+        "@barqjs/vite": ">=0.2.0-next.4",
         "@barqjs/web": ">=0.2.0-next.4",
+        "@happy-dom/global-registrator": ">=21.0.0",
         "monaco-editor": ">=0.58.0",
       },
+      "optionalPeers": [
+        "@barqjs/testing",
+        "@barqjs/vite",
+        "@happy-dom/global-registrator",
+      ],
     },
     "packages/arc-terminal": {
       "name": "@barqjs/arc-terminal",
@@ -407,6 +416,38 @@
       "optionalPeers": [
         "unkernel",
       ],
+    },
+    "packages/arc-wallet": {
+      "name": "@barqjs/arc-wallet",
+      "version": "0.2.0-next.4",
+      "devDependencies": {
+        "@barqjs/arc": "workspace:*",
+        "@barqjs/aria": "workspace:*",
+        "@barqjs/compiler": "workspace:*",
+        "@barqjs/core": "workspace:*",
+        "@barqjs/css": "workspace:*",
+        "@barqjs/lucide": "workspace:*",
+        "@barqjs/primitives": "workspace:*",
+        "@barqjs/router": "workspace:*",
+        "@barqjs/server": "workspace:*",
+        "@barqjs/testing": "workspace:*",
+        "@barqjs/ui": "workspace:*",
+        "@barqjs/vite": "workspace:*",
+        "@barqjs/web": "workspace:*",
+        "@happy-dom/global-registrator": "^21.0.4",
+        "@types/bun": "^1.4.4",
+        "typescript": "^7.0.2",
+      },
+      "peerDependencies": {
+        "@barqjs/arc": ">=0.2.0-next.4",
+        "@barqjs/aria": ">=0.2.0-next.4",
+        "@barqjs/core": ">=0.2.0-next.4",
+        "@barqjs/css": ">=0.2.0-next.4",
+        "@barqjs/lucide": ">=0.2.0-next.4",
+        "@barqjs/primitives": ">=0.2.0-next.4",
+        "@barqjs/ui": ">=0.2.0-next.4",
+        "@barqjs/web": ">=0.2.0-next.4",
+      },
     },
     "packages/arc-workbench": {
       "name": "@barqjs/arc-workbench",
@@ -1306,6 +1347,8 @@
     "@barqjs/arc-playground": ["@barqjs/arc-playground@workspace:packages/arc-playground"],
 
     "@barqjs/arc-terminal": ["@barqjs/arc-terminal@workspace:packages/arc-terminal"],
+
+    "@barqjs/arc-wallet": ["@barqjs/arc-wallet@workspace:packages/arc-wallet"],
 
     "@barqjs/arc-workbench": ["@barqjs/arc-workbench@workspace:packages/arc-workbench"],
 

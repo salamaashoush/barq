@@ -177,6 +177,7 @@ Design system (`@barqjs/arc`):
 - [`@barqjs/arc-editor`](./packages/arc-editor#readme): Lexical rich text editor, block editor, document renderer, DOCX import and Yjs collaboration for `@barqjs/arc`.
 - [`@barqjs/arc-monaco`](./packages/arc-monaco#readme): Monaco editor, diff viewer, Arc theme sync and LSP client bridge for `@barqjs/arc`.
 - [`@barqjs/arc-terminal`](./packages/arc-terminal#readme): terminal emulator, virtual POSIX shell and optional browser VM runtime for `@barqjs/arc`.
+- [`@barqjs/arc-wallet`](./packages/arc-wallet#readme): wallet UI for `@barqjs/arc`: connect dialog, connect button, account menu, token amounts, addresses and a themed island for any page.
 - [`@barqjs/arc-workbench`](./packages/arc-workbench#readme): IDE and playground chrome for `@barqjs/arc`: workbench, REPL, file explorer, virtual FS, problems, tests and outline views.
 
 Components and libraries:
@@ -227,7 +228,7 @@ packages/
   router, start                                              routing and the server
   css, aria, primitives, ui, ui-cli                          styling, accessibility and components
   arc, arc-charts, arc-chat, arc-code, arc-editor,           the Arc design system and domain suites
-    arc-monaco, arc-terminal, arc-workbench
+    arc-monaco, arc-terminal, arc-wallet, arc-workbench
   query, db, form, table, virtual, lexical, diagram, lucide  libraries
   testing, diagnostics                                       test utilities and findings
   create-barq                                                the project scaffolder
