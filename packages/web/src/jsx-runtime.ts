@@ -399,7 +399,7 @@ export namespace JSX {
   } & {
     [K in keyof CSS.PropertiesHyphen]?: FunctionMaybe<CSS.PropertiesHyphen[K]>;
   } & {
-    [key: `--${string}`]: FunctionMaybe<string | number>;
+    [key: `--${string}`]: FunctionMaybe<string | number | undefined>;
   };
 
   /** An attribute value: static, or an accessor the binding follows. Absent removes it. */
@@ -2000,8 +2000,8 @@ export namespace JSX {
     "stroke-linecap"?: Attr<"butt" | "round" | "square">;
     strokeLinejoin?: Attr<"miter" | "round" | "bevel">;
     "stroke-linejoin"?: Attr<"miter" | "round" | "bevel">;
-    strokeDasharray?: Attr<string>;
-    "stroke-dasharray"?: Attr<string>;
+    strokeDasharray?: Attr<number | string>;
+    "stroke-dasharray"?: Attr<number | string>;
     strokeDashoffset?: Attr<number | string>;
     "stroke-dashoffset"?: Attr<number | string>;
     strokeOpacity?: Attr<number | string>;

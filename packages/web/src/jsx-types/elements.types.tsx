@@ -171,8 +171,11 @@ export const svg = (
   <svg viewBox="0 0 10 10" role="img" aria-label="chart" class={["chart"]} ref={[]}>
     <path d="M0 0" stroke-width={2} onClick={(event) => event.type} style={{ fill: "red" }} />
     <circle cx={1} cy={1} r={1} fill="red" data-point="1" />
+    <circle r={4} stroke-dasharray={25} stroke-dashoffset={5} strokeDasharray={25} />
   </svg>
 );
+
+export const customProperties = <div style={{ "--glyph": label(), "--tint": label, "--gap": 4 }} />;
 
 export const mathml = (
   <math display="block" displaystyle>
