@@ -6,6 +6,7 @@ import { rulesFor } from "../test-rules.ts";
 import { Button } from "./button.tsx";
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -277,6 +278,56 @@ describe("the parts shadcn exports beside the content", () => {
     await settle();
     const footer = document.querySelector('[data-slot="dialog-footer"]') as HTMLElement;
     expect(footer.querySelectorAll("button")).toHaveLength(1);
+  });
+
+  test("a size widens it on arc's scale, never past the screen", async () => {
+    render(() => (
+      <Dialog defaultOpen>
+        <DialogContent size="xl">
+          <DialogTitle>Workspaces</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    ));
+    await settle();
+    const content = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    expect(content.getAttribute("data-size")).toBe("xl");
+    expect(content.hasAttribute("size")).toBe(false);
+    const rules = rulesFor(content.className);
+    expect(rules).toContain("max-width: calc(100% - 2rem)");
+    expect(rules).toContain("max-width: var(--container-sm)");
+    expect(rules).toContain('[data-size="md"]');
+    expect(rules).toContain("max-width: min(56rem, calc(100% - 2rem))");
+  });
+
+  test("a dialog taller than the screen scrolls its body between a header and footer that stay", async () => {
+    render(() => (
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Workspaces</DialogTitle>
+          </DialogHeader>
+          <DialogBody>Many examples</DialogBody>
+          <DialogFooter>
+            <DialogClose>Cancel</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    ));
+    await settle();
+    const content = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    expect(content.getAttribute("data-size")).toBe("sm");
+    const contentRules = rulesFor(content.className);
+    expect(contentRules).toContain("max-height: calc(100% - 2rem)");
+    expect(contentRules).toContain("flex-direction: column");
+    // Content written without a body still scrolls rather than leaving the screen.
+    expect(contentRules).toContain("overflow-y: auto");
+
+    const body = document.querySelector('[data-slot="dialog-body"]') as HTMLElement;
+    expect(body.textContent).toBe("Many examples");
+    const bodyRules = rulesFor(body.className);
+    expect(bodyRules).toContain("min-height: 0px");
+    expect(bodyRules).toContain("overflow-y: auto");
+    expect(bodyRules).toContain("flex: 1 1 auto");
   });
 
   test("the corner button and the footer sit on logical edges", async () => {

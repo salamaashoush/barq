@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
   Button,
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -26,6 +27,23 @@ import {
   Text,
   confirm,
 } from "@barqjs/arc";
+
+const TEMPLATES = [
+  ["Counter", "A ledger field raised and lowered by two circuits."],
+  ["Token", "Mint, transfer and burn with a supply cap."],
+  ["Escrow", "Funds held until both parties sign or a deadline passes."],
+  ["Auction", "Sealed bids revealed after the closing block."],
+  ["Voting", "One vote per registered key, tallied in the open."],
+  ["Registry", "Names bound to owners, renewed every year."],
+  ["Timelock", "Withdrawals unlocked only after a set time."],
+  ["Multisig", "Two of three keys approve each payment."],
+  ["Faucet", "Small amounts sent at most once a day per account."],
+  ["Lottery", "A ticket per deposit and one winner per round."],
+  ["Membership", "A Merkle tree of members proven without naming them."],
+  ["Vault", "Coins held by the contract and paid out on request."],
+  ["Oracle", "Prices signed by a feed and read by other contracts."],
+  ["Payroll", "Salaries streamed by the block to each employee."],
+] as const;
 
 export default function Dialogs() {
   const [name, setName] = createSignal("Acme Cloud");
@@ -92,6 +110,36 @@ export default function Dialogs() {
               >
                 Save
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog>
+          <DialogTrigger>
+            <Button variant="outline">Start from a template</Button>
+          </DialogTrigger>
+          <DialogContent size="lg">
+            <DialogHeader>
+              <DialogTitle>Start from a template</DialogTitle>
+              <DialogDescription>
+                Each one compiles as it is, with tests to run against the simulator.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <Stack gap={3}>
+                {TEMPLATES.map(([title, description]) => (
+                  <Stack gap={0.5}>
+                    <Text weight="medium">{title}</Text>
+                    <Text color="muted">{description}</Text>
+                  </Stack>
+                ))}
+              </Stack>
+            </DialogBody>
+            <DialogFooter>
+              <DialogClose>Cancel</DialogClose>
+              <DialogClose variant="default" onPress={() => setResult("Started from a template")}>
+                Use template
+              </DialogClose>
             </DialogFooter>
           </DialogContent>
         </Dialog>

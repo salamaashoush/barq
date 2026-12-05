@@ -63,9 +63,15 @@ const content = ui(box.shadow, box.outline, text.sm, when.closing, {
   top: "calc(1 / 2 * 100%)",
   left: "calc(1 / 2 * 100%)",
   zIndex: "50",
-  display: "grid",
+  display: "flex",
+  flexDirection: "column",
   width: "100%",
   maxWidth: "calc(100% - 2rem)",
+  maxHeight: "calc(100% - 2rem)",
+  // What does not fit scrolls inside the dialog rather than past the screen;
+  // a `DialogBody` is what scrolls when there is one.
+  overflowY: "auto",
+  overscrollBehavior: "contain",
   "--ui-translate-x": "calc(calc(1 / 2 * 100%) * -1)",
   translate: "var(--ui-translate-x) var(--ui-translate-y)",
   "--ui-translate-y": "calc(calc(1 / 2 * 100%) * -1)",
@@ -90,7 +96,32 @@ const content = ui(box.shadow, box.outline, text.sm, when.closing, {
     "&": {
       maxWidth: "var(--container-sm)",
     },
+    '[data-size="md"]': { maxWidth: "min(32rem, calc(100% - 2rem))" },
+    '[data-size="lg"]': { maxWidth: "min(42rem, calc(100% - 2rem))" },
+    '[data-size="xl"]': { maxWidth: "min(56rem, calc(100% - 2rem))" },
   },
+});
+
+// Pulled out to the content's edges, as the footer is, so its scrollbar sits
+// at the dialog's edge and a field's focus ring at the side is not clipped.
+const body = ui({
+  flex: "1 1 auto",
+  minHeight: "0px",
+  overflowY: "auto",
+  overscrollBehavior: "contain",
+  marginInline: "calc(var(--spacing) * -4)",
+  paddingInline: "calc(var(--spacing) * 4)",
+  marginBlock: "calc(var(--spacing) * -1)",
+  paddingBlock: "calc(var(--spacing) * 1)",
+  // A hairline under the header once the body is scrolled: the first layer
+  // scrolls with the content and covers the second, which stays put, until
+  // the content moves away from the top.
+  backgroundImage:
+    "linear-gradient(var(--popover), var(--popover)), linear-gradient(var(--border), var(--border))",
+  backgroundRepeat: "no-repeat",
+  backgroundSize: "100% 2px, 100% 1px",
+  backgroundPosition: "top, top",
+  backgroundAttachment: "local, scroll",
 });
 
 const header = ui({
@@ -240,7 +271,12 @@ export function DialogOverlay(props: UiProps) {
   return <></>;
 }
 
+/** How wide a dialog may grow: 24, 32, 42 and 56rem, arc's `DetailSheet` scale. */
+export type DialogSize = "sm" | "md" | "lg" | "xl";
+
 export interface DialogContentProps extends UiProps {
+  /** @default "sm" */
+  size?: DialogSize;
   /** @default true */
   showCloseButton?: boolean;
   /** @default true */
@@ -266,6 +302,7 @@ export function DialogContent(props: DialogContentProps) {
       {...values(handedOn(cells(props)))}
       class={ui(content, props.class, props.className)}
       data-slot={props["data-slot"] ?? "dialog-content"}
+      data-size={props.size ?? "sm"}
     >
       <AriaDialog
         {...values(named(cells(props)))}
@@ -293,6 +330,22 @@ const contents = ui({
 
 export function DialogHeader(props: UiProps) {
   return <div {...uiProps("dialog-header", header, cells(props))}>{props.children}</div>;
+}
+
+/**
+ * What scrolls when the dialog is taller than the screen, between a header
+ * and a footer that stay where they are.
+ *
+ * ```tsx
+ * <DialogContent size="lg">
+ *   <DialogHeader>…</DialogHeader>
+ *   <DialogBody>{examples}</DialogBody>
+ *   <DialogFooter>…</DialogFooter>
+ * </DialogContent>
+ * ```
+ */
+export function DialogBody(props: UiProps) {
+  return <div {...uiProps("dialog-body", body, cells(props))}>{props.children}</div>;
 }
 
 export interface DialogFooterProps extends UiProps {

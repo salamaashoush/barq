@@ -1151,6 +1151,7 @@
       ],
       "exports": [
         "Dialog",
+        "DialogBody",
         "DialogClose",
         "DialogCloseProps",
         "DialogContent",
@@ -1163,6 +1164,7 @@
         "DialogPortal",
         "DialogPortalProps",
         "DialogProps",
+        "DialogSize",
         "DialogTitle",
         "DialogTrigger"
       ]

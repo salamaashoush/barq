@@ -400,6 +400,7 @@ export {
 } from "./ui/date-picker.tsx";
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   type DialogCloseProps,
   DialogContent,
@@ -412,6 +413,7 @@ export {
   DialogPortal,
   type DialogPortalProps,
   type DialogProps,
+  type DialogSize,
   DialogTitle,
   DialogTrigger,
 } from "./ui/dialog.tsx";

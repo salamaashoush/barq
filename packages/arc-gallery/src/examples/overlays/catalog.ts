@@ -9,8 +9,8 @@ export const catalog: GroupCatalog = {
       id: "dialogs",
       title: "Dialogs and confirmations",
       description:
-        "A dialog with a form, an alert dialog, and confirm() awaited from a handler, plain or in the danger tone.",
-      covers: ["Dialog", "AlertDialog", "confirm"],
+        "A dialog with a form, a wide one whose list scrolls between a header and a footer that stay, an alert dialog, and confirm() awaited from a handler, plain or in the danger tone.",
+      covers: ["Dialog", "DialogBody", "AlertDialog", "confirm"],
     },
     {
       id: "sheets",
