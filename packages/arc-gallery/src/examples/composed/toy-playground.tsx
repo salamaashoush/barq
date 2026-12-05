@@ -6,7 +6,7 @@ import { defineMonacoLanguage, loadMonaco } from "@barqjs/arc-monaco";
 import { layer } from "@barqjs/css";
 import { Calculator } from "@barqjs/lucide/icons/calculator";
 
-import { calcTests, evaluate, run } from "./calc.ts";
+import { calcTests, checkCalc, evaluate, run } from "./calc.ts";
 import { RATES, SCRATCH } from "./projects.ts";
 
 const demo = layer("demo");
@@ -89,6 +89,16 @@ export default function ToyPlayground() {
       },
     },
     tests: [calcTests((path) => playground.fs.read(path))],
+    build: {
+      label: "Check Calc files",
+      run: ({ fs, progress }) => {
+        const files = fs.files().filter((path) => path.endsWith(".calc"));
+        return files.flatMap((path, index) => {
+          progress(`Checking ${path}`, index / files.length);
+          return checkCalc(path, fs.read(path) ?? "");
+        });
+      },
+    },
     preview: { origin: ORIGIN, npm: () => ({}) },
   });
 

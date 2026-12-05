@@ -1,4 +1,4 @@
-import type { TestNode } from "@barqjs/arc-workbench";
+import type { Problem, TestNode } from "@barqjs/arc-workbench";
 import type { TestProvider } from "@barqjs/arc-playground";
 
 /** A value of Calc: a number, or why a line did not work out. */
@@ -132,6 +132,36 @@ export function run(path: string, source: string): CalcRun {
     }
   }
   return { printed, node: { id: path, name: path, location: { uri: path, line: 1 }, children } };
+}
+
+/** What a Calc file gets wrong: a line that is no let, print or check, or one that does not read. */
+export function checkCalc(path: string, source: string): Problem[] {
+  const names = new Map<string, Value>();
+  const read = new Map(lines(source).map((one) => [one.line, one]));
+  return source.split("\n").flatMap((raw, index): Problem[] => {
+    const at = { uri: path, line: index + 1, column: 1 };
+    const one = read.get(index + 1);
+    if (one === undefined) {
+      return raw.replace(/#.*/, "").trim() === ""
+        ? []
+        : [
+            {
+              severity: "error",
+              message: "A Calc line starts with let, print or check",
+              location: at,
+              source: "calc",
+            },
+          ];
+    }
+    try {
+      const value = evaluate(one.text, names);
+      if (one.kind === "let" && one.name !== undefined) names.set(one.name, Number(value));
+      return [];
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return [{ severity: "error", message, location: at, source: "calc" }];
+    }
+  });
 }
 
 /** Calc's checks as tests in the Tests view, read from the workspace by `read`. */
