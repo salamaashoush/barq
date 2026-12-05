@@ -24,6 +24,7 @@ import { icon } from "@barqjs/ui/shared-icon";
 import { arcLayer as arc } from "../layer.ts";
 import { Given } from "../lib/given.tsx";
 import { type Customisable, parts } from "../lib/parts.ts";
+import { retireSubmissionError, submittable } from "../lib/form-submit.ts";
 import { edge, fg, gap, glyph, layout, place, space, surface, tone, type } from "../style/index.ts";
 import type { NavGroup } from "./app-shell.tsx";
 import { type ConfirmOptions, confirm } from "./confirm.tsx";
@@ -260,7 +261,7 @@ export function SettingsSection(props: SettingsSectionProps) {
       : useSelector(form.store, (current) => ({
           isDirty: current.isDirty,
           isSubmitting: current.isSubmitting,
-          canSubmit: current.canSubmit,
+          canSubmit: submittable(current),
         }));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const area = hasContext(leaveGuardContext) ? useContext(leaveGuardContext)() : null;
@@ -283,6 +284,7 @@ export function SettingsSection(props: SettingsSectionProps) {
   async function submit(event: Event): Promise<void> {
     event.preventDefault();
     if (form === undefined || readOnly()) return;
+    retireSubmissionError(form);
     await form.handleSubmit();
     // A save the server refused still completes, its errors set on the form:
     // resetting would wipe them and "Saved" would say the opposite.

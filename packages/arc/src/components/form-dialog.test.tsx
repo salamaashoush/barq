@@ -245,3 +245,39 @@ describe("FormSheet's draft line and loading", () => {
     expect(screen.getByRole("textbox", { name: "Name" })).toBeDefined();
   });
 });
+
+describe("a submission the server refused as a whole", () => {
+  test("shows why, leaves Send free, and sending again takes the error off", async () => {
+    const sent: string[] = [];
+    let refuse = true;
+    render(() => {
+      const form = useArcForm(() => ({
+        defaultValues: { to: "bob" },
+        onSubmit: ({ value, formApi }) => {
+          if (refuse) {
+            refuse = false;
+            setServerErrors(formApi, { form: "Insufficient funds on chain 0" });
+            return;
+          }
+          sent.push(value.to);
+        },
+      }));
+      return (
+        <FormDialog form={form} heading="Send" defaultOpen submitLabel="Send">
+          <form.FormError />
+          <form.AppField name="to">{(field) => <field.TextField label="To" />}</form.AppField>
+        </FormDialog>
+      );
+    });
+    await settle();
+    const send = screen.getByRole("button", { name: "Send" });
+    await user.click(send);
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Insufficient funds on chain 0"),
+    );
+    expect(send.hasAttribute("disabled")).toBe(false);
+    await user.click(send);
+    await waitFor(() => expect(sent).toEqual(["bob"]));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send" })).toBeNull());
+  });
+});

@@ -8,6 +8,7 @@ import { gap, layout, space, type } from "../style/index.ts";
 import { InlineAlert } from "../components/alert.tsx";
 import type { ArcMessages } from "../components/messages.ts";
 import { type DiscardLabels, confirmDiscard } from "../components/unsaved-changes-guard.tsx";
+import { retireSubmissionError, submittable } from "./form-submit.ts";
 
 export interface FormSurfaceState {
   isDirty: boolean;
@@ -57,7 +58,7 @@ export function formSurface(form: AnyFormApi, options: FormSurfaceOptions): Form
   const state = useSelector(form.store, (current): FormSurfaceState => ({
     isDirty: current.isDirty,
     isSubmitting: current.isSubmitting,
-    canSubmit: current.canSubmit,
+    canSubmit: submittable(current),
   }));
 
   async function requestClose(): Promise<void> {
@@ -71,6 +72,7 @@ export function formSurface(form: AnyFormApi, options: FormSurfaceOptions): Form
 
   async function submit(element: HTMLFormElement | null): Promise<boolean> {
     const before = element?.ownerDocument.activeElement ?? null;
+    retireSubmissionError(form);
     await form.handleSubmit();
     // A submission the server refused still completes; the errors it set on
     // the form are what say it failed, and they have to stay in view.

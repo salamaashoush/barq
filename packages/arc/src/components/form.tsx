@@ -34,6 +34,7 @@ import { srOnly } from "@barqjs/ui/sr-only";
 import { arcLayer as arc } from "../layer.ts";
 import type { Customisable } from "../lib/parts.ts";
 import { type TextDirection, textDirection } from "../lib/text-direction.ts";
+import { retireSubmissionError, submittable } from "../lib/form-submit.ts";
 import { control as chrome, layout } from "../style/index.ts";
 import { useArcMessages } from "./messages.ts";
 import { CheckboxCards, RadioCards } from "./choice-cards.tsx";
@@ -700,15 +701,17 @@ export interface SubmitButtonProps extends Customisable<RootSlots> {
 }
 
 /**
- * The form's submit: pending while it submits, and disabled while the form
- * holds an error it already showed.
+ * The form's submit: pending while it submits, and disabled while a field
+ * holds an error it already showed. An error on the whole form, from the
+ * server, leaves it free: pressing it again sends the same values and takes
+ * that error off.
  */
 export function SubmitButton(props: SubmitButtonProps) {
   const messages = useArcMessages(WORDS);
   const form = useArcFormContext();
   const label = children(() => props.children);
   const state = form.useSelector((current) => ({
-    canSubmit: current.canSubmit,
+    canSubmit: submittable(current),
     isSubmitting: current.isSubmitting,
   }));
   return (
@@ -718,6 +721,7 @@ export function SubmitButton(props: SubmitButtonProps) {
       class={arc(props.classes?.root, props.class, props.className)}
       isPending={state().isSubmitting}
       isDisabled={!state().canSubmit}
+      onPress={() => retireSubmissionError(form as AnyFormApi)}
       data-slot="submit-button"
     >
       {label.isEmpty() ? messages().save : label()}
@@ -756,7 +760,8 @@ export interface ServerErrors {
 /**
  * Put a failed submission's errors on the fields they name, as TanStack's
  * `onServer` errors, and the rest on the form. Each field's error goes once
- * its value changes.
+ * its value changes; the form's goes with the next submission, which it
+ * does not hold back.
  *
  * ```ts
  * onSubmit: async ({ value, formApi }) => {

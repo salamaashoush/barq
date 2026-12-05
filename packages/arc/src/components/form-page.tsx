@@ -33,6 +33,7 @@ import {
 } from "../style/index.ts";
 import { arcFormContext, useArcFormContext } from "./form.tsx";
 import { messagesOf } from "../lib/field.tsx";
+import { retireSubmissionError, submittable } from "../lib/form-submit.ts";
 import { maybeRouter } from "./link.ts";
 import { useArcMessages } from "./messages.ts";
 import { Status } from "./status.tsx";
@@ -238,7 +239,7 @@ export function FormActionBar(props: FormActionBarProps) {
   const state = form.useSelector((current) => ({
     isDirty: current.isDirty,
     isSubmitting: current.isSubmitting,
-    canSubmit: current.canSubmit,
+    canSubmit: submittable(current),
   }));
   const note = children(() => props.note);
   const cancelLabel = children(() => props.cancelLabel);
@@ -412,6 +413,7 @@ export function RecordFormPage(props: RecordFormPageProps) {
         ? submitter.value
         : undefined;
     const meta: SubmitMeta = intent === undefined ? {} : { intent };
+    retireSubmissionError(form);
     await form.handleSubmit(meta as never);
     if (form.state.isSubmitSuccessful && form.state.isValid) {
       setSubmitted(false);

@@ -19,6 +19,7 @@ import { isServer } from "@barqjs/web";
 import { arcLayer as arc } from "../layer.ts";
 import { type Customisable, parts } from "../lib/parts.ts";
 import { bound } from "../lib/search-state.ts";
+import { retireSubmissionError } from "../lib/form-submit.ts";
 import { edge, fg, focus, gap, layout, panel, space, surface, type } from "../style/index.ts";
 import { DescriptionList, type DescriptionItem } from "./description-list.tsx";
 import { arcFormContext } from "./form.tsx";
@@ -266,6 +267,7 @@ export function Wizard(props: WizardProps) {
         return;
       }
     }
+    retireSubmissionError(form);
     await form.handleSubmit();
     if (
       form.state.isSubmitSuccessful &&
