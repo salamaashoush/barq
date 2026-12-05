@@ -152,7 +152,11 @@ interface EntryShape {
   hasDefault: boolean;
 }
 
-function npmPlugin(install: Install, wrappers: ReadonlyMap<string, string>): Esbuild.Plugin {
+function npmPlugin(
+  install: Install,
+  wrappers: ReadonlyMap<string, string>,
+  external: Readonly<Record<string, string>>,
+): Esbuild.Plugin {
   return {
     name: "preview-npm",
     setup(build) {
@@ -167,6 +171,8 @@ function npmPlugin(install: Install, wrappers: ReadonlyMap<string, string>): Esb
       build.onResolve({ filter: /.*/, namespace: NPM }, async (args) => {
         const { id, file } = splitModulePath(args.importer);
         const require = args.kind === "require-call" || args.kind === "require-resolve";
+        const served = external[args.path];
+        if (served !== undefined) return { path: served, external: true };
         try {
           if (args.path.startsWith("./") || args.path.startsWith("../")) {
             return onResolved(await install.resolveRelative(id, file, args.path));
@@ -309,6 +315,7 @@ export async function prebundle(
   esbuild: EsbuildApi,
   install: Install,
   entries: readonly Entry[],
+  external: Readonly<Record<string, string>> = {},
 ): Promise<Bundled | BundleFailure> {
   const wrappers = new Map<string, string>();
   try {
@@ -334,7 +341,7 @@ export async function prebundle(
       target: "esnext",
       logLevel: "silent",
       define: { "process.env.NODE_ENV": JSON.stringify(NODE_ENV) },
-      plugins: [npmPlugin(install, wrappers)],
+      plugins: [npmPlugin(install, wrappers, external)],
     });
     const files: Record<string, string> = {};
     for (const output of result.outputFiles ?? []) files[output.path.slice(1)] = output.text;

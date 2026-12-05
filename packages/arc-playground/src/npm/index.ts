@@ -64,12 +64,16 @@ export interface Dependencies {
   /**
    * A session for a build of the project with this `package.json` and lock
    * file. `implied` ranges packages the preview imports itself, for when
-   * `package.json` names none: React Fast Refresh's runtime.
+   * `package.json` names none: React Fast Refresh's runtime. `external` maps
+   * bare imports the preview serves itself to their URLs, for packages as
+   * well as the app: a test runner's `vitest`, which a package of fixtures
+   * imports as its peer.
    */
   session(
     packageJson: string | undefined,
     lock: string | undefined,
     implied?: Readonly<Record<string, string>>,
+    external?: Readonly<Record<string, string>>,
   ): DependencySession;
   /** A file of a package by its path on the preview origin (`@npm/katex@0.16.0/dist/katex.css`). */
   file(path: string): Promise<Uint8Array | undefined>;
@@ -125,13 +129,18 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
   const hosted = hostedPackages(options.packages);
   const bundles = new Map<string, Prebundle>();
 
-  function keyOf(entries: readonly Entry[], lock: string): Promise<string> {
+  function keyOf(
+    entries: readonly Entry[],
+    lock: string,
+    external: Readonly<Record<string, string>>,
+  ): Promise<string> {
     return sha256(
       JSON.stringify({
         format: BUNDLE_FORMAT,
         entries: entries.map((entry) => [entry.id, entry.subpath, entry.file]),
         hosted: [...hosted.values()].map((one) => `${one.source.name}@${one.version}`),
         lock,
+        external,
       }),
     );
   }
@@ -153,6 +162,7 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
     packageJson: string | undefined,
     lockText: string | undefined,
     implied?: Readonly<Record<string, string>>,
+    external: Readonly<Record<string, string>> = {},
   ): DependencySession {
     latestLock = parseLock(lockText);
     const imports: Record<string, string> = {};
@@ -209,9 +219,9 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
           (a, b) => a.id.localeCompare(b.id) || a.subpath.localeCompare(b.subpath),
         );
         if (entries.length === 0) return done({});
-        const hit = await bundled(await keyOf(entries, lockText ?? ""));
+        const hit = await bundled(await keyOf(entries, lockText ?? "", external));
         if (hit !== undefined) return done(hit.files, hit);
-        const result = await prebundle(esbuild, install, entries);
+        const result = await prebundle(esbuild, install, entries, external);
         if ("errors" in result) {
           const build = done({});
           return {
@@ -235,7 +245,7 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
         }
         const prebundled: Prebundle = { files: result.files, warnings: [...install.warnings] };
         const build = done(result.files, prebundled);
-        const key = await keyOf(entries, build.lock);
+        const key = await keyOf(entries, build.lock, external);
         bundles.set(key, prebundled);
         await cache.set(`bundle:${key}`, prebundled).catch(() => {});
         return build;

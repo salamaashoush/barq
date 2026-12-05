@@ -3,6 +3,7 @@ export {
   type PreviewCaller,
   type PreviewRoute,
   type PreviewService,
+  type PreviewTestRunner,
 } from "./preview/adapter.ts";
 export {
   PREVIEW_SANDBOX,

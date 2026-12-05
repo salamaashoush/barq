@@ -46,7 +46,8 @@ export type TestContext = Record<string, unknown> & {
   task: TestTask;
   expect: typeof expect;
   onTestFinished: (run: Hook) => void;
-  skip: () => never;
+  /** Skips the test from inside it: `skip()`, `skip(note)`, or `skip(condition, note)`. */
+  skip: (condition?: boolean | string, note?: string) => never;
 };
 type TestFunction = (context: TestContext) => Awaitable<unknown>;
 type FixtureScope = "test" | "file" | "worker";
@@ -59,6 +60,8 @@ interface Fixture {
   setup: FixtureFunction | undefined;
   value?: unknown;
   scope: FixtureScope;
+  /** Set up for every test, whether or not it names the fixture. */
+  auto: boolean;
 }
 type Fixtures = ReadonlyMap<string, Fixture>;
 /** A test's time limit in milliseconds, or Vitest's options object holding it. */
@@ -68,6 +71,7 @@ interface TimeoutOptions {
 }
 interface FixtureOptions {
   scope?: FixtureScope;
+  auto?: boolean;
 }
 /** A fixture's value for one test, and the rest of its setup's run. */
 interface SetUp {
@@ -124,6 +128,13 @@ function rootSuite(): Suite {
 
 let root = rootSuite();
 let current = root;
+/** What the run's runner config provides, for `inject`. */
+let injected: Readonly<Record<string, unknown>> = {};
+
+/** A value the playground provides the tests with, as Vitest's `inject` reads `provide`. */
+export function inject(key: string): unknown {
+  return injected[key];
+}
 const used = new Map<string, number>();
 
 function idOf(parent: Suite, name: string): string {
@@ -179,9 +190,12 @@ function failureOf(error: unknown): RawFailure {
 }
 
 class Skipped extends Error {
-  constructor() {
-    super("skipped");
+  readonly note: string | undefined;
+
+  constructor(note?: string) {
+    super(note ?? "skipped");
     this.name = "Skipped";
+    this.note = note;
   }
 }
 
@@ -280,8 +294,12 @@ function fixturesFrom(
     out.set(
       name,
       typeof given === "function"
-        ? { setup: given as FixtureFunction, scope: options?.scope ?? "test" }
-        : { setup: undefined, value: given, scope: "test" },
+        ? {
+            setup: given as FixtureFunction,
+            scope: options?.scope ?? "test",
+            auto: options?.auto === true,
+          }
+        : { setup: undefined, value: given, scope: "test", auto: false },
     );
   }
   return out;
@@ -350,6 +368,7 @@ export function beforeAll(run: Hook): void {
 export function afterAll(run: Hook): void {
   current.afterAll.push(run);
 }
+/** A hook run before each test; what it returns, when a function, runs after the test as its cleanup. */
 export function beforeEach(run: (context: TestContext) => Awaitable<unknown>): void {
   current.beforeEach.push(run);
 }
@@ -425,6 +444,58 @@ function setUp(
   return { value, done };
 }
 
+/** The end of the bracket opened at `open` in `source`, past strings and nested brackets. */
+function closing(source: string, open: number): number {
+  let depth = 0;
+  for (let at = open; at < source.length; at++) {
+    const char = source[at];
+    if (char === '"' || char === "'" || char === "`") {
+      for (at++; at < source.length && source[at] !== char; at++) if (source[at] === "\\") at++;
+    } else if (char === "{" || char === "(" || char === "[") depth++;
+    else if (char === "}" || char === ")" || char === "]") {
+      depth--;
+      if (depth === 0) return at;
+    }
+  }
+  return source.length;
+}
+
+/**
+ * The names a function takes from its first parameter by destructuring, as
+ * Vitest reads them to set up only the fixtures a test uses; `undefined`
+ * when the pattern has a rest element, which asks for every one.
+ */
+function usedProps(fn: (...args: never[]) => unknown): readonly string[] | undefined {
+  const source = fn.toString();
+  const params = source.indexOf("(");
+  const arrow = source.indexOf("=>");
+  if (params === -1 || (arrow !== -1 && arrow < params)) return [];
+  const first = source.slice(params + 1).trimStart();
+  if (!first.startsWith("{")) return [];
+  const start = source.indexOf("{", params);
+  const pattern = source.slice(start + 1, closing(source, start));
+  const names: string[] = [];
+  let depth = 0;
+  let entry = "";
+  const take = (): boolean => {
+    const text = entry.trim();
+    entry = "";
+    if (text === "") return true;
+    if (text.startsWith("...")) return false;
+    const name = /^([A-Za-z_$][\w$]*)/.exec(text)?.[1];
+    if (name !== undefined) names.push(name);
+    return true;
+  };
+  for (const char of pattern) {
+    if (char === "{" || char === "(" || char === "[") depth++;
+    else if (char === "}" || char === ")" || char === "]") depth--;
+    if (char === "," && depth === 0) {
+      if (!take()) return undefined;
+    } else entry += char;
+  }
+  return take() ? names : undefined;
+}
+
 async function runCase(spec: Case, running: Running, ancestors: readonly string[]): Promise<void> {
   if (
     !running.chosen(spec.id, ancestors, spec.mode) ||
@@ -441,53 +512,84 @@ async function runCase(spec: Case, running: Running, ancestors: readonly string[
     finish = resolve;
   });
   const finished: Hook[] = [];
+  const cleanups: (() => Awaitable<unknown>)[] = [];
   const teardowns: Promise<void>[] = [];
   const context = {
     task: { id: spec.id, name: spec.name },
     expect,
     onTestFinished: (run: Hook) => finished.push(run),
-    skip: () => {
-      throw new Skipped();
+    skip: (condition?: boolean | string, note?: string): never => {
+      if (typeof condition === "string") throw new Skipped(condition);
+      if (condition === undefined || condition) throw new Skipped(note);
+      return undefined as never;
     },
   } as TestContext;
-  takeAssertionCount();
-  let failure: RawFailure | undefined;
-  let skipped = false;
-  try {
-    for (const [name, fixture] of spec.fixtures) {
-      if (fixture.setup === undefined) {
-        context[name] = fixture.value;
-        continue;
-      }
-      if (fixture.scope !== "test") {
+  const ready = new Map<string, Promise<unknown>>();
+  /** Sets up `name` and what its own setup names, once for this test. */
+  function fixture(name: string, chain: readonly string[]): Promise<unknown> {
+    const known = ready.get(name);
+    if (known !== undefined) return known;
+    const found = spec.fixtures.get(name);
+    if (found === undefined) return Promise.resolve(context[name]);
+    if (chain.includes(name)) {
+      return Promise.reject(new Error(`Fixture "${name}" depends on itself: ${[...chain, name].join(" -> ")}`));
+    }
+    const made = (async (): Promise<unknown> => {
+      if (found.setup === undefined) return found.value;
+      const setup = found.setup;
+      await fixtures(usedProps(setup) ?? [], [...chain, name]);
+      if (found.scope !== "test") {
         let shared = running.shared.get(name);
         if (shared === undefined) {
           let release: () => void = () => {};
           const fileOver = new Promise<void>((resolve) => {
             release = resolve;
           });
-          const made = setUp(fixture.setup, { ...context }, fileOver);
-          shared = made.value;
+          const done = setUp(setup, context, fileOver);
+          shared = done.value;
           running.shared.set(name, shared);
           running.teardowns.push(async () => {
             release();
-            await made.done;
+            await done.done;
           });
         }
-        context[name] = await shared;
-        continue;
+        return shared;
       }
-      const made = setUp(fixture.setup, { ...context }, over);
-      teardowns.push(made.done);
-      context[name] = await made.value;
-    }
+      const done = setUp(setup, context, over);
+      teardowns.push(done.done);
+      return done.value;
+    })().then((value) => {
+      context[name] = value;
+      return value;
+    });
+    ready.set(name, made);
+    return made;
+  }
+  async function fixtures(names: readonly string[], chain: readonly string[] = []): Promise<void> {
+    for (const name of names) await fixture(name, chain);
+  }
+  /** The fixtures `fn` destructures, every one for a rest pattern. */
+  function wanted(fn: (...args: never[]) => unknown): readonly string[] {
+    return usedProps(fn) ?? [...spec.fixtures.keys()];
+  }
+  takeAssertionCount();
+  let failure: RawFailure | undefined;
+  let skipped = false;
+  try {
+    await fixtures([...spec.fixtures].filter(([, one]) => one.auto).map(([name]) => name));
     const chain: Suite[] = [];
     for (let at: Suite | undefined = spec.parent; at !== undefined; at = at.parent)
       chain.unshift(at);
-    for (const group of chain) for (const hook of group.beforeEach) await hook(context);
     try {
+      for (const group of chain)
+        for (const hook of group.beforeEach) {
+          await fixtures(wanted(hook));
+          const cleanup = await hook(context);
+          if (typeof cleanup === "function") cleanups.push(cleanup as () => Awaitable<unknown>);
+        }
       // Called on its own, so a stack names the test's line rather than this runner's property.
       const body = spec.run;
+      if (body !== undefined) await fixtures(wanted(body));
       await withTimeout(
         Promise.resolve().then(() => body?.(context)),
         spec.timeout,
@@ -495,12 +597,18 @@ async function runCase(spec: Case, running: Running, ancestors: readonly string[
       );
     } finally {
       for (const group of chain.toReversed())
-        for (const hook of group.afterEach) await hook(context);
+        for (const hook of group.afterEach) {
+          await fixtures(wanted(hook));
+          await hook(context);
+        }
+      for (const cleanup of cleanups.toReversed()) await cleanup();
       for (const hook of finished) await hook();
     }
   } catch (error) {
-    if (error instanceof Skipped) skipped = true;
-    else failure = failureOf(error);
+    if (error instanceof Skipped) {
+      skipped = true;
+      if (error.note !== undefined) console.info(`${spec.name}: skipped: ${error.note}`);
+    } else failure = failureOf(error);
   } finally {
     finish();
     try {
@@ -570,7 +678,15 @@ async function runFile(order: RunMessage): Promise<void> {
   root = rootSuite();
   current = root;
   used.clear();
+  injected = order.provided ?? {};
+  if (order.env !== undefined) {
+    const scope = globalThis as unknown as { process?: { env: Record<string, string | undefined> } };
+    scope.process ??= { env: {} };
+    Object.assign(scope.process.env, order.env);
+  }
   try {
+    for (const setup of order.setup ?? [])
+      await import(/* @vite-ignore */ new URL(setup, location.origin).href);
     await import(/* @vite-ignore */ new URL(order.file, location.origin).href);
   } catch (error) {
     report({ type: "done", error: failureOf(error) });
@@ -666,6 +782,9 @@ export function serveTestPage(): void {
       job: order.job,
       file: order.file,
       ...(order.only === undefined ? {} : { only: order.only }),
+      ...(order.setup === undefined ? {} : { setup: order.setup }),
+      ...(order.provided === undefined ? {} : { provided: order.provided }),
+      ...(order.env === undefined ? {} : { env: order.env }),
     };
     worker.postMessage(message, []);
   }

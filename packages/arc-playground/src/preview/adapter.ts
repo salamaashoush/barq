@@ -27,6 +27,25 @@ export interface PreviewCaller {
 export type PreviewService = (args: unknown, caller: PreviewCaller) => unknown;
 
 /**
+ * What the preview's test runner gives every test file, as a runner's
+ * config does: the files its plugin sets up, the values it provides, and
+ * the environment its global setup leaves. Read when a run starts.
+ */
+export interface PreviewTestRunner {
+  /**
+   * Modules each test file's worker imports before the file, in order:
+   * Vitest's and Rstest's `setupFiles`. Specifiers resolve as `providers`
+   * do: an `env` module, a workspace file, or an npm or host package.
+   * Reactive: the preview rebuilds when they change.
+   */
+  setupFiles?: () => readonly string[];
+  /** What `inject(key)` answers in a test: Vitest's `provide`. Structured-cloned into the worker. */
+  provide?: () => Readonly<Record<string, unknown>>;
+  /** `process.env` in each test's worker, which Rstest's global setup hands its workers. */
+  env?: () => Readonly<Record<string, string>>;
+}
+
+/**
  * What an app's playground adds to the preview, so that its domain SDK runs
  * inside the preview and reaches the playground's own runtime and wallet
  * through the preview's origin and its session, rather than through objects
@@ -59,6 +78,8 @@ export interface PreviewAdapter {
    * preview rebuilds when they change.
    */
   importMetaEnv?: () => Readonly<Record<string, string>>;
+  /** What the preview's tests get from their runner beside the file: setup files, `inject`, `process.env`. */
+  tests?: PreviewTestRunner;
 }
 
 /** The route of `routes` that answers `url` (`/chainweb/0.0/...`), if any. */

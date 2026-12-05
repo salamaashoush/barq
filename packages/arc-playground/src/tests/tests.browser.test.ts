@@ -160,4 +160,30 @@ describe("preview tests in Chrome", () => {
       expect(await page.evaluate<number>("preview.sessions()")).toBe(1);
     });
   });
+
+  test("give a test what Vitest does: setup files, inject, env, lazy fixtures, hook cleanups, skip notes", async () => {
+    await withChrome(async (page) => {
+      await page.open(`${hostUrl}/?origin=${encodeURIComponent(origin.origin)}`);
+      await waitFor<string>(page, "preview.shown()", (text) => text === "two: 2", "the app");
+      const ran = await page.evaluate<Node>('preview.run("src/parity.test.ts")');
+      const statuses = leaves(ran).map((one) => [
+        one.id.slice("src/parity.test.ts::".length),
+        one.status,
+        one.failure?.message,
+      ]);
+      expect(statuses).toEqual([
+        ["sets up only the fixtures a test names", "passed", undefined],
+        ["runs a beforeEach cleanup after afterEach", "passed", undefined],
+        ["gets the runner's setup, provided values and environment", "passed", undefined],
+        ["skips itself with a note", "skipped", undefined],
+      ]);
+      const lines = await waitFor<Line[]>(
+        page,
+        "preview.lines()",
+        (list) => list.some((one) => one.text.includes("not on this network")),
+        "the skip's note",
+      );
+      expect(lines.find((one) => one.text.includes("not on this network"))?.context).toBe("tests");
+    });
+  });
 });

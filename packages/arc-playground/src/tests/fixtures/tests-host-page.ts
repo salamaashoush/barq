@@ -46,6 +46,57 @@ fixture("gets a fixture", ({ seed }: any) => {
   expect(seed).toBe(7);
 });
 `,
+    "setup.ts": `import { beforeEach } from "vitest";
+(globalThis as any).setupRan = true;
+beforeEach(() => {
+  ((globalThis as any).order ??= []).push("setup");
+});
+`,
+    "parity.test.ts": `import { afterEach, beforeEach, expect, inject, test } from "vitest";
+
+const order: string[] = ((globalThis as any).order ??= []);
+beforeEach(() => {
+  order.push("before");
+  return () => {
+    order.push("cleanup");
+  };
+});
+afterEach(() => {
+  order.push("after");
+});
+
+let made = 0;
+const it = test.extend({
+  used: async ({}: any, use: (value: string) => Promise<void>) => {
+    made++;
+    await use("used");
+  },
+  unused: async ({}: any, _use: (value: string) => Promise<void>) => {
+    throw new Error("a fixture no test names was set up");
+  },
+  dependent: async ({ used }: any, use: (value: string) => Promise<void>) => use(used + "+"),
+});
+
+it("sets up only the fixtures a test names", ({ dependent }: any) => {
+  expect(dependent).toBe("used+");
+  expect(made).toBe(1);
+});
+
+it("runs a beforeEach cleanup after afterEach", () => {
+  expect(order).toEqual(["setup", "before", "after", "cleanup", "setup", "before"]);
+});
+
+it("gets the runner's setup, provided values and environment", () => {
+  expect((globalThis as any).setupRan).toBe(true);
+  expect(inject("answer")).toBe(42);
+  expect((globalThis as any).process.env.GREETING).toBe("hi");
+});
+
+it("skips itself with a note", ({ skip }: any) => {
+  skip("not on this network");
+  throw new Error("ran after skipping");
+});
+`,
     "broken.test.ts":
       'import { expect, test } from "vitest";\ntest("never", () => { expect(1).toBe(1) });\nconst = ;\n',
   },
@@ -58,6 +109,11 @@ const server = previewServer({
   tests: isTestFile,
   adapter: {
     routes: [{ prefix: "/api/", handle: () => Response.json({ answer: 42 }) }],
+    tests: {
+      setupFiles: () => ["/src/setup.ts"],
+      provide: () => ({ answer: 42 }),
+      env: () => ({ GREETING: "hi" }),
+    },
   },
 });
 const log = previewConsole({ server, origin });

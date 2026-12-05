@@ -47,7 +47,17 @@ export type TestsCall = { type: "next" } | { type: "report"; job: number; event:
 /** The playground's answer to `next`: a file to run, or a run to stop. */
 export type TestOrder = RunOrder | StopOrder;
 
-export interface RunOrder {
+/** What a runner's config gives every test file, as the playground resolved it for a run. */
+export interface RunSetup {
+  /** Modules the worker imports before the file, in order, by URL: `setupFiles`. */
+  setup?: readonly string[];
+  /** What `inject(key)` answers: Vitest's `provide`. */
+  provided?: Readonly<Record<string, unknown>>;
+  /** `process.env` in the worker. */
+  env?: Readonly<Record<string, string>>;
+}
+
+export interface RunOrder extends RunSetup {
   type: "run";
   job: number;
   /** The test file's URL path: `/src/counter.test.ts`. */
@@ -62,7 +72,7 @@ export interface StopOrder {
 }
 
 /** From the page to a worker it started. */
-export interface RunMessage {
+export interface RunMessage extends RunSetup {
   type: "barq-tests:run";
   job: number;
   file: string;

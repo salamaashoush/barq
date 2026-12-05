@@ -357,11 +357,18 @@ export function previewTests(options: PreviewTestsOptions): PreviewTests {
         const only = run.only
           ?.filter((one) => one.startsWith(prefix))
           .map((one) => one.slice(prefix.length));
+        const runner = options.server.adapter?.tests;
+        const setup = options.server.testSetup();
+        const provided = runner?.provide?.();
+        const env = runner?.env?.();
         give({
           type: "run",
           job: id,
           file: urlOf(path),
           ...(only === undefined || only.length === 0 ? {} : { only }),
+          ...(setup.length === 0 ? {} : { setup }),
+          ...(provided === undefined ? {} : { provided }),
+          ...(env === undefined ? {} : { env }),
         });
       });
     },

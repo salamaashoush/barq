@@ -131,6 +131,8 @@ export interface PreviewServer {
   readonly adapter: PreviewAdapter | undefined;
   /** Which files it builds as tests, when it does. */
   readonly tests: ((path: string) => boolean) | undefined;
+  /** The URLs of the test runner's setup files, as the build being served resolved them. */
+  testSetup(): readonly string[];
   /** Reactive. */
   status(): PreviewStatus;
   /** Answers a request the preview made to its own origin, from the build being served. */
@@ -186,6 +188,8 @@ interface Snapshot {
   refresh: boolean;
   /** The adapter's providers, by the URLs pages load them from. */
   providers: readonly string[];
+  /** The test runner's setup files, by the URLs a test's worker imports them from. */
+  testSetup: readonly string[];
 }
 
 /** What a page's HTML carries besides the import map. */
@@ -640,15 +644,16 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     const known = new Set(sources.map((one) => one.path));
     const refreshes = refresh !== undefined && hasReact(read.packageJson);
-    const session: DependencySession | undefined = dependencies?.session(
-      read.packageJson,
-      read.lock,
-      refreshes ? { "react-refresh": REFRESH_RANGE } : {},
-    );
     const runnerImports: Record<string, string> =
       options.tests === undefined
         ? {}
         : Object.fromEntries(TEST_RUNNER_SPECIFIERS.map((one) => [one, PREVIEW_TESTS]));
+    const session: DependencySession | undefined = dependencies?.session(
+      read.packageJson,
+      read.lock,
+      refreshes ? { "react-refresh": REFRESH_RANGE } : {},
+      runnerImports,
+    );
     const context: CompileContext = {
       isFile: (path) => known.has(path),
       imports: { ...runnerImports, ...envImports, ...imports },
@@ -672,6 +677,25 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
           severity: "error",
           message: `The provider "${specifier}" does not load: ${error instanceof Error ? error.message : String(error)}`,
           location: { uri: "index.html", line: 1, column: 1 },
+          source: "preview",
+        });
+      }
+    }
+    const testSetup: string[] = [];
+    const setupProblems: Problem[] = [];
+    const setupSpecifiers =
+      options.tests === undefined ? [] : (options.adapter?.tests?.setupFiles?.() ?? []);
+    for (const specifier of setupSpecifiers) {
+      const resolved = resolveImport("index.html", specifier, context);
+      try {
+        if (!("error" in resolved)) testSetup.push(resolved.url);
+        else if (session === undefined || /^[./]/.test(specifier)) throw new Error(resolved.error);
+        else testSetup.push(await session.importUrl(specifier));
+      } catch (error) {
+        setupProblems.push({
+          severity: "error",
+          message: `The test setup file "${specifier}" does not load: ${error instanceof Error ? error.message : String(error)}`,
+          location: { uri: "package.json", line: 1, column: 1 },
           source: "preview",
         });
       }
@@ -710,9 +734,11 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     await reach(roots, problems);
     // After the pages, so a module both reach counts against the pages.
-    const testProblems: Problem[] = [];
+    const testProblems: Problem[] = [...setupProblems];
     const isTest = options.tests;
-    if (isTest !== undefined) await reach(read.paths.filter(isTest), testProblems);
+    if (isTest !== undefined) {
+      await reach([...read.paths.filter(isTest), ...testSetup.map((url) => splitUrl(url).path)], testProblems);
+    }
     // A file the pages no longer reach keeps the module it last compiled to,
     // so a build does not count it as changed for having been left out.
     for (const [path, served] of files) {
@@ -773,7 +799,8 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       !sameFiles(snapshot.files, files) ||
       !sameImports(snapshot.imports, pageImports) ||
       snapshot.refresh !== refreshing ||
-      !sameList(snapshot.providers, providers);
+      !sameList(snapshot.providers, providers) ||
+      !sameList(snapshot.testSetup, testSetup);
     const failed = problems.some(isError);
     const next: PreviewStatus = failed
       ? { state: "failed", revision: previous.revision, problems, tests: previous.tests }
@@ -785,7 +812,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         };
     const before = snapshot;
     if (!failed && changed) {
-      snapshot = { files, imports: pageImports, refresh: refreshing, providers };
+      snapshot = { files, imports: pageImports, refresh: refreshing, providers, testSetup };
     }
     setStatus(next);
     if (!failed && changed && snapshot !== undefined) {
@@ -965,10 +992,11 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
   const stop = fs.onChange(schedule);
   const envModules = options.adapter?.env;
   const envVars = options.adapter?.importMetaEnv;
+  const setupFiles = options.tests === undefined ? undefined : options.adapter?.tests?.setupFiles;
   const readEnv =
-    envModules === undefined && envVars === undefined
+    envModules === undefined && envVars === undefined && setupFiles === undefined
       ? undefined
-      : () => [envModules?.(), envVars?.()];
+      : () => [envModules?.(), envVars?.(), setupFiles?.()];
   const stopEnv =
     readEnv === undefined
       ? undefined
@@ -987,6 +1015,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     fs,
     adapter: options.adapter,
     tests: options.tests,
+    testSetup: () => snapshot?.testSetup ?? [],
     status,
     async respond(request) {
       if (snapshot === undefined) await first;
