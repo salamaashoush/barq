@@ -1544,6 +1544,11 @@ export {
   requestApproval,
 } from "./components/approval-review.tsx";
 export {
+  AccountCard,
+  type AccountCardProps,
+  accountCardStyles,
+} from "./components/account-card.tsx";
+export {
   type PreviewDimensions,
   type PreviewFit,
   type PreviewFitInput,

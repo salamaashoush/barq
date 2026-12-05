@@ -4,6 +4,7 @@ import { render, screen, user, waitFor } from "@barqjs/testing";
 
 import { hydrates, settle } from "../test-arc.ts";
 import { AccountAvatar, accountColours } from "./account-avatar.tsx";
+import { AccountCard } from "./account-card.tsx";
 import { type ApprovalGroup, ApprovalReview, requestApproval } from "./approval-review.tsx";
 import { ContextPicker } from "./context-picker.tsx";
 import { mountIsland } from "./island.tsx";
@@ -260,5 +261,76 @@ describe("mountIsland", () => {
     expect(slot.getAttribute("exportparts")).toBe("brand, dialog, footer, trigger, popover");
     island();
     outer.remove();
+  });
+});
+
+describe("AccountCard", () => {
+  test("names the account, shortens its address with a copy, and shows its balance short and exact", () => {
+    const view = render(() => (
+      <AccountCard
+        name="alice"
+        address="k:5b4c3a2e1f0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b"
+        status="Local"
+        balance="12345.678901"
+        unit="KDA"
+        detail="Chain 0: 20 KDA"
+      />
+    ));
+    const text = view.container.textContent ?? "";
+    expect(text).toContain("alice");
+    expect(text).toContain("Local");
+    expect(text).toContain("12.35K");
+    expect(text).toContain("Chain 0: 20 KDA");
+    expect(view.container.querySelector('[title="12345.678901 KDA"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Copy address" })).toBeDefined();
+    view.unmount();
+  });
+
+  test("an avatar or detail given only sometimes leaves the default and no empty line while absent", async () => {
+    const [own, setOwn] = createSignal(false);
+    const view = render(() => (
+      <AccountCard
+        name="alice"
+        address="k:5b4c"
+        avatar={own() ? <img alt="" data-own="" /> : undefined}
+        detail={own() ? <span>Chain 0</span> : undefined}
+      />
+    ));
+    await settle();
+    expect(view.container.querySelector('[data-slot="account-avatar"]')).not.toBeNull();
+    expect(view.container.querySelector("[data-own]")).toBeNull();
+    expect(view.container.textContent).not.toContain("Chain 0");
+    expect(view.container.querySelector("section > div + div")).toBeNull();
+    setOwn(true);
+    await settle();
+    expect(view.container.querySelector("[data-own]")).not.toBeNull();
+    expect(view.container.querySelector('[data-slot="account-avatar"]')).toBeNull();
+    expect(view.container.textContent).toContain("Chain 0");
+    view.unmount();
+  });
+
+  test("hydrates an avatar, status, detail and actions given as parts", async () => {
+    const result = await hydrates(`
+      import { AccountCard } from "<arc>";
+      export function Page() {
+        return (
+          <AccountCard
+            name="alice"
+            address="k:5b4c"
+            avatar={true ? <img alt="" data-own="" /> : undefined}
+            status={true ? <span>Local</span> : undefined}
+            balance="12"
+            detail={true ? <span>Chain 0</span> : undefined}
+            actions={true ? <button type="button">Send</button> : undefined}
+          />
+        );
+      }
+    `);
+    const text = result.container.textContent ?? "";
+    expect(text).toContain("Local");
+    expect(text).toContain("Chain 0");
+    expect(result.container.querySelector("[data-own]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDefined();
+    result.unmount();
   });
 });
