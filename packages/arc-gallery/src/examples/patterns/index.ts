@@ -7,6 +7,8 @@ import DocsBilling from "./docs-billing.tsx";
 import docsBilling from "./docs-billing.tsx?raw";
 import MediaFocus from "./media-focus.tsx";
 import mediaFocus from "./media-focus.tsx?raw";
+import MonacoCoverage from "./monaco-coverage.tsx";
+import monacoCoverage from "./monaco-coverage.tsx?raw";
 import MonacoLanguage from "./monaco-language.tsx";
 import monacoLanguage from "./monaco-language.tsx?raw";
 import MonacoThemes from "./monaco-themes.tsx";
@@ -31,4 +33,5 @@ export const demos: Demos = {
   "ci-ops-activity": { component: CiOpsActivity, code: ciOpsActivity },
   "monaco-themes": { component: MonacoThemes, code: monacoThemes },
   "monaco-language": { component: MonacoLanguage, code: monacoLanguage },
+  "monaco-coverage": { component: MonacoCoverage, code: monacoCoverage },
 };

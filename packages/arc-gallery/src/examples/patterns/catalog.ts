@@ -97,5 +97,12 @@ export const catalog: GroupCatalog = {
         "A language described by its words and punctuation, the same description CodeMirror takes, beside the TOML Monaco does not ship: each file's language and its name come from its ending, and the editor's commands are in the palette with their keys.",
       covers: ["defineMonacoLanguage", "editorCommands", "languageOfPath", "languageLabel"],
     },
+    {
+      id: "monaco-coverage",
+      title: "Test coverage in the gutter",
+      description:
+        "The lines a test run covered, partly covered and missed, as bars in the editor's gutter in the theme's success, warning and danger colours, shown and hidden with the run.",
+      covers: ["MonacoEditor", "EditorCoverage"],
+    },
   ],
 };

@@ -1,5 +1,6 @@
 export type * as monaco from "monaco-editor";
 export { loadMonaco } from "./load-monaco.ts";
+export { type CoverageMark, type EditorCoverage } from "./coverage.ts";
 export {
   type MonacoCursor,
   MonacoEditor,

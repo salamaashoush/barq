@@ -23,6 +23,7 @@ import {
   codeVars,
   layout,
 } from "@barqjs/arc/style";
+import { type EditorCoverage, coverageDecorations } from "./coverage.ts";
 import { loadMonaco } from "./load-monaco.ts";
 import type { MonacoLanguageClient } from "./lsp-client.ts";
 import { type MonacoThemeName, applyMonacoTheme, syncMonacoTheme } from "./theme.ts";
@@ -52,6 +53,16 @@ const markSuccess = arc({
     borderInlineStart: "2px solid var(--success)",
   },
 });
+const coverageBars = arc({
+  "& .arc-monaco-coverage": {
+    marginInlineStart: "3px",
+    borderInlineStartWidth: "3px",
+    borderInlineStartStyle: "solid",
+  },
+  "& .arc-monaco-coverage-covered": { borderInlineStartColor: "var(--success)" },
+  "& .arc-monaco-coverage-uncovered": { borderInlineStartColor: "var(--danger)" },
+  "& .arc-monaco-coverage-partial": { borderInlineStartColor: "var(--warning)" },
+});
 const markNeutral = arc({
   "& .arc-monaco-mark-neutral": {
     backgroundColor: "color-mix(in oklab, var(--primary) 10%, transparent)",
@@ -61,7 +72,7 @@ const markNeutral = arc({
 
 export const monacoEditorStyles = variants({
   slots: {
-    root: arc(markDanger, markWarning, markInfo, markSuccess, markNeutral, {
+    root: arc(markDanger, markWarning, markInfo, markSuccess, markNeutral, coverageBars, {
       "& .arc-monaco-inline-annotation": {
         color: "var(--muted-foreground)",
         fontStyle: "italic",
@@ -146,6 +157,8 @@ export interface MonacoEditorProps extends Customisable<Slots> {
   marks?: readonly CodeLineMark[];
   /** Optional per-line trailing inline annotations (e.g. gas profiling). */
   inlineAnnotations?: readonly MonacoInlineAnnotation[];
+  /** Lines a run covered, missed or partly covered, as bars in the gutter. */
+  coverage?: EditorCoverage;
   minHeight?: string | number;
   maxHeight?: string | number;
   label?: string;
@@ -259,6 +272,7 @@ export function MonacoEditor(props: MonacoEditorProps) {
   function syncDecorations(
     marks = untrack(() => props.marks),
     annotations = untrack(() => props.inlineAnnotations),
+    coverage = untrack(() => props.coverage),
   ): void {
     if (!monacoApi || !editor || !decorations) return;
     const model = editor.getModel();
@@ -292,6 +306,8 @@ export function MonacoEditor(props: MonacoEditorProps) {
         },
       });
     }
+    const api = monacoApi;
+    next.push(...coverageDecorations(coverage, maxLine, (line) => new api.Range(line, 1, line, 1)));
     decorations.set(next);
   }
 
@@ -417,10 +433,10 @@ export function MonacoEditor(props: MonacoEditorProps) {
     },
   );
 
-  // Live mark & inline annotation updates.
+  // Live mark, inline annotation and coverage updates.
   createEffect(
-    () => [props.marks, props.inlineAnnotations] as const,
-    ([marks, annotations]) => syncDecorations(marks, annotations),
+    () => [props.marks, props.inlineAnnotations, props.coverage] as const,
+    ([marks, annotations, coverage]) => syncDecorations(marks, annotations, coverage),
   );
 
   onSettled(() => {
