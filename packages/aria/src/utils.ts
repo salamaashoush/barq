@@ -333,6 +333,7 @@ const GLOBAL_EVENTS = new Set([
   "onMouseOut",
   "onMouseOver",
   "onMouseUp",
+  "onDragStart",
   "onTouchCancel",
   "onTouchEnd",
   "onTouchMove",

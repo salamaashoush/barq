@@ -36,14 +36,17 @@
  * **Letting go between snap points reads the whole gesture, not its last
  * sample.** A flick's final few milliseconds are noise, and "which point did
  * they mean" is a question about the pull from start to finish. Closing a
- * drawer that has no snap points still reads the last sample, because there a
- * pull back at the end is a change of mind.
+ * drawer that has no snap points also reads the pan's release velocity,
+ * because there a pull back at the end is a change of mind.
+ *
+ * The pointer itself is `pan`'s: the slop, the capture, the click after the
+ * drag and the release velocity, in px/s like every speed here.
  */
 
 import { createSignal, type Accessor } from "@barqjs/core";
 
+import type { PanEndEvent, PanEvent } from "./interactions/pan.ts";
 import { access, type MaybeAccessor } from "./utils.ts";
-import type { Point } from "./virtualizer.tsx";
 
 export type DrawerDirection = "top" | "bottom" | "left" | "right";
 
@@ -52,12 +55,12 @@ export type DrawerSnapPoint = number | string;
 
 /** How much of the drawer has to be pulled away before letting go closes it. */
 const THRESHOLD = 0.25;
-/** px per ms past which a flick closes it whatever the offset. */
-const VELOCITY = 0.4;
+/** px per second past which a flick closes it whatever the offset. */
+const VELOCITY = 400;
 /** How much of a pull the wrong way is kept. */
 const DAMPING = 8;
-/** px per ms past which a throw skips every snap point in between. */
-const THROW = 2;
+/** px per second past which a throw skips every snap point in between. */
+const THROW = 2000;
 /** The share of the viewport a pull stays under to count as a flick between points. */
 const FLICK_REACH = 0.4;
 /** How much of the viewport shows around the page while a drawer is over it. */
@@ -89,7 +92,7 @@ export interface DrawerDragOptions {
   direction?: MaybeAccessor<DrawerDirection | undefined>;
   /** The fraction that closes it. @default 0.25 */
   threshold?: MaybeAccessor<number | undefined>;
-  /** The speed that closes it, in px/ms. @default 0.4 */
+  /** The speed that closes it, in px/s. @default 400 */
   velocity?: MaybeAccessor<number | undefined>;
   /**
    * Whether a pull can close it. @default true
@@ -125,11 +128,14 @@ export interface DrawerDrag {
   /** How far it has been pulled toward its edge, in px. Never negative. */
   readonly offset: Accessor<number>;
   readonly isDragging: Accessor<boolean>;
-  /** `size` is the drawer's extent along the axis, which the threshold is of. */
-  start(point: Readonly<Point>, size: number): void;
-  move(point: Readonly<Point>): void;
-  /** Ends the drag, and answers whether it closed the drawer. */
-  end(): boolean;
+  /**
+   * A pan has begun. `size` is the drawer's extent along the axis, which the
+   * threshold is of.
+   */
+  start(event: PanEvent, size: number): void;
+  move(event: PanEvent): void;
+  /** Ends the drag at the pan's release, and answers whether it closed the drawer. */
+  end(event: PanEndEvent): boolean;
   /** Ends it where it started: a cancelled pointer took no decision. */
   cancel(): void;
   /** Tell it the drawer's extent along its axis, which a snap point is placed against. */
@@ -172,10 +178,7 @@ export function drawerDrag(options: DrawerDragOptions = {}): DrawerDrag {
   // it is written, and a signal write is not published until the flush, so the
   // move after a `start` would find the drag not yet begun.
   let isDragging = false;
-  let from = { x: 0, y: 0 };
   let size = 0;
-  let speed = 0;
-  let lastAt = 0;
   let startedAt = 0;
   let lastOffset = 0;
   let chosen: DrawerSnapPoint | null | undefined;
@@ -263,10 +266,10 @@ export function drawerDrag(options: DrawerDragOptions = {}): DrawerDrag {
     options.onSnapPointChange?.(point);
   }
 
-  function raw(point: Point): number {
+  /** How far the pan has gone toward closed: its offset along the axis, signed. */
+  function towardClosed(x: number, y: number): number {
     const { vertical, sign } = axisOf(direction());
-    const moved = vertical ? point.y - from.y : point.x - from.x;
-    return moved * sign;
+    return (vertical ? y : x) * sign;
   }
 
   /** A pull toward open: free while a larger snap point is ahead, damped past the last. */
@@ -298,14 +301,18 @@ export function drawerDrag(options: DrawerDragOptions = {}): DrawerDrag {
     return false;
   }
 
-  /** Which snap point a release between them means, or `null` for closing. */
-  function landing(): DrawerSnapPoint | null {
+  /**
+   * Which snap point a release between them means, or `null` for closing.
+   * `released` is the pan's speed at release, which stands in when the
+   * gesture took no time at all.
+   */
+  function landing(released: number): DrawerSnapPoint | null {
     const all = points();
     const at = offsets();
     const index = activeSnapIndex();
     const last = all.length - 1;
     const elapsed = now() - startedAt;
-    const velocity = elapsed > 0 ? Math.abs(lastOffset) / elapsed : 0;
+    const velocity = elapsed > 0 ? (Math.abs(lastOffset) / elapsed) * 1000 : Math.abs(released);
     const opening = lastOffset < 0;
     const sequential = access(options.snapToSequentialPoint) === true;
 
@@ -345,55 +352,42 @@ export function drawerDrag(options: DrawerDragOptions = {}): DrawerDrag {
       size = extent;
       setSize(extent);
     },
-    start(point, extent) {
+    start(_event, extent) {
       if (!dismissible() && points().length === 0) return;
-      from = { x: point.x, y: point.y };
       size = extent;
-      speed = 0;
-      lastAt = now();
-      startedAt = lastAt;
+      startedAt = now();
       lastOffset = 0;
       isDragging = true;
       setSize(extent);
       setOffset(0);
       setDragging(true);
     },
-    move(point) {
+    move(event) {
       if (!isDragging) return;
-      const moved = raw(point);
+      const moved = towardClosed(event.offsetX, event.offsetY);
       // Past the open position the drawer still moves, an eighth as far, so
       // the gesture is answered without the drawer leaving its edge.
       let next = moved >= 0 ? moved : towardOpen(moved);
       // The first snap point is the floor of a drawer that cannot be closed.
       if (next > 0 && !dismissible() && activeSnapIndex() === 0) next = 0;
-      const at = now();
-      const since = at - lastAt;
-      // Two moves in the same millisecond are one move, so the speed keeps
-      // its last value. The baseline still moves: leaving it behind measures
-      // the next sample from an offset the drawer no longer has, and a pull
-      // back then reads as a flick forward.
-      if (since > 0) {
-        speed = (next - lastOffset) / since;
-        lastAt = at;
-      }
       lastOffset = next;
       setOffset(next);
       options.onDrag?.(progress());
     },
-    end() {
+    end(event) {
       if (!isDragging) return false;
+      const speed = towardClosed(event.velocityX, event.velocityY);
       if (points().length > 0) {
-        const target = landing();
+        const target = landing(speed);
         return target === null ? close() : stay(target);
       }
       const far = lastOffset > size * (access(options.threshold) ?? THRESHOLD);
       const limit = access(options.velocity) ?? VELOCITY;
-      // Two measures, and a flick passes both. The last move says the hand was
-      // still going toward closed, which a pull that turned back was not. The
-      // whole gesture says how fast it was, which is vaul's measure and the
-      // only one that falls while a hand rests on the drawer before letting go.
+      // Two measures, and a flick passes both. The release velocity says the
+      // hand was still going toward closed, which a pull that turned back was
+      // not. The whole gesture says how fast it was, which is vaul's measure.
       const elapsed = now() - startedAt;
-      const overall = elapsed > 0 ? lastOffset / elapsed : speed;
+      const overall = elapsed > 0 ? (lastOffset / elapsed) * 1000 : speed;
       const fast = speed > limit && overall > limit;
       return far || fast ? close() : stay();
     },

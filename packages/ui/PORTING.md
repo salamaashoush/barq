@@ -43,6 +43,9 @@ one.**
 a keyboard model does: `toastQueue`, `navigationMenuState`, `drawerDrag`,
 `messageScroller` all live there with their own tests. What stays here is the
 shape and the look. The rule is whether a second design system would want it.
+A pointer that drags something away is `pan` from `@barqjs/aria/interactions`,
+which `drawerDrag` and `toastSwipe` sit on: it owns the slop, the capture, the
+click after the drag and the release velocity, in px/s like every speed there.
 
 **Is it presentation only?** `Marker`, `Bubble`, `Message`, `Attachment` are,
 and those are an afternoon each: a spec, a transcription, a component, tests.

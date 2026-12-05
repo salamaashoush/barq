@@ -313,6 +313,22 @@ describe("Toaster, swiping", () => {
     expect(toasts()).toHaveLength(0);
   });
 
+  test("a touch moves it only past ten pixels, measured from where it went down", async () => {
+    render(() => <Toaster />);
+    toast.add({ title: "one", timeout: 0 });
+    flush();
+    const target = toasts()[0] as HTMLElement;
+    const touch = { pointerType: "touch" as const };
+    await user.pointerDown(target, { clientX: 0, clientY: 0, ...touch });
+    await user.pointerMove(target, { clientX: 0, clientY: 10, ...touch });
+    flush();
+    expect(target.hasAttribute("data-swiping")).toBe(false);
+    await user.pointerMove(target, { clientX: 0, clientY: 11, ...touch });
+    flush();
+    expect(target.style.getPropertyValue("--toast-swipe-movement-y")).toBe("11px");
+    await user.pointerUp(target, { clientX: 0, clientY: 11, ...touch });
+  });
+
   test("pulled past the threshold and brought back, it stays", async () => {
     render(() => <Toaster />);
     toast.add({ title: "one", timeout: 0 });

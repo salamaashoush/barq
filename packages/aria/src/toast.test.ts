@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { createRoot, flush } from "@barqjs/core";
 
-import { toastQueue, toastSwipe } from "./toast.ts";
+import { type ToastSwipe, type ToastSwipeOptions, toastQueue, toastSwipe } from "./toast.ts";
+import type { DOMProps } from "./utils.ts";
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 /** Long enough for a timer scheduled at `ms` to have run. */
 function after(ms: number): Promise<void> {
@@ -431,12 +437,81 @@ describe("toastQueue.promise, an outcome that names its own kind", () => {
   });
 });
 
+function pointer(type: string, point: Point, init: PointerEventInit = {}): PointerEvent {
+  return new PointerEvent(type, {
+    bubbles: true,
+    pointerId: 1,
+    pointerType: "mouse",
+    button: 0,
+    clientX: point.x,
+    clientY: point.y,
+    ...init,
+  });
+}
+
+function bind(element: Element, props: DOMProps): void {
+  element.addEventListener("pointerdown", props.onPointerDownCapture as EventListener, true);
+  element.addEventListener("dragstart", props.onDragStartCapture as EventListener, true);
+}
+
+interface Swiped extends ToastSwipe {
+  row: HTMLElement;
+  start(point: Point): void;
+  move(point: Point): void;
+  /** Lets go, and answers whether that threw the toast away. */
+  end(): boolean;
+  cancel(): void;
+}
+
+/**
+ * A swipe driven the way a toast drives it: pointer events on the toast's
+ * element, through the `pan` in `swipeProps`.
+ */
+function swiped(options: ToastSwipeOptions): Swiped {
+  // Left out of the document: a row with no list around it is an ARIA
+  // violation for every later test that checks the page, and the pan hears
+  // its pointer through the window either way.
+  const row = document.createElement("li");
+  let thrown = 0;
+  const swipe = createRoot(() =>
+    toastSwipe({
+      ...options,
+      onDismiss: (way) => {
+        thrown++;
+        options.onDismiss?.(way);
+      },
+    }),
+  );
+  bind(row, swipe.swipeProps);
+  let last: Point = { x: 0, y: 0 };
+  return {
+    ...swipe,
+    row,
+    start(point) {
+      last = point;
+      row.dispatchEvent(pointer("pointerdown", point));
+    },
+    move(point) {
+      last = point;
+      window.dispatchEvent(pointer("pointermove", point));
+    },
+    end() {
+      const before = thrown;
+      window.dispatchEvent(pointer("pointerup", last));
+      return thrown > before;
+    },
+    cancel() {
+      window.dispatchEvent(pointer("pointercancel", last));
+    },
+  };
+}
+
 describe("toastSwipe", () => {
   const far = { x: 0, y: 60 };
 
   test("past the threshold in a direction it allows, letting go throws it away", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move(far);
     flush();
@@ -451,7 +526,7 @@ describe("toastSwipe", () => {
 
   test("short of it, slowly, it goes back where it was", async () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 0, y: 20 });
     await after(300);
@@ -464,7 +539,7 @@ describe("toastSwipe", () => {
 
   test("a flick counts however short it was", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["right"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["right"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 20, y: 0 });
     expect(swipe.end()).toBe(true);
@@ -472,7 +547,7 @@ describe("toastSwipe", () => {
   });
 
   test("the first axis it moves along is the one it keeps", () => {
-    const swipe = toastSwipe({ directions: ["down", "right"] });
+    const swipe = swiped({ directions: ["down", "right"] });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 10, y: 2 });
     swipe.move({ x: 12, y: 80 });
@@ -485,7 +560,7 @@ describe("toastSwipe", () => {
 
   test("an axis with no way out along it does not move at all", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 60, y: 2 });
     swipe.move({ x: 120, y: 2 });
@@ -499,7 +574,7 @@ describe("toastSwipe", () => {
 
   test("the wrong way is resisted, and never throws it", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 0, y: -200 });
     flush();
@@ -512,7 +587,7 @@ describe("toastSwipe", () => {
 
   test("a cancelled pointer took no decision", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move(far);
     swipe.cancel();
@@ -523,7 +598,7 @@ describe("toastSwipe", () => {
   });
 
   test("moves before a start are not a swipe", () => {
-    const swipe = toastSwipe({ directions: ["down"] });
+    const swipe = swiped({ directions: ["down"] });
     swipe.move(far);
     flush();
     expect(swipe.offset()).toEqual({ x: 0, y: 0 });
@@ -531,10 +606,41 @@ describe("toastSwipe", () => {
   });
 });
 
+describe("toastSwipe, speed", () => {
+  test("the whole swipe's speed is in px/s, past 110 by default", () => {
+    let clock = 0;
+    const thrown: string[] = [];
+    const swipe = swiped({
+      directions: ["down"],
+      now: () => clock,
+      onDismiss: (way) => thrown.push(way),
+    });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 5 });
+    clock = 200;
+    // 30px in 200ms is 150px/s: short of the 45px threshold, past the speed.
+    swipe.move({ x: 0, y: 30 });
+    expect(swipe.end()).toBe(true);
+    expect(thrown).toEqual(["down"]);
+    swipe.row.remove();
+  });
+
+  test("a velocity of its own is in px/s too", () => {
+    let clock = 0;
+    const swipe = swiped({ directions: ["down"], velocity: 200, now: () => clock });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 5 });
+    clock = 200;
+    swipe.move({ x: 0, y: 30 });
+    expect(swipe.end()).toBe(false);
+    swipe.row.remove();
+  });
+});
+
 describe("toastSwipe, a change of mind", () => {
   test("pulled out and brought back, it stays: reversing cancels", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({
+    const swipe = swiped({
       directions: ["right"],
       reverseCancels: true,
       onDismiss: (way) => thrown.push(way),
@@ -550,7 +656,7 @@ describe("toastSwipe, a change of mind", () => {
 
   test("without asking for it, sonner's way, a throw is a throw", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({ directions: ["right"], onDismiss: (way) => thrown.push(way) });
+    const swipe = swiped({ directions: ["right"], onDismiss: (way) => thrown.push(way) });
     swipe.start({ x: 0, y: 0 });
     swipe.move({ x: 80, y: 0 });
     swipe.move({ x: 60, y: 0 });
@@ -560,7 +666,7 @@ describe("toastSwipe, a change of mind", () => {
 
   test("a wobble shorter than the cancel distance still throws it", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({
+    const swipe = swiped({
       directions: ["right"],
       reverseCancels: true,
       onDismiss: (way) => thrown.push(way),
@@ -574,7 +680,7 @@ describe("toastSwipe, a change of mind", () => {
 
   test("pushed past where it turned back, the throw stands again", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({
+    const swipe = swiped({
       directions: ["right"],
       reverseCancels: true,
       onDismiss: (way) => thrown.push(way),
@@ -589,7 +695,7 @@ describe("toastSwipe, a change of mind", () => {
 
   test("along an axis it leaves by both ways, coming back is a throw the other way, not a cancel", () => {
     const thrown: string[] = [];
-    const swipe = toastSwipe({
+    const swipe = swiped({
       directions: ["left", "right"],
       reverseCancels: true,
       onDismiss: (way) => thrown.push(way),
@@ -602,13 +708,7 @@ describe("toastSwipe, a change of mind", () => {
   });
 });
 
-describe("toastSwipe.track", () => {
-  function down(target: Element, init: PointerEventInit = {}): PointerEvent {
-    const event = new PointerEvent("pointerdown", { bubbles: true, button: 0, ...init });
-    Object.defineProperty(event, "target", { value: target });
-    return event;
-  }
-
+describe("toastSwipe.swipeProps", () => {
   test("follows the pointer on the window, so a toast dragged from under it keeps moving", () => {
     const thrown: string[] = [];
     const held: boolean[] = [];
@@ -619,15 +719,16 @@ describe("toastSwipe.track", () => {
       onDismiss: (way) => thrown.push(way),
       onHold: (isHeld) => held.push(isHeld),
     });
-    expect(swipe.track(down(row, { clientX: 0, clientY: 0 }), row)).toBe(true);
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 70 }));
+    bind(row, swipe.swipeProps);
+    row.dispatchEvent(pointer("pointerdown", { x: 0, y: 0 }));
+    window.dispatchEvent(pointer("pointermove", { x: 0, y: 70 }));
     flush();
     expect(swipe.offset()).toEqual({ x: 0, y: 70 });
-    window.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, clientY: 70 }));
+    window.dispatchEvent(pointer("pointerup", { x: 0, y: 70 }));
     expect(thrown).toEqual(["down"]);
     expect(held).toEqual([true, false]);
     // The listeners went with the gesture.
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 200 }));
+    window.dispatchEvent(pointer("pointermove", { x: 0, y: 200 }));
     flush();
     expect(swipe.offset()).toEqual({ x: 0, y: 70 });
     row.remove();
@@ -639,32 +740,59 @@ describe("toastSwipe.track", () => {
     row.append(button);
     document.body.append(row);
     const swipe = toastSwipe({ directions: ["down"] });
-    expect(swipe.track(down(button), row)).toBe(false);
+    bind(row, swipe.swipeProps);
+    button.dispatchEvent(pointer("pointerdown", { x: 0, y: 0 }));
+    window.dispatchEvent(pointer("pointermove", { x: 0, y: 70 }));
     flush();
     expect(swipe.isSwiping()).toBe(false);
+    expect(swipe.offset()).toEqual({ x: 0, y: 0 });
+    window.dispatchEvent(pointer("pointerup", { x: 0, y: 70 }));
     row.remove();
   });
 
   test("only the main button starts one", () => {
-    const row = document.createElement("li");
-    document.body.append(row);
-    const swipe = toastSwipe({ directions: ["down"] });
-    expect(swipe.track(down(row, { button: 2 }), row)).toBe(false);
-    row.remove();
+    const swipe = swiped({ directions: ["down"] });
+    swipe.row.dispatchEvent(pointer("pointerdown", { x: 0, y: 0 }, { button: 2 }));
+    swipe.move({ x: 0, y: 70 });
+    flush();
+    expect(swipe.isSwiping()).toBe(false);
+    expect(swipe.end()).toBe(false);
+    swipe.row.remove();
+  });
+
+  test("a disabled swipe does not start", () => {
+    const swipe = swiped({ directions: ["down"], isDisabled: true });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 70 });
+    flush();
+    expect(swipe.isSwiping()).toBe(false);
+    expect(swipe.end()).toBe(false);
+    swipe.row.remove();
+  });
+
+  test("nothing moves inside the pan's slop", () => {
+    const swipe = swiped({ directions: ["down"] });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 3 });
+    flush();
+    expect(swipe.isSwiping()).toBe(false);
+    swipe.move({ x: 0, y: 4 });
+    flush();
+    expect(swipe.offset()).toEqual({ x: 0, y: 4 });
+    swipe.cancel();
+    swipe.row.remove();
   });
 
   test("a cancelled pointer lets go without deciding", () => {
     const thrown: string[] = [];
-    const row = document.createElement("li");
-    document.body.append(row);
-    const swipe = toastSwipe({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
-    swipe.track(down(row), row);
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 70 }));
-    window.dispatchEvent(new PointerEvent("pointercancel"));
+    const swipe = swiped({ directions: ["down"], onDismiss: (way) => thrown.push(way) });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 70 });
+    swipe.cancel();
     flush();
     expect(thrown).toEqual([]);
     expect(swipe.isSwiping()).toBe(false);
-    row.remove();
+    swipe.row.remove();
   });
 
   test("disposing the owning root mid-swipe removes the window pointer listeners", () => {
@@ -681,19 +809,22 @@ describe("toastSwipe.track", () => {
         onHold: (isHeld) => held.push(isHeld),
       }),
     ]);
+    bind(row, swipe.swipeProps);
 
-    expect(swipe.track(down(row, { clientX: 0, clientY: 0 }), row)).toBe(true);
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 40 }));
+    row.dispatchEvent(pointer("pointerdown", { x: 0, y: 0 }));
+    window.dispatchEvent(pointer("pointermove", { x: 0, y: 40 }));
     flush();
     expect(swipe.offset()).toEqual({ x: 0, y: 40 });
 
     dispose();
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 90 }));
-    window.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, clientY: 90 }));
+    window.dispatchEvent(pointer("pointermove", { x: 0, y: 90 }));
+    window.dispatchEvent(pointer("pointerup", { x: 0, y: 90 }));
     flush();
     expect(held).toEqual([true, false]);
     expect(thrown).toEqual([]);
-    expect(swipe.offset()).toEqual({ x: 0, y: 40 });
+    // The pan cancels with its owner, and a cancelled pointer took no
+    // decision; the move after it is not heard at all.
+    expect(swipe.offset()).toEqual({ x: 0, y: 0 });
     row.remove();
   });
 });

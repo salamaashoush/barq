@@ -867,6 +867,20 @@ describe("toast, swiping it away", () => {
     expect(toasts()).toHaveLength(0);
   });
 
+  test("it follows once the pointer has moved past the slop, not before", async () => {
+    render(() => <Toaster />);
+    toast("Saved", { duration: 10_000 });
+    flush();
+    const target = toasts()[0] as HTMLElement;
+    await drag(target, { y: 3 });
+    expect(target.getAttribute("data-swiping")).toBe("false");
+    await user.pointerMove(target, { clientX: 0, clientY: 4 });
+    flush();
+    expect(target.getAttribute("data-swiping")).toBe("true");
+    expect(target.style.getPropertyValue("--swipe-amount-y")).toBe("4px");
+    await user.pointerUp(target, { clientY: 4 });
+  });
+
   test("one that is not dismissible does not follow the pointer", async () => {
     render(() => <Toaster />);
     toast("Stay", { duration: 10_000, dismissible: false });

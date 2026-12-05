@@ -27,10 +27,10 @@
  */
 
 import { createSignal, type Accessor, type Child } from "@barqjs/core";
-import { tryCleanup } from "@barqjs/primitives/utils";
 import { isServer } from "@barqjs/web";
 
-import { access, type MaybeAccessor } from "./utils.ts";
+import { pan, type PanEvent } from "./interactions/pan.ts";
+import { access, type DOMProps, type MaybeAccessor } from "./utils.ts";
 import type { Point } from "./virtualizer.tsx";
 
 export type ToastKind = "default" | "success" | "info" | "warning" | "error" | "loading";
@@ -444,10 +444,8 @@ export type ToastSwipeDirection = "up" | "down" | "left" | "right";
 
 /** How far it has to be dragged before letting go throws it away, in px. */
 const SWIPE_THRESHOLD = 45;
-/** px per ms past which a flick throws it away however short it was. */
-const SWIPE_VELOCITY = 0.11;
-/** How far a pointer moves before the swipe has an axis. */
-const SWIPE_SLOP = 1;
+/** px per second past which a flick throws it away however short it was. */
+const SWIPE_VELOCITY = 110;
 /** How far back from the furthest point a pull has to come to be called off, in px. */
 const REVERSE_CANCEL = 10;
 
@@ -461,10 +459,14 @@ export interface ToastSwipeOptions {
   reverseCancels?: MaybeAccessor<boolean | undefined>;
   /** @default 45 */
   threshold?: MaybeAccessor<number | undefined>;
-  /** @default 0.11 */
+  /** Over the whole swipe, in px/s. @default 110 */
   velocity?: MaybeAccessor<number | undefined>;
+  /** No swipe starts: a toast that cannot be dismissed, or one still loading. */
+  isDisabled?: MaybeAccessor<boolean | undefined>;
+  /** @default Date.now */
+  now?: () => number;
   onDismiss?: (direction: ToastSwipeDirection) => void;
-  /** Told when a tracked pointer takes hold of the toast, and when it lets go. */
+  /** Told when a pointer takes hold of the toast, and when it lets go. */
   onHold?: (isHeld: boolean) => void;
 }
 
@@ -474,20 +476,8 @@ export interface ToastSwipe {
   readonly isSwiping: Accessor<boolean>;
   /** The way it was thrown, once it has been. */
   readonly direction: Accessor<ToastSwipeDirection | null>;
-  start(point: Readonly<Point>): void;
-  move(point: Readonly<Point>): void;
-  /** Ends the swipe, and answers whether it threw the toast away. */
-  end(): boolean;
-  /** Ends it where it started: a cancelled pointer took no decision. */
-  cancel(): void;
-  /**
-   * Starts a swipe from a `pointerdown` on the toast and follows the pointer
-   * to its end. Answers whether it took the gesture: a press on a control
-   * inside the toast, or with any but the main button, is left alone.
-   */
-  track(event: PointerEvent, toast: Element): boolean;
-  /** Lets go of a tracked pointer, for a toast that leaves mid-gesture. */
-  release(): void;
+  /** For the toast's element: a `pan` along one axis, locked at recognition. */
+  readonly swipeProps: DOMProps;
 }
 
 /** A control the pointer belongs to, whatever the toast would rather do. */
@@ -507,9 +497,9 @@ function resisted(delta: number): number {
  *
  * Three decisions.
  *
- * **One axis a swipe.** The first direction the pointer moves in is the one it
- * keeps, because a toast that drifts diagonally under a thumb reads as broken
- * and a diagonal has no single way to leave by.
+ * **One axis a swipe.** The axis the pointer crosses the pan's slop along is
+ * the one it keeps, because a toast that drifts diagonally under a thumb reads
+ * as broken and a diagonal has no single way to leave by.
  *
  * **Distance or speed.** A slow drag past the threshold and a short flick both
  * mean "away", and requiring both makes a flick on a phone do nothing.
@@ -517,6 +507,9 @@ function resisted(delta: number): number {
  * **The wrong way gives, and never dismisses.** It moves a little so the
  * gesture is answered, and springs back however hard it was pulled: a toast
  * anchored to the bottom that leaves upward crosses the page it was beside.
+ *
+ * The pointer is `pan`'s, which owns its listeners and lets go of them with
+ * the toast, and leaves a press on a control inside the toast to the control.
  */
 export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
   const rest = { x: 0, y: 0 } as const;
@@ -525,14 +518,16 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
   const [direction, setDirection] = createSignal<ToastSwipeDirection | null>(null);
   // The gesture's own copies. A pointer stream is read in the tick it is
   // written, and a signal write is not published until the flush.
-  let isSwiping = false;
-  let from = { x: 0, y: 0 };
   let at: Readonly<Point> = rest;
   let axis: "x" | "y" | null = null;
   let startedAt = 0;
   // The furthest the pull went the way it is going, for telling a change of
   // mind from a wobble.
   let furthest = 0;
+
+  function now(): number {
+    return (options.now ?? Date.now)();
+  }
 
   function offset(): Readonly<Point> {
     trackOffset();
@@ -552,33 +547,30 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
     return along === "x" ? (amount > 0 ? "right" : "left") : amount > 0 ? "down" : "up";
   }
 
-  function reset(): void {
-    isSwiping = false;
+  function letGo(): void {
     axis = null;
     setSwiping(false);
+    options.onHold?.(false);
+  }
+
+  function reset(): void {
+    letGo();
     place(rest);
   }
 
-  function start(point: Readonly<Point>): void {
-    from = { x: point.x, y: point.y };
-    axis = null;
+  function start(event: PanEvent): void {
+    axis = event.axis;
     furthest = 0;
-    startedAt = Date.now();
-    isSwiping = true;
+    startedAt = now();
     setDirection(null);
     setSwiping(true);
     place(rest);
+    options.onHold?.(true);
   }
 
-  function move(point: Readonly<Point>): void {
-    if (!isSwiping) return;
-    const dx = point.x - from.x;
-    const dy = point.y - from.y;
-    if (axis === null) {
-      if (Math.abs(dx) <= SWIPE_SLOP && Math.abs(dy) <= SWIPE_SLOP) return;
-      axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    }
-    const delta = axis === "x" ? dx : dy;
+  function move(event: PanEvent): void {
+    if (axis === null) return;
+    const delta = axis === "x" ? event.offsetX : event.offsetY;
     // Resistance answers a pull the wrong way along an axis the toast does
     // leave by. Along one it never leaves by there is nothing to answer.
     const leavesAlong =
@@ -588,16 +580,16 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
     place(axis === "x" ? { x: amount, y: 0 } : { x: 0, y: amount });
   }
 
-  function end(): boolean {
-    if (!isSwiping) return false;
+  function end(): void {
     const along = axis;
+    if (along === null) return;
     const amount = along === "x" ? at.x : at.y;
-    const way = along === null || amount === 0 ? null : wayOf(along, amount);
+    const way = amount === 0 ? null : wayOf(along, amount);
     // At least a millisecond, so a move and a release in the same one is a
     // fast flick rather than a division by zero.
-    const elapsed = Math.max(1, Date.now() - startedAt);
+    const elapsed = Math.max(1, now() - startedAt);
     const far = Math.abs(amount) >= (access(options.threshold) ?? SWIPE_THRESHOLD);
-    const fast = Math.abs(amount) / elapsed > (access(options.velocity) ?? SWIPE_VELOCITY);
+    const fast = (Math.abs(amount) / elapsed) * 1000 > (access(options.velocity) ?? SWIPE_VELOCITY);
     // Brought back toward where it started, it was not meant: Base UI's
     // reverse-to-cancel. Along an axis it leaves by both ways, coming back is
     // a throw the other way instead, so there is nothing to call off.
@@ -610,63 +602,25 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
     if (way !== null && allows(way) && (far || fast) && !changedMind) {
       // The offset stays where the pointer left it: the exit starts from
       // there, and snapping back first would throw it from the wrong place.
-      isSwiping = false;
-      axis = null;
-      setSwiping(false);
+      letGo();
       setDirection(way);
       options.onDismiss?.(way);
-      return true;
+      return;
     }
     reset();
-    return false;
   }
 
-  let tracking = false;
-  function onMove(event: PointerEvent): void {
-    move({ x: event.clientX, y: event.clientY });
-  }
-  function release(): void {
-    if (!tracking) return;
-    tracking = false;
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onCancel);
-    options.onHold?.(false);
-  }
-  function onUp(): void {
-    release();
-    end();
-  }
-  function onCancel(): void {
-    release();
-    reset();
-  }
+  const { panProps } = pan({
+    axis: "both",
+    lockAxis: true,
+    isDisabled: options.isDisabled,
+    shouldStart: (event) => !ownsPointer(event.target, event.currentTarget as Element),
+    now: options.now,
+    onPanStart: start,
+    onPan: move,
+    onPanEnd: end,
+    onPanCancel: reset,
+  });
 
-  tryCleanup(release);
-
-  return {
-    offset,
-    isSwiping: swiping,
-    direction,
-    start,
-    move,
-    end,
-    cancel: reset,
-    release,
-    track(event, toast) {
-      if (event.button !== 0 || tracking) return false;
-      if (ownsPointer(event.target, toast)) return false;
-      start({ x: event.clientX, y: event.clientY });
-      tracking = true;
-      options.onHold?.(true);
-      // On the window rather than through `setPointerCapture`: a toast dragged
-      // out from under the pointer stops receiving its moves, and a captured
-      // pointer would retarget the click that follows to the toast.
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onCancel);
-      tryCleanup(release);
-      return true;
-    },
-  };
+  return { offset, isSwiping: swiping, direction, swipeProps: panProps };
 }

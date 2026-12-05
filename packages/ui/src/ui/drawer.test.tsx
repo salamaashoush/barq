@@ -57,11 +57,9 @@ function sized(element: HTMLElement, extent: number): void {
 }
 
 function drag(element: HTMLElement, from: number, to: number): void {
-  element.dispatchEvent(
-    new PointerEvent("pointerdown", { bubbles: true, clientY: from, button: 0 }),
-  );
-  window.dispatchEvent(new PointerEvent("pointermove", { clientY: to }));
-  window.dispatchEvent(new PointerEvent("pointerup", { clientY: to }));
+  element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: from, button: 0 }));
+  window.dispatchEvent(pointer("pointermove", { clientY: to }));
+  window.dispatchEvent(pointer("pointerup", { clientY: to }));
 }
 
 /**
@@ -73,6 +71,17 @@ function drag(element: HTMLElement, from: number, to: number): void {
  * itself.
  */
 const START = Date.UTC(2026, 0, 1);
+
+/**
+ * A pointer event stamped with the held clock. A pan reads its release
+ * velocity from event timestamps, and happy-dom stamps them with the real
+ * clock, which the held one does not move.
+ */
+function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
+  const event = new PointerEvent(type, init);
+  Object.defineProperty(event, "timeStamp", { value: Date.now() - START });
+  return event;
+}
 
 /** Moves the held clock on, as time passing between two events. */
 function later(ms: number): void {
@@ -224,16 +233,14 @@ describe("Drawer", () => {
     flush();
     const element = content() as HTMLElement;
     sized(element, 400);
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 60 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 60 }));
     flush();
     expect(element.style.transform).toBe("translateY(60px)");
     expect(element.getAttribute("data-dragging")).toBe("");
     // A transition here would leave the drawer a third of a second behind.
     expect(element.style.transitionDuration).toBe("0s");
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 60 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 60 }));
   });
 
   test("a LEFT drawer follows the pointer across, and the other way", async () => {
@@ -242,13 +249,11 @@ describe("Drawer", () => {
     flush();
     const element = content() as HTMLElement;
     sized(element, 400);
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientX: 100, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 40 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientX: 100, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientX: 40 }));
     flush();
     expect(element.style.transform).toBe("translateX(-60px)");
-    window.dispatchEvent(new PointerEvent("pointerup", { clientX: 40 }));
+    window.dispatchEvent(pointer("pointerup", { clientX: 40 }));
   });
 
   test("a cancelled pointer puts it back rather than closing it", async () => {
@@ -257,11 +262,9 @@ describe("Drawer", () => {
     flush();
     const element = content() as HTMLElement;
     sized(element, 400);
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
-    window.dispatchEvent(new PointerEvent("pointercancel", {}));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
+    window.dispatchEvent(pointer("pointercancel", {}));
     flush();
     expect(content()).not.toBeNull();
     expect(element.style.transform).toBe("");
@@ -273,10 +276,8 @@ describe("Drawer", () => {
     flush();
     const element = content() as HTMLElement;
     sized(element, 400);
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 2 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 2 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
     expect(element.style.transform).toBe("");
   });
 
@@ -299,12 +300,79 @@ describe("Drawer", () => {
     const element = content() as HTMLElement;
     sized(element, 400);
     const field = document.querySelector('[data-testid="field"]') as HTMLElement;
-    field.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 300 }));
+    field.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 300 }));
     flush();
     expect(content()).not.toBeNull();
     expect(element.style.transform).toBe("");
+  });
+
+  interface WithButtonProps {
+    onPress: () => void;
+  }
+
+  function WithButton(props: WithButtonProps) {
+    return (
+      <Drawer>
+        <DrawerTrigger>
+          <Button>Open</Button>
+        </DrawerTrigger>
+        <DrawerContent>
+          <DrawerTitle>Name</DrawerTitle>
+          <Button onPress={props.onPress}>Inside</Button>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  test("a drag that starts on a button inside it moves the drawer, as Vaul's does", async () => {
+    let pressed = 0;
+    render(() => <WithButton onPress={() => pressed++} />);
+    await user.click(trigger());
+    flush();
+    const element = content() as HTMLElement;
+    sized(element, 400);
+    const inside = screen.getByRole("button", { name: "Inside" });
+    inside.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 60 }));
+    flush();
+    expect(element.style.transform).toBe("translateY(60px)");
+    window.dispatchEvent(pointer("pointerup", { clientY: 60 }));
+    // The click after a drag is the drag's, not the button's.
+    inside.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    flush();
+    expect(pressed).toBe(0);
+  });
+
+  test("a tap on that button is still the button's", async () => {
+    let pressed = 0;
+    render(() => <WithButton onPress={() => pressed++} />);
+    await user.click(trigger());
+    flush();
+    sized(content() as HTMLElement, 400);
+    await user.click(screen.getByRole("button", { name: "Inside" }));
+    flush();
+    expect(pressed).toBe(1);
+    expect(content()).not.toBeNull();
+  });
+
+  test("the first 10px of a touch are not yet a drag", async () => {
+    render(() => <Basic />);
+    await user.click(trigger());
+    flush();
+    const element = content() as HTMLElement;
+    sized(element, 400);
+    const touch = { pointerType: "touch", button: 0 };
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, ...touch }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 10, ...touch }));
+    flush();
+    expect(element.style.transform).toBe("");
+    // Past the slop the drawer catches up to the finger, measured from where it went down.
+    window.dispatchEvent(pointer("pointermove", { clientY: 11, ...touch }));
+    flush();
+    expect(element.style.transform).toBe("translateY(11px)");
+    window.dispatchEvent(pointer("pointerup", { clientY: 11, ...touch }));
   });
 
   test("the overlay names itself, so a stylesheet can tell it from a sheet's", async () => {
@@ -466,9 +534,9 @@ describe("Drawer handle", () => {
     const element = content() as HTMLElement;
     sized(element, 400);
     const grip = document.querySelector('[data-slot="drawer-handle"]') as HTMLElement;
-    grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 40 }));
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 40 }));
+    grip.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 40 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 40 }));
     grip.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     flush();
     expect(dialogs()).toBe(1);
@@ -481,12 +549,10 @@ describe("Drawer handle", () => {
       flush();
       const element = content() as HTMLElement;
       sized(element, 400);
-      element.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }),
-      );
+      element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
       later(took);
-      window.dispatchEvent(new PointerEvent("pointermove", { clientY: 40 }));
-      window.dispatchEvent(new PointerEvent("pointerup", { clientY: 40 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 40 }));
+      window.dispatchEvent(pointer("pointerup", { clientY: 40 }));
       flush();
       const open = dialogs();
       cleanup();
@@ -505,20 +571,18 @@ describe("Drawer handle", () => {
     flush();
     const element = content() as HTMLElement;
     sized(element, 400);
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
     expect(element.style.transform).toBe("");
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 300 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 300 }));
     flush();
     expect(dialogs()).toBe(1);
 
     const grip = document.querySelector('[data-slot="drawer-handle"]') as HTMLElement;
-    grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
+    grip.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
     expect(element.style.transform).toBe("translateY(300px)");
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 300 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 300 }));
     flush();
     expect(dialogs()).toBe(0);
   });
@@ -536,12 +600,10 @@ describe("Drawer that cannot be dismissed", () => {
     flush();
     expect(dialogs()).toBe(1);
 
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 300 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 300 }));
     expect(element.style.transform).toBe("");
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 300 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 300 }));
     flush();
     expect(dialogs()).toBe(1);
 
@@ -599,11 +661,9 @@ describe("Drawer snap points", () => {
     flush();
     const element = content() as HTMLElement;
     const from = window.innerHeight * 0.75;
-    element.dispatchEvent(
-      new PointerEvent("pointerdown", { bubbles: true, clientY: from, button: 0 }),
-    );
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 10 }));
-    window.dispatchEvent(new PointerEvent("pointerup", { clientY: 10 }));
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: from, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 10 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 10 }));
     flush();
     expect(seen).toEqual([1]);
     expect(element.style.transform).toBe("");
@@ -792,12 +852,12 @@ describe("Nested drawers", () => {
     flush();
     const inner = named("inner") as HTMLElement;
     sized(inner, 400);
-    inner.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 80 }));
+    inner.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 80 }));
     // Half way back: 8 of the 16 pixels.
-    window.dispatchEvent(new PointerEvent("pointermove", { clientY: 200 }));
+    window.dispatchEvent(pointer("pointermove", { clientY: 200 }));
     expect(named("outer")?.style.transform).toContain("-8px");
-    window.dispatchEvent(new PointerEvent("pointercancel", {}));
+    window.dispatchEvent(pointer("pointercancel", {}));
     expect(named("outer")?.style.transform).toContain("-16px");
   });
 });

@@ -907,7 +907,6 @@ export function Toast(props: ToastProps) {
 
   onCleanup(() => {
     if (frame !== undefined) cancelAnimationFrame(frame);
-    swipe.release();
     provider.attach(id, null);
     // Leaving the page with the provider is not being removed from the queue.
     if (provider.queue.get(id) === undefined) props.toast.onRemove?.();
@@ -959,9 +958,7 @@ export function Toast(props: ToastProps) {
         "--toast-swipe-movement-x": `${String(swipe.offset().x)}px`,
         "--toast-swipe-movement-y": `${String(swipe.offset().y)}px`,
       })}
-      onPointerDown={(event: PointerEvent) => {
-        if (row !== null) swipe.track(event, row);
-      }}
+      {...swipe.swipeProps}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();

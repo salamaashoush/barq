@@ -15,6 +15,7 @@ import {
   type DrawerDrag,
   type DrawerSnapPoint,
 } from "@barqjs/aria/drawer";
+import { pan, type PanEndEvent, type PanEvent } from "@barqjs/aria/interactions";
 import { portalContainer, usePortalTarget } from "@barqjs/aria/overlays";
 import { exitDuration } from "@barqjs/aria/presence";
 import { provideTriggerSlot } from "@barqjs/aria/utils";
@@ -614,7 +615,6 @@ export function DrawerContent(props: DrawerContentProps) {
   const section: RefObject<HTMLElement> = { current: null };
   let extent = 0;
   let pointer: PointerEvent | null = null;
-  let draggedTo = 0;
   let nestedIsOpen = false;
   let announced = false;
   let stopKeyboard: () => void = () => {};
@@ -685,32 +685,37 @@ export function DrawerContent(props: DrawerContentProps) {
     place();
   }
 
-  function unlisten(): void {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onCancel);
+  function onPanStart(event: PanEvent): void {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    element = target;
+    pointer = event.event;
+    const rect = target.getBoundingClientRect();
+    extent = vertical() ? rect.height : rect.width;
+    drag.start(event, extent);
+    target.setAttribute("data-dragging", "");
+    // The rule's transition is what carries the snap BACK; during the drag it
+    // would make the drawer lag a third of a second behind the finger.
+    target.style.transitionDuration = "0s";
   }
 
-  function onMove(event: PointerEvent): void {
-    pointer = event;
-    drag.move({ x: event.clientX, y: event.clientY });
-    draggedTo = Math.max(draggedTo, Math.abs(drag.offset()));
+  function onPan(event: PanEvent): void {
+    pointer = event.event;
+    drag.move(event);
     place();
     if (drawer.shouldScaleBackground()) background.drag(pulled());
     drawer.parent?.nestedDrag(pulled());
   }
 
-  function onUp(event: PointerEvent): void {
-    unlisten();
-    pointer = event;
-    const closed = drag.end();
+  function onPanEnd(event: PanEndEvent): void {
+    pointer = event.event;
+    const closed = drag.end(event);
     release();
     if (!closed) settle();
     pointer = null;
   }
 
-  function onCancel(): void {
-    unlisten();
+  function onPanCancel(): void {
     pointer = null;
     drag.cancel();
     release();
@@ -723,35 +728,28 @@ export function DrawerContent(props: DrawerContentProps) {
     drawer.parent?.nestedDrag(0);
   }
 
-  function onPointerDown(event: PointerEvent): void {
-    props.onPointerDown?.(event);
-    draggedTo = 0;
-    if (event.button !== 0 || isControl(event.target)) return;
-    if (drawer.handleOnly() && !isHandle(event.target)) return;
-    if (!drawer.dismissible() && !snaps()) return;
-    const target = event.currentTarget;
-    if (!(target instanceof HTMLElement)) return;
-    if (!canDragFrom(event.target instanceof Element ? event.target : null, target, direction()))
-      return;
-
-    element = target;
-    pointer = event;
-    const rect = target.getBoundingClientRect();
-    extent = vertical() ? rect.height : rect.width;
-    drag.start({ x: event.clientX, y: event.clientY }, extent);
-    target.setAttribute("data-dragging", "");
-    // The rule's transition is what carries the snap BACK; during the drag it
-    // would make the drawer lag a third of a second behind the finger.
-    target.style.transitionDuration = "0s";
-
-    // On the window rather than through `setPointerCapture`: a captured
-    // pointer retargets its events to the drawer, so `click` is dispatched to
-    // the drawer instead of the button that was pressed, and every control
-    // inside stops working.
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onCancel);
+  /**
+   * Whether a pointer pressed here may become a drag. A button inside does not
+   * stop it, as in Vaul: the pan only takes the pointer once it moves, so a
+   * tap on the button is still the button's.
+   */
+  function shouldStart(event: PointerEvent): boolean {
+    if (isControl(event.target)) return false;
+    if (drawer.handleOnly() && !isHandle(event.target)) return false;
+    if (!drawer.dismissible() && !snaps()) return false;
+    const surface = event.currentTarget;
+    if (!(surface instanceof Element)) return false;
+    return canDragFrom(event.target instanceof Element ? event.target : null, surface, direction());
   }
+
+  const { panProps } = pan({
+    axis: () => (vertical() ? "y" : "x"),
+    shouldStart,
+    onPanStart,
+    onPan,
+    onPanEnd,
+    onPanCancel,
+  });
 
   function announce(open: boolean): void {
     if (announced === open) return;
@@ -786,7 +784,6 @@ export function DrawerContent(props: DrawerContentProps) {
   }
 
   function unmounted(): void {
-    unlisten();
     window.removeEventListener("resize", onResize);
     stopKeyboard();
     stopKeyboard = () => {};
@@ -833,11 +830,7 @@ export function DrawerContent(props: DrawerContentProps) {
 
   const surface: DrawerSurface = {
     drag,
-    press: () => {
-      // A drag that ends over the handle is followed by a click on it.
-      if (draggedTo > 2) return;
-      drag.cycle();
-    },
+    press: () => drag.cycle(),
     nestedOpen: (open) => {
       nestedIsOpen = open;
       if (element === null) return;
@@ -883,7 +876,8 @@ export function DrawerContent(props: DrawerContentProps) {
       data-direction={direction()}
       data-vaul-drawer-direction={direction()}
       data-state={state.isOpen() ? "open" : "closed"}
-      onPointerDown={onPointerDown}
+      onPointerDown={props.onPointerDown}
+      {...panProps}
     >
       <AriaDialog {...values(named(cells(props)))} id={overlayId()} class={contents} ref={section}>
         <DrawerSurfaceProvider value={surface} onMount={mounted} onUnmount={unmounted}>

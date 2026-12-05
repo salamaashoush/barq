@@ -944,6 +944,7 @@ function ToastRow(props: ToastRowProps) {
 
   const swipe = toastSwipe({
     directions: () => stack.swipeDirections(position()),
+    isDisabled: () => !isDismissible() || entry().kind === "loading",
     onDismiss: () => stack.dismiss(id),
     onHold: stack.hold,
   });
@@ -989,14 +990,8 @@ function ToastRow(props: ToastRowProps) {
     },
   );
 
-  function onPointerDown(event: PointerEvent): void {
-    if (row === null || !isDismissible() || entry().kind === "loading") return;
-    swipe.track(event, row);
-  }
-
   onCleanup(() => {
     if (frame !== undefined) cancelAnimationFrame(frame);
-    swipe.release();
     stack.attach(id, null);
   });
 
@@ -1059,7 +1054,7 @@ function ToastRow(props: ToastRowProps) {
         "--swipe-amount-x": `${String(swipe.offset().x)}px`,
         "--swipe-amount-y": `${String(swipe.offset().y)}px`,
       })}
-      onPointerDown={onPointerDown}
+      {...swipe.swipeProps}
     >
       {data().render === undefined ? (
         <>
