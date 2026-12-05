@@ -1,7 +1,7 @@
 # Playground preview, console and design quality
 
 A design, accepted; phases 1 to 5 are built (3.3, 3.6a, 3.6b, 3.6c), phase 5 for
-moonproof only. It refines section 13
+moonproof and kadena-rs. It refines section 13
 ("Preview") of `playground-kit.md` and replaces its phase 5 preview work,
 so that the shared playground runs real apps the way StackBlitz does,
 shows their console the way a browser's devtools do, and holds one
@@ -683,7 +683,7 @@ what they read is a hot update rather than a reload.
 ### 3.6c Built in phase 5: the bridges
 
 What 3.7 sketched, as built in `@barqjs/arc-playground` and used by
-moonproof's playground. kadena-rs is not integrated yet.
+moonproof's and kadena-rs's playgrounds.
 
 ```ts
 interface PreviewAdapter {
@@ -760,11 +760,35 @@ TypeScript tests in a preview worker (moonproof's still run in the host);
 `import.meta.glob` with `query` is dropped by Vite 8's bundled dev mode, so
 moonproof reads the host packages through a plugin's virtual module.
 
-What kadena-rs needs: `packages` for the `@pact-toolbox/*` builds through
-`npm.packages`; a `/chainweb/` route to the session worker; `env` for
-`virtual:pact-toolbox/network` with the preview origin as the node URL; a
-provider for the dev wallet whose requests are services, the approval UI kept
-in the host; its scaffolds already have `index.html`.
+kadena-rs (`playground/src/preview/adapter.ts`): host packages are every
+`@pact-toolbox/*` browser package as built in the repository, fetched from
+`host-packages/` (the runtime's wasm among them, pinned to its `/@npm/` file).
+`/chainweb/` is a route to the session worker's `local`, `send`, `poll` and
+`listen`, so the unmodified `@pact-toolbox/wasm` client runs against the
+preview origin; `/dev/events` streams the playground's deploys as `pact dev`
+does, as a long poll (a route answers a whole body) that EventSource
+reconnects to with `retry: 0` and `Last-Event-ID`.
+`virtual:pact-toolbox/network` names the preview origin for the local network
+and the chosen node otherwise (a `pact dev` node is reached directly). The
+wallet provider announces a Kadena provider as an extension does, each request
+a `wallet.request` service answered by a `createDevWalletProvider` per page
+load, its approvals drawn in the playground; a provider that accepts its own
+updates turns a change of network or accounts into `res_networkChange` and
+`res_accountChange`. A page's first request waits until the wallet holds the
+network's dev accounts, which fixed reconnecting right after a reload. Two
+generic gaps closed in barq on the way: a TypeScript module's `./App.js`
+import resolves to `App.tsx`, and an Rsbuild project with no `index.html` gets
+Rsbuild's default page. Measured: the React + Vite, vanilla and React +
+Rsbuild scaffolds connect, sign, send and read back against the in-browser
+node, and React + Vite against `pact dev` too; in a production build the
+React + Vite one does the same from the frame and from a tab of its own, its
+logs and an uncaught error reach the Console with mapped stacks and the
+overlay, an edit refreshes in place with the wallet connected, and a reload of
+the playground reconnects it.
+The Next.js scaffold does not run: its App Router needs Next's own runtime
+(server layouts, `metadata`, `next/*`). A send from the preview to a remote
+node goes there directly, so the playground's Transactions panel no longer
+records it.
 
 ### 3.7 Network, node and wallet bridging
 
