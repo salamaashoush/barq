@@ -1476,6 +1476,9 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                   content: () => (
                     <Show
                       when={present() ? preview() : undefined}
+                      // Keyed: the frame belongs to one running preview, and a
+                      // project without a page must not read it once it is gone.
+                      keyed
                       fallback={
                         <div class={panel.padded}>
                           <EmptyState
@@ -1499,11 +1502,11 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                         </div>
                       }
                     >
-                      {(running: () => PlaygroundPreviewRunning) => (
+                      {(running: PlaygroundPreviewRunning) => (
                         <PreviewFrame
-                          server={running().server}
+                          server={running.server}
                           origin={previewOptions.origin}
-                          console={running().console}
+                          console={running.console}
                           onOpenLocation={goTo}
                         />
                       )}
