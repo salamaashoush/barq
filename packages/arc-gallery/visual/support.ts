@@ -5,6 +5,29 @@ export async function openSolo(page: Page, group: string, id: string): Promise<v
   await page.goto(`/${group}?solo=${id}`);
   await expect(page.locator("[data-slot=gallery-solo]")).toBeVisible();
   await page.evaluate("document.fonts.ready.then(() => true)");
+  await settled(page);
+}
+
+/**
+ * Until two readings of every element's place and size, a quarter second
+ * apart, agree: tables and logs measure their columns after they mount, and a
+ * capture taken during that pass differs from the next one.
+ */
+async function settled(page: Page): Promise<void> {
+  // Layout boxes, not painted ones: a spinner's or a progress bar's transform
+  // moves its painted box forever, and the capture freezes those itself.
+  const LAYOUT = `[...document.querySelectorAll("[data-slot=gallery-solo] *")]
+    .filter((one) => one instanceof HTMLElement)
+    .map((one) => [one.offsetLeft, one.offsetTop, one.offsetWidth, one.offsetHeight].join(","))
+    .join(";")`;
+  let before = "";
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const now = (await page.evaluate(LAYOUT)) as string;
+    if (now === before) return;
+    before = now;
+    await page.waitForTimeout(250);
+  }
+  throw new Error("the page kept moving for ten seconds");
 }
 
 /** The composed playground with its editor and its preview running. */
