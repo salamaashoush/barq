@@ -2,6 +2,8 @@ import { type Page, expect } from "@ferridriver/test";
 
 /** One example alone, `?solo=`, once it has hydrated and its fonts have loaded. */
 export async function openSolo(page: Page, group: string, id: string): Promise<void> {
+  // Examples say "3 days ago" of fixtures dated from now; a fixed now keeps it.
+  await page.context().clock.setFixedTime("2026-12-05T10:00:00Z");
   await page.goto(`/${group}?solo=${id}`);
   await expect(page.locator("[data-slot=gallery-solo]")).toBeVisible();
   await page.evaluate("document.fonts.ready.then(() => true)");
