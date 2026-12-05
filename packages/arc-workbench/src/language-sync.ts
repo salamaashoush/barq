@@ -6,7 +6,8 @@ import type {
 } from "@barqjs/arc-code/language";
 import { getOwner, onCleanup } from "@barqjs/core";
 
-import { PROBLEM_SEVERITIES, type Problem, type ProblemRelated } from "./problems-panel.tsx";
+import { PROBLEM_SEVERITIES, type Problem } from "./problems-panel.tsx";
+import type { ResultRelated } from "./result-tree.tsx";
 import type { VirtualFs } from "./virtual-fs.ts";
 
 /** What a status bar shows of a language server: whether it is up, and its work. */
@@ -160,7 +161,7 @@ export function workspaceProblems(
       .filter((file) => file.uri.startsWith(options.root))
       .flatMap((file) =>
         file.diagnostics.map((diagnostic, at): Problem => {
-          const related = diagnostic.relatedInformation?.map((one): ProblemRelated => ({
+          const related = diagnostic.relatedInformation?.map((one): ResultRelated => ({
             message: one.message,
             location: located(pathOf(one.location.uri), one.location.range),
           }));

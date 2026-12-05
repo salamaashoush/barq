@@ -1,4 +1,6 @@
 import type { Demos } from "../../gallery/types.ts";
+import Analysis from "./analysis.tsx";
+import analysis from "./analysis.tsx?raw";
 import CheckResults from "./check-results.tsx";
 import checkResults from "./check-results.tsx?raw";
 import CommandKeys from "./command-keys.tsx";
@@ -35,6 +37,7 @@ export const demos: Demos = {
   problems: { component: Problems, code: problems },
   "test-results": { component: TestResults, code: testResults },
   "check-results": { component: CheckResults, code: checkResults },
+  analysis: { component: Analysis, code: analysis },
   "status-bar": { component: StatusBar, code: statusBar },
   "share-dialog": { component: ShareDialog, code: shareDialog },
   "command-keys": { component: CommandKeys, code: commandKeys },

@@ -6,6 +6,7 @@ import { ariaViolations, render, screen, user, within } from "@barqjs/testing";
 
 import type { SourceLocation } from "@barqjs/arc";
 import { hydrates, settle } from "./test-arc.ts";
+import { type ResultTreeControls, resultTreeControls } from "./result-tree.tsx";
 import {
   type Problem,
   ProblemsPanel,
@@ -55,12 +56,27 @@ function slots(name: string): HTMLElement[] {
 }
 
 function messages(): string[] {
-  return slots("problems-panel-message").map((one) => one.textContent ?? "");
+  return slots("result-tree-label")
+    .filter((one) => one.closest('[role="row"]')?.getAttribute("aria-level") !== "1")
+    .map((one) => one.textContent ?? "");
+}
+
+function names(): string[] {
+  return [...document.querySelectorAll('[role="row"][aria-level="1"]')].map(
+    (row) => row.querySelector('[data-slot="result-tree-label"]')?.textContent ?? "",
+  );
 }
 
 function Arabic(props: ParentProps) {
   provideLocale("ar-EG");
   return <div dir="rtl">{props.children}</div>;
+}
+
+async function showSeverity(name: string): Promise<void> {
+  user.click(screen.getByRole("button", { name: "Severities" }));
+  await settle();
+  user.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(`^${name}`) }));
+  await settle();
 }
 
 describe("problemCounts", () => {
@@ -75,49 +91,47 @@ describe("ProblemsPanel", () => {
     render(() => <ProblemsPanel problems={PROBLEMS} />);
     await settle();
     const tree = screen.getByRole("treegrid", { name: "Problems" });
-    expect(slots("problems-panel-name").map((one) => one.textContent)).toEqual([
-      "list.toy",
-      "main.toy",
-    ]);
-    expect(slots("problems-panel-folder").map((one) => one.textContent)).toEqual([
-      "work/lib",
-      "work/src",
-    ]);
+    expect(names()).toEqual(["list.toy", "main.toy"]);
+    expect(
+      [...document.querySelectorAll('[aria-level="1"] [data-slot="result-tree-description"]')].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual(["work/lib", "work/src"]);
     expect(messages()).toEqual([
-      "Prefer `let` here",
-      "This loop can be a `map`",
-      "Unknown name `totl`",
-      "A similar name, `total`, is declared here",
-      "`count` is never read",
+      "Prefer let here",
+      "This loop can be a map",
+      "Unknown name totl",
+      "A similar name, total, is declared here",
+      "count is never read",
     ]);
-    expect(slots("problems-panel-position").map((one) => one.textContent)).toEqual([
-      "2:1",
-      "12:1",
-      "3:7",
-      "main.toy:1:5",
-      "8:5",
+    expect(document.querySelectorAll('[data-slot="result-tree-label"] code')).toHaveLength(5);
+    expect(slots("result-tree-place").map((one) => one.textContent)).toEqual([
+      "Ln 2, Col 1",
+      "Ln 12, Col 1",
+      "Ln 3, Col 7",
+      "Ln 1, Col 5",
+      "Ln 8, Col 5",
     ]);
-    expect(slots("problems-panel-file-count").map((one) => one.textContent)).toEqual([
-      "2 problems",
-      "2 problems",
-    ]);
+    expect(slots("result-tree-count").map((one) => one.textContent)).toEqual(["2", "2"]);
     const rows = within(tree).getAllByRole("row");
     expect(rows[0]?.getAttribute("aria-level")).toBe("1");
     expect(rows[1]?.getAttribute("aria-level")).toBe("2");
     expect(rows[5]?.getAttribute("aria-level")).toBe("3");
     expect(rows[4]?.textContent).toContain("Error");
-    expect(rows[4]?.textContent).toContain("toyc E0425");
-    expect(slots("severity-icon")[0]?.getAttribute("aria-hidden")).toBe("true");
+    expect(rows[4]?.textContent).toContain("toyc(E0425)");
+    expect(slots("result-tree-glyph")[0]?.getAttribute("aria-hidden")).toBe("true");
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
-  test("Enter or a press on a problem, or a place related to one, goes there", async () => {
-    const went: [SourceLocation, string][] = [];
+  test("a press on a problem, or a place related to one, shows it; Enter goes there", async () => {
+    const went: [SourceLocation, string, boolean][] = [];
     render(() => (
       <ProblemsPanel
         problems={PROBLEMS}
         toolbar={false}
-        onSelect={(location, problem) => went.push([location, problem.id ?? ""])}
+        onSelect={(location, problem, how) =>
+          went.push([location, problem.id ?? "", how.preserveFocus])
+        }
       />
     ));
     await settle();
@@ -125,14 +139,18 @@ describe("ProblemsPanel", () => {
     expect(document.activeElement?.textContent).toContain("list.toy");
     await user.keyboard("{ArrowDown}{Enter}");
     flush();
-    expect(went).toEqual([[PROBLEMS[3]?.location as SourceLocation, "p4"]]);
+    expect(went).toEqual([[PROBLEMS[3]?.location as SourceLocation, "p4", false]]);
 
-    await user.click(screen.getByText("A similar name, `total`, is declared here"));
+    await user.click(screen.getByText("A similar name,", { exact: false }));
     flush();
-    expect(went.at(-1)).toEqual([{ uri: "file:///work/src/main.toy", line: 1, column: 5 }, "p2"]);
+    expect(went.at(-1)).toEqual([
+      { uri: "file:///work/src/main.toy", line: 1, column: 5 },
+      "p2",
+      true,
+    ]);
   });
 
-  test("folds a document by the keyboard, by Enter on it, and by a press, and reports it", async () => {
+  test("folds a document by the keyboard, by Enter on it, and by its chevron, and reports it", async () => {
     const folds: string[][] = [];
     render(() => (
       <ProblemsPanel
@@ -146,13 +164,13 @@ describe("ProblemsPanel", () => {
     await user.keyboard("{ArrowLeft}");
     flush();
     expect(folds.at(-1)).toEqual(["file:///work/lib/list.toy"]);
-    expect(slots("problems-panel-message")).toHaveLength(3);
+    expect(messages()).toHaveLength(3);
     await user.keyboard("{Enter}");
     flush();
     expect(folds.at(-1)).toEqual([]);
-    expect(slots("problems-panel-message")).toHaveLength(5);
+    expect(messages()).toHaveLength(5);
 
-    await user.click(slots("problems-panel-expand")[0] as HTMLElement);
+    await user.click(slots("tree-view-expand")[0] as HTMLElement);
     flush();
     expect(folds.at(-1)).toEqual(["file:///work/lib/list.toy"]);
   });
@@ -163,21 +181,25 @@ describe("ProblemsPanel", () => {
       <ProblemsPanel problems={PROBLEMS} onSeveritiesChange={(next) => severities.push(next)} />
     ));
     await settle();
-    const toggles = slots("problems-panel-severity").map((one) => one.textContent);
-    expect(toggles).toEqual(["Error1", "Warning1", "Info1", "Hint1"]);
-    await user.click(screen.getByRole("button", { name: "Hint 1" }));
-    await user.click(screen.getByRole("button", { name: "Info 1" }));
-    flush();
+    user.click(screen.getByRole("button", { name: "Severities" }));
+    await settle();
+    expect(screen.getAllByRole("menuitemcheckbox").map((one) => one.textContent)).toEqual([
+      "Error1",
+      "Warning1",
+      "Info1",
+      "Hint1",
+    ]);
+    user.keyboard("{Escape}");
+    await settle();
+    await showSeverity("Hint");
+    await showSeverity("Info");
     expect(severities.at(-1)).toEqual(["error", "warning"]);
-    expect(slots("problems-panel-name").map((one) => one.textContent)).toEqual(["main.toy"]);
+    expect(names()).toEqual(["main.toy"]);
 
     await user.type(screen.getByRole("searchbox", { name: "Filter problems" }), "e0425");
     flush();
-    expect(messages()).toEqual([
-      "Unknown name `totl`",
-      "A similar name, `total`, is declared here",
-    ]);
-    expect(slots("problems-panel-status")[0]?.textContent).toBe("1 problem matches");
+    expect(messages()).toEqual(["Unknown name totl", "A similar name, total, is declared here"]);
+    expect(slots("result-tree-status")[0]?.textContent).toBe("1 problem matches");
 
     await user.type(screen.getByRole("searchbox", { name: "Filter problems" }), "zzz");
     flush();
@@ -185,6 +207,7 @@ describe("ProblemsPanel", () => {
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     flush();
     expect(messages()).toHaveLength(5);
+    expect(severities.at(-1)).toEqual(["error", "warning", "info", "hint"]);
   });
 
   test("controlled: the caller's severities, query and folds, and what changes them", async () => {
@@ -201,14 +224,40 @@ describe("ProblemsPanel", () => {
       />
     ));
     await settle();
-    expect(messages()).toEqual(["`count` is never read"]);
+    expect(messages()).toEqual(["count is never read"]);
     setQuery("");
     flush();
     expect(messages()).toHaveLength(3);
     setCollapsed(["file:///work/src/main.toy"]);
     flush();
     expect(messages()).toHaveLength(0);
-    expect(slots("problems-panel-name").map((one) => one.textContent)).toEqual(["main.toy"]);
+    expect(names()).toEqual(["main.toy"]);
+  });
+
+  test("controls drawn elsewhere filter the panel, which then draws no filter row", async () => {
+    let controls: ResultTreeControls | undefined;
+    render(() => {
+      controls = resultTreeControls();
+      const Controls = controls.Controls;
+      return (
+        <>
+          <div data-testid="bar">
+            <Controls />
+          </div>
+          <ProblemsPanel problems={PROBLEMS} controls={controls} />
+        </>
+      );
+    });
+    await settle();
+    expect(slots("result-tree-toolbar")).toHaveLength(0);
+    const bar = screen.getByTestId("bar");
+    await user.type(within(bar).getByRole("searchbox", { name: "Filter problems" }), "map");
+    flush();
+    expect(messages()).toEqual(["This loop can be a map"]);
+    expect(controls?.query()).toBe("map");
+    user.click(within(bar).getByRole("button", { name: "Collapse all" }));
+    await settle();
+    expect(messages()).toHaveLength(0);
   });
 
   test("empty, loading and failed", async () => {
@@ -224,48 +273,45 @@ describe("ProblemsPanel", () => {
     expect(screen.getByRole("region", { name: "Problems" }).getAttribute("aria-busy")).toBe("true");
     expect(screen.getByText("Checking...")).toBeDefined();
     expect(
-      document.querySelector('[data-slot="problems-panel-loading"] [data-slot="spinner"]'),
-    ).not.toBeNull();
+      document.querySelectorAll('[data-slot="result-tree-loading"] [data-slot="skeleton"]'),
+    ).toHaveLength(3);
     setState("empty");
     flush();
     expect(screen.getByText("No problems")).toBeDefined();
-    expect(slots("problems-panel-severity")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Severities" })).toBeNull();
     setState("failed");
     flush();
     expect(screen.getByRole("alert").textContent).toBe("The checker stopped");
   });
 
-  test("a long message wraps, and a right-to-left page indents on the start edge", async () => {
+  test("a long message truncates with its whole text as a title, and right to left reads", async () => {
+    const message = "اسم غير معروف ".repeat(40);
     render(() => (
       <Arabic>
         <ProblemsPanel
-          problems={[
-            {
-              severity: "error",
-              message: "اسم غير معروف ".repeat(40),
-              location: { uri: "src/رئيسي.toy", line: 1 },
-            },
-          ]}
+          problems={[{ severity: "error", message, location: { uri: "src/رئيسي.toy", line: 1 } }]}
         />
       </Arabic>
     ));
     await settle();
-    expect(slots("problems-panel-name")[0]?.textContent).toBe("رئيسي.toy");
-    expect(slots("problems-panel-message")[0]?.getAttribute("dir")).toBe("auto");
-    expect(slots("problems-panel-position")[0]?.getAttribute("dir")).toBe("ltr");
+    expect(names()).toEqual(["رئيسي.toy"]);
+    const label = slots("result-tree-label")[1];
+    expect(label?.getAttribute("dir")).toBe("auto");
+    expect(label?.getAttribute("title")).toBe(message);
+    expect(slots("result-tree-place")[0]?.getAttribute("dir")).toBe("ltr");
     const css = collectCss();
-    expect(css).toContain("overflow-wrap:anywhere");
+    expect(css).toContain("text-overflow:ellipsis");
     expect(css).toContain("padding-inline-start:");
   });
 
   test("a class per part", async () => {
     render(() => (
-      <ProblemsPanel problems={PROBLEMS} class="mine" classes={{ root: "r", message: "m" }} />
+      <ProblemsPanel problems={PROBLEMS} class="mine" classes={{ root: "r", label: "m" }} />
     ));
     await settle();
     expect(slots("problems-panel")[0]?.classList.contains("mine")).toBe(true);
     expect(slots("problems-panel")[0]?.classList.contains("r")).toBe(true);
-    expect(slots("problems-panel-message")[0]?.classList.contains("m")).toBe(true);
+    expect(slots("result-tree-label")[0]?.classList.contains("m")).toBe(true);
   });
 });
 
@@ -284,9 +330,7 @@ describe("a problems panel hydrates", () => {
         );
       }
     `);
-    expect(result.container.querySelectorAll('[data-slot="problems-panel-message"]')).toHaveLength(
-      3,
-    );
+    expect(result.container.querySelectorAll('[data-slot="result-tree-label"]')).toHaveLength(5);
     result.unmount();
   });
 
@@ -298,7 +342,7 @@ describe("a problems panel hydrates", () => {
       }
     `);
     expect(
-      result.container.querySelector('[data-slot="problems-panel-empty"]')?.textContent,
+      result.container.querySelector('[data-slot="result-tree-empty"]')?.textContent,
     ).toContain("All clear");
     result.unmount();
   });

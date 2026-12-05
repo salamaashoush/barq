@@ -4,38 +4,30 @@ import {
   type JSXElement,
   Show,
   createEffect,
-  children,
   createMemo,
   createSignal,
 } from "@barqjs/core";
-import { variants } from "@barqjs/css";
-import type { Key } from "@barqjs/aria/collections";
 import { useLocale } from "@barqjs/aria/i18n";
-import {
-  Tree,
-  TreeItem,
-  TreeItemContent,
-  TreeItemExpandButton,
-  type TreeItemRenderState,
-} from "@barqjs/aria/tree";
 import { controllable } from "@barqjs/aria/utils";
-import { ChevronRight } from "@barqjs/lucide/icons/chevron-right";
 import { Play } from "@barqjs/lucide/icons/play";
 import { RotateCcw } from "@barqjs/lucide/icons/rotate-ccw";
 import { Square } from "@barqjs/lucide/icons/square";
-import { on } from "@barqjs/ui/conditions";
 import { Button } from "@barqjs/ui/button";
-import { icon } from "@barqjs/ui/shared-icon";
-import { Spinner } from "@barqjs/ui/spinner";
-import { srOnly } from "@barqjs/ui/sr-only";
-import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
 import { isServer } from "@barqjs/web";
 
-import { codeSurface } from "@barqjs/arc/style";
-import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
-import { type SourceLocation, documentName, positionText } from "@barqjs/arc";
 import {
+  type ArcMessages,
+  type Customisable,
+  IconButton,
+  type SourceLocation,
+  StatusIcon,
+  type StatusIconKind,
+  documentName,
+  useArcMessages,
+} from "@barqjs/arc";
+import {
+  arcLayer as arc,
+  codeSurface,
   edge,
   fg,
   gap,
@@ -47,13 +39,15 @@ import {
   truncate,
   type,
 } from "@barqjs/arc/style";
-import { EmptyState } from "@barqjs/arc";
-import { StatusIcon, type StatusIconKind } from "@barqjs/arc";
-import { IconButton } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
-import { treeViewStyles } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
-import { centeredEmptyState } from "./panel-empty.ts";
+import { PaneSection } from "./pane.tsx";
+import {
+  type OpenFocus,
+  type ResultItem,
+  ResultTree,
+  type ResultTreeControls,
+  type ResultTreeSlots,
+} from "./result-tree.tsx";
 import * as english from "@barqjs/arc/english";
 
 const WORDS = {
@@ -78,6 +72,11 @@ const WORDS = {
   testQueued: english.testQueued,
   testRunning: english.testRunning,
   testSkipped: english.testSkipped,
+  resultPlace: english.resultPlace,
+  cursorPosition: english.cursorPosition,
+  coverage: english.coverage,
+  coverageNone: english.coverageNone,
+  coverageOf: english.coverageOf,
 };
 
 export type TestStatus = "passed" | "failed" | "skipped" | "running" | "queued";
@@ -179,6 +178,8 @@ function statusName(
     | "testsLoading"
     | "testsNoMatches"
     | "testsTook"
+    | "resultPlace"
+    | "cursorPosition"
   >,
 ): string {
   switch (status) {
@@ -219,103 +220,79 @@ function TestStatusIcon(props: TestStatusIconProps) {
   );
 }
 
-const tree = treeViewStyles();
-
-export const testResultsStyles = variants({
-  slots: {
-    // The container the body's columns ask about: a query never reads the element it styles.
-    root: arc(layout.container, layout.column, layout.minZero, layout.clip, surface.bordered),
-    toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
-      boxSizing: "border-box",
-      minBlockSize: "calc(var(--spacing) * 11 + 1px)",
-      padding: space.x2,
-    }),
-    actions: arc(layout.row, gap[1]),
-    statuses: arc(layout.minZero, layout.scrollInline),
-    status: arc(gap[1]),
-    count: arc(type.numeric, fg.muted),
-    total: arc(type.meta, type.numeric, layout.pushEnd),
-    body: arc(layout.container, layout.minZero, layout.grow, layout.minZeroBlock, {
-      display: "grid",
-      gridTemplateColumns: "minmax(0, 1fr)",
-      [on.cqLg]: { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" },
-    }),
-    tree: arc(layout.scrollBlock, {
-      padding: space.x1,
-      maxHeight: "var(--tests-height, 28rem)",
-    }),
-    row: arc({}),
-    content: arc({}),
-    expand: arc({}),
-    spacer: arc({}),
-    icon: arc(layout.inlineCentre, layout.noShrink, glyph.sm),
-    name: arc(truncate, layout.minZero),
-    duration: arc(type.meta, type.numeric, layout.noShrink, layout.pushEnd),
-    run: arc(layout.noShrink),
-    detail: arc(layout.column, gap[3], layout.minZero, layout.scrollBlock, edge.top, {
-      padding: space.x3,
-      [on.cqLg]: { borderBlockStartWidth: "0px", borderInlineStartWidth: "1px" },
-    }),
-    heading: arc(layout.row, gap[2], type.label, layout.minZero),
-    meta: arc(type.meta, type.numeric),
-    message: arc(codeSurface, type.written, fg.danger, rounded.md, {
-      padding: space.x3,
-      overflowX: "auto",
+const detailStyles = {
+  icon: arc(layout.inlineCentre, layout.noShrink, glyph.sm),
+  heading: arc(layout.row, gap[2], type.label, layout.minZero),
+  meta: arc(type.meta, type.numeric),
+  message: arc(codeSurface, type.written, fg.danger, rounded.md, {
+    padding: space.x3,
+    overflowX: "auto",
+    backgroundColor: "var(--danger-subtle)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: "color-mix(in oklab, var(--danger) 20%, transparent)",
+  }),
+  sides: arc(layout.column, gap[1.5]),
+  side: arc(layout.column, gap[1]),
+  sideLabel: arc(type.caption, fg.muted),
+  sideText: arc(codeSurface, type.written, surface.sunken, edge.all, rounded.md, {
+    padding: space.x2,
+    overflowX: "auto",
+  }),
+  diffLegend: arc(layout.row, gap[3], type.caption),
+  diffLegendExpected: arc(fg.danger),
+  diffLegendActual: arc({ color: "var(--success-foreground)" }),
+  diffBlock: arc(codeSurface, type.written, surface.sunken, edge.all, rounded.md, {
+    paddingBlock: space.x1,
+    overflowX: "auto",
+  }),
+  diffLine: arc(layout.row, {
+    paddingInline: space.x2,
+    minWidth: "max-content",
+    "&[data-kind=remove]": {
       backgroundColor: "var(--danger-subtle)",
-      borderWidth: "1px",
-      borderStyle: "solid",
-      borderColor: "color-mix(in oklab, var(--danger) 20%, transparent)",
-    }),
-    sides: arc(layout.column, gap[1.5]),
-    side: arc(layout.column, gap[1]),
-    sideLabel: arc(type.caption, fg.muted),
-    sideText: arc(codeSurface, type.written, surface.sunken, edge.all, rounded.md, {
-      padding: space.x2,
-      overflowX: "auto",
-    }),
-    diffLegend: arc(layout.row, gap[3], type.caption),
-    diffLegendExpected: arc(fg.danger),
-    diffLegendActual: arc({ color: "var(--success-foreground)" }),
-    diffBlock: arc(codeSurface, type.written, surface.sunken, edge.all, rounded.md, {
-      paddingBlock: space.x1,
-      overflowX: "auto",
-    }),
-    diffLine: arc(layout.row, {
-      paddingInline: space.x2,
-      minWidth: "max-content",
-      "&[data-kind=remove]": {
-        backgroundColor: "var(--danger-subtle)",
-        color: "var(--danger-foreground)",
-      },
-      "&[data-kind=add]": {
-        backgroundColor: "var(--success-subtle)",
-        color: "var(--success-foreground)",
-      },
-    }),
-    diffSign: arc(layout.noShrink, {
-      width: "2ch",
-      userSelect: "none",
-      opacity: "0.8",
-    }),
-    trace: arc(codeSurface, type.written, fg.muted, surface.sunken, edge.all, rounded.md, {
-      padding: space.x2,
-      overflowX: "auto",
-    }),
-    source: arc({ alignSelf: "flex-start" }),
-    hint: arc(type.meta),
-    empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
-      padding: space.x4,
-      textAlign: "center",
-    }),
-  },
-  variants: {
-    flush: { true: { root: arc(edge.none, rounded.none) }, false: {} },
-  },
-});
+      color: "var(--danger-foreground)",
+    },
+    "&[data-kind=add]": {
+      backgroundColor: "var(--success-subtle)",
+      color: "var(--success-foreground)",
+    },
+  }),
+  diffSign: arc(layout.noShrink, {
+    width: "2ch",
+    userSelect: "none",
+    opacity: "0.8",
+  }),
+  trace: arc(codeSurface, type.written, fg.muted, surface.sunken, edge.all, rounded.md, {
+    padding: space.x2,
+    overflowX: "auto",
+  }),
+  source: arc({ alignSelf: "flex-start" }),
+  area: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
+  total: arc(type.meta, type.numeric, layout.noShrink, { paddingInline: space.x1 }),
+};
 
-type Slots = ReturnType<typeof testResultsStyles>;
+type Slots = typeof detailStyles;
 
-export interface TestResultsProps extends Customisable<Slots> {
+/** One thing a coverage report counts: lines, branches, ledger operations. */
+export interface CoverageMeasure {
+  id: string;
+  label: string;
+  hit: number;
+  total: number;
+}
+
+/** A file, a contract or a function, with how much of each measure its tests reached. */
+export interface CoverageNode {
+  id: string;
+  label: string;
+  location?: SourceLocation;
+  /** Lines, branches, ledger operations: what was hit of what there is. */
+  measures: readonly CoverageMeasure[];
+  children?: readonly CoverageNode[];
+}
+
+export interface TestResultsProps extends Customisable<ResultTreeSlots> {
   /** No edge or corner of its own, for a panel that fills a pane already drawn by what holds it. */
   flush?: boolean;
   tests: readonly TestNode[];
@@ -330,8 +307,8 @@ export interface TestResultsProps extends Customisable<Slots> {
   /** A run is going: the run buttons wait, and Stop calls this. */
   onStop?: () => void;
   running?: boolean;
-  /** Enter on a test, or its Go to source: where it, or its failure, is written. */
-  onSelect?: (location: SourceLocation, test: TestNode) => void;
+  /** A test was pressed (`preserveFocus`) or entered, or its Go to source: where it, or its failure, is written. */
+  onSelect?: (location: SourceLocation, test: TestNode, how: OpenFocus) => void;
   /** The statuses shown. @default every status */
   statuses?: readonly TestStatus[];
   defaultStatuses?: readonly TestStatus[];
@@ -340,6 +317,8 @@ export interface TestResultsProps extends Customisable<Slots> {
   selected?: string | null;
   defaultSelected?: string | null;
   onSelectedChange?: (id: string | null) => void;
+  /** The filter, the menus and the run buttons drawn elsewhere: a view's title bar. */
+  controls?: ResultTreeControls;
   /** Finding the tests. */
   isLoading?: boolean;
   /** Why the tests could not be found or run. */
@@ -350,6 +329,10 @@ export interface TestResultsProps extends Customisable<Slots> {
   renderDiff?: (props: TestFailureDiffProps) => Child;
   /** The tree's tallest, a CSS length. @default 28rem */
   height?: string;
+  /** What the last run reached, as a Coverage section under the tests. */
+  coverage?: readonly CoverageNode[];
+  /** A coverage row was opened: draw its document's coverage, go to it. */
+  onShowCoverage?: (node: CoverageNode) => void;
   id?: string;
 }
 
@@ -453,25 +436,6 @@ function loadDiff(): void {
   );
 }
 
-interface Shown {
-  node: TestNode;
-  children?: Shown[];
-}
-
-function filtered(nodes: readonly TestNode[], wanted: ReadonlySet<TestStatus>): Shown[] {
-  return nodes.flatMap((node): Shown[] => {
-    if (node.children === undefined) return wanted.has(node.status ?? "queued") ? [{ node }] : [];
-    const kept = filtered(node.children, wanted);
-    return kept.length === 0 ? [] : [{ node, children: kept }];
-  });
-}
-
-function suiteKeys(nodes: readonly TestNode[]): string[] {
-  return nodes.flatMap((node) =>
-    node.children === undefined ? [] : [node.id, ...suiteKeys(node.children)],
-  );
-}
-
 function findTest(nodes: readonly TestNode[], id: string | null): TestNode | undefined {
   if (id === null) return undefined;
   for (const node of nodes) {
@@ -485,7 +449,8 @@ function findTest(nodes: readonly TestNode[], id: string | null): TestNode | und
 /**
  * A test run read as a tree of suites and tests: each one's status and
  * time, the run's counts, and the chosen test's failure beside the tree
- * with what was expected against what came back.
+ * with what was expected against what came back; under it, what the run
+ * covered.
  *
  * ```tsx
  * <TestResults
@@ -499,39 +464,35 @@ function findTest(nodes: readonly TestNode[], id: string | null): TestNode | und
  * />
  * ```
  *
- * On `@barqjs/aria`'s tree: Up and Down choose a test and show its result,
- * Left and Right fold a suite, Enter goes to the test's source through
- * `onSelect`, and each row's run button is reached with Right. The counts
- * filter by status. The diff is `CodeDiff`, loaded the first time a
+ * A `ResultTree` grouped by suite, with test statuses as its statuses: the
+ * arrows choose a test and show its result, Left and Right fold a suite,
+ * Enter goes to the test's source through `onSelect`, and each row's run
+ * button shows under the pointer and with focus. The status menu counts
+ * tests, not suites. The diff is `CodeDiff`, loaded the first time a
  * failure has both sides; until then, and on a server, the two sides are
- * shown as text.
+ * shown as text. `coverage` adds a Coverage section: each node's measures
+ * as percentages, a measure with nothing to cover as "none".
  */
 export function TestResults(props: TestResultsProps) {
   const messages = useArcMessages(WORDS);
-  const empty = children(() => props.empty);
   const locale = useLocale();
-  function cls(): Slots {
-    return parts(testResultsStyles({ flush: props.flush === true }), props.classes);
-  }
-  const [statuses, setStatuses] = controllable<readonly TestStatus[]>(
-    () => props.statuses,
-    () => props.defaultStatuses ?? TEST_STATUSES,
-    (next) => props.onStatusesChange?.([...next]),
-  );
-  const [selected, setSelected] = controllable<string | null>(
-    () => props.selected,
-    () => props.defaultSelected ?? null,
-    (next) => props.onSelectedChange?.(next),
-  );
   const counts = createMemo(() => testCounts(props.tests));
-  function present(): TestStatus[] {
-    return TEST_STATUSES.filter((status) => counts()[status] > 0);
-  }
-  const shown = createMemo(() => filtered(props.tests, new Set(statuses())));
-  // Every suite is open, the ones that arrive with a later run included,
-  // except those the reader closed.
-  const [closed, setClosed] = createSignal<ReadonlySet<string>>(new Set());
-  const expanded = createMemo(() => suiteKeys(props.tests).filter((key) => !closed().has(key)));
+  const index = createMemo(() => {
+    const byId = new Map<string, TestNode>();
+    function itemOf(node: TestNode): ResultItem {
+      byId.set(node.id, node);
+      return {
+        id: node.id,
+        label: node.name,
+        status: testStatus(node),
+        ...(node.duration === undefined
+          ? {}
+          : { end: testDurationText(node.duration, locale().locale) }),
+        ...(node.children === undefined ? {} : { children: node.children.map(itemOf) }),
+      };
+    }
+    return { items: props.tests.map(itemOf), byId };
+  });
   function failedIds(): string[] {
     return leaves(props.tests)
       .filter((test) => test.status === "failed")
@@ -547,12 +508,17 @@ export function TestResults(props: TestResultsProps) {
       ? undefined
       : tests.reduce((sum, test) => sum + (test.duration ?? 0), 0);
   }
+  function go(node: TestNode, preserveFocus: boolean): void {
+    const location = node.failure?.location ?? node.location;
+    if (location !== undefined) props.onSelect?.(location, node, { preserveFocus });
+  }
+  const [selected, setSelected] = controllable<string | null>(
+    () => props.selected,
+    () => props.defaultSelected ?? null,
+    (next) => props.onSelectedChange?.(next),
+  );
   function chosen(): TestNode | undefined {
     return findTest(props.tests, selected());
-  }
-  function go(node: TestNode): void {
-    const location = node.failure?.location ?? node.location;
-    if (location !== undefined) props.onSelect?.(location, node);
   }
 
   if (!isServer) {
@@ -572,285 +538,195 @@ export function TestResults(props: TestResultsProps) {
   }
 
   return (
-    <section
-      class={arc(cls().root, props.class, props.className)}
-      id={props.id}
-      data-slot="test-results"
-      aria-label={props["aria-label"] ?? messages().testResults}
-      aria-busy={props.isLoading === true || props.running === true ? "true" : undefined}
-      style={props.height === undefined ? {} : { "--tests-height": props.height }}
-    >
-      <div class={cls().toolbar} data-slot="test-results-toolbar">
-        <Show when={props.onRunAll !== undefined || props.onRerunFailed !== undefined}>
-          <div class={cls().actions}>
+    <div class={detailStyles.area} data-slot="test-results-area">
+      <ResultTree
+        slot="test-results"
+        class={props.class}
+        className={props.className}
+        classes={props.classes}
+        id={props.id}
+        flush={props.flush}
+        height={props.height ?? "28rem"}
+        aria-label={props["aria-label"] ?? messages().testResults}
+        busy={props.running === true}
+        items={index().items}
+        shownStatuses={
+          props.statuses === undefined
+            ? undefined
+            : TEST_STATUSES.every((one) => props.statuses?.includes(one))
+              ? null
+              : props.statuses
+        }
+        defaultShownStatuses={props.defaultStatuses ?? null}
+        onShownStatusesChange={(next) =>
+          props.onStatusesChange?.(
+            next === null ? [...TEST_STATUSES] : TEST_STATUSES.filter((one) => next.includes(one)),
+          )
+        }
+        selected={selected()}
+        onSelectedChange={setSelected}
+        controls={props.controls}
+        statusesLabel={messages().testStatuses}
+        isLoading={props.isLoading}
+        loadingText={messages().testsLoading}
+        errorMessage={props.errorMessage}
+        empty={props.empty ?? messages().testsEmpty}
+        noMatches={messages().testsNoMatches}
+        detailEmpty={messages().testChoose}
+        onOpen={(item, how) => {
+          const node = index().byId.get(item.id);
+          if (node !== undefined) go(node, how.preserveFocus);
+        }}
+        actions={
+          props.onRun === undefined
+            ? undefined
+            : (item) => {
+                const node = index().byId.get(item.id);
+                if (node === undefined) return [];
+                const status = testStatus(node);
+                return [
+                  {
+                    id: "run",
+                    icon: Play,
+                    label:
+                      status === "failed" || status === "passed"
+                        ? messages().rerunTest(node.name)
+                        : messages().runTest(node.name),
+                    isDisabled: props.running === true,
+                    onAction: () => props.onRun?.(node.id),
+                  },
+                ];
+              }
+        }
+        toolbarActions={
+          <>
             <Show when={props.onRunAll !== undefined}>
-              <Button
+              <IconButton
                 size="sm"
-                variant="outline"
-                data-slot="test-results-run-all"
+                tooltipSide="bottom"
+                slot="test-results-run-all"
+                label={messages().runAllTests}
                 isDisabled={props.running === true}
                 onPress={() => props.onRunAll?.()}
               >
-                <Play aria-hidden="true" />
-                {messages().runAllTests}
-              </Button>
+                <Play />
+              </IconButton>
             </Show>
             <Show when={props.onRerunFailed !== undefined}>
-              <Button
+              <IconButton
                 size="sm"
-                variant="outline"
-                data-slot="test-results-rerun-failed"
+                tooltipSide="bottom"
+                slot="test-results-rerun-failed"
+                label={messages().rerunFailedTests}
                 isDisabled={props.running === true || counts().failed === 0}
                 onPress={() => props.onRerunFailed?.(failedIds())}
               >
-                <RotateCcw aria-hidden="true" />
-                {messages().rerunFailedTests}
-              </Button>
+                <RotateCcw />
+              </IconButton>
             </Show>
             <Show when={props.running === true && props.onStop !== undefined}>
-              <Button
+              <IconButton
                 size="sm"
-                variant="outline"
-                data-slot="test-results-stop"
+                tooltipSide="bottom"
+                slot="test-results-stop"
+                label={messages().stopTests}
                 onPress={() => props.onStop?.()}
               >
-                <Square aria-hidden="true" />
-                {messages().stopTests}
-              </Button>
+                <Square />
+              </IconButton>
             </Show>
-          </div>
-        </Show>
-        <Show when={present().length > 0}>
-          <ToggleGroup
-            type="multiple"
-            variant="outline"
-            size="sm"
-            class={cls().statuses}
-            aria-label={messages().testStatuses}
-            value={[...statuses()]}
-            onValueChange={(value: string | string[]) => {
-              setStatuses((Array.isArray(value) ? value : [value]) as TestStatus[]);
-            }}
-          >
-            <For each={present()}>
-              {(status: TestStatus) => (
-                <ToggleGroupItem
-                  value={status}
-                  class={cls().status}
-                  data-slot="test-results-filter"
-                >
-                  <TestStatusIcon status={status} class={cls().icon} />
-                  {statusName(status, messages())}
-                  <span class={cls().count}>{counts()[status]}</span>
-                </ToggleGroupItem>
-              )}
-            </For>
-          </ToggleGroup>
-        </Show>
-        <Show when={total() !== undefined}>
-          <span class={cls().total} data-slot="test-results-total">
-            {messages().testsTook(testDurationText(total() ?? 0, locale().locale))}
-          </span>
-        </Show>
-      </div>
-      <Show
-        when={props.errorMessage === undefined}
-        fallback={
-          <div class={arc(cls().empty, fg.danger)} role="alert" data-slot="test-results-error">
-            {props.errorMessage}
-          </div>
+            <Show when={total() !== undefined}>
+              <span class={detailStyles.total} data-slot="test-results-total">
+                {messages().testsTook(testDurationText(total() ?? 0, locale().locale))}
+              </span>
+            </Show>
+          </>
         }
-      >
-        <Show
-          when={props.isLoading !== true || props.tests.length > 0}
-          fallback={
-            <div class={cls().empty} data-slot="test-results-loading">
-              <Spinner />
-              {messages().testsLoading}
-            </div>
-          }
-        >
-          <Show
-            when={shown().length > 0}
-            fallback={
-              <div class={cls().empty} data-slot="test-results-empty">
-                <EmptyState
-                  placement="section"
-                  classes={centeredEmptyState}
-                  kind={props.tests.length === 0 ? "empty" : "filtered"}
-                  heading={
-                    props.tests.length === 0
-                      ? empty.isEmpty()
-                        ? messages().testsEmpty
-                        : props.empty
-                      : messages().testsNoMatches
-                  }
-                  onClearFilters={() => setStatuses(TEST_STATUSES)}
-                />
-              </div>
-            }
-          >
-            <div class={cls().body} data-slot="test-results-body">
-              <Tree<Shown>
-                class={arc(tree.root, cls().tree)}
-                data-slot="test-results-tree"
-                aria-label={props["aria-label"] ?? messages().testResults}
-                items={shown()}
-                getKey={(row: Shown) => row.node.id}
-                getTextValue={(row: Shown) => row.node.name}
-                getChildren={(row: Shown) => row.children}
-                expandedKeys={expanded()}
-                onExpandedChange={(keys: Set<Key>) => {
-                  setClosed(new Set(suiteKeys(props.tests).filter((key) => !keys.has(key))));
-                }}
-                selectionMode="single"
-                selectionBehavior="replace"
-                selectedKeys={selected() === null ? [] : [selected() as string]}
-                onSelectionChange={(keys: "all" | Set<Key>) => {
-                  if (keys === "all") return;
-                  const [first] = keys;
-                  setSelected(first === undefined ? null : String(first));
-                }}
-                onAction={(key: Key) => {
-                  const node = findTest(props.tests, String(key));
-                  if (node !== undefined) go(node);
-                }}
-              >
-                {(row: Shown) => (
-                  <TreeItem
-                    class={arc(tree.row, cls().row)}
-                    data-slot={
-                      row.children === undefined ? "test-results-test" : "test-results-suite"
-                    }
-                    hasChildItems={row.children !== undefined}
-                  >
-                    <TreeItemContent>
-                      {(state: TreeItemRenderState) => (
-                        <TestLine
-                          row={row}
-                          state={state}
-                          classes={cls()}
-                          messages={messages()}
-                          locale={locale().locale}
-                          running={props.running === true}
-                          onRun={props.onRun}
-                        />
-                      )}
-                    </TreeItemContent>
-                  </TreeItem>
-                )}
-              </Tree>
-              <div
-                class={cls().detail}
-                data-slot="test-results-detail"
-                role="region"
-                aria-label={chosen()?.name ?? messages().testResult}
-                aria-live="polite"
-              >
-                <Show
-                  when={chosen()}
-                  keyed
-                  fallback={<p class={cls().hint}>{messages().testChoose}</p>}
-                >
-                  {(node: TestNode) => (
-                    <TestDetail
-                      node={node}
-                      classes={cls()}
-                      messages={messages()}
-                      locale={locale().locale}
-                      onSelect={props.onSelect === undefined ? undefined : () => go(node)}
-                      renderDiff={props.renderDiff}
-                    />
-                  )}
-                </Show>
-              </div>
-            </div>
-          </Show>
-        </Show>
+        detail={(item) => {
+          const node = index().byId.get(item.id);
+          return node === undefined ? null : (
+            <TestDetail
+              node={node}
+              classes={detailStyles}
+              messages={messages()}
+              locale={locale().locale}
+              onSelect={props.onSelect === undefined ? undefined : () => go(node, false)}
+              renderDiff={props.renderDiff}
+            />
+          );
+        }}
+      />
+      <Show when={(props.coverage?.length ?? 0) > 0}>
+        <CoverageSection
+          coverage={props.coverage ?? []}
+          onShow={props.onShowCoverage}
+          locale={locale().locale}
+        />
       </Show>
-    </section>
+    </div>
   );
 }
 
-interface TestLineProps {
-  row: Shown;
-  state: TreeItemRenderState;
-  classes: Slots;
-  messages: Pick<
-    ArcMessages,
-    | "goToSource"
-    | "rerunFailedTests"
-    | "rerunTest"
-    | "runAllTests"
-    | "runTest"
-    | "stopTests"
-    | "testActual"
-    | "testChoose"
-    | "testExpected"
-    | "testFailed"
-    | "testPassed"
-    | "testQueued"
-    | "testResult"
-    | "testResults"
-    | "testRunning"
-    | "testSkipped"
-    | "testStatuses"
-    | "testsEmpty"
-    | "testsLoading"
-    | "testsNoMatches"
-    | "testsTook"
-  >;
+interface CoverageSectionProps {
+  coverage: readonly CoverageNode[];
+  onShow: ((node: CoverageNode) => void) | undefined;
   locale: string;
-  running: boolean;
-  onRun: ((id: string) => void) | undefined;
 }
 
-function TestLine(props: TestLineProps) {
-  const node = props.row.node;
-  function status(): TestStatus {
-    return testStatus(node);
+function CoverageSection(props: CoverageSectionProps) {
+  const messages = useArcMessages(WORDS);
+  function percent(hit: number, total: number): string {
+    return cachedNumberFormat(props.locale, "percent", {
+      style: "percent",
+      maximumFractionDigits: 0,
+    }).format(hit / total);
   }
+  const index = createMemo(() => {
+    const byId = new Map<string, CoverageNode>();
+    function itemOf(node: CoverageNode): ResultItem {
+      byId.set(node.id, node);
+      const counted = node.measures.filter((measure) => measure.total > 0);
+      const hit = counted.reduce((sum, measure) => sum + measure.hit, 0);
+      const total = counted.reduce((sum, measure) => sum + measure.total, 0);
+      return {
+        id: node.id,
+        label: node.label,
+        description: node.measures
+          .map(
+            (measure) =>
+              `${measure.label} ${measure.total === 0 ? messages().coverageNone : percent(measure.hit, measure.total)}`,
+          )
+          .join(", "),
+        end: total === 0 ? messages().coverageNone : percent(hit, total),
+        ...(total === 0
+          ? {}
+          : {
+              meter: {
+                value: hit,
+                max: total,
+                label: messages().coverageOf(node.label, hit, total),
+                tone: hit === total ? ("success" as const) : ("warning" as const),
+              },
+            }),
+        ...(node.children === undefined ? {} : { children: node.children.map(itemOf) }),
+      };
+    }
+    return { items: props.coverage.map(itemOf), byId };
+  });
   return (
-    <div class={arc(tree.content, props.classes.content)} data-slot="test-results-content">
-      <Show
-        when={props.state.hasChildItems()}
-        fallback={<span class={arc(tree.spacer, props.classes.spacer)} />}
-      >
-        <TreeItemExpandButton
-          class={arc(tree.expand, props.classes.expand)}
-          data-slot="test-results-expand"
-        >
-          <ChevronRight class={icon.directional} aria-hidden="true" />
-        </TreeItemExpandButton>
-      </Show>
-      <TestStatusIcon status={status()} class={props.classes.icon} />
-      <span class={srOnly}>{statusName(status(), props.messages)}</span>
-      <span class={props.classes.name} data-slot="test-results-name" dir="auto">
-        {node.name}
-      </span>
-      <Show when={node.duration !== undefined}>
-        <span class={props.classes.duration} data-slot="test-results-duration">
-          {testDurationText(node.duration ?? 0, props.locale)}
-        </span>
-      </Show>
-      <Show when={props.onRun !== undefined}>
-        <IconButton
-          size="xs"
-          tooltip={false}
-          class={arc(props.classes.run, node.duration === undefined ? layout.pushEnd : undefined)}
-          slot="test-results-run"
-          label={
-            status() === "failed" || status() === "passed"
-              ? props.messages.rerunTest(node.name)
-              : props.messages.runTest(node.name)
-          }
-          isDisabled={props.running}
-          onPress={() => props.onRun?.(node.id)}
-        >
-          <Play />
-        </IconButton>
-      </Show>
-    </div>
+    <PaneSection title={messages().coverage} bodyPadding="list" data-slot="test-results-coverage">
+      <ResultTree
+        slot="test-results-coverage"
+        flush
+        toolbar={false}
+        aria-label={messages().coverage}
+        items={index().items}
+        onOpen={(item) => {
+          const node = index().byId.get(item.id);
+          if (node !== undefined) props.onShow?.(node);
+        }}
+      />
+    </PaneSection>
   );
 }
 
@@ -880,6 +756,8 @@ interface TestDetailProps {
     | "testsLoading"
     | "testsNoMatches"
     | "testsTook"
+    | "resultPlace"
+    | "cursorPosition"
   >;
   locale: string;
   onSelect: (() => void) | undefined;
@@ -911,7 +789,10 @@ function TestDetail(props: TestDetailProps) {
           {` · ${testDurationText(node.duration ?? 0, props.locale)}`}
         </Show>
         <Show when={location !== undefined}>
-          {` · ${documentName(location?.uri ?? "")}:${positionText(location ?? { line: 1 })}`}
+          {` · ${props.messages.resultPlace(
+            documentName(location?.uri ?? ""),
+            props.messages.cursorPosition(location?.line ?? 1, location?.column ?? 1),
+          )}`}
         </Show>
       </p>
       <Show when={failure !== undefined}>
@@ -1010,6 +891,8 @@ interface FailureDiffProps {
     | "testsLoading"
     | "testsNoMatches"
     | "testsTook"
+    | "resultPlace"
+    | "cursorPosition"
   >;
 }
 

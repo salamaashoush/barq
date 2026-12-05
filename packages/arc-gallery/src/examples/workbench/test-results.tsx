@@ -1,5 +1,5 @@
 import { createSignal } from "@barqjs/core";
-import { type TestNode, TestResults } from "@barqjs/arc-workbench";
+import { type CoverageNode, type TestNode, TestResults } from "@barqjs/arc-workbench";
 
 import { TESTS } from "./data.ts";
 
@@ -31,6 +31,32 @@ function under(nodes: readonly TestNode[], id: string): string[] {
   return [];
 }
 
+const COVERAGE: CoverageNode[] = [
+  {
+    id: "math.toy",
+    label: "math.toy",
+    measures: [
+      { id: "lines", label: "Lines", hit: 41, total: 48 },
+      { id: "branches", label: "Branches", hit: 9, total: 14 },
+    ],
+    children: [
+      {
+        id: "math.toy/divide",
+        label: "divide",
+        measures: [
+          { id: "lines", label: "Lines", hit: 6, total: 9 },
+          { id: "branches", label: "Branches", hit: 1, total: 4 },
+        ],
+      },
+      {
+        id: "math.toy/constants",
+        label: "constants",
+        measures: [{ id: "branches", label: "Branches", hit: 0, total: 0 }],
+      },
+    ],
+  },
+];
+
 export default function TestResultsExample() {
   const [tests, setTests] = createSignal<TestNode[]>(TESTS);
   const [running, setRunning] = createSignal(false);
@@ -48,6 +74,7 @@ export default function TestResultsExample() {
       tests={tests()}
       running={running()}
       defaultSelected="math/div"
+      coverage={COVERAGE}
       onRun={(id) => run(new Set(under(tests(), id)))}
       onRunAll={() => run("all")}
       onRerunFailed={(ids) => run(new Set(ids))}

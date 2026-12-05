@@ -56,6 +56,13 @@ export const catalog: GroupCatalog = {
       covers: ["CheckResults", "counterexampleText"],
     },
     {
+      id: "analysis",
+      title: "Analysis",
+      description:
+        "Findings on one result tree grouped by circuit or by rule, its filter and menus in the panel's title bar, a circuit's size as a meter, and the chosen finding's flow from source to sink, its fix and its actions beside it.",
+      covers: ["ResultTree", "resultTreeControls", "FindingDetail", "sarifLog"],
+    },
+    {
       id: "status-bar",
       title: "Status bar",
       description:

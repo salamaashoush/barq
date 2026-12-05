@@ -44,7 +44,11 @@ function slots(name: string): HTMLElement[] {
 }
 
 function shownNames(): string[] {
-  return slots("check-results-name").map((one) => one.textContent ?? "");
+  return slots("result-tree-label").map((one) => one.textContent ?? "");
+}
+
+function row(name: string): HTMLElement {
+  return screen.getByText(name).closest('[role="row"]') as HTMLElement;
 }
 
 function Arabic(props: ParentProps) {
@@ -65,22 +69,36 @@ describe("counterexampleText", () => {
 });
 
 describe("CheckResults", () => {
-  test("each check with its verdict in words, its place, and a counterexample's values", async () => {
+  test("each check with its verdict in words, its message, time and place", async () => {
     render(() => <CheckResults checks={CHECKS} />);
     await settle();
-    const list = screen.getByRole("list");
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(6);
-    expect(slots("check-results-verdict").map((one) => one.textContent)).toEqual([
-      "Proved",
-      "Falsified",
-      "Timed out",
-      "Unknown",
-      "Error",
-      "vacuous",
+    const tree = screen.getByRole("treegrid", { name: "Checks" });
+    expect(within(tree).getAllByRole("row")).toHaveLength(6);
+    expect(shownNames()).toEqual(CHECKS.map((check) => check.name));
+    expect(slots("result-tree-glyph").map((one) => one.getAttribute("data-status"))).toEqual([
+      "proved",
+      "falsified",
+      "timeout",
+      "unknown",
+      "error",
     ]);
-    expect(slots("check-results-location")[0]?.textContent).toBe("sort.toy:4:1 · 120ms");
-    expect(slots("check-results-name")[0]?.tagName).toBe("SPAN");
+    expect(row("sort keeps the length").textContent).toContain("Proved");
+    expect(row("empty input is sorted").textContent).toContain("vacuous");
+    expect(row("parser round-trips").textContent).toContain("Error");
+    expect(row("sort keeps the length").textContent).toContain("120ms");
+    expect(row("sort keeps the length").textContent).toContain("sort.toy, Ln 4, Col 1");
+    expect(slots("result-tree-description").map((one) => one.textContent)).toEqual([
+      "Gave up after 10 s",
+      "Needs an inductive hint",
+      "Unsupported recursion",
+    ]);
+    expect(await ariaViolations(document.body)).toEqual([]);
+  });
+
+  test("the chosen check's message and counterexample beside the list", async () => {
+    render(() => <CheckResults checks={CHECKS} defaultSelected="stable" />);
+    await settle();
+    expect(slots("check-results-heading")[0]?.getAttribute("data-verdict")).toBe("falsified");
     expect(screen.getAllByRole("term").map((one) => one.textContent)).toEqual([
       "xs",
       "key",
@@ -96,34 +114,35 @@ describe("CheckResults", () => {
       '"first"',
       "null",
     ]);
+    user.click(row("merge terminates"));
+    await settle();
     expect(slots("check-results-message").map((one) => one.textContent)).toEqual([
       "Gave up after 10 s",
-      "Needs an inductive hint",
-      "Unsupported recursion",
     ]);
-    expect(items[1]?.getAttribute("data-verdict")).toBe("falsified");
-    expect(await ariaViolations(document.body)).toEqual([]);
+    expect(slots("check-results-counterexample")).toHaveLength(0);
   });
 
-  test("a name with a place goes there when pressed or entered", async () => {
-    const went: [SourceLocation, string][] = [];
+  test("a check with a place is shown when pressed and opened when entered", async () => {
+    const went: [SourceLocation, string, boolean][] = [];
     render(() => (
       <CheckResults
         checks={CHECKS}
         toolbar={false}
-        onSelect={(location, check) => went.push([location, check.id])}
+        onSelect={(location, check, how) => went.push([location, check.id, how.preserveFocus])}
       />
     ));
     await settle();
-    await user.click(screen.getByRole("button", { name: "sort keeps the length" }));
-    user.tab();
-    expect(document.activeElement?.textContent).toBe("sort is stable");
-    await user.keyboard("{Enter}");
+    user.click(row("sort keeps the length"));
+    await settle();
+    await user.keyboard("{ArrowDown}{Enter}");
+    flush();
     expect(went).toEqual([
-      [{ uri: "src/sort.toy", line: 4, column: 1 }, "len"],
-      [{ uri: "src/sort.toy", line: 9 }, "stable"],
+      [{ uri: "src/sort.toy", line: 4, column: 1 }, "len", true],
+      [{ uri: "src/sort.toy", line: 9 }, "stable", false],
     ]);
-    expect(slots("check-results-name")[2]?.tagName).toBe("SPAN");
+    await user.keyboard("{ArrowDown}{Enter}");
+    flush();
+    expect(went).toHaveLength(2);
   });
 
   test("counts and filters by verdict, the caller's own included, and searches by name", async () => {
@@ -136,7 +155,9 @@ describe("CheckResults", () => {
       />
     ));
     await settle();
-    expect(slots("check-results-filter").map((one) => one.textContent)).toEqual([
+    user.click(screen.getByRole("button", { name: "Verdicts" }));
+    await settle();
+    expect(screen.getAllByRole("menuitemcheckbox").map((one) => one.textContent)).toEqual([
       "Falsified1",
       "Error1",
       "Timed out1",
@@ -144,8 +165,8 @@ describe("CheckResults", () => {
       "Proved1",
       "Vacuous1",
     ]);
-    await user.click(screen.getByRole("button", { name: "Proved 1" }));
-    flush();
+    user.click(screen.getByRole("menuitemcheckbox", { name: /^Proved/ }));
+    await settle();
     expect(shown.at(-1)).toEqual(["falsified", "error", "timeout", "unknown", "vacuous"]);
     expect(shownNames()).not.toContain("sort keeps the length");
 
@@ -156,13 +177,30 @@ describe("CheckResults", () => {
       "sort twice is sort once",
       "empty input is sorted",
     ]);
-    expect(slots("check-results-status")[0]?.textContent).toBe("3 checks match");
+    expect(slots("result-tree-status")[0]?.textContent).toBe("3 checks match");
     await user.type(screen.getByRole("searchbox", { name: "Filter checks" }), "zzz");
     flush();
     expect(screen.getByText("No checks match")).toBeDefined();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     flush();
     expect(shownNames()).toHaveLength(6);
+  });
+
+  test("grouped by the document each check is written in", async () => {
+    render(() => <CheckResults checks={CHECKS} defaultGroupBy="document" />);
+    await settle();
+    const top = [...document.querySelectorAll('[role="row"][aria-level="1"]')].map(
+      (one) => one.querySelector('[data-slot="result-tree-label"]')?.textContent,
+    );
+    expect(top).toEqual([
+      "sort.toy",
+      "merge terminates",
+      "sort twice is sort once",
+      "parser round-trips",
+      "empty input is sorted",
+    ]);
+    expect(row("sort keeps the length").textContent).toContain("Ln 4, Col 1");
+    expect(row("sort keeps the length").textContent).not.toContain("sort.toy,");
   });
 
   test("controlled verdicts and query", async () => {
@@ -194,8 +232,8 @@ describe("CheckResults", () => {
     await settle();
     expect(screen.getByText("Checking...")).toBeDefined();
     expect(
-      document.querySelector('[data-slot="check-results-loading"] [data-slot="spinner"]'),
-    ).not.toBeNull();
+      document.querySelectorAll('[data-slot="result-tree-loading"] [data-slot="skeleton"]'),
+    ).toHaveLength(3);
     setState("empty");
     flush();
     expect(screen.getByText("No checks yet")).toBeDefined();
@@ -208,6 +246,7 @@ describe("CheckResults", () => {
     render(() => (
       <Arabic>
         <CheckResults
+          defaultSelected="a"
           checks={[
             { id: "a", name: "الترتيب مستقر", verdict: "falsified", counterexample: { xs: [1] } },
           ]}
@@ -215,7 +254,7 @@ describe("CheckResults", () => {
       </Arabic>
     ));
     await settle();
-    expect(slots("check-results-name")[0]?.getAttribute("dir")).toBe("auto");
+    expect(slots("result-tree-label")[0]?.getAttribute("dir")).toBe("auto");
     expect(document.querySelector("dd pre")?.getAttribute("dir")).toBe("ltr");
   });
 });
@@ -236,7 +275,7 @@ describe("check results hydrate", () => {
         );
       }
     `);
-    expect(result.container.querySelectorAll('[data-slot="check-results-check"]')).toHaveLength(2);
+    expect(result.container.querySelectorAll('[data-slot="result-tree-label"]')).toHaveLength(2);
     result.unmount();
   });
 
@@ -248,7 +287,7 @@ describe("check results hydrate", () => {
       }
     `);
     expect(
-      result.container.querySelector('[data-slot="check-results-empty"]')?.textContent,
+      result.container.querySelector('[data-slot="result-tree-empty"]')?.textContent,
     ).toContain("Write a check first");
     result.unmount();
   });

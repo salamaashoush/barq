@@ -11,13 +11,14 @@ export default function CheckResultsExample() {
     <Stack gap={3}>
       <CheckResults
         checks={CHECKS}
+        defaultSelected={CHECKS.find((check) => check.verdict === "falsified")?.id ?? null}
         verdicts={{ vacuous: { label: "Vacuous", tone: "info", icon: CircleSlash } }}
         onSelect={(location) => setWent(location)}
       />
       <div role="status">
         <Text size="sm" color="muted">
           {went() === undefined
-            ? "Press a check's name to go to where it is written."
+            ? "Press a check to show where it is written, or Enter to go there."
             : `Went to ${documentName(went()?.uri ?? "")}, line ${String(went()?.line ?? 1)}`}
         </Text>
       </div>

@@ -28,8 +28,6 @@ export {
   CheckResults,
   type CheckResultsProps,
   type CheckVerdict,
-  type CheckVerdictLook,
-  checkResultsStyles,
   counterexampleText,
 } from "./check-results.tsx";
 export {
@@ -80,16 +78,39 @@ export {
   paneSummaryStyles,
 } from "./pane.tsx";
 export {
+  CodeText,
+  type CodeTextProps,
+  type OpenFocus,
+  type ResultAction,
+  type ResultCode,
+  type ResultGrouping,
+  type ResultItem,
+  type ResultMeter,
+  type ResultOpen,
+  type ResultRelated,
+  type ResultStatus,
+  type ResultStatusLook,
+  ResultTree,
+  type ResultTreeControls,
+  type ResultTreeControlsOptions,
+  type ResultTreeProps,
+  type ResultTreeSlots,
+  STATUS_GLYPHS,
+  type StatusGlyph,
+  resultTreeControls,
+  resultTreeStyles,
+} from "./result-tree.tsx";
+export { FindingDetail, type FindingDetailProps, findingDetailStyles } from "./finding-detail.tsx";
+export { type SarifRule, type SarifTool, sarifLog } from "./sarif.ts";
+export {
   PROBLEM_SEVERITIES,
   type Problem,
   type ProblemCounts,
-  type ProblemRelated,
   type ProblemSeverity,
   ProblemsPanel,
   type ProblemsPanelProps,
   SeverityIcon,
   problemCounts,
-  problemsPanelStyles,
   severityName,
 } from "./problems-panel.tsx";
 export {
@@ -179,6 +200,8 @@ export {
   statusBarStyles,
 } from "./status-bar.tsx";
 export {
+  type CoverageMeasure,
+  type CoverageNode,
   TEST_STATUSES,
   type TestCounts,
   type TestFailure,
@@ -188,7 +211,6 @@ export {
   type TestStatus,
   testCounts,
   testDurationText,
-  testResultsStyles,
   testStatus,
 } from "./test-results.tsx";
 export {

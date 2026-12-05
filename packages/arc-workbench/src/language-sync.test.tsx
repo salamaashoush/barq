@@ -149,9 +149,9 @@ describe("workspaceProblems", () => {
     const problems = workspaceProblems(server, { root: ROOT })();
     expect(problems[0]?.location.uri).toBe("contracts/counter.toy");
     render(() => <ProblemsPanel problems={problems} />);
-    expect(document.querySelector("[data-slot=problems-panel-folder]")?.textContent).toBe(
-      "contracts",
-    );
+    expect(
+      document.querySelector('[aria-level="1"] [data-slot=result-tree-description]')?.textContent,
+    ).toBe("contracts");
     expect(screen.getByText("counter.toy")).toBeDefined();
   });
 });

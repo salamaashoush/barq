@@ -54,7 +54,7 @@ function slots(name: string): HTMLElement[] {
 }
 
 function names(): string[] {
-  return slots("test-results-name").map((one) => one.textContent ?? "");
+  return slots("result-tree-label").map((one) => one.textContent ?? "");
 }
 
 function Arabic(props: ParentProps) {
@@ -141,11 +141,10 @@ describe("TestResults", () => {
     expect(chosen.at(-1)).toBe("div");
     const detail = screen.getByRole("region", { name: "divides by a whole number" });
     expect(within(detail).getByText("expected 5, received 4")).toBeDefined();
-    expect(detail.textContent).toContain("Failed · 12ms · math.toy:11:3");
+    expect(detail.textContent).toContain("Failed · 12ms · math.toy, Ln 11, Col 3");
     expect(slots("test-results-trace")[0]?.textContent).toBe("at divides (tests/math.toy:11:3)");
     await waitFor(() => expect(slots("test-results-diff")).toHaveLength(1));
     expect(slots("test-results-sides")).toHaveLength(0);
-
     await user.keyboard("{Enter}");
     flush();
     expect(went).toEqual([[{ uri: "tests/math.toy", line: 11, column: 3 }, "div"]]);
@@ -196,21 +195,27 @@ describe("TestResults", () => {
     const statuses: TestStatus[][] = [];
     render(() => <TestResults tests={TESTS} onStatusesChange={(next) => statuses.push(next)} />);
     await settle();
-    expect(slots("test-results-filter").map((one) => one.textContent)).toEqual([
+    user.click(screen.getByRole("button", { name: "Statuses" }));
+    await settle();
+    expect(screen.getAllByRole("menuitemcheckbox").map((one) => one.textContent)).toEqual([
       "Failed1",
-      "Passed1",
-      "Skipped1",
       "Running1",
       "Queued1",
+      "Skipped1",
+      "Passed1",
     ]);
-    for (const name of ["Passed 1", "Skipped 1", "Running 1", "Queued 1"]) {
-      await user.click(screen.getByRole("button", { name }));
+    for (const name of ["Passed", "Skipped", "Running", "Queued"]) {
+      user.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(`^${name}`) }));
+      await settle();
+      if (screen.queryByRole("menu") === null) {
+        user.click(screen.getByRole("button", { name: "Statuses" }));
+        await settle();
+      }
     }
-    flush();
     expect(statuses.at(-1)).toEqual(["failed"]);
     expect(names()).toEqual(["math", "divides by a whole number"]);
-    await user.click(screen.getByRole("button", { name: "Failed 1" }));
-    flush();
+    user.click(screen.getByRole("menuitemcheckbox", { name: /^Failed/ }));
+    await settle();
     expect(screen.getByText("No tests match")).toBeDefined();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     flush();
@@ -249,14 +254,54 @@ describe("TestResults", () => {
     await settle();
     expect(screen.getByText("Finding tests...")).toBeDefined();
     expect(
-      document.querySelector('[data-slot="test-results-loading"] [data-slot="spinner"]'),
-    ).not.toBeNull();
+      document.querySelectorAll('[data-slot="result-tree-loading"] [data-slot="skeleton"]'),
+    ).toHaveLength(3);
     setState("empty");
     flush();
     expect(screen.getByText("No tests yet")).toBeDefined();
     setState("failed");
     flush();
     expect(screen.getByRole("alert").textContent).toBe("The runner crashed");
+  });
+
+  test("a Coverage section under the tests, a measure with nothing to cover as none", async () => {
+    const shown: string[] = [];
+    render(() => (
+      <TestResults
+        tests={TESTS}
+        coverage={[
+          {
+            id: "registry",
+            label: "registry",
+            location: { uri: "src/registry.compact", line: 1 },
+            measures: [
+              { id: "branches", label: "Branches", hit: 1, total: 2 },
+              { id: "asserts", label: "Asserts", hit: 0, total: 0 },
+            ],
+            children: [
+              {
+                id: "inc",
+                label: "incrementBy",
+                measures: [{ id: "branches", label: "Branches", hit: 0, total: 0 }],
+              },
+            ],
+          },
+        ]}
+        onShowCoverage={(node) => shown.push(node.id)}
+      />
+    ));
+    await settle();
+    const section = slots("pane-section")[0] as HTMLElement;
+    expect(within(section).getByText("Coverage")).toBeDefined();
+    const top = within(section).getByText("registry").closest('[role="row"]') as HTMLElement;
+    expect(top.textContent).toContain("Branches 50%, Asserts none");
+    expect(top.querySelector('[data-slot="meter"]')).not.toBeNull();
+    const inner = within(section).getByText("incrementBy").closest('[role="row"]') as HTMLElement;
+    expect(inner.textContent).toContain("none");
+    expect(inner.querySelector('[data-slot="meter"]')).toBeNull();
+    user.dblClick(top);
+    await settle();
+    expect(shown).toContain("registry");
   });
 
   test("a long name and a right-to-left page", async () => {
@@ -268,8 +313,8 @@ describe("TestResults", () => {
       </Arabic>
     ));
     await settle();
-    expect(slots("test-results-name")[0]?.getAttribute("dir")).toBe("auto");
-    expect(slots("test-results-duration")[0]?.textContent).toContain("١٫٥");
+    expect(slots("result-tree-label")[0]?.getAttribute("dir")).toBe("auto");
+    expect(slots("result-tree-end-text")[0]?.textContent).toContain("١٫٥");
   });
 });
 
@@ -289,7 +334,7 @@ describe("test results hydrate", () => {
         );
       }
     `);
-    expect(result.container.querySelectorAll('[data-slot="test-results-name"]')).toHaveLength(3);
+    expect(result.container.querySelectorAll('[data-slot="result-tree-label"]')).toHaveLength(3);
     expect(result.container.querySelectorAll('[data-slot="test-results-sides"]')).toHaveLength(1);
     result.unmount();
   });
@@ -302,7 +347,7 @@ describe("test results hydrate", () => {
       }
     `);
     expect(
-      result.container.querySelector('[data-slot="test-results-empty"]')?.textContent,
+      result.container.querySelector('[data-slot="result-tree-empty"]')?.textContent,
     ).toContain("Run the suite");
     result.unmount();
   });

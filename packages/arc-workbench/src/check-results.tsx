@@ -1,45 +1,44 @@
-import { type Child, For, Show, children, createMemo } from "@barqjs/core";
-import { variants } from "@barqjs/css";
+import { type Child, Show, createMemo } from "@barqjs/core";
 import { useLocale } from "@barqjs/aria/i18n";
-import { controllable } from "@barqjs/aria/utils";
 import { CircleAlert } from "@barqjs/lucide/icons/circle-alert";
-import { Hourglass } from "@barqjs/lucide/icons/hourglass";
-import { ShieldCheck } from "@barqjs/lucide/icons/shield-check";
-import { ShieldQuestion } from "@barqjs/lucide/icons/shield-question";
-import { ShieldX } from "@barqjs/lucide/icons/shield-x";
-import { Spinner } from "@barqjs/ui/spinner";
-import { srOnly } from "@barqjs/ui/sr-only";
-import { ToggleGroup, ToggleGroupItem } from "@barqjs/ui/toggle-group";
+import { FileCode } from "@barqjs/lucide/icons/file-code";
+import { Button } from "@barqjs/ui/button";
 
-import { lightHighlightLines } from "@barqjs/arc";
-import { codeSurface } from "@barqjs/arc/style";
-import { arcLayer as arc } from "@barqjs/arc/style";
-import { type Customisable, parts } from "@barqjs/arc";
-import { type SourceLocation, documentName, positionText } from "@barqjs/arc";
 import {
-  control,
-  edge,
+  type Customisable,
+  DescriptionList,
+  type SourceLocation,
+  documentFolder,
+  documentName,
+  lightHighlightLines,
+  useArcMessages,
+} from "@barqjs/arc";
+import {
+  arcLayer as arc,
+  codeSurface,
   fg,
-  focus,
   gap,
-  glyph,
-  interaction,
   layout,
-  plainList,
   rounded,
   space,
   surface,
   tone as tones,
+  truncate,
   type,
 } from "@barqjs/arc/style";
-import type { Tone } from "@barqjs/arc/theme";
-import type { NavIcon } from "@barqjs/arc";
-import { DescriptionList } from "@barqjs/arc";
-import { EmptyState } from "@barqjs/arc";
-import { type ArcMessages, useArcMessages } from "@barqjs/arc";
-import { centeredEmptyState } from "./panel-empty.ts";
-import { testDurationText } from "./test-results.tsx";
 import * as english from "@barqjs/arc/english";
+
+import {
+  type OpenFocus,
+  type ResultGrouping,
+  type ResultItem,
+  type ResultStatusLook,
+  ResultTree,
+  type ResultTreeControls,
+  type ResultTreeSlots,
+  STATUS_GLYPHS,
+} from "./result-tree.tsx";
+import { testDurationText } from "./test-results.tsx";
 
 const WORDS = {
   checks: english.checks,
@@ -56,6 +55,10 @@ const WORDS = {
   verdictProved: english.verdictProved,
   verdictTimeout: english.verdictTimeout,
   verdictUnknown: english.verdictUnknown,
+  goToSource: english.goToSource,
+  resultPlace: english.resultPlace,
+  cursorPosition: english.cursorPosition,
+  resultsGroupFile: english.resultsGroupFile,
 };
 
 export type CheckVerdict = "proved" | "falsified" | "unknown" | "error" | "timeout";
@@ -67,14 +70,6 @@ export const CHECK_VERDICTS: readonly CheckVerdict[] = [
   "unknown",
   "proved",
 ];
-
-/** How a verdict is drawn: its word, its tone and its glyph. */
-export interface CheckVerdictLook {
-  label: string;
-  tone: Tone;
-  /** A lucide icon, or any component that draws one. */
-  icon?: NavIcon;
-}
 
 /** One property a checker tried to prove, and what it concluded. */
 export interface CheckResult {
@@ -92,48 +87,6 @@ export interface CheckResult {
   duration?: number;
 }
 
-function defaultLooks(
-  messages: Pick<
-    ArcMessages,
-    | "checkVerdicts"
-    | "checks"
-    | "checksEmpty"
-    | "checksLoading"
-    | "checksMatch"
-    | "checksNoMatches"
-    | "checksSearch"
-    | "counterexample"
-    | "counterexampleOf"
-    | "verdictError"
-    | "verdictFalsified"
-    | "verdictProved"
-    | "verdictTimeout"
-    | "verdictUnknown"
-  >,
-): Record<CheckVerdict, CheckVerdictLook> {
-  return {
-    proved: { label: messages.verdictProved, tone: "success", icon: ShieldCheck },
-    falsified: { label: messages.verdictFalsified, tone: "danger", icon: ShieldX },
-    unknown: { label: messages.verdictUnknown, tone: "warning", icon: ShieldQuestion },
-    error: { label: messages.verdictError, tone: "danger", icon: CircleAlert },
-    timeout: { label: messages.verdictTimeout, tone: "warning", icon: Hourglass },
-  };
-}
-
-interface VerdictIconProps {
-  look: CheckVerdictLook;
-  class: string;
-}
-
-function VerdictIcon(props: VerdictIconProps) {
-  const Icon = props.look.icon;
-  return (
-    <span class={props.class} aria-hidden="true">
-      {Icon === undefined ? null : <Icon />}
-    </span>
-  );
-}
-
 /** A counterexample's value as a reader reads it: strings quoted, the rest as JSON. */
 export function counterexampleText(value: unknown): string {
   if (value === undefined) return "undefined";
@@ -143,78 +96,45 @@ export function counterexampleText(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
-export const checkResultsStyles = variants({
-  slots: {
-    root: arc(layout.column, layout.minZero, layout.clip, surface.bordered),
-    toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
-      boxSizing: "border-box",
-      minBlockSize: "calc(var(--spacing) * 11 + 1px)",
-      padding: space.x2,
-    }),
-    verdicts: arc(layout.minZero, layout.scrollInline),
-    filter: arc(gap[1]),
-    count: arc(type.numeric, fg.muted),
-    search: control.filter,
-    list: arc(plainList, layout.column, layout.grow, layout.minZeroBlock, layout.scrollBlock),
-    check: arc(layout.column, gap[2], edge.bottom, {
-      padding: space.x3,
-      "&:last-child": { borderBlockEndWidth: "0px" },
-    }),
-    line: arc(layout.row, layout.wrap, gap[2], layout.minZero),
-    verdict: arc(layout.inlineRow, gap[1], type.label, fg.tone, layout.noShrink, {
-      minWidth: "6.25rem",
-    }),
-    icon: arc(layout.inlineCentre, glyph.sm, fg.toneBase),
-    name: arc(type.medium, { overflowWrap: "anywhere" }),
-    go: arc(control.bare, rounded.sm, focus.visible, interaction.hoverText, { textAlign: "start" }),
-    location: arc(type.meta, type.numeric, layout.pushEnd),
-    message: arc(type.sm, fg.muted, type.written),
-    counterexample: arc(layout.column, gap[1], rounded.md, surface.sunken, {
-      padding: space.x2,
-      "& [data-slot=description-list]": {
-        gridTemplateColumns: "minmax(6rem, max-content) minmax(0, 1fr)",
-        columnGap: space.x4,
-        rowGap: space.x2,
-        paddingBlock: space.x1,
-        alignItems: "baseline",
-      },
-      "& [data-slot=description-list-row]": {
-        display: "contents",
-      },
-      "& [data-slot=description-list-term]": {
-        gridColumn: "1",
-      },
-      "& [data-slot=description-list-details]": {
-        gridColumn: "2",
-      },
-    }),
-    caption: arc(type.caption, fg.muted),
-    term: arc(type.mono),
-    value: arc(codeSurface, {
-      margin: "0px",
-      background: "transparent",
-      whiteSpace: "pre",
-      overflowX: "auto",
-    }),
-    empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
-      padding: space.x4,
-      textAlign: "center",
-    }),
-  },
-});
+const detail = {
+  heading: arc(layout.row, gap[2], type.label, layout.minZero),
+  glyph: arc(layout.inlineCentre, layout.noShrink, fg.toneBase),
+  meta: arc(type.meta, type.numeric),
+  message: arc(type.sm, fg.muted, type.written),
+  counterexample: arc(layout.column, gap[1], rounded.md, surface.sunken, {
+    padding: space.x2,
+    "& [data-slot=description-list]": {
+      gridTemplateColumns: "minmax(6rem, max-content) minmax(0, 1fr)",
+      columnGap: space.x4,
+      rowGap: space.x2,
+      paddingBlock: space.x1,
+      alignItems: "baseline",
+    },
+    "& [data-slot=description-list-row]": { display: "contents" },
+    "& [data-slot=description-list-term]": { gridColumn: "1" },
+    "& [data-slot=description-list-details]": { gridColumn: "2" },
+  }),
+  caption: arc(type.caption, fg.muted),
+  term: arc(type.mono),
+  value: arc(codeSurface, {
+    margin: "0px",
+    background: "transparent",
+    whiteSpace: "pre",
+    overflowX: "auto",
+  }),
+  source: arc({ alignSelf: "flex-start" }),
+};
 
-type Slots = ReturnType<typeof checkResultsStyles>;
-
-export interface CheckResultsProps extends Customisable<Slots> {
+export interface CheckResultsProps extends Customisable<ResultTreeSlots> {
   checks: readonly CheckResult[];
   /**
    * How each verdict is drawn, over arc's own for `proved`, `falsified`,
    * `unknown`, `error` and `timeout`: another word, or a verdict of the
    * checker's own (`vacuous`, `partial`).
    */
-  verdicts?: Readonly<Record<string, CheckVerdictLook>>;
-  /** A check's name was pressed: go to where it is written. */
-  onSelect?: (location: SourceLocation, check: CheckResult) => void;
+  verdicts?: Readonly<Record<string, ResultStatusLook>>;
+  /** A check was pressed (`preserveFocus`: show it, keep focus here) or entered, or its Go to source. */
+  onSelect?: (location: SourceLocation, check: CheckResult, how: OpenFocus) => void;
   /** Names the list. @default "Checks" */
   "aria-label"?: string;
   /** The verdicts shown. @default every verdict */
@@ -225,14 +145,25 @@ export interface CheckResultsProps extends Customisable<Slots> {
   query?: string;
   defaultQuery?: string;
   onQueryChange?: (query: string) => void;
-  /** @default true */
+  /** `"document"` puts the checks under the document each is written in. @default none */
+  groupBy?: "document" | null;
+  defaultGroupBy?: "document" | null;
+  onGroupByChange?: (id: "document" | null) => void;
+  /** The check whose verdict, message and counterexample are shown beside the list. */
+  selected?: string | null;
+  defaultSelected?: string | null;
+  onSelectedChange?: (id: string | null) => void;
+  /** The filter row, when there are no `controls`. @default true */
   toolbar?: boolean;
+  /** The filter and its menus drawn elsewhere: a panel's title bar. */
+  controls?: ResultTreeControls;
   /** Still checking, with nothing concluded yet. */
   isLoading?: boolean;
   /** Why the checker could not run. */
   errorMessage?: string;
   /** What no checks at all says. @default "No checks yet" */
   empty?: Child;
+  flush?: boolean;
   id?: string;
 }
 
@@ -251,261 +182,193 @@ export interface CheckResultsProps extends Customisable<Slots> {
  * />
  * ```
  *
- * The counts filter by verdict and the search by name. A counterexample's
- * values are a `DescriptionList`, each value written as JSON. `verdicts`
+ * A `ResultTree` with verdicts as its statuses, flat or grouped by
+ * document: each row the check's name, its message muted after it, its time
+ * and its place, and the chosen check's message and counterexample beside
+ * the list, the values a `DescriptionList` written as JSON. `verdicts`
  * renames a verdict or adds the checker's own; one it does not describe is
  * shown by its own name in a neutral tone.
  */
 export function CheckResults(props: CheckResultsProps) {
   const messages = useArcMessages(WORDS);
-  const empty = children(() => props.empty);
   const locale = useLocale();
-  function cls(): Slots {
-    return parts(checkResultsStyles(), props.classes);
+  function looks(): Record<string, ResultStatusLook> {
+    const words = messages();
+    const labels: Record<CheckVerdict, string> = {
+      falsified: words.verdictFalsified,
+      error: words.verdictError,
+      timeout: words.verdictTimeout,
+      unknown: words.verdictUnknown,
+      proved: words.verdictProved,
+    };
+    const own: Record<string, ResultStatusLook> = {};
+    for (const verdict of CHECK_VERDICTS) {
+      own[verdict] =
+        verdict === "error"
+          ? { label: labels.error, tone: "danger", icon: CircleAlert }
+          : { label: labels[verdict], ...STATUS_GLYPHS[verdict] };
+    }
+    return { ...own, ...props.verdicts };
   }
-  function look(verdict: string): CheckVerdictLook {
-    const own = props.verdicts?.[verdict];
-    if (own !== undefined) return own;
-    const known = (defaultLooks(messages()) as Record<string, CheckVerdictLook>)[verdict];
-    return known ?? { label: verdict, tone: "neutral" };
-  }
-  const counts = createMemo(() => {
-    const out = new Map<string, number>();
-    for (const check of props.checks) out.set(check.verdict, (out.get(check.verdict) ?? 0) + 1);
-    return out;
+  const indexed = createMemo(() => {
+    const byId = new Map<string, CheckResult>();
+    const items = props.checks.map((check): ResultItem => {
+      byId.set(check.id, check);
+      return {
+        id: check.id,
+        label: check.name,
+        status: check.verdict,
+        ...(check.message === undefined ? {} : { description: check.message }),
+        ...(check.location === undefined ? {} : { location: check.location }),
+        ...(check.duration === undefined
+          ? {}
+          : { end: testDurationText(check.duration, locale().locale) }),
+      };
+    });
+    return { items, byId };
   });
-  function present(): string[] {
-    const found = [...counts().keys()];
-    const ordered = CHECK_VERDICTS.filter((verdict) => counts().has(verdict));
+  function groupings(): ResultGrouping[] {
     return [
-      ...ordered,
-      ...found.filter((verdict) => !(CHECK_VERDICTS as string[]).includes(verdict)),
+      {
+        id: "document",
+        label: messages().resultsGroupFile,
+        documents: true,
+        group: (item) => {
+          const uri = item.location?.uri;
+          if (uri === undefined) return [];
+          const folder = documentFolder(uri);
+          return [
+            {
+              id: uri,
+              label: documentName(uri),
+              icon: FileCode,
+              ...(folder === "" ? {} : { description: folder }),
+            },
+          ];
+        },
+      },
     ];
   }
-  const [shownVerdicts, setShownVerdicts] = controllable<readonly string[] | null>(
-    () => props.shownVerdicts,
-    () => props.defaultShownVerdicts ?? null,
-    (next) => props.onShownVerdictsChange?.([...(next ?? present())]),
-  );
-  const [query, setQuery] = controllable<string>(
-    () => props.query,
-    () => props.defaultQuery ?? "",
-    (next) => props.onQueryChange?.(next),
-  );
-  function wanted(): ReadonlySet<string> {
-    return new Set(shownVerdicts() ?? present());
+  function go(check: CheckResult, preserveFocus: boolean): void {
+    if (check.location !== undefined) props.onSelect?.(check.location, check, { preserveFocus });
   }
-  const shown = createMemo((): CheckResult[] => {
-    const allowed = wanted();
-    const needle = query().trim().toLocaleLowerCase();
-    return props.checks.filter((check) => {
-      if (!allowed.has(check.verdict)) return false;
-      if (needle === "") return true;
-      return [check.name, check.message, check.location?.uri]
-        .filter((part) => part !== undefined)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(needle);
-    });
-  });
-
   return (
-    <section
-      class={arc(cls().root, props.class, props.className)}
+    <ResultTree
+      slot="check-results"
+      class={props.class}
+      className={props.className}
+      classes={props.classes}
       id={props.id}
-      data-slot="check-results"
+      flush={props.flush}
       aria-label={props["aria-label"] ?? messages().checks}
-      aria-busy={props.isLoading === true ? "true" : undefined}
-    >
-      <Show when={props.toolbar !== false}>
-        <div class={cls().toolbar} data-slot="check-results-toolbar">
-          <Show when={present().length > 0}>
-            <ToggleGroup
-              type="multiple"
-              variant="outline"
-              size="sm"
-              class={cls().verdicts}
-              aria-label={messages().checkVerdicts}
-              value={[...wanted()]}
-              onValueChange={(value: string | string[]) => {
-                setShownVerdicts(Array.isArray(value) ? value : [value]);
-              }}
-            >
-              <For each={present()}>
-                {(verdict: string) => (
-                  <ToggleGroupItem
-                    value={verdict}
-                    class={arc(cls().filter, tones[look(verdict).tone])}
-                    data-slot="check-results-filter"
-                  >
-                    <VerdictIcon look={look(verdict)} class={cls().icon} />
-                    {look(verdict).label}
-                    <span class={cls().count}>{counts().get(verdict) ?? 0}</span>
-                  </ToggleGroupItem>
-                )}
-              </For>
-            </ToggleGroup>
-          </Show>
-          <input
-            type="search"
-            class={cls().search}
-            data-slot="check-results-search"
-            aria-label={messages().checksSearch}
-            placeholder={messages().checksSearch}
-            value={query()}
-            onInput={(event: Event) => setQuery((event.currentTarget as HTMLInputElement).value)}
+      items={indexed().items}
+      statuses={looks()}
+      groupings={groupings()}
+      groupBy={props.groupBy}
+      defaultGroupBy={props.defaultGroupBy ?? null}
+      onGroupByChange={(next) => props.onGroupByChange?.(next === "document" ? next : null)}
+      shownStatuses={props.shownVerdicts}
+      defaultShownStatuses={props.defaultShownVerdicts ?? null}
+      onShownStatusesChange={(next) =>
+        props.onShownVerdictsChange?.([
+          ...(next ?? [...new Set(props.checks.map((check) => check.verdict))]),
+        ])
+      }
+      query={props.query}
+      defaultQuery={props.defaultQuery}
+      onQueryChange={props.onQueryChange}
+      selected={props.selected}
+      defaultSelected={props.defaultSelected}
+      onSelectedChange={props.onSelectedChange}
+      toolbar={props.toolbar}
+      controls={props.controls}
+      filterLabel={messages().checksSearch}
+      statusesLabel={messages().checkVerdicts}
+      matchText={messages().checksMatch}
+      isLoading={props.isLoading}
+      loadingText={messages().checksLoading}
+      errorMessage={props.errorMessage}
+      empty={props.empty ?? messages().checksEmpty}
+      noMatches={messages().checksNoMatches}
+      onOpen={(item, how) => {
+        const check = indexed().byId.get(item.id);
+        if (check !== undefined) go(check, how.preserveFocus);
+      }}
+      detail={(item) => {
+        const check = indexed().byId.get(item.id);
+        return check === undefined ? null : (
+          <CheckDetail
+            check={check}
+            look={looks()[check.verdict] ?? { label: check.verdict, tone: "neutral" }}
+            locale={locale().locale}
+            onGo={props.onSelect === undefined ? undefined : () => go(check, false)}
           />
-        </div>
-      </Show>
-      <Show
-        when={props.errorMessage === undefined}
-        fallback={
-          <div class={arc(cls().empty, fg.danger)} role="alert" data-slot="check-results-error">
-            {props.errorMessage}
-          </div>
-        }
-      >
-        <Show
-          when={props.isLoading !== true || props.checks.length > 0}
-          fallback={
-            <div class={cls().empty} data-slot="check-results-loading">
-              <Spinner />
-              {messages().checksLoading}
-            </div>
-          }
-        >
-          <Show
-            when={shown().length > 0}
-            fallback={
-              <div class={cls().empty} data-slot="check-results-empty">
-                <EmptyState
-                  placement="section"
-                  classes={centeredEmptyState}
-                  kind={props.checks.length === 0 ? "empty" : "filtered"}
-                  heading={
-                    props.checks.length === 0
-                      ? empty.isEmpty()
-                        ? messages().checksEmpty
-                        : props.empty
-                      : messages().checksNoMatches
-                  }
-                  onClearFilters={() => {
-                    setQuery("");
-                    setShownVerdicts(null);
-                  }}
-                />
-              </div>
-            }
-          >
-            <ul class={cls().list} data-slot="check-results-list">
-              <For each={shown()} keyed={(check: CheckResult) => check.id}>
-                {(check: () => CheckResult) => (
-                  <CheckRow
-                    check={check()}
-                    look={look(check().verdict)}
-                    classes={cls()}
-                    messages={messages()}
-                    locale={locale().locale}
-                    onSelect={props.onSelect}
-                  />
-                )}
-              </For>
-            </ul>
-          </Show>
-        </Show>
-      </Show>
-      <span class={srOnly} role="status" data-slot="check-results-status">
-        {query().trim() === "" ? "" : messages().checksMatch(shown().length)}
-      </span>
-    </section>
+        );
+      }}
+    />
   );
 }
 
-interface CheckRowProps {
+interface CheckDetailProps {
   check: CheckResult;
-  look: CheckVerdictLook;
-  classes: Slots;
-  messages: Pick<
-    ArcMessages,
-    | "checkVerdicts"
-    | "checks"
-    | "checksEmpty"
-    | "checksLoading"
-    | "checksMatch"
-    | "checksNoMatches"
-    | "checksSearch"
-    | "counterexample"
-    | "counterexampleOf"
-    | "verdictError"
-    | "verdictFalsified"
-    | "verdictProved"
-    | "verdictTimeout"
-    | "verdictUnknown"
-  >;
+  look: ResultStatusLook;
   locale: string;
-  onSelect: ((location: SourceLocation, check: CheckResult) => void) | undefined;
+  onGo: (() => void) | undefined;
 }
 
-function CheckRow(props: CheckRowProps) {
+function CheckDetail(props: CheckDetailProps) {
+  const messages = useArcMessages(WORDS);
+  const check = props.check;
+  const Glyph = props.look.icon;
   function entries(): [string, unknown][] {
-    return Object.entries(props.check.counterexample ?? {});
+    return Object.entries(check.counterexample ?? {});
+  }
+  function facts(): string {
+    const location = check.location;
+    return [
+      props.look.label,
+      check.duration === undefined ? undefined : testDurationText(check.duration, props.locale),
+      location === undefined
+        ? undefined
+        : messages().resultPlace(
+            documentName(location.uri),
+            messages().cursorPosition(location.line, location.column ?? 1),
+          ),
+    ]
+      .filter((part) => part !== undefined)
+      .join(" · ");
   }
   return (
-    <li
-      class={arc(props.classes.check, tones[props.look.tone])}
-      data-slot="check-results-check"
-      data-verdict={props.check.verdict}
-    >
-      <div class={props.classes.line}>
-        <span class={props.classes.verdict} data-slot="check-results-verdict">
-          <VerdictIcon look={props.look} class={props.classes.icon} />
-          {props.look.label}
+    <>
+      <div class={detail.heading} data-slot="check-results-heading" data-verdict={check.verdict}>
+        <span class={arc(detail.glyph, tones[props.look.tone])} aria-hidden="true">
+          {Glyph === undefined ? null : <Glyph />}
         </span>
-        <Show
-          when={props.onSelect !== undefined && props.check.location !== undefined}
-          fallback={
-            <span class={props.classes.name} data-slot="check-results-name" dir="auto">
-              {props.check.name}
-            </span>
-          }
-        >
-          <button
-            type="button"
-            class={arc(props.classes.name, props.classes.go)}
-            data-slot="check-results-name"
-            dir="auto"
-            onClick={() => props.onSelect?.(props.check.location as SourceLocation, props.check)}
-          >
-            {props.check.name}
-          </button>
-        </Show>
-        <span class={props.classes.location} data-slot="check-results-location" dir="ltr">
-          <Show when={props.check.location !== undefined}>
-            {`${documentName(props.check.location?.uri ?? "")}:${positionText(props.check.location ?? { line: 1 })}`}
-          </Show>
-          <Show when={props.check.duration !== undefined}>
-            {`${props.check.location === undefined ? "" : " · "}${testDurationText(props.check.duration ?? 0, props.locale)}`}
-          </Show>
+        <span class={truncate} dir="auto">
+          {check.name}
         </span>
       </div>
-      <Show when={props.check.message !== undefined}>
-        <p class={props.classes.message} data-slot="check-results-message" dir="auto">
-          {props.check.message}
+      <p class={detail.meta} data-slot="check-results-summary">
+        {facts()}
+      </p>
+      <Show when={check.message !== undefined}>
+        <p class={detail.message} data-slot="check-results-message" dir="auto">
+          {check.message}
         </p>
       </Show>
       <Show when={entries().length > 0}>
-        <div class={props.classes.counterexample} data-slot="check-results-counterexample">
-          <span class={props.classes.caption}>{props.messages.counterexample}</span>
+        <div class={detail.counterexample} data-slot="check-results-counterexample">
+          <span class={detail.caption}>{messages().counterexample}</span>
           <DescriptionList
             divided={false}
             density="compact"
-            aria-label={props.messages.counterexampleOf(props.check.name)}
+            aria-label={messages().counterexampleOf(check.name)}
             items={entries().map(([name, value]) => ({
               id: name,
-              term: <code class={props.classes.term}>{name}</code>,
+              term: <code class={detail.term}>{name}</code>,
               details: (
                 <pre
-                  class={props.classes.value}
+                  class={detail.value}
                   dir="ltr"
                   innerHTML={lightHighlightLines(counterexampleText(value), "json").join("\n")}
                 />
@@ -514,6 +377,17 @@ function CheckRow(props: CheckRowProps) {
           />
         </div>
       </Show>
-    </li>
+      <Show when={props.onGo !== undefined && check.location !== undefined}>
+        <Button
+          size="sm"
+          variant="outline"
+          class={detail.source}
+          data-slot="check-results-source"
+          onPress={() => props.onGo?.()}
+        >
+          {messages().goToSource}
+        </Button>
+      </Show>
+    </>
   );
 }
