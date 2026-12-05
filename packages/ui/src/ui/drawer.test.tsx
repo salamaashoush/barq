@@ -375,6 +375,44 @@ describe("Drawer", () => {
     window.dispatchEvent(pointer("pointerup", { clientY: 11, ...touch }));
   });
 
+  test("let go short of closing, it settles on a spring that continues the release", async () => {
+    render(() => <Basic />);
+    await user.click(trigger());
+    flush();
+    const element = content() as HTMLElement;
+    sized(element, 400);
+    element.dispatchEvent(pointer("pointerdown", { bubbles: true, clientY: 0, button: 0 }));
+    later(500);
+    window.dispatchEvent(pointer("pointermove", { clientY: 90 }));
+    later(20);
+    // Pulled back up at the end: 30px in 20ms toward open, a change of mind.
+    window.dispatchEvent(pointer("pointermove", { clientY: 60 }));
+    window.dispatchEvent(pointer("pointerup", { clientY: 60 }));
+    flush();
+    expect(dialogs()).toBe(1);
+    expect(element.style.getPropertyValue("--drawer-settle-easing")).toMatch(/^linear\(0, /);
+    expect(element.style.getPropertyValue("--drawer-settle-duration")).toMatch(/^\d+ms$/);
+    // Once the transform has landed, the next transition is the rule's own again.
+    element.dispatchEvent(
+      Object.assign(new Event("transitionend", { bubbles: true }), { propertyName: "transform" }),
+    );
+    expect(element.style.getPropertyValue("--drawer-settle-easing")).toBe("");
+  });
+
+  test("under reduced motion it settles on the rule's own transition", async () => {
+    document.documentElement.setAttribute("data-motion", "reduced");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    render(() => <Basic />);
+    await user.click(trigger());
+    flush();
+    const element = content() as HTMLElement;
+    sized(element, 400);
+    drag(element, 0, 40);
+    flush();
+    expect(element.style.getPropertyValue("--drawer-settle-easing")).toBe("");
+    document.documentElement.removeAttribute("data-motion");
+  });
+
   test("the overlay names itself, so a stylesheet can tell it from a sheet's", async () => {
     render(() => <Basic />);
     await user.click(trigger());

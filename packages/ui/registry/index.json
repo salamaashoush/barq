@@ -154,6 +154,20 @@
       ]
     },
     {
+      "name": "settle",
+      "type": "registry:lib",
+      "title": "Settle",
+      "description": "The transition that carries something let go back to where it rests, from the speed it was let go at.",
+      "dependencies": [
+        "@barqjs/core",
+        "@barqjs/primitives"
+      ],
+      "registryDependencies": [],
+      "files": [
+        "lib/settle.ts"
+      ]
+    },
+    {
       "name": "shared-box",
       "type": "registry:lib",
       "title": "Shared Box",
@@ -1204,6 +1218,7 @@
         "layers",
         "overlay",
         "props",
+        "settle",
         "shared-text",
         "slot"
       ],
@@ -2329,6 +2344,7 @@
         "hosts",
         "layers",
         "props",
+        "settle",
         "slot",
         "spinner"
       ],
@@ -2527,6 +2543,7 @@
         "button",
         "layers",
         "props",
+        "settle",
         "slot"
       ],
       "files": [

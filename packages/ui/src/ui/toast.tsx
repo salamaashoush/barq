@@ -37,6 +37,7 @@ import { X } from "@barqjs/lucide/icons/x";
 
 import "../theme/layers.ts";
 import type { UiProps } from "../lib/props.ts";
+import { type Settle, settler } from "../lib/settle.ts";
 import { uiProps } from "../lib/slot.ts";
 import { buttonVariants } from "./button.tsx";
 import { mergeRefs } from "@barqjs/primitives/refs";
@@ -107,8 +108,11 @@ const root = ui({
   transform:
     "translateX(var(--toast-swipe-movement-x)) translateY(calc(var(--toast-swipe-movement-y) - (var(--toast-index) * var(--peek)) - (var(--shrink) * var(--height)))) scale(var(--scale))",
   transitionProperty: "transform, opacity, height",
-  transitionDuration: "500ms, 500ms, 150ms",
-  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1), ease, ease",
+  // A toast let go short of leaving settles on a spring seeded with the
+  // release, which `--toast-settle-*` carry for that one transition.
+  transitionDuration: "var(--toast-settle-duration, 500ms), 500ms, 150ms",
+  transitionTimingFunction:
+    "var(--toast-settle-easing, cubic-bezier(0.22, 1, 0.36, 1)), ease, ease",
   ":focus-visible": {
     borderColor: "var(--ring)",
     "--ui-ring-shadow":
@@ -846,6 +850,8 @@ export function Toast(props: ToastProps) {
     return typeof asked === "string" ? [asked] : asked;
   }
 
+  const settleFrom = settler();
+  const [settling, setSettling] = createSignal<Settle | null>(null);
   const swipe = toastSwipe({
     directions: ways,
     threshold: 40,
@@ -854,7 +860,11 @@ export function Toast(props: ToastProps) {
     velocity: Number.POSITIVE_INFINITY,
     reverseCancels: true,
     onDismiss: () => provider.close(id),
-    onHold: provider.hold,
+    onSettle: (velocity, distance) => setSettling(settleFrom(velocity, distance)),
+    onHold: (isHeld) => {
+      if (isHeld) setSettling(null);
+      provider.hold(isHeld);
+    },
   });
 
   function isLimited(): boolean {
@@ -957,7 +967,12 @@ export function Toast(props: ToastProps) {
         "--toast-height": `${String(provider.heightOf(id))}px`,
         "--toast-swipe-movement-x": `${String(swipe.offset().x)}px`,
         "--toast-swipe-movement-y": `${String(swipe.offset().y)}px`,
+        "--toast-settle-easing": settling()?.easing,
+        "--toast-settle-duration": settling()?.duration,
       })}
+      onTransitionEnd={(event: TransitionEvent) => {
+        if (event.target === row && event.propertyName === "transform") setSettling(null);
+      }}
       {...swipe.swipeProps}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key !== "Escape") return;

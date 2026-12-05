@@ -29,7 +29,7 @@
 import { createSignal, type Accessor, type Child } from "@barqjs/core";
 import { isServer } from "@barqjs/web";
 
-import { pan, type PanEvent } from "./interactions/pan.ts";
+import { pan, type PanEndEvent, type PanEvent } from "./interactions/pan.ts";
 import { access, type DOMProps, type MaybeAccessor } from "./utils.ts";
 import type { Point } from "./virtualizer.tsx";
 
@@ -466,6 +466,12 @@ export interface ToastSwipeOptions {
   /** @default Date.now */
   now?: () => number;
   onDismiss?: (direction: ToastSwipeDirection) => void;
+  /**
+   * Let go short of leaving: how fast it was going back toward where it
+   * rests, in px/s, and how far it has to go, in px, for a settle that
+   * continues the release.
+   */
+  onSettle?: (velocity: number, distance: number) => void;
   /** Told when a pointer takes hold of the toast, and when it lets go. */
   onHold?: (isHeld: boolean) => void;
 }
@@ -580,7 +586,7 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
     place(axis === "x" ? { x: amount, y: 0 } : { x: 0, y: amount });
   }
 
-  function end(): void {
+  function end(event: PanEndEvent): void {
     const along = axis;
     if (along === null) return;
     const amount = along === "x" ? at.x : at.y;
@@ -608,6 +614,10 @@ export function toastSwipe(options: ToastSwipeOptions): ToastSwipe {
       return;
     }
     reset();
+    if (amount !== 0) {
+      const speed = along === "x" ? event.velocityX : event.velocityY;
+      options.onSettle?.(-speed * Math.sign(amount), Math.abs(amount));
+    }
   }
 
   const { panProps } = pan({

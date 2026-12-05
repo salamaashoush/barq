@@ -329,6 +329,19 @@ describe("Toaster, swiping", () => {
     await user.pointerUp(target, { clientX: 0, clientY: 11, ...touch });
   });
 
+  test("let go short of leaving, it settles on a spring", async () => {
+    render(() => <Toaster />);
+    toast.add({ title: "one", timeout: 0 });
+    flush();
+    const target = toasts()[0] as HTMLElement;
+    await user.pointerDown(target, { clientX: 0, clientY: 0 });
+    await user.pointerMove(target, { clientX: 0, clientY: 20 });
+    await user.pointerUp(target, { clientX: 0, clientY: 20 });
+    flush();
+    expect(toasts()).toHaveLength(1);
+    expect(target.style.getPropertyValue("--toast-settle-duration")).toMatch(/^\d+ms$/);
+  });
+
   test("pulled past the threshold and brought back, it stays", async () => {
     render(() => <Toaster />);
     toast.add({ title: "one", timeout: 0 });

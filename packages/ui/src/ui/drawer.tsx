@@ -42,6 +42,7 @@ import "../theme/layers.ts";
 import { text } from "../lib/shared-text.ts";
 import { overlayFamily, type OverlayRootProps } from "../lib/overlay.tsx";
 import type { UiProps } from "../lib/props.ts";
+import { settler } from "../lib/settle.ts";
 import { handedOn, named, uiProps } from "../lib/slot.ts";
 import { Button, type ButtonProps } from "./button.tsx";
 
@@ -123,12 +124,14 @@ const content = ui("group/drawer-content", {
   animation:
     "enter var(--ui-animation-duration, var(--ui-duration, 0.15s)) var(--ui-ease, ease) var(--ui-animation-delay, 0s) var(--ui-animation-iteration-count, 1) var(--ui-animation-direction, normal) var(--ui-animation-fill-mode, none)",
   transitionProperty: "transform",
+  // A drawer let go short of closing settles on a spring seeded with the
+  // release, which `--drawer-settle-*` carry for that one transition.
   transitionTimingFunction: firstThatWorks(
-    "var(--ease-out)",
+    "var(--drawer-settle-easing, var(--ease-out))",
     "var(--ui-ease, var(--default-transition-timing-function))",
   ),
   transitionDuration: firstThatWorks(
-    "300ms",
+    "var(--drawer-settle-duration, 300ms)",
     "var(--ui-duration, var(--default-transition-duration))",
   ),
   "--ui-duration": "300ms",
@@ -685,10 +688,16 @@ export function DrawerContent(props: DrawerContentProps) {
     place();
   }
 
+  function unsettle(): void {
+    element?.style.removeProperty("--drawer-settle-easing");
+    element?.style.removeProperty("--drawer-settle-duration");
+  }
+
   function onPanStart(event: PanEvent): void {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     element = target;
+    unsettle();
     pointer = event.event;
     const rect = target.getBoundingClientRect();
     extent = vertical() ? rect.height : rect.width;
@@ -709,10 +718,26 @@ export function DrawerContent(props: DrawerContentProps) {
 
   function onPanEnd(event: PanEndEvent): void {
     pointer = event.event;
+    const from = drag.position();
     const closed = drag.end(event);
+    if (!closed) springBack(event, from, drag.rest());
     release();
     if (!closed) settle();
     pointer = null;
+  }
+
+  /** The transition back to `to` continues the release rather than starting from rest. */
+  function springBack(event: PanEndEvent, from: number, to: number): void {
+    const sign = direction() === "bottom" || direction() === "right" ? 1 : -1;
+    const towardClosed = (vertical() ? event.velocityY : event.velocityX) * sign;
+    const spring = settleFrom(towardClosed * Math.sign(to - from), Math.abs(to - from));
+    if (element === null || spring === null) return;
+    element.style.setProperty("--drawer-settle-easing", spring.easing);
+    element.style.setProperty("--drawer-settle-duration", spring.duration);
+  }
+
+  function onTransitionEnd(event: TransitionEvent): void {
+    if (event.target === element && event.propertyName === "transform") unsettle();
   }
 
   function onPanCancel(): void {
@@ -742,6 +767,7 @@ export function DrawerContent(props: DrawerContentProps) {
     return canDragFrom(event.target instanceof Element ? event.target : null, surface, direction());
   }
 
+  const settleFrom = settler();
   const { panProps } = pan({
     axis: () => (vertical() ? "y" : "x"),
     shouldStart,
@@ -877,6 +903,7 @@ export function DrawerContent(props: DrawerContentProps) {
       data-vaul-drawer-direction={direction()}
       data-state={state.isOpen() ? "open" : "closed"}
       onPointerDown={props.onPointerDown}
+      onTransitionEnd={onTransitionEnd}
       {...panProps}
     >
       <AriaDialog {...values(named(cells(props)))} id={overlayId()} class={contents} ref={section}>

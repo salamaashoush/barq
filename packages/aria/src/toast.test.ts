@@ -606,6 +606,38 @@ describe("toastSwipe", () => {
   });
 });
 
+describe("toastSwipe, settling back", () => {
+  test("let go short of leaving, it reports the speed back toward rest and the distance", () => {
+    let clock = 0;
+    const settled: [number, number][] = [];
+    const swipe = swiped({
+      directions: ["down"],
+      velocity: Number.POSITIVE_INFINITY,
+      now: () => clock,
+      onSettle: (velocity, distance) => settled.push([velocity, distance]),
+    });
+    swipe.start({ x: 0, y: 0 });
+    for (clock = 10; clock <= 50; clock += 10) swipe.move({ x: 0, y: clock * 0.6 });
+    clock = 50;
+    expect(swipe.end()).toBe(false);
+    // Still going away from rest at 600px/s, so -600 toward it, 30px out.
+    expect(settled).toHaveLength(1);
+    expect(settled[0]?.[0]).toBeCloseTo(-600, 6);
+    expect(settled[0]?.[1]).toBe(30);
+    swipe.row.remove();
+  });
+
+  test("thrown away, there is nothing to settle", () => {
+    const settled: number[] = [];
+    const swipe = swiped({ directions: ["down"], onSettle: (v) => settled.push(v) });
+    swipe.start({ x: 0, y: 0 });
+    swipe.move({ x: 0, y: 80 });
+    expect(swipe.end()).toBe(true);
+    expect(settled).toEqual([]);
+    swipe.row.remove();
+  });
+});
+
 describe("toastSwipe, speed", () => {
   test("the whole swipe's speed is in px/s, past 110 by default", () => {
     let clock = 0;

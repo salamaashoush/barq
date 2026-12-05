@@ -1,0 +1,19 @@
+{
+  "$schema": "https://github.com/salamaashoush/barq/schema/registry-item.json",
+  "name": "settle",
+  "type": "registry:lib",
+  "title": "Settle",
+  "description": "The transition that carries something let go back to where it rests, from the speed it was let go at.",
+  "dependencies": [
+    "@barqjs/core",
+    "@barqjs/primitives"
+  ],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "lib/settle.ts",
+      "type": "registry:lib",
+      "content": "/**\n * The transition that carries something let go back to where it rests, from\n * the speed it was let go at.\n *\n * A drawer or a toast pulled short of leaving used to ease back on a fixed\n * curve, starting from rest whatever the hand had been doing. This is the same\n * spring written as a CSS `linear()` easing, seeded with the release, so a\n * flick that was not enough slows down into place instead of stopping and\n * starting again. Critically damped, about 460ms from rest: Vaul's 500ms\n * settle, as a spring.\n */\n\nimport { springEasing } from \"@barqjs/primitives/animation\";\nimport { prefersReducedMotion } from \"@barqjs/primitives/media\";\nimport type { Accessor } from \"@barqjs/core\";\n\nconst SETTLE = { stiffness: 400, damping: 40 } as const;\n\nexport interface Settle {\n  /** A CSS `linear()` easing. */\n  easing: string;\n  /** A CSS duration. */\n  duration: string;\n}\n\nexport type SettleFrom = (velocity: number, distance: number) => Settle | null;\n\n/**\n * `velocity` is toward where it rests, in px/s; `distance` is how far it still\n * has to go, in px. Answers null with nothing to go, and under reduced motion,\n * where the component's own transition (or none) is what applies.\n */\nexport function settler(): SettleFrom {\n  const reduced: Accessor<boolean> = prefersReducedMotion();\n  return (velocity, distance) => {\n    if (distance <= 0 || reduced()) return null;\n    const { easing, duration } = springEasing(SETTLE, { velocity, distance });\n    return { easing, duration: `${String(duration)}ms` };\n  };\n}\n"
+    }
+  ]
+}

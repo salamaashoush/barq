@@ -845,6 +845,22 @@ describe("toast, swiping it away", () => {
     expect(target.style.getPropertyValue("--swipe-amount-y")).toBe("0px");
   });
 
+  test("let go short of leaving, it settles on a spring, once", async () => {
+    render(() => <Toaster />);
+    toast("Saved", { duration: 10_000 });
+    flush();
+    const target = toasts()[0] as HTMLElement;
+    await drag(target, { y: 20 }, 300);
+    await user.pointerUp(target, { clientY: 20 });
+    flush();
+    expect(target.style.getPropertyValue("--toast-settle-easing")).toMatch(/^linear\(0, /);
+    target.dispatchEvent(
+      Object.assign(new Event("transitionend", { bubbles: true }), { propertyName: "transform" }),
+    );
+    flush();
+    expect(target.style.getPropertyValue("--toast-settle-easing")).toBe("");
+  });
+
   test("away from its edge it does not leave", async () => {
     render(() => <Toaster />);
     toast("Saved", { duration: 10_000 });

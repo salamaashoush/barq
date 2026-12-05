@@ -35,6 +35,7 @@ import { TriangleAlert } from "@barqjs/lucide/icons/triangle-alert";
 import { X } from "@barqjs/lucide/icons/x";
 
 import "../theme/layers.ts";
+import { type Settle, settler } from "../lib/settle.ts";
 import { uiProps } from "../lib/slot.ts";
 import { buttonVariants } from "./button.tsx";
 import { Spinner } from "./spinner.tsx";
@@ -193,8 +194,10 @@ const shell = ui({
   "--ui-outline-style": "none",
   outlineStyle: "none",
   transitionProperty: "transform, opacity, height, box-shadow",
-  transitionDuration: "400ms, 400ms, 400ms, 200ms",
-  transitionTimingFunction: "ease",
+  // A toast let go short of leaving settles on a spring seeded with the
+  // release, which `--toast-settle-*` carry for that one transition.
+  transitionDuration: "var(--toast-settle-duration, 400ms), 400ms, 400ms, 200ms",
+  transitionTimingFunction: "var(--toast-settle-easing, ease), ease, ease, ease",
   '[data-y-position="top"]': {
     "--lift": "1",
     top: "0px",
@@ -942,11 +945,17 @@ function ToastRow(props: ToastRowProps) {
   const [mounted, setMounted] = createSignal(false);
   let row: HTMLElement | null = null;
 
+  const settleFrom = settler();
+  const [settling, setSettling] = createSignal<Settle | null>(null);
   const swipe = toastSwipe({
     directions: () => stack.swipeDirections(position()),
     isDisabled: () => !isDismissible() || entry().kind === "loading",
     onDismiss: () => stack.dismiss(id),
-    onHold: stack.hold,
+    onSettle: (velocity, distance) => setSettling(settleFrom(velocity, distance)),
+    onHold: (isHeld) => {
+      if (isHeld) setSettling(null);
+      stack.hold(isHeld);
+    },
   });
 
   /**
@@ -1053,7 +1062,12 @@ function ToastRow(props: ToastRowProps) {
         "--initial-height": `${String(stack.heightOf(id))}px`,
         "--swipe-amount-x": `${String(swipe.offset().x)}px`,
         "--swipe-amount-y": `${String(swipe.offset().y)}px`,
+        "--toast-settle-easing": settling()?.easing,
+        "--toast-settle-duration": settling()?.duration,
       })}
+      onTransitionEnd={(event: TransitionEvent) => {
+        if (event.target === row && event.propertyName === "transform") setSettling(null);
+      }}
       {...swipe.swipeProps}
     >
       {data().render === undefined ? (
