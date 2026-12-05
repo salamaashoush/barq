@@ -47,13 +47,7 @@ export const findingDetailStyles = variants({
     link: arc(fg.muted, { textDecorationLine: "underline", textUnderlineOffset: "2px" }),
     message: arc(type.body),
     section: arc(layout.column, gap[1], layout.minZero),
-    label: arc(fg.muted, {
-      fontSize: "0.6875rem",
-      fontWeight: 600,
-      letterSpacing: "0.05em",
-      textTransform: "uppercase",
-      lineHeight: 1.2,
-    }),
+    label: type.section,
     fix: arc(type.body, fg.muted),
     facts: arc({
       "& [data-slot=description-list]": {

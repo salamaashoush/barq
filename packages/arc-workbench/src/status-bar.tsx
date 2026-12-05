@@ -18,6 +18,7 @@ import {
   glyph,
   interaction,
   layout,
+  rhythm,
   rounded,
   space,
   target,
@@ -62,15 +63,16 @@ const hiddenWhenCompact = { display: { default: "none", [on.cqMd]: "inline" } };
 export const statusBarStyles = variants({
   slots: {
     root: arc(layout.container, layout.minZero, bg.sunken, edge.top, type.xs, fg.muted),
+    // A row tall, and its first item's content 10px in: under the activity
+    // bar's glyphs.
     bar: arc(layout.row, layout.between, gap[1], layout.minZero, {
-      paddingInline: space.x1,
-      // As tall as its items' pointer target and no taller, at every density.
-      minHeight: "1.5rem",
+      paddingInline: "4px",
+      minHeight: rhythm.row,
     }),
-    group: arc(layout.row, gap[0.5], layout.minZero),
+    group: arc(layout.row, layout.minZero, { gap: "2px" }),
     item: arc(layout.inlineRow, gap[1], glyph.sm, layout.nowrap, layout.minZero, rounded.sm, {
-      paddingInline: space.x1_5,
-      minHeight: space.x6,
+      paddingInline: "6px",
+      minHeight: rhythm.row,
     }),
     button: arc(control.bare, interaction.hover, focus.visible, target.size),
     low: arc({ display: { default: "none", [on.cqMd]: "inline-flex" } }),

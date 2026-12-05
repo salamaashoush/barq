@@ -33,6 +33,7 @@ import {
   layout,
   place,
   plainList,
+  rhythm,
   rounded,
   space,
   square,
@@ -120,7 +121,10 @@ export const pipelineStepsStyles = variants({
         ":hover": { backgroundColor: "color-mix(in oklab, var(--muted) 45%, transparent)" },
       },
     ),
-    chevron: arc(expandChevron, layout.noShrink, square.x4, fg.muted),
+    chevron: arc(expandChevron, layout.noShrink, fg.muted, {
+      inlineSize: rhythm.icon,
+      blockSize: rhythm.icon,
+    }),
     statusIcon: arc(layout.noShrink, glyph.md, fg.tone),
     stepIndex: arc(type.meta, type.numeric, layout.noShrink),
     // A narrow side bar gives up the name's and the detail's width, never a
@@ -140,7 +144,7 @@ export const pipelineStepsStyles = variants({
     logToolbar: arc(layout.row, layout.between, edge.bottom, place.paddedStrip),
     logScroll: arc(layout.scrollBlock, type.mono, type.xs, ansiColours, {
       paddingBlock: space.x2,
-      paddingInline: space.x3,
+      paddingInline: rhythm.inset,
     }),
     logLine: arc(layout.row, gap[3], { lineHeight: "1.5" }),
     lineNum: arc(fg.faint, type.numeric, layout.noShrink, {
@@ -158,7 +162,7 @@ export const pipelineStepsStyles = variants({
     outcome: arc(type.meta, layout.noShrink, layout.nowrap),
     targets: arc(plainList, layout.column, { paddingBlockEnd: space.x1 }),
     target: arc(layout.row, gap[2], {
-      minBlockSize: "22px",
+      minBlockSize: rhythm.row,
       paddingInlineStart: "calc(var(--spacing) * 12)",
       paddingInlineEnd: space.x3,
       [on.cqBelowMd]: { flexWrap: "wrap", rowGap: "0px" },
@@ -191,9 +195,20 @@ export const pipelineStepsStyles = variants({
   variants: {
     flush: {
       true: {
+        // In a pane a step is a row: a row tall, its chevron on the inset, and
+        // what it targets under its name, past the chevron and the status.
         root: arc(edge.none, { borderRadius: "0px", boxShadow: "none" }),
-        trigger: arc({ paddingInline: space.x2, paddingBlock: space.x1_5 }),
-        target: arc({ paddingInlineStart: "calc(var(--spacing) * 9)", paddingInlineEnd: space.x2 }),
+        step: arc({ "& + &": { borderBlockStartWidth: "0px" } }),
+        trigger: arc({
+          gap: rhythm.gap,
+          minBlockSize: rhythm.row,
+          paddingInline: rhythm.inset,
+          paddingBlock: "0px",
+        }),
+        target: arc({
+          paddingInlineStart: `calc(${rhythm.inset} + (${rhythm.icon} + ${rhythm.gap}) * 2)`,
+          paddingInlineEnd: rhythm.inset,
+        }),
       },
       false: {},
     },

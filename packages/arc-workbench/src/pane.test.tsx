@@ -89,7 +89,7 @@ describe("Pane primitives", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
-  test("an empty state in a section's body is centred, its heading, body and actions with it", async () => {
+  test("an empty state in a section's body starts on the pane's inset, its heading, body and actions with it", async () => {
     render(() => (
       <PaneSection title="History">
         <EmptyState placement="section" heading="No transactions yet" />
@@ -99,20 +99,26 @@ describe("Pane primitives", () => {
     const content = document.querySelector<HTMLElement>("[data-slot=pane-section-content]");
     expect(content?.querySelector(":scope > [data-slot=empty-state]")).not.toBeNull();
     const css = collectCss();
-    function centred(selector: string, declaration: string): boolean {
+    function placed(selector: string, declaration: string): boolean {
       return [...(content?.classList ?? [])].some((one) =>
         css.includes(`.${one} > ${selector}{${declaration}}`),
       );
     }
-    expect(centred('[data-slot="empty-state"]', "align-items:center")).toBe(true);
-    expect(centred('[data-slot="empty-state"]', "text-align:center")).toBe(true);
+    expect(placed('[data-slot="empty-state"]', "align-items:flex-start")).toBe(true);
+    expect(placed('[data-slot="empty-state"]', "text-align:start")).toBe(true);
     expect(
-      centred('[data-slot="empty-state"] > [data-slot="empty-header"]', "justify-items:center"),
+      placed(
+        '[data-slot="empty-state"]',
+        "padding-inline-start:round(calc(var(--spacing) * 3), 1px)",
+      ),
     ).toBe(true);
     expect(
-      centred(
+      placed('[data-slot="empty-state"] > [data-slot="empty-header"]', "justify-items:start"),
+    ).toBe(true);
+    expect(
+      placed(
         '[data-slot="empty-state"] > :is([data-slot="empty-state-body"], [data-slot="empty-content"])',
-        "justify-content:center",
+        "justify-content:flex-start",
       ),
     ).toBe(true);
   });

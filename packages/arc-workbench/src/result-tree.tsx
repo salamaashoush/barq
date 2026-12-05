@@ -67,13 +67,14 @@ import {
 } from "@barqjs/arc";
 import {
   arcLayer as arc,
-  bg,
   control,
   edge,
   fg,
   gap,
   glyph,
   layout,
+  panel,
+  rhythm,
   rounded,
   space,
   surface,
@@ -85,7 +86,6 @@ import type { Tone } from "@barqjs/arc/theme";
 import * as english from "@barqjs/arc/english";
 
 import type { CheckVerdict } from "./check-results.tsx";
-import { centeredEmptyState } from "./panel-empty.ts";
 import type { ProblemSeverity } from "./problems-panel.tsx";
 import type { TestStatus } from "./test-results.tsx";
 
@@ -446,13 +446,8 @@ export const resultTreeStyles = variants({
       flexGrow: "1",
       minBlockSize: "0px",
     }),
-    toolbar: arc(layout.row, gap[1], layout.noShrink, edge.bottom, {
-      boxSizing: "border-box",
-      minBlockSize: space.x8,
-      paddingInline: space.x2,
-      paddingBlock: space.x1,
-    }),
-    controls: arc(layout.inlineRow, gap[0.5], layout.minZero),
+    toolbar: panel.toolbar,
+    controls: arc(layout.inlineRow, layout.minZero, { gap: "2px" }),
     filter: arc(control.filter, {
       "[data-slot=result-tree-controls] > &": { flex: "0 1 12.5rem" },
     }),
@@ -473,7 +468,6 @@ export const resultTreeStyles = variants({
     }),
     tree: arc(layout.minZero, layout.minZeroBlock, layout.scrollBlock, {
       maxBlockSize: "var(--result-tree-height, none)",
-      paddingBlock: space.x0_5,
     }),
     sash: arc(layout.noShrink, {
       backgroundColor: "var(--border)",
@@ -488,7 +482,8 @@ export const resultTreeStyles = variants({
       "@container (width >= 45rem)": { display: "block" },
     }),
     detail: arc(layout.column, gap[3], layout.minZero, layout.scrollBlock, edge.top, {
-      padding: space.x3,
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
       maxBlockSize: "50cqb",
       "@container (width >= 45rem)": { borderBlockStartWidth: "0px", maxBlockSize: "none" },
     }),
@@ -501,30 +496,23 @@ export const resultTreeStyles = variants({
     description: arc(type.meta, truncate, { flex: "1 1 0", minInlineSize: "0px" }),
     end: arc(layout.row, gap[2], layout.noShrink, layout.pushEnd, type.meta, type.numeric),
     meter: arc({}),
-    count: arc(layout.inlineCentre, layout.noShrink, type.numeric, fg.muted, bg.sunken, {
-      minInlineSize: space.x4,
-      blockSize: space.x4,
-      paddingInline: space.x1,
-      borderRadius: "9999px",
-      fontSize: "0.6875rem",
-      lineHeight: "1",
-    }),
+    count: arc(layout.noShrink, type.meta, type.numeric),
     place: arc(layout.nowrap),
     // Out of the row until it is hovered, focused or chosen, so a narrow
     // side bar gives the label the room the buttons would hold.
     actions: arc(gap[0.5], layout.noShrink, {
       display: "none",
       alignItems: "center",
-      "[role=row]:is(:hover, :focus-within, :focus-visible, [data-selected]) &": { display: "flex" },
+      "[role=row]:is(:hover, :focus-within, :focus-visible, [data-selected]) &": {
+        display: "flex",
+      },
     }),
     muted: arc(fg.muted, { opacity: "0.72" }),
-    empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
-      padding: space.x4,
-      textAlign: "center",
-    }),
+    empty: arc(layout.grow, panel.padded),
     // Shows only once loading has gone on long enough to be worth showing.
     loading: arc(layout.column, gap[2], {
-      padding: space.x3,
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
       opacity: "0",
       animationName: appear,
       animationDuration: "0s",
@@ -1225,7 +1213,6 @@ export function ResultTree(props: ResultTreeProps) {
               <div class={cls().empty} data-slot="result-tree-empty">
                 <EmptyState
                   placement="section"
-                  classes={centeredEmptyState}
                   kind={props.items.length === 0 ? "empty" : "filtered"}
                   heading={
                     props.items.length === 0

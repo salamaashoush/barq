@@ -27,14 +27,18 @@ import { codeSurface } from "@barqjs/arc/style";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
+  bg,
   control,
   edge,
   fg,
   focus,
   gap,
   layout,
+  panel,
   place,
+  rhythm,
   rounded,
+  space,
   surface,
   truncate,
   type,
@@ -160,28 +164,27 @@ export const replStyles = variants({
     }),
     toolbar: arc(layout.row, gap[1], edge.bottom, place.paddedStrip),
     title: arc(type.label, fg.muted, layout.grow, truncate),
-    context: arc(layout.row, layout.noShrink, gap[2], edge.bottom, type.meta, truncate, {
+    context: arc(layout.row, layout.noShrink, gap[2], edge.barRule, type.meta, truncate, {
       alignItems: "center",
-      minBlockSize: "1.625rem",
-      paddingInline: "calc(var(--spacing) * 3)",
-      backgroundColor: "var(--sunken, var(--muted))",
+      minBlockSize: rhythm.row,
+      paddingInline: rhythm.inset,
     }),
-    starters: arc(layout.row, gap[1.5], {
+    // Lines to run, as words: each is the code it runs, and a box around
+    // every one is a row of chips over an empty transcript.
+    starters: arc(layout.row, {
       flexWrap: "wrap",
-      paddingInline: "calc(var(--spacing) * 3)",
-      paddingBlockEnd: "calc(var(--spacing) * 2)",
+      columnGap: space.x2,
+      paddingInline: `calc(${rhythm.inset} - ${space.x1_5})`,
+      paddingBlockEnd: space.x1_5,
     }),
-    starter: arc(control.bare, layout.inlineRow, gap[1.5], rounded.sm, type.mono, {
-      blockSize: "1.5rem",
-      paddingInline: "calc(var(--spacing) * 2)",
+    starter: arc(control.bare, layout.inlineRow, gap[1.5], rounded.sm, type.mono, fg.muted, {
+      blockSize: rhythm.row,
+      paddingInline: space.x1_5,
       fontSize: "var(--text-xs)",
-      border: "1px solid var(--border)",
-      backgroundColor: "var(--background)",
-      color: "var(--foreground)",
       cursor: "pointer",
-      "&:hover": { backgroundColor: "var(--accent)" },
-      "&:focus-visible": { outline: "2px solid var(--ring)", outlineOffset: "1px" },
-      "&::before": { content: '"\\203A"', color: "var(--muted-foreground)" },
+      "&:hover": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
+      "&:focus-visible": { outline: "2px solid var(--ring)", outlineOffset: "-2px" },
+      "&::before": { content: '"\\203A"', color: "var(--faint-foreground)" },
     }),
     transcript: arc(codeSurface, ansiColours, focus.outline, layout.column, layout.scrollBlock, {
       padding: 0,
@@ -191,8 +194,8 @@ export const replStyles = variants({
     }),
     entry: arc(layout.column, {
       gap: "calc(var(--spacing) * 1)",
-      paddingBlock: "calc(var(--spacing) * 2)",
-      paddingInline: "calc(var(--spacing) * 3)",
+      paddingBlock: space.x1_5,
+      paddingInline: rhythm.inset,
       transition: "background-color 100ms ease",
       "&:not(:last-child)": {
         borderBlockEnd: "1px solid color-mix(in oklab, var(--border) 55%, transparent)",
@@ -249,33 +252,28 @@ export const replStyles = variants({
       "&[data-kind=stdout]": {
         paddingInlineStart: "calc(var(--spacing) * 4.5)",
       },
+      // What failed is said in its colour, under the result's own indent: a
+      // tinted, barred block per error is an alert inside a transcript.
       "&[data-kind=stderr]": {
         color: "var(--warning-foreground)",
-        backgroundColor: "color-mix(in oklab, var(--warning-foreground) 7%, transparent)",
-        borderInlineStart: "2px solid var(--warning-foreground)",
-        borderStartEndRadius: "var(--radius-sm)",
-        borderEndEndRadius: "var(--radius-sm)",
-        padding: "calc(var(--spacing) * 1) calc(var(--spacing) * 2.5)",
+        paddingInlineStart: "calc(var(--spacing) * 4.5)",
       },
       "&[data-kind=error]": {
         color: "var(--danger-foreground)",
-        backgroundColor: "color-mix(in oklab, var(--danger-foreground) 8%, transparent)",
-        borderInlineStart: "2px solid var(--danger-foreground)",
-        borderStartEndRadius: "var(--radius-sm)",
-        borderEndEndRadius: "var(--radius-sm)",
-        padding: "calc(var(--spacing) * 1.25) calc(var(--spacing) * 2.5)",
+        paddingInlineStart: "calc(var(--spacing) * 4.5)",
       },
     }),
     info: arc(fg.muted),
     status: arc(layout.row, gap[2], fg.muted, type.meta, {
-      paddingInlineStart: "calc(var(--spacing) * 3)",
+      paddingInlineStart: rhythm.inset,
     }),
-    empty: arc(layout.row, gap[2], fg.muted, type.meta, codePad),
+    empty: arc(layout.row, gap[2], panel.note, type.sans),
     form: arc(codeSurface, layout.row, gap[2], edge.top, {
       alignItems: "center",
       backgroundColor: "var(--background)",
-      paddingBlock: "calc(var(--spacing) * 2)",
-      paddingInline: "calc(var(--spacing) * 3)",
+      paddingBlock: space.x1,
+      paddingInlineStart: rhythm.inset,
+      paddingInlineEnd: rhythm.edge,
       transition: "border-color 120ms ease, box-shadow 120ms ease",
       "&:focus-within": {
         borderBlockStartColor: "color-mix(in oklab, var(--primary) 55%, var(--border))",
@@ -323,7 +321,7 @@ export const replStyles = variants({
     }),
   },
   variants: {
-    flush: { true: { root: arc(edge.none, rounded.none) }, false: {} },
+    flush: { true: { root: arc(edge.none, rounded.none, bg.transparent) }, false: {} },
   },
 });
 

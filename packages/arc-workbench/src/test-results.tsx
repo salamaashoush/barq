@@ -714,7 +714,7 @@ function CoverageSection(props: CoverageSectionProps) {
     return { items: props.coverage.map(itemOf), byId };
   });
   return (
-    <PaneSection title={messages().coverage} bodyPadding="list" data-slot="test-results-coverage">
+    <PaneSection title={messages().coverage} data-slot="test-results-coverage">
       <ResultTree
         slot="test-results-coverage"
         flush

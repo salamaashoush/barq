@@ -326,7 +326,8 @@ describe("FileExplorer", () => {
       }
     `);
     expect(
-      result.container.querySelector('[data-slot="file-explorer-title"] strong')?.textContent,
+      result.container.querySelector('[data-slot="file-explorer"] [data-slot="pane-title"] strong')
+        ?.textContent,
     ).toBe("Workspace");
     expect(result.container.querySelector('[data-slot="file-explorer-empty"]')?.textContent).toBe(
       "Nothing here yet",

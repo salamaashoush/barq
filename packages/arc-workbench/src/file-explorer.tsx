@@ -28,7 +28,7 @@ import { isServer } from "@barqjs/web";
 
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
-import { edge, fg, gap, layout, space, truncate, type } from "@barqjs/arc/style";
+import { edge, fg, layout, rhythm, space, type } from "@barqjs/arc/style";
 import { confirm } from "@barqjs/arc";
 import { IconButton } from "@barqjs/arc";
 import { Indicator } from "@barqjs/arc";
@@ -45,6 +45,7 @@ import {
   parentOf,
 } from "./virtual-fs.ts";
 import type { OpenOptions } from "./document-area.tsx";
+import { PaneHeader } from "./pane.tsx";
 import * as english from "@barqjs/arc/english";
 
 const WORDS = {
@@ -72,26 +73,17 @@ const WORDS = {
 export const fileExplorerStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, { minHeight: "0px" }),
-    header: arc(layout.row, layout.noShrink, gap[1], edge.bottom, {
-      boxSizing: "border-box",
-      blockSize: space.x9,
-      paddingInlineStart: space.x3,
-      paddingInlineEnd: space.x2,
-    }),
-    title: arc(fg.muted, layout.grow, layout.minZero, truncate, {
-      fontSize: "0.6875rem",
-      fontWeight: 600,
-      letterSpacing: "0.06em",
-      textTransform: "uppercase",
-      lineHeight: 1.2,
-      userSelect: "none",
-    }),
-    actions: arc(layout.row, gap[0.5]),
-    body: arc(layout.grow, layout.minZero, { overflow: "auto", padding: space.x1 }),
+    header: arc({}),
+    title: arc({}),
+    actions: arc({}),
+    body: arc(layout.grow, layout.minZero, { overflow: "auto", paddingBlock: rhythm.gap }),
     tree: arc({}),
     dirty: arc({}),
-    error: arc(type.meta, fg.danger, edge.top, { padding: space.x2 }),
-    empty: arc(type.meta, fg.muted, { padding: space.x2 }),
+    error: arc(type.meta, fg.danger, edge.top, {
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
+    }),
+    empty: arc(type.meta, fg.muted, { paddingInline: rhythm.inset, paddingBlock: space.x2 }),
   },
   variants: {
     fill: {
@@ -524,41 +516,38 @@ export function FileExplorer(props: FileExplorerProps) {
       id={props.id}
       data-slot="file-explorer"
     >
-      <div class={cls().header} data-slot="file-explorer-header">
-        <span class={cls().title} data-slot="file-explorer-title">
-          {title.isEmpty() ? label() : title()}
-        </span>
-        <Show when={props.readOnly !== true}>
-          <div
-            class={cls().actions}
-            data-slot="file-explorer-actions"
-            data-empty={items().length === 0 ? "" : undefined}
-          >
-            <IconButton
-              label={messages().newFile}
-              size="xs"
-              onPress={() => startCreate("file", targetFolder(untrack(selected)))}
-            >
-              <FilePlus />
-            </IconButton>
-            <IconButton
-              label={messages().newFolder}
-              size="xs"
-              onPress={() => startCreate("folder", targetFolder(untrack(selected)))}
-            >
-              <FolderPlus />
-            </IconButton>
-            <IconButton
-              label={messages().collapseFolders}
-              size="xs"
-              isDisabled={opened().size === 0}
-              onPress={() => setExpanded(new Set())}
-            >
-              <ChevronsDownUp />
-            </IconButton>
-          </div>
-        </Show>
-      </div>
+      <PaneHeader
+        classes={{ header: cls().header, title: cls().title, headerActions: cls().actions }}
+        title={title.isEmpty() ? label() : title()}
+        actions={
+          props.readOnly === true ? undefined : (
+            <>
+              <IconButton
+                label={messages().newFile}
+                size="xs"
+                onPress={() => startCreate("file", targetFolder(untrack(selected)))}
+              >
+                <FilePlus />
+              </IconButton>
+              <IconButton
+                label={messages().newFolder}
+                size="xs"
+                onPress={() => startCreate("folder", targetFolder(untrack(selected)))}
+              >
+                <FolderPlus />
+              </IconButton>
+              <IconButton
+                label={messages().collapseFolders}
+                size="xs"
+                isDisabled={opened().size === 0}
+                onPress={() => setExpanded(new Set())}
+              >
+                <ChevronsDownUp />
+              </IconButton>
+            </>
+          )
+        }
+      />
       <ContextMenu>
         <ContextMenuTrigger class={cls().body} data-slot="file-explorer-body">
           <div

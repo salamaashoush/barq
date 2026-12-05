@@ -39,13 +39,14 @@ import {
   fg,
   gap,
   layout,
+  panel,
+  rhythm,
   space,
   surface,
   truncate,
   type,
 } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
-import { centeredEmptyState } from "./panel-empty.ts";
 
 const WORDS = {
   runLog: english.runLog,
@@ -137,12 +138,7 @@ export const runLogStyles = variants({
     root: arc(layout.column, layout.minZero, layout.clip, layout.container, surface.bordered, {
       blockSize: "100%",
     }),
-    toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
-      alignItems: "center",
-      boxSizing: "border-box",
-      minBlockSize: "calc(var(--spacing) * 11 + 1px)",
-      padding: space.x2,
-    }),
+    toolbar: arc(panel.toolbar, layout.wrap),
     chips: arc(layout.minZero, layout.scrollInline),
     chip: arc(gap[1]),
     count: arc(type.numeric, fg.muted),
@@ -153,7 +149,8 @@ export const runLogStyles = variants({
     detail: arc(layout.column, gap[2], layout.minZero, {
       blockSize: "100%",
       overflow: "auto",
-      padding: space.x3,
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
     }),
     detailHead: arc(layout.row, gap[2], { alignItems: "center" }),
     detailTitle: arc(type.mono, type.sm, type.medium, truncate, layout.grow),
@@ -162,10 +159,7 @@ export const runLogStyles = variants({
     status: arc(layout.inlineRow, gap[1], layout.nowrap),
     code: arc(type.mono, truncate),
     cell: arc(truncate, type.numeric, { display: "block" }),
-    empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
-      padding: space.x4,
-      textAlign: "center",
-    }),
+    empty: arc(layout.grow, panel.padded),
   },
   variants: {
     flush: { true: { root: arc(edge.none, { borderRadius: "0px" }) }, false: {} },
@@ -466,7 +460,6 @@ export function RunLog<E extends RunEntry>(props: RunLogProps<E>) {
             <div class={cls().empty} data-slot="run-log-empty">
               <EmptyState
                 placement="section"
-                classes={centeredEmptyState}
                 icon={props.entries.length === 0 ? <History /> : undefined}
                 kind={props.entries.length === 0 ? "empty" : "filtered"}
                 heading={

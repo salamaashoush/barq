@@ -14,7 +14,7 @@ import {
   parts,
 } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
-import { arcLayer as arc, control, edge, fg, gap, layout, space, type } from "@barqjs/arc/style";
+import { arcLayer as arc, control, edge, layout, panel, rhythm } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
 import type { OpenOptions } from "./document-area.tsx";
 import { PaneHeader } from "./pane.tsx";
@@ -63,14 +63,15 @@ export interface CatalogScope {
 export const catalogViewStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
-    filter: arc(layout.column, layout.noShrink, gap[1.5], edge.bottom, {
-      paddingInline: space.x2,
-      paddingBlock: space.x2,
+    filter: arc(layout.column, layout.noShrink, edge.barRule, {
+      gap: rhythm.gap,
+      paddingInline: rhythm.inset,
+      paddingBlock: "4px",
     }),
     // The filter grows along a toolbar's row; in this column it keeps its height.
     search: arc(control.filter, { flex: "none" }),
     body: arc(layout.grow, layout.minZeroBlock, layout.scrollBlock),
-    status: arc(type.meta, fg.muted, { padding: space.x3 }),
+    status: panel.note,
   },
 });
 

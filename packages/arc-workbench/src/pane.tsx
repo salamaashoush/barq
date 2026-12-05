@@ -6,19 +6,18 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@barqjs/ui/
 import { type Customisable, Given, parts } from "@barqjs/arc";
 import {
   arcLayer as arc,
-  bg,
   control,
   edge,
   expandChevron,
   fg,
   focus,
   gap,
-  glyph,
   layout,
   motion,
+  panel,
+  rhythm,
   rounded,
   space,
-  square,
   truncate,
   type,
 } from "@barqjs/arc/style";
@@ -29,21 +28,13 @@ export const paneStyles = variants({
       blockSize: "100%",
       minBlockSize: "0px",
     }),
-    header: arc(layout.row, layout.noShrink, gap[1], edge.bottom, {
-      boxSizing: "border-box",
-      blockSize: space.x9,
-      paddingInlineStart: space.x3,
-      paddingInlineEnd: space.x2,
+    header: arc(panel.bar, gap[1], {
+      paddingInlineStart: rhythm.inset,
+      paddingInlineEnd: rhythm.edge,
     }),
-    title: arc(fg.muted, layout.grow, layout.minZero, truncate, {
-      fontSize: "0.6875rem",
-      fontWeight: 600,
-      letterSpacing: "0.06em",
-      textTransform: "uppercase",
-      lineHeight: 1.2,
-      userSelect: "none",
-    }),
-    headerActions: arc(layout.inlineRow, layout.noShrink, gap[0.5], {
+    title: arc(type.section, layout.grow, layout.minZero, truncate),
+    headerActions: arc(layout.inlineRow, layout.noShrink, {
+      gap: "2px",
       "&[data-reveal]": {
         opacity: "0.72",
         transitionProperty: "opacity",
@@ -181,70 +172,65 @@ export const paneSectionStyles = variants({
         borderBlockStart: "none",
       },
     }),
-    bar: arc(layout.row, layout.noShrink, gap[1], motion.colours, {
-      minBlockSize: "1.625rem",
-      paddingInline: space.x2,
-      "&:hover": {
+    // A row tall. Its chevron starts on the pane's inset, as a tree's does,
+    // and a section that never folds starts its title there.
+    bar: arc(layout.row, layout.noShrink, motion.colours, {
+      gap: rhythm.gap,
+      minBlockSize: rhythm.row,
+      paddingInlineStart: rhythm.inset,
+      paddingInlineEnd: rhythm.edge,
+      "&:has(> [data-slot=pane-section-trigger])": {
+        paddingInlineStart: `calc(${rhythm.inset} - 1px)`,
+      },
+      "&:has(> [data-slot=pane-section-trigger]):hover": {
         backgroundColor: "color-mix(in oklab, var(--muted) 50%, transparent)",
       },
     }),
-    trigger: arc(control.bare, layout.row, layout.grow, layout.minZero, gap[1], focus.inset, {
-      minBlockSize: "1.625rem",
+    trigger: arc(control.bare, layout.row, layout.grow, layout.minZero, focus.inset, {
+      gap: rhythm.gap,
+      minBlockSize: rhythm.row,
       padding: "0px",
       textAlign: "start",
       cursor: "pointer",
     }),
-    staticTrigger: arc(layout.row, layout.grow, layout.minZero, gap[1], {
-      minBlockSize: "1.625rem",
+    staticTrigger: arc(layout.row, layout.grow, layout.minZero, {
+      gap: rhythm.gap,
+      minBlockSize: rhythm.row,
     }),
-    chevron: arc(layout.noShrink, glyph.sm, fg.muted, expandChevron, {
-      inlineSize: "0.75rem",
-      blockSize: "0.75rem",
+    chevron: arc(layout.noShrink, fg.muted, expandChevron, {
+      inlineSize: "1rem",
+      blockSize: rhythm.icon,
     }),
-    title: arc(fg.muted, truncate, {
+    title: arc(type.section, truncate),
+    // A number after the name in the same quiet text: a pill here is a chip
+    // on every section of every view.
+    count: arc(layout.noShrink, type.numeric, fg.faint, {
       fontSize: "0.6875rem",
-      fontWeight: 600,
-      letterSpacing: "0.05em",
-      textTransform: "uppercase",
-      lineHeight: 1.2,
-      userSelect: "none",
+      lineHeight: "1rem",
     }),
-    count: arc(layout.noShrink, type.numeric, fg.muted, bg.sunken, rounded.full, {
-      display: "inline-flex",
-      alignItems: "center",
-      justifyContent: "center",
-      minInlineSize: "1.125rem",
-      blockSize: "1rem",
-      paddingInline: "0.3125rem",
-      fontSize: "0.625rem",
-      fontWeight: 500,
-      lineHeight: 1,
-    }),
-    actions: arc(layout.inlineRow, layout.noShrink, gap[0.5]),
+    actions: arc(layout.inlineRow, layout.noShrink, { gap: "2px" }),
+    // What a section says while it holds nothing is a quiet line on the
+    // pane's inset, where its first row would start.
     content: arc(layout.minZero, {
       "& > [data-slot=empty-state]": {
-        alignItems: "center",
-        textAlign: "center",
-        paddingInline: space.x3,
-        paddingBlock: space.x4,
+        alignItems: "flex-start",
+        textAlign: "start",
+        paddingInline: rhythm.inset,
+        paddingBlock: space.x1_5,
       },
       "& > [data-slot=empty-state] > [data-slot=empty-header]": {
-        justifyItems: "center",
-        textAlign: "center",
+        justifyItems: "start",
+        textAlign: "start",
       },
       "& > [data-slot=empty-state] > :is([data-slot=empty-state-body], [data-slot=empty-content])":
         {
-          alignItems: "center",
-          justifyContent: "center",
+          alignItems: "flex-start",
+          justifyContent: "flex-start",
           paddingInlineStart: "0px",
         },
       "&[data-padded]": {
-        paddingInline: space.x3,
+        paddingInline: rhythm.inset,
         paddingBlock: space.x2,
-      },
-      "&[data-list]": {
-        paddingInline: space.x1,
-        paddingBlock: space.x1,
       },
     }),
   },
@@ -264,8 +250,8 @@ export interface PaneSectionProps extends Customisable<PaneSectionSlots> {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Inner body spacing: `"flush"` (none), `"list"` (4px inset for `PaneRow`s), or `"padded"` (form content). @default "flush" */
-  bodyPadding?: "flush" | "list" | "padded";
+  /** The body's own room: `"flush"` for rows, which carry the pane's inset themselves, or `"padded"` for a form or a paragraph. @default "flush" */
+  bodyPadding?: "flush" | "padded";
   /** Show top hairline divider. @default true */
   divided?: boolean;
   /** Optional max height with internal vertical scrolling (e.g. `"16rem"`). */
@@ -325,7 +311,6 @@ export function PaneSection(props: PaneSectionProps) {
             class={cls().content}
             data-slot="pane-section-content"
             data-padded={props.bodyPadding === "padded" ? "" : undefined}
-            data-list={props.bodyPadding === "list" ? "" : undefined}
             style={bodyStyle()}
           >
             {props.children}
@@ -367,7 +352,6 @@ export function PaneSection(props: PaneSectionProps) {
             class={cls().content}
             data-slot="pane-section-content"
             data-padded={props.bodyPadding === "padded" ? "" : undefined}
-            data-list={props.bodyPadding === "list" ? "" : undefined}
             style={bodyStyle()}
           >
             {props.children}
@@ -378,18 +362,22 @@ export function PaneSection(props: PaneSectionProps) {
   );
 }
 
+/** Where a row's title starts: past the inset, its glyph and the gap after it. */
+const ROW_TEXT = `calc(${rhythm.inset} + ${rhythm.icon} + ${rhythm.gap})`;
+
 export const paneRowStyles = variants({
   slots: {
     group: arc(layout.column, layout.minZero),
-    row: arc(layout.row, layout.minZero, gap[1.5], rounded.sm, motion.colours, {
+    // Edge to edge, a row tall, its first glyph on the pane's inset.
+    row: arc(layout.row, layout.minZero, motion.colours, {
       position: "relative",
-      minBlockSize: "1.75rem",
-      paddingInline: space.x2,
-      paddingBlock: space.x0_5,
-      "--pane-row-bg": "var(--background)",
+      gap: rhythm.gap,
+      minBlockSize: rhythm.row,
+      paddingInline: rhythm.inset,
+      "--pane-row-bg": "var(--arc-surface, var(--background))",
       "&[data-density=double]": {
-        minBlockSize: "2.375rem",
-        paddingBlock: "0.3125rem",
+        minBlockSize: `calc(${rhythm.row} * 2 - 8px)`,
+        paddingBlock: "3px",
         alignItems: "flex-start",
       },
       "&[data-interactive]:not([data-active]):is(:hover, :focus-within, [data-actions-open])": {
@@ -405,70 +393,71 @@ export const paneRowStyles = variants({
       control.bare,
       layout.inlineCentre,
       layout.noShrink,
-      square.x4,
       fg.muted,
       focus.inset,
       rounded.xs,
       {
+        inlineSize: rhythm.icon,
+        blockSize: rhythm.icon,
         cursor: "pointer",
         "&:hover": {
           color: "var(--foreground)",
         },
+        "[data-density=double] > &": { marginBlockStart: "2px" },
         "& svg": {
-          inlineSize: "0.75rem",
-          blockSize: "0.75rem",
+          inlineSize: rhythm.icon,
+          blockSize: rhythm.icon,
         },
       },
     ),
     chevronIcon: arc(expandChevron),
-    icon: arc(layout.inlineCentre, layout.noShrink, glyph.sm, fg.muted, {
+    // A glyph's size whatever it holds, an icon or an account's mark, so
+    // every row's title starts on one line.
+    icon: arc(layout.inlineCentre, layout.noShrink, fg.muted, {
+      inlineSize: rhythm.icon,
+      blockSize: rhythm.icon,
+      "& > *": { inlineSize: rhythm.icon, blockSize: rhythm.icon, flexShrink: "0" },
       "[data-density=double] &": {
-        marginBlockStart: "0.1875rem",
+        marginBlockStart: "2px",
       },
     }),
     main: arc(layout.row, layout.grow, layout.minZero, gap[1.5], {
       "&[data-stacked]": {
         flexDirection: "column",
         alignItems: "stretch",
-        gap: "0.0625rem",
+        gap: "0px",
       },
     }),
     mainBtn: arc(control.bare, layout.row, layout.grow, layout.minZero, gap[1.5], focus.inset, {
+      alignSelf: "stretch",
       textAlign: "start",
       cursor: "pointer",
       "&[data-stacked]": {
         flexDirection: "column",
         alignItems: "stretch",
-        gap: "0.0625rem",
+        gap: "0px",
       },
     }),
     titleLine: arc(layout.row, layout.minZero, gap[1.5], {
       inlineSize: "100%",
     }),
-    title: arc(truncate, {
-      fontSize: "0.8125rem",
-      fontWeight: 500,
-      lineHeight: 1.35,
+    title: arc(type.sm, truncate, {
       color: "var(--foreground)",
       minInlineSize: "0px",
     }),
-    secondary: arc(fg.muted, truncate, {
-      fontSize: "0.71875rem",
-      lineHeight: 1.35,
+    secondary: arc(type.meta, truncate, {
       minInlineSize: "0px",
     }),
-    meta: arc(layout.noShrink, layout.pushEnd, type.numeric, fg.muted, {
-      fontSize: "0.75rem",
-      lineHeight: 1.35,
-      whiteSpace: "nowrap",
+    meta: arc(layout.noShrink, layout.pushEnd, type.meta, type.numeric, layout.nowrap, {
       "[data-slot=pane-row]:is(:hover, :focus-within, [data-actions-open])[data-has-actions] &": {
         opacity: "0",
       },
     }),
-    actions: arc(layout.inlineRow, layout.noShrink, gap[0.5], {
+    actions: arc(layout.inlineRow, layout.noShrink, {
+      gap: "2px",
       position: "absolute",
       insetBlock: "0px",
-      insetInlineEnd: "0.25rem",
+      insetInlineEnd: rhythm.edge,
       paddingInlineStart: "1rem",
       background:
         "linear-gradient(to right, transparent, var(--pane-row-bg, var(--background)) 0.875rem)",
@@ -481,10 +470,11 @@ export const paneRowStyles = variants({
         pointerEvents: "auto",
       },
     }),
+    // Ruled under the middle of the row's chevron, its content under the row's title.
     detail: arc(layout.column, layout.minZero, {
-      marginInlineStart: "0.9375rem",
-      paddingInlineStart: space.x3,
-      paddingInlineEnd: space.x2,
+      marginInlineStart: `calc(${rhythm.inset} + ${rhythm.icon} / 2)`,
+      paddingInlineStart: `calc(${ROW_TEXT} - ${rhythm.inset} - ${rhythm.icon} / 2 - 1px)`,
+      paddingInlineEnd: rhythm.inset,
       paddingBlock: space.x1,
       borderInlineStart: "1px solid var(--border)",
     }),
@@ -638,53 +628,24 @@ export function PaneRow(props: PaneRowProps) {
 
 export const paneSummaryStyles = variants({
   slots: {
-    root: arc(layout.column, layout.noShrink, layout.minZero, bg.sunken, edge.bottom, gap[2], {
-      paddingInline: space.x3,
-      paddingBlock: space.x2_5,
+    root: arc(layout.column, layout.noShrink, layout.minZero, edge.bottom, gap[1.5], {
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
     }),
     top: arc(layout.row, layout.between, layout.minZero, gap[1.5]),
     identity: arc(layout.row, layout.minZero, gap[1.5]),
-    title: arc(truncate, {
-      fontSize: "0.8125rem",
-      fontWeight: 600,
-      lineHeight: 1.25,
+    title: arc(type.sm, type.strong, truncate, {
       color: "var(--foreground)",
     }),
-    badge: arc(layout.noShrink, fg.muted, rounded.full, {
-      display: "inline-flex",
-      alignItems: "center",
-      paddingInline: "0.4375rem",
-      blockSize: "1.125rem",
-      fontSize: "0.6875rem",
-      fontWeight: 500,
-      backgroundColor: "var(--background)",
-      border: "1px solid var(--border)",
-    }),
+    badge: arc(layout.noShrink, type.meta),
     subtitleRow: arc(layout.row, layout.minZero, gap[1]),
-    subtitle: arc(fg.muted, truncate, {
-      fontFamily: "var(--font-mono)",
-      fontSize: "0.71875rem",
-      lineHeight: 1.3,
-    }),
-    metricBlock: arc(layout.column, layout.minZero, {
-      gap: "0.125rem",
-    }),
-    metric: arc(type.numeric, {
-      fontSize: "1.125rem",
-      fontWeight: 600,
-      letterSpacing: "-0.02em",
-      lineHeight: 1.15,
+    subtitle: arc(type.meta, type.mono, truncate),
+    metricBlock: arc(layout.row, layout.minZero, gap[1.5], { alignItems: "baseline" }),
+    metric: arc(type.sm, type.strong, type.numeric, {
       color: "var(--foreground)",
     }),
-    metricMeta: arc(type.numeric, fg.muted, {
-      fontSize: "0.6875rem",
-      lineHeight: 1.3,
-    }),
-    actions: arc(layout.row, layout.minZero, gap[1.5], {
-      "& > *": {
-        flex: "1 1 0%",
-      },
-    }),
+    metricMeta: arc(type.meta, type.numeric),
+    actions: arc(layout.row, layout.minZero, gap[1.5]),
   },
 });
 

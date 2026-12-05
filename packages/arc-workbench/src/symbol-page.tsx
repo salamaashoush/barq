@@ -33,12 +33,13 @@ import {
   gap,
   glyph,
   layout,
+  panel,
+  rhythm,
   space,
   truncate,
   type,
 } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
-import { centeredEmptyState } from "./panel-empty.ts";
 
 const WORDS = {
   symbolOverview: english.symbolOverview,
@@ -79,10 +80,11 @@ export const symbolPageStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
     header: arc(layout.column, layout.noShrink, gap[2], edge.bottom, {
-      paddingInline: space.x4,
-      paddingBlock: space.x3,
+      paddingInlineStart: rhythm.inset,
+      paddingInlineEnd: rhythm.edge,
+      paddingBlock: space.x2,
     }),
-    heading: arc(layout.row, gap[3], layout.minZero),
+    heading: arc(layout.row, gap[2], layout.minZero),
     icon: arc(layout.inlineCentre, layout.noShrink, glyph.lg, fg.muted),
     names: arc(layout.column, layout.grow, layout.minZero, gap[0.5]),
     title: arc(truncate, layout.minZero, {
@@ -104,11 +106,12 @@ export const symbolPageStyles = variants({
     aside: arc(layout.column, layout.noShrink, gap[4], layout.scrollBlock, edge.start, {
       inlineSize: "16rem",
       maxInlineSize: "40%",
-      padding: space.x3,
+      paddingInline: rhythm.inset,
+      paddingBlock: space.x2,
       "&:empty": { display: "none" },
     }),
     scroll: arc(layout.grow, layout.minZeroBlock, layout.scrollBlock),
-    facts: arc({ padding: space.x3 }),
+    facts: arc({ paddingInline: rhythm.inset, paddingBlock: space.x1 }),
     // The Overview's terms in one narrow column, as a details editor sets them.
     fact: arc({
       gridTemplateColumns: "7.5rem minmax(0, 1fr) auto",
@@ -120,7 +123,7 @@ export const symbolPageStyles = variants({
     detail: arc(type.mono, type.meta),
     doc: arc(type.meta),
     count: arc(type.meta, type.numeric, layout.nowrap),
-    empty: arc(layout.grow, layout.centre, { padding: space.x3 }),
+    empty: arc(layout.grow, panel.padded),
   },
 });
 
@@ -400,7 +403,6 @@ export function SymbolPage(props: SymbolPageProps) {
           <div class={cls().empty}>
             <EmptyState
               placement="section"
-              classes={centeredEmptyState}
               heading={props.empty?.heading ?? ""}
               description={props.empty?.description}
             />

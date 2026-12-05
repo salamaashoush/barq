@@ -31,6 +31,7 @@ import { codeSurface } from "@barqjs/arc/style";
 import { arcLayer as arc } from "@barqjs/arc/style";
 import { type Customisable, parts } from "@barqjs/arc";
 import {
+  bg,
   control,
   edge,
   fg,
@@ -39,7 +40,9 @@ import {
   glyph,
   interaction,
   layout,
+  panel,
   place,
+  rhythm,
   rounded,
   space,
   surface,
@@ -54,7 +57,6 @@ import { FormattedDate } from "@barqjs/arc";
 import { type ArcMessages, useArcMessages } from "@barqjs/arc";
 import { RedactedText } from "@barqjs/arc";
 import { cachedNumberFormat } from "./number-format.ts";
-import { centeredEmptyState } from "./panel-empty.ts";
 import { ConsolePrompt } from "./console-prompt.tsx";
 import { type LogTable, LogTableView, isOpenable, logValueText } from "./console-value.tsx";
 import type { StackFrame } from "./stack-trace.tsx";
@@ -269,12 +271,7 @@ const OPEN_VALUE_LINES = 8;
 export const consoleLogStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, layout.clip, surface.bordered, surface.sunken),
-    toolbar: arc(layout.row, layout.wrap, gap[2], edge.bottom, {
-      boxSizing: "border-box",
-      minBlockSize: "calc(var(--spacing) * 8 + 1px)",
-      paddingBlock: space.x1,
-      paddingInline: space.x2,
-    }),
+    toolbar: arc(panel.toolbar, layout.wrap),
     levels: arc(layout.minZero, layout.scrollInline),
     level: arc({}),
     count: arc(type.numeric, fg.muted, { marginInlineStart: space.x1 }),
@@ -289,20 +286,16 @@ export const consoleLogStyles = variants({
       lineHeight: "20px",
       scrollPaddingBlockEnd: space.x2,
     }),
-    lines: arc({ paddingBlock: space.x2 }),
+    lines: arc({ paddingBlock: rhythm.gap }),
+    // A level colours its line's words and nothing behind them: a band per
+    // warning turns a log into stripes.
     line: arc(layout.row, gap[3], {
       paddingBlock: "2px",
-      paddingInline: space.x3,
+      paddingInline: rhythm.inset,
       alignItems: "flex-start",
       "&[data-kind=input]": { color: "var(--muted-foreground)" },
-      "&[data-level=error]": {
-        backgroundColor: "var(--danger-subtle)",
-        color: "var(--danger-foreground)",
-      },
-      "&[data-level=warn]": {
-        backgroundColor: "var(--warning-subtle)",
-        color: "var(--warning-foreground)",
-      },
+      "&[data-level=error]": { color: "var(--danger-foreground)" },
+      "&[data-level=warn]": { color: "var(--warning-foreground)" },
       "&[data-level=debug]": { color: "var(--muted-foreground)" },
     }),
     time: arc(type.numeric, layout.noShrink, fg.faint, { minWidth: "6ch" }),
@@ -360,10 +353,7 @@ export const consoleLogStyles = variants({
     }),
     libraryFrame: arc(fg.faint),
     json: arc(type.written, { paddingBlock: space.x1 }),
-    empty: arc(layout.grow, layout.centre, gap[2], type.sm, fg.muted, {
-      padding: space.x4,
-      textAlign: "center",
-    }),
+    empty: arc(layout.grow, panel.padded),
     jump: arc(
       layout.inlineRow,
       gap[1],
@@ -389,7 +379,8 @@ export const consoleLogStyles = variants({
       },
       false: { viewport: arc({ height: "24rem" }) },
     },
-    flush: { true: { root: arc(edge.none, rounded.none) }, false: {} },
+    // In a panel it is the panel's own surface, edge to edge.
+    flush: { true: { root: arc(edge.none, rounded.none, bg.transparent) }, false: {} },
   },
   defaults: { sized: false, flush: false },
 });
@@ -1334,7 +1325,6 @@ export function ConsoleLogView(props: ConsoleLogViewProps) {
               <div class={cls().empty}>
                 <EmptyState
                   placement="section"
-                  classes={centeredEmptyState}
                   kind={rows().length === 0 ? "empty" : "filtered"}
                   heading={rows().length === 0 ? messages().logEmpty : messages().logNoMatches}
                   onClearFilters={() => {

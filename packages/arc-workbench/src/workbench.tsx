@@ -37,7 +37,6 @@ import {
   IconButton,
   Indicator,
   ResponsiveTabs,
-  Shortcut,
   Toolbar,
   keysText,
   openCommandMenu,
@@ -53,6 +52,7 @@ import {
   gap,
   layout,
   place,
+  rhythm,
   rounded,
   space,
   truncate,
@@ -177,10 +177,14 @@ export interface WorkbenchHandle {
 
 export const workbenchStyles = variants({
   slots: {
+    // A tree anywhere in the workbench runs its rows edge to edge and starts
+    // its first glyph on the inset, under the first letter of a pane's title.
     root: arc(layout.track, layout.minZero, layout.clip, bg.page, {
       gridTemplateRows: "auto minmax(0, 1fr) auto",
+      "--tree-inset": `calc(${rhythm.inset} - 1px)`,
+      "& [data-slot=tree-view-row]": { borderRadius: "0px" },
     }),
-    bar: arc(edge.bottom, layout.minZero, place.paddedStrip),
+    bar: arc(edge.barRule, layout.minZero, place.paddedStrip),
     main: arc(layout.minZero, layout.minZeroBlock, layout.clip, {
       display: "grid",
       gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
@@ -204,12 +208,7 @@ export const workbenchStyles = variants({
       },
       '&[data-resize-handle-state="drag"]::after': { backgroundColor: "var(--primary)" },
     }),
-    panelBar: arc(layout.noShrink, {
-      boxSizing: "border-box",
-      blockSize: space.x9,
-      paddingInlineStart: space.x2,
-      paddingInlineEnd: space.x1,
-    }),
+    panelBar: arc({}),
     view: arc({
       // A kept view is `hidden`; the column layout applies to the shown one only.
       "&:not([hidden])": {
@@ -223,21 +222,24 @@ export const workbenchStyles = variants({
     // either end holds, as an editor's command centre does. The ends' least
     // widths are measured and set as they change, so the trigger yields
     // room to them rather than drawing over them.
+    // Its inset centres the brand's mark over the activity bar's column, which
+    // is as wide as this bar is tall.
     titleBar: arc(layout.minZero, bg.sunken, {
       display: "grid",
       gridTemplateColumns:
         "minmax(var(--bar-start, 0px), 1fr) auto minmax(var(--bar-end, 0px), 1fr)",
       alignItems: "center",
       columnGap: space.x2,
-      minBlockSize: "2.25rem",
-      paddingInline: space.x2,
-      paddingBlock: space.x1,
+      boxSizing: "border-box",
+      blockSize: rhythm.header,
+      paddingInline: `calc((${rhythm.header} - ${rhythm.control}) / 2)`,
+      paddingBlock: "0px",
     }),
-    barGroup: arc(layout.row, layout.minZero, gap[1.5], { position: "relative" }),
+    barGroup: arc(layout.row, layout.minZero, gap[1], { position: "relative" }),
     barEnd: arc({ justifyContent: "flex-end" }),
     // What the caller put at an end: in the row while it fits, else behind a
     // More button, opened as a column under it.
-    barItems: arc(layout.row, layout.noShrink, gap[1.5], {
+    barItems: arc(layout.row, layout.noShrink, gap[1], {
       "&[data-collapsed]:not([data-open])": { display: "none" },
       "&[data-collapsed][data-open]": {
         position: "absolute",
@@ -253,29 +255,36 @@ export const workbenchStyles = variants({
         boxShadow: "0 8px 24px var(--shadow-color-strong, rgb(0 0 0 / 0.12))",
       },
     }),
-    brand: arc(layout.row, layout.noShrink, gap[1.5]),
+    brand: arc(layout.row, layout.noShrink, gap[2]),
     brandMark: arc(layout.inlineCentre, layout.noShrink, rounded.sm, bg.primary, fg.onPrimary, {
-      inlineSize: "1.375rem",
-      blockSize: "1.375rem",
-      "& svg": { inlineSize: "0.875rem", blockSize: "0.875rem" },
+      inlineSize: rhythm.control,
+      blockSize: rhythm.control,
+      "& svg": { inlineSize: rhythm.icon, blockSize: rhythm.icon },
     }),
     brandTitle: arc(type.sm, type.strong, layout.flush, layout.nowrap, {
       letterSpacing: "-0.01em",
     }),
     slash: arc(fg.faint, { userSelect: "none" }),
-    project: arc(layout.minZero, { maxInlineSize: "14rem" }),
+    project: arc(layout.minZero, { maxInlineSize: "14rem", blockSize: rhythm.control }),
     projectLabel: arc(truncate),
     palette: arc(fg.muted, layout.between, bg.page, layout.minZero, {
-      inlineSize: "var(--palette-size, clamp(14rem, 34vw, 34rem))",
-      blockSize: space.x6,
+      inlineSize: "var(--palette-size, clamp(12rem, 26vw, 26rem))",
+      blockSize: rhythm.control,
       fontWeight: "var(--font-weight-normal)",
       // Narrowed to its icon, the words and the keys step aside; its name stays.
-      "&[data-compact]": { inlineSize: space.x6, paddingInline: "0px", justifyContent: "center" },
+      "&[data-compact]": {
+        inlineSize: rhythm.control,
+        paddingInline: "0px",
+        justifyContent: "center",
+      },
       "&[data-compact] [data-slot=workbench-palette-words], &[data-compact] [data-slot=shortcut]": {
         display: "none",
       },
     }),
     paletteLabel: arc(layout.row, gap[1.5], layout.minZero, truncate),
+    // The keys as words in the field's own quiet text: a keycap is a second
+    // box inside the field's box.
+    paletteKeys: arc(fg.faint, type.xs, type.numeric, layout.noShrink),
   },
   variants: {
     fill: {
@@ -288,29 +297,33 @@ export const workbenchStyles = variants({
 
 type Slots = ReturnType<typeof workbenchStyles>;
 
+/** An activity bar button: the bar's width less 4px each side. */
+const ITEM = `calc(${rhythm.header} - 8px)`;
+
 export const activityBarStyles = variants({
   slots: {
     root: arc(layout.noShrink, bg.sunken, {
       alignSelf: "stretch",
       alignItems: "center",
       justifyContent: "flex-start",
-      inlineSize: "3rem",
-      paddingBlock: space.x1,
-      gap: space.x0_5,
+      boxSizing: "border-box",
+      inlineSize: rhythm.header,
+      paddingBlock: "4px",
+      gap: "2px",
     }),
     item: arc(fg.muted, {
       position: "relative",
-      inlineSize: "2.25rem",
-      blockSize: "2.25rem",
-      "& svg": { inlineSize: "1.25rem", blockSize: "1.25rem" },
+      inlineSize: ITEM,
+      blockSize: ITEM,
+      "& svg:not([class*='size-'])": { width: "1rem", height: "1rem" },
       "&:hover": { color: "var(--foreground)", backgroundColor: "transparent" },
       '&[aria-pressed="true"]': { color: "var(--foreground)", backgroundColor: "transparent" },
       // The pressed view's mark, along the bar's edge on the side bar's side.
       '&[aria-pressed="true"]::before': {
         content: '""',
         position: "absolute",
-        insetInlineStart: "-0.375rem",
-        insetBlock: space.x1,
+        insetInlineStart: "-4px",
+        insetBlock: "4px",
         inlineSize: "2px",
         borderRadius: "9999px",
         backgroundColor: "var(--primary)",
@@ -320,10 +333,10 @@ export const activityBarStyles = variants({
     // Pinned to the bar's foot, as an editor's Manage gear is, its buttons drawn as the views' are.
     end: arc(layout.column, {
       alignItems: "center",
-      gap: space.x0_5,
+      gap: "2px",
       marginBlockStart: "auto",
-      "& button": { inlineSize: "2.25rem", blockSize: "2.25rem", color: "var(--muted-foreground)" },
-      "& button svg": { inlineSize: "1.25rem", blockSize: "1.25rem" },
+      "& button": { inlineSize: ITEM, blockSize: ITEM, color: "var(--muted-foreground)" },
+      "& button svg:not([class*='size-'])": { width: "1rem", height: "1rem" },
       "& button:hover": { color: "var(--foreground)", backgroundColor: "transparent" },
     }),
   },
@@ -824,7 +837,7 @@ export function Workbench(props: WorkbenchProps) {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const gapWidth = Number.parseFloat(getComputedStyle(startGroup).columnGap) || 0;
     const button = 1.75 * rem;
-    const wanted = Math.min(34 * rem, Math.max(14 * rem, 0.34 * window.innerWidth));
+    const wanted = Math.min(26 * rem, Math.max(12 * rem, 0.26 * window.innerWidth));
     const least = 10 * rem;
     // What an end holds besides its items and its More button: the brand, the
     // project. Each part is measured, since the group itself stretches to its
@@ -1029,7 +1042,9 @@ export function Workbench(props: WorkbenchProps) {
                 {palette()?.placeholder ?? messages().commandPalette}
               </span>
             </span>
-            <Shortcut keys="Mod+K" size="sm" />
+            <span class={cls().paletteKeys} data-slot="shortcut" aria-hidden="true">
+              {keysText("mod+k")}
+            </span>
           </Button>
         </Show>
         <div class={arc(cls().barGroup, cls().barEnd)} data-slot="workbench-bar-end">

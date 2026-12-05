@@ -16,7 +16,6 @@ import {
 } from "@barqjs/arc";
 import { arcLayer as arc, layout, type } from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
-import { centeredEmptyState } from "./panel-empty.ts";
 
 const WORDS = {
   trace: english.trace,
@@ -150,13 +149,7 @@ export function TraceView(props: TraceViewProps) {
         const step = index().get(String(key));
         if (step !== undefined) props.onSelect?.(step);
       }}
-      empty={
-        <EmptyState
-          placement="section"
-          classes={centeredEmptyState}
-          heading={messages().traceEmpty}
-        />
-      }
+      empty={<EmptyState placement="section" heading={messages().traceEmpty} />}
     />
   );
 }
