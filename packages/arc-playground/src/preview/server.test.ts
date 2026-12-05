@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { createRoot, createSignal } from "@barqjs/core";
 import { type VirtualFs, virtualFs } from "@barqjs/arc-workbench";
 import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping";
 
@@ -8,6 +9,7 @@ import {
   type PreviewRequest,
   type PreviewUpdate,
 } from "./protocol.ts";
+import type { PreviewAdapter } from "./adapter.ts";
 import { type PreviewServer, hotModule, injectHead, previewServer } from "./server.ts";
 
 const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
@@ -58,10 +60,11 @@ function project(): VirtualFs {
 
 let servers: PreviewServer[] = [];
 
-function serve(fs: VirtualFs, idleMs = 20): PreviewServer {
+function serve(fs: VirtualFs, idleMs = 20, adapter?: PreviewAdapter): PreviewServer {
   const server = previewServer({
     fs,
     idleMs,
+    ...(adapter === undefined ? {} : { adapter }),
     imports: {
       react: REACT,
       "react/": `${REACT}/`,
@@ -165,6 +168,7 @@ describe("previewServer", () => {
   test("loads the console hook before a worker's own code, its source map untouched", async () => {
     const fs = project();
     fs.write("src/classic.js", 'console.log("classic");\n');
+    fs.write("index.html", `${fs.read("index.html") ?? ""}<script src="/src/classic.js"></script>`);
     const server = serve(fs);
     await server.build();
     const module = await text(server, "/src/worker.ts", "worker");
@@ -236,7 +240,10 @@ describe("previewServer", () => {
     const before = await text(server, "/src/math.ts", "script");
 
     fs.write("src/math.ts", "export const add = (a: number, b: number): number => a +\n");
-    fs.write("src/App.tsx", 'import { gone } from "./gone";\nexport const App = () => gone;\n');
+    fs.write(
+      "src/App.tsx",
+      'import { gone } from "./gone";\nimport { add } from "./math";\nexport const App = () => add(gone, 1);\n',
+    );
     const failed = await server.build();
     expect(failed.state).toBe("failed");
     expect(failed.revision).toBe(1);
@@ -275,6 +282,21 @@ describe("previewServer", () => {
     expect(await text(server, "/src/math.ts", "script")).toContain("123");
   });
 
+  test("builds only what a page reaches, as a dev server does", async () => {
+    const fs = project();
+    fs.write(
+      "tests/app.test.ts",
+      'import { test } from "@app/test-runner";\ntest("x", () => {});\n',
+    );
+    fs.write("scripts/broken.ts", "export const = ;\n");
+    const server = serve(fs);
+    expect(await server.build()).toEqual({ state: "ready", revision: 1, problems: [] });
+    expect(await text(server, "/src/worker.ts", "script")).toContain('from "/src/math.ts"');
+    const unbuilt = await server.respond(get("/tests/app.test.ts", "script"));
+    expect(unbuilt.status).toBe(404);
+    expect(unbuilt.body).toContain("tests/app.test.ts is not built");
+  });
+
   test("names a bare import the preview has no URL for", async () => {
     const fs = project();
     fs.write("src/math.ts", 'import "lodash";\nexport const add = 1;\n');
@@ -292,12 +314,6 @@ describe("previewServer", () => {
 });
 
 describe("hot updates", () => {
-  function updates(server: PreviewServer): PreviewUpdate[] {
-    const seen: PreviewUpdate[] = [];
-    server.onUpdate((update) => seen.push(update));
-    return seen;
-  }
-
   test("names the files a build changed and every module above them, which move to its version", async () => {
     const fs = project();
     const server = serve(fs);
@@ -372,7 +388,10 @@ describe("hot updates", () => {
       pruned: [],
       reload: "the project compiles",
     });
-    fs.write("index.html", "<!doctype html><title>Other</title>");
+    fs.write(
+      "index.html",
+      '<!doctype html><title>Other</title><script type="module" src="/src/main.tsx"></script>',
+    );
     await server.build();
     expect(seen.at(-1)?.reload).toBe("index.html changed");
     fs.write("src/math.ts", "export const add = 1 +;\n");
@@ -396,6 +415,7 @@ describe("hot updates", () => {
   test("a stylesheet takes its own update; a CSS module and a classic script do not", async () => {
     const fs = project();
     fs.write("src/legacy.js", "window.legacy = true;\n");
+    fs.write("index.html", `${fs.read("index.html") ?? ""}<script src="/src/legacy.js"></script>`);
     const server = serve(fs);
     await server.build();
     const style = await text(server, "/src/app.css", "script");
@@ -408,6 +428,123 @@ describe("hot updates", () => {
     expect(await text(server, "/src/legacy.js", "script")).toContain(PRELUDE);
   });
 });
+
+interface Bridged {
+  fs: VirtualFs;
+  adapter: PreviewAdapter;
+  setNetwork: (id: string) => void;
+}
+
+describe("adapter", () => {
+  function bridged(): Bridged {
+    const [network, setNetwork] = createRoot(() => createSignal("simulator"));
+    const fs = virtualFs({
+      "index.html":
+        '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
+      src: {
+        "main.ts": 'import { network } from "virtual:app/network";\nconsole.log(network);\n',
+      },
+    });
+    const adapter: PreviewAdapter = {
+      providers: ["virtual:app/wallet", "/src/main.ts"],
+      env: () => ({
+        "virtual:app/network": `export const network: string = ${JSON.stringify(network())};\n`,
+        "virtual:app/wallet":
+          'import { network } from "virtual:app/network";\nwindow.wallet = network;\n',
+      }),
+    };
+    return { fs, adapter, setNetwork };
+  }
+
+  test("serves env modules as workspace modules, which the import map and every import name", async () => {
+    const { fs, adapter } = bridged();
+    const server = serve(fs, 20, adapter);
+    expect((await server.build()).state).toBe("ready");
+    const env = "/%40env/virtual%3Aapp/network.ts";
+    const main = await text(server, "/src/main.ts", "script");
+    expect(main).toContain(`from "${env}"`);
+    const network = await text(server, env, "script");
+    expect(network.startsWith(PRELUDE)).toBe(true);
+    expect(network).toContain('var network = "simulator"');
+    const html = await text(server, "/", "document");
+    expect(html).toContain(`"virtual:app/network":"${env}"`);
+  });
+
+  test("loads providers after the import map and before the page's own scripts", async () => {
+    const { fs, adapter } = bridged();
+    const server = serve(fs, 20, adapter);
+    await server.build();
+    const html = await text(server, "/", "document");
+    const wallet = html.indexOf('<script type="module" src="/%40env/virtual%3Aapp/wallet.ts">');
+    expect(wallet).toBeGreaterThan(html.indexOf("importmap"));
+    expect(html.indexOf('<script type="module" src="/src/main.ts"></script>')).toBeGreaterThan(
+      wallet,
+    );
+    expect(html.indexOf('<script type="module" src="/src/main.ts">')).toBeGreaterThan(
+      html.indexOf("importmap"),
+    );
+  });
+
+  test("a provider that does not resolve fails the build, named", async () => {
+    const { fs, adapter } = bridged();
+    const server = serve(fs, 20, { ...adapter, providers: ["@app/missing"] });
+    const status = await server.build();
+    expect(status.state).toBe("failed");
+    expect(status.problems[0]?.message).toContain('The provider "@app/missing" does not load');
+  });
+
+  test("a change to what an env module reads is a hot update of its importers", async () => {
+    const { fs, adapter, setNetwork } = bridged();
+    const server = serve(fs, 20, adapter);
+    await server.build();
+    const seen: PreviewUpdate[] = [];
+    const built = new Promise<void>((resolve) =>
+      server.onUpdate((update) => {
+        seen.push(update);
+        resolve();
+      }),
+    );
+    setNetwork("preview");
+    await built;
+    expect(seen).toEqual([
+      {
+        revision: 2,
+        files: ["/%40env/virtual%3Aapp/network.ts"],
+        importers: {
+          "/%40env/virtual%3Aapp/network.ts": ["/src/main.ts", "/%40env/virtual%3Aapp/wallet.ts"],
+          "/%40env/virtual%3Aapp/wallet.ts": [],
+          "/src/main.ts": [],
+        },
+        pruned: [],
+      },
+    ]);
+    expect(await text(server, "/%40env/virtual%3Aapp/network.ts?v=2", "script")).toContain(
+      '"preview"',
+    );
+  });
+
+  test("a change to the providers reloads", async () => {
+    const { fs, adapter } = bridged();
+    let providers = ["virtual:app/wallet"];
+    const server = serve(fs, 20, {
+      ...adapter,
+      get providers() {
+        return providers;
+      },
+    });
+    await server.build();
+    const seen = updates(server);
+    providers = [];
+    await server.build();
+    expect(seen[0]?.reload).toBe("the providers changed");
+  });
+});
+
+function updates(server: PreviewServer): PreviewUpdate[] {
+  const seen: PreviewUpdate[] = [];
+  server.onUpdate((update) => seen.push(update));
+  return seen;
+}
 
 describe("injectHead", () => {
   test("goes after <head>, or <html>, or the doctype, or first", () => {
@@ -435,5 +572,12 @@ describe("injectHead", () => {
     expect(preamble).toBeGreaterThan(html.indexOf("importmap"));
     expect(preamble).toBeLessThan(html.indexOf("/src/main.tsx"));
     expect(injectHead("<head>", {}, { revision: 4 })).not.toContain("react-refresh");
+  });
+
+  test("loads the providers after React's refresh runtime", () => {
+    const html = injectHead("<head>", {}, { revision: 1, refresh: true, providers: ["/a.ts"] });
+    expect(html.indexOf('<script type="module" src="/a.ts"></script>')).toBeGreaterThan(
+      html.indexOf("react-refresh/runtime"),
+    );
   });
 });

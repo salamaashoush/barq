@@ -5,7 +5,9 @@ import {
   type EvaluateResult,
   type GroupAction,
   type OverlayContent,
+  PREVIEW_BRIDGE_KEY,
   PREVIEW_CLIENT,
+  type PreviewBridge,
   type PreviewUpdate,
   PREVIEW_WORKER_CLIENT,
   type RawFrame,
@@ -25,9 +27,10 @@ import { globalEval } from "./global-eval.ts";
  * The console hook every page and worker the preview serves runs first. It
  * sends each console call and uncaught error to the host as `ContextEvent`s,
  * keeps the objects it sent in a table so the host can open them later, and
- * gives each worker this realm starts a console port of its own. Every
- * original console method is still called, so the browser's own devtools keep
- * working.
+ * gives each worker this realm starts a console port of its own. Its
+ * `PreviewBridge` carries the realm's calls to the playground's services over
+ * the same port. Every original console method is still called, so the
+ * browser's own devtools keep working.
  */
 
 const PREVIEW_ENTRIES = 5;
@@ -45,6 +48,7 @@ const TABLE_COLUMNS = 20;
 const STACK_LIMIT = 50;
 
 const HOOKED = Symbol.for("barq-preview:hook");
+const BRIDGE = Symbol.for(PREVIEW_BRIDGE_KEY);
 
 type Level = "log" | "info" | "warn" | "error" | "debug";
 
@@ -75,6 +79,11 @@ interface Prototype {
 
 type OwnRead = { getter: true } | { value: unknown };
 
+interface Calling {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+}
+
 interface Formatted {
   values: RemoteValue[];
   joined: number;
@@ -88,6 +97,7 @@ interface EmitOptions {
 
 interface Scope {
   [HOOKED]?: Hook;
+  [BRIDGE]?: PreviewBridge;
   Worker?: typeof Worker;
   location: ScopeLocation;
   addEventListener(type: string, listener: (event: Event) => void, capture?: boolean): void;
@@ -905,8 +915,39 @@ export function installHook(options: HookOptions = {}): Hook | undefined {
       case "update":
         options.update?.(command.update);
         return;
+      case "reply": {
+        const call = calls.get(command.id);
+        if (call === undefined) return;
+        calls.delete(command.id);
+        if (command.error === undefined) call.resolve(command.value);
+        else call.reject(new Error(command.error));
+        return;
+      }
     }
   }
+
+  const calls = new Map<number, Calling>();
+  let nextCall = 0;
+  scope[BRIDGE] = {
+    call(service, args) {
+      return new Promise((resolve, reject) => {
+        const id = ++nextCall;
+        try {
+          // Cloned now when it would wait for the host, so a value that cannot
+          // cross fails this call rather than the queue's flush.
+          send({
+            type: "call",
+            id,
+            service,
+            args: port === undefined ? structuredClone(args) : args,
+          });
+          calls.set(id, { resolve, reject });
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    },
+  };
 
   const hook: Hook = {
     connect(next) {

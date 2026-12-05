@@ -1,4 +1,6 @@
+import type { PreviewService } from "./adapter.ts";
 import type {
+  CallEvent,
   ContextCommand,
   EvaluateCommand,
   PropertiesCommand,
@@ -67,14 +69,26 @@ function fileOf(url: string): string {
   return path.slice(path.lastIndexOf("/") + 1) || url;
 }
 
+export interface PreviewSessionOptions {
+  /** The page loaded again because an update could not be taken in place. */
+  reloaded?: boolean;
+  /** What a realm's `PreviewBridge.call` reaches. */
+  services?: Readonly<Record<string, PreviewService>>;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** The host's side of a page's console port, and of each worker port that arrives over it. */
 export function previewSession(
   port: MessagePort,
   page: Window,
   url: string,
-  reloaded = false,
+  options: PreviewSessionOptions = {},
 ): PreviewSession {
   const id = ++sessions;
+  const reloaded = options.reloaded ?? false;
   const ports = new Map<string, MessagePort>();
   const contexts: PreviewContext[] = [];
   const listeners = new Set<PreviewSessionListener>();
@@ -82,6 +96,38 @@ export function previewSession(
   let nextRequest = 0;
   let workers = 0;
   let closed = false;
+
+  function answer(contextPort: MessagePort, call: CallEvent, context: PreviewContext): void {
+    function reply(value: unknown, error?: unknown): void {
+      if (closed) return;
+      try {
+        contextPort.postMessage(
+          error === undefined
+            ? ({ type: "reply", id: call.id, value } satisfies ContextCommand)
+            : ({ type: "reply", id: call.id, error: messageOf(error) } satisfies ContextCommand),
+          [],
+        );
+      } catch (cloning) {
+        contextPort.postMessage(
+          {
+            type: "reply",
+            id: call.id,
+            error: `${call.service} answered with what cannot be sent: ${messageOf(cloning)}`,
+          } satisfies ContextCommand,
+          [],
+        );
+      }
+    }
+    const service = options.services?.[call.service];
+    if (service === undefined) {
+      reply(undefined, `This playground has no service "${call.service}".`);
+      return;
+    }
+    new Promise<unknown>((resolve) => resolve(service(call.args, { session, context }))).then(
+      (value) => reply(value),
+      (error: unknown) => reply(undefined, error ?? "failed"),
+    );
+  }
 
   function adopt(contextPort: MessagePort, context: PreviewContext, announce?: ContextEvent): void {
     ports.set(context.id, contextPort);
@@ -95,6 +141,10 @@ export function previewSession(
         clearTimeout(one.timer);
         if (data.error === undefined) one.resolve(data.value);
         else one.reject(new Error(data.error));
+        return;
+      }
+      if (data.type === "call") {
+        answer(contextPort, data, context);
         return;
       }
       if (data.type === "context") {
@@ -137,9 +187,7 @@ export function previewSession(
     });
   }
 
-  adopt(port, { id: "page", kind: "page", url, label: "page" });
-
-  return {
+  const session: PreviewSession = {
     id,
     page,
     url,
@@ -188,4 +236,6 @@ export function previewSession(
       listeners.clear();
     },
   };
+  adopt(port, { id: "page", kind: "page", url, label: "page" });
+  return session;
 }

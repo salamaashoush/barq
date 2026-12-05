@@ -55,6 +55,11 @@ export interface CompiledCode {
   packages?: Readonly<Record<string, string>>;
   /** The workspace files it imports, by path. */
   files?: readonly string[];
+  /**
+   * The workspace files it names by `new URL("./worker.ts", import.meta.url)`
+   * or `new Worker("/src/worker.js")`: workers and assets.
+   */
+  references?: readonly string[];
   problems?: undefined;
 }
 export interface CompileFailure {
@@ -117,17 +122,17 @@ export function resolveImport(
   const at = specifier.indexOf("?");
   const bare = at === -1 ? specifier : specifier.slice(0, at);
   const query = at === -1 ? "" : specifier.slice(at);
+  const relative = bare.startsWith(".") || bare.startsWith("/");
+  // Before the URL test, as an import map is: `virtual:app/network` is a URL to the browser.
+  const mapped = relative ? undefined : mapBare(bare, context.imports);
+  if (mapped !== undefined) return { url: mapped + query };
   if (/^[a-z][a-z\d+.-]*:/i.test(bare) || bare.startsWith("//")) return { url: specifier };
-  if (bare.startsWith(".") || bare.startsWith("/")) {
+  if (relative) {
     const found = findFile(resolveSpecifier(importer, bare), context);
     if (found === undefined) return { error: `Could not resolve "${specifier}"` };
     return { url: urlOf(found) + query };
   }
-  const mapped = mapBare(bare, context.imports);
-  if (mapped === undefined) {
-    return { error: `"${bare}" is not a workspace file and the preview has no URL for it` };
-  }
-  return { url: mapped + query };
+  return { error: `"${bare}" is not a workspace file and the preview has no URL for it` };
 }
 
 function problemsOf(path: string, error: unknown): Problem[] {
@@ -170,8 +175,13 @@ function resolverPlugin(
       build.onResolve({ filter: /.*/ }, async (args) => {
         const resolved = resolveImport(path, args.path, context);
         if (!("error" in resolved)) {
-          if (args.path.startsWith(".") || args.path.startsWith("/")) {
-            files.add(splitUrl(resolved.url).path);
+          const target = splitUrl(resolved.url).path;
+          if (
+            args.path.startsWith(".") ||
+            args.path.startsWith("/") ||
+            (/^\/(?!\/)/.test(resolved.url) && context.isFile(target))
+          ) {
+            files.add(target);
           }
           return { path: resolved.url, external: true };
         }
@@ -261,11 +271,48 @@ export async function compileModule(
       return { problems: problemsOf(path, error) };
     }
   }
+  const references = referencesOf(path, source, context);
   return {
     code,
     ...(Object.keys(packages).length === 0 ? {} : { packages }),
     ...(files.size === 0 ? {} : { files: [...files].toSorted() }),
+    ...(references.length === 0 ? {} : { references }),
   };
+}
+
+const URL_REFERENCE =
+  /new\s+(?:URL|Worker|SharedWorker)\(\s*(['"])([^'"`$]+)\1\s*(?:,\s*import\.meta\.url\s*)?[,)]/g;
+const IMPORT_REFERENCE =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"`$]+)\1|new\s+(?:URL|Worker|SharedWorker)\(\s*(['"])([^'"`$]+)\3\s*(?:,\s*import\.meta\.url\s*)?[,)]/g;
+
+function referencesOf(path: string, source: string, context: CompileContext): string[] {
+  return workspaceTargets(path, source, URL_REFERENCE, context);
+}
+
+/**
+ * The workspace files a module's source names, read without compiling it: its
+ * imports and its `new URL(..., import.meta.url)` references. What a build
+ * follows from a module that does not compile, so the files below it are still
+ * built and their own errors still named.
+ */
+export function sourceReferences(path: string, source: string, context: CompileContext): string[] {
+  return workspaceTargets(path, source, IMPORT_REFERENCE, context);
+}
+
+function workspaceTargets(
+  path: string,
+  source: string,
+  pattern: RegExp,
+  context: CompileContext,
+): string[] {
+  const found = new Set<string>();
+  for (const match of source.matchAll(pattern)) {
+    const specifier = match[2] ?? match[4];
+    if (specifier === undefined || !/^\.{0,2}\//.test(specifier)) continue;
+    const resolved = resolveImport(path, specifier, context);
+    if (!("error" in resolved)) found.add(splitUrl(resolved.url).path);
+  }
+  return [...found].toSorted();
 }
 
 /** A JSON file as a module whose default export is its value. */

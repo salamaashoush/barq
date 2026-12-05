@@ -1,3 +1,4 @@
+import { answerRoute, routeOf } from "./adapter.ts";
 import {
   type ClosedMessage,
   type ConnectMessage,
@@ -29,8 +30,12 @@ export interface PreviewNetworkEvent {
   duration: number;
   /** The body's length in bytes. */
   size: number;
-  /** `deps` for a prebundled npm module, `npm` for a package's file as published, `workspace` for the rest. */
-  source: "deps" | "npm" | "workspace";
+  /**
+   * `deps` for a prebundled npm module, `npm` for a package's file as
+   * published, `route` for what one of the adapter's routes answered, and
+   * `workspace` for the rest.
+   */
+  source: "deps" | "npm" | "route" | "workspace";
 }
 
 const encoder = new TextEncoder();
@@ -80,6 +85,9 @@ export interface PreviewHostOptions {
  * console port, which becomes a `PreviewSession`. Only messages from `origin`
  * are heard. Returns the way to stop, which closes every port.
  *
+ * The server's adapter answers the paths its routes name, before the
+ * workspace, and the service calls each page and worker makes.
+ *
  * Each build the server serves after a page loaded goes to that page as a hot
  * update. When the page, or one of its workers, cannot take it in place, the
  * page is loaded again, and its next session is marked `reloaded`; so is a
@@ -106,6 +114,7 @@ export function hostPreview(options: PreviewHostOptions): () => void {
       const id = data.id;
       const request = data.request;
       const start = Date.now();
+      const route = routeOf(options.server.adapter?.routes, request.url);
       function send(response: PreviewResponse): void {
         const size =
           typeof response.body === "string"
@@ -122,10 +131,12 @@ export function hostPreview(options: PreviewHostOptions): () => void {
           start,
           duration: Date.now() - start,
           size,
-          source: sourceOf(request.url),
+          source: route === undefined ? sourceOf(request.url) : "route",
         });
       }
-      options.server.respond(request).then(send, (error: unknown) =>
+      const answered =
+        route === undefined ? options.server.respond(request) : answerRoute(route, origin, request);
+      answered.then(send, (error: unknown) =>
         send({
           status: 500,
           headers: { "content-type": "text/plain; charset=utf-8" },
@@ -163,7 +174,11 @@ export function hostPreview(options: PreviewHostOptions): () => void {
         }
       }
       const channel = new MessageChannel();
-      const session = previewSession(channel.port1, page, data.url, reloading.delete(page));
+      const services = options.server.adapter?.services;
+      const session = previewSession(channel.port1, page, data.url, {
+        reloaded: reloading.delete(page),
+        ...(services === undefined ? {} : { services }),
+      });
       sessions.set(page, session);
       session.listen((sent) => {
         if (sent.type === "hot" && sent.status === "reload") reload(page);

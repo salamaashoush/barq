@@ -26,6 +26,22 @@ export const PREVIEW_REFRESH = "/preview-refresh.js";
 export const PREVIEW_REFRESH_KEY = "barq-preview:refresh";
 /** The global a realm's hook keeps `import.meta.hot`'s factory under. */
 export const PREVIEW_HOT_KEY = "barq-preview:hot";
+/**
+ * The global a realm's hook keeps its `PreviewBridge` under, which code the
+ * playground serves into the preview (a provider, a host package) reads:
+ * `globalThis[Symbol.for(PREVIEW_BRIDGE_KEY)]`.
+ */
+export const PREVIEW_BRIDGE_KEY = "barq-preview:bridge";
+
+/**
+ * What a page or worker of the preview has of its playground: the adapter's
+ * services, called over the realm's console port. A value crosses by
+ * structured clone, so functions and class identities do not.
+ */
+export interface PreviewBridge {
+  /** Calls a service of the playground's adapter; rejects with the error it threw. */
+  call(service: string, args?: unknown): Promise<unknown>;
+}
 
 /** The origin's own files, which the worker leaves to the network. */
 export const PREVIEW_RESERVED: readonly string[] = [
@@ -226,11 +242,23 @@ export interface WorkerContextEvent {
   name?: string;
 }
 
-export interface ReplyEvent {
+/**
+ * The answer to a request over a console port, either way: to the host's
+ * `properties` or `evaluate`, or to a realm's `call`.
+ */
+export interface Reply {
   type: "reply";
   id: number;
   value?: unknown;
   error?: string;
+}
+
+/** A realm calls a service of the playground's adapter. */
+export interface CallEvent {
+  type: "call";
+  id: number;
+  service: string;
+  args?: unknown;
 }
 
 export interface ClearEvent {
@@ -253,7 +281,8 @@ export type ContextEvent =
   | ExceptionEvent
   | ClearEvent
   | WorkerContextEvent
-  | ReplyEvent
+  | Reply
+  | CallEvent
   | HotEvent;
 
 export interface RemoteTableRow {
@@ -342,7 +371,8 @@ export type ContextCommand =
   | EvaluateCommand
   | ReleaseCommand
   | OverlayCommand
-  | UpdateCommand;
+  | UpdateCommand
+  | Reply;
 
 export interface Typed {
   type: string;

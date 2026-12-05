@@ -177,7 +177,7 @@ describe("lock file", () => {
     const net = network();
     const fs = app(
       { "date-fns": "^3.0.0 || ^4.0.0", react: "19.2.0" },
-      'import { format } from "date-fns";\nexport const day = format(0);\n',
+      'import { format } from "date-fns";\nimport "./other";\nexport const day = format(0);\n',
       { "other.ts": 'import { useState } from "react";\nexport const state = useState;\n' },
     );
     fs.write(
@@ -235,6 +235,7 @@ describe("prebundling", () => {
         'import { jsx } from "react/jsx-runtime";',
         'import { useQuery, QueryClient } from "@tanstack/react-query";',
         "console.log(React, jsx, useQuery, QueryClient);",
+        'new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });',
         "",
       ].join("\n"),
       { "worker.ts": 'import { version } from "react";\nself.postMessage(version);\n' },

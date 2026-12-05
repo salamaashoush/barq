@@ -1,4 +1,10 @@
 export {
+  type PreviewAdapter,
+  type PreviewCaller,
+  type PreviewRoute,
+  type PreviewService,
+} from "./preview/adapter.ts";
+export {
   PREVIEW_SANDBOX,
   type PreviewHostOptions,
   type PreviewNetworkEvent,
@@ -28,6 +34,7 @@ export {
 } from "./preview/session.ts";
 export {
   PREVIEW_BOOT,
+  PREVIEW_BRIDGE_KEY,
   PREVIEW_CLIENT,
   PREVIEW_COMPILER,
   PREVIEW_REFRESH,
@@ -36,6 +43,7 @@ export {
   type ContextEvent,
   type EvaluateResult,
   type HotEvent,
+  type PreviewBridge,
   type RawFrame,
   type RemoteProperties,
   type RemoteValue,

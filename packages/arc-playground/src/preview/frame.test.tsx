@@ -24,6 +24,7 @@ function fakeServer() {
   });
   const server: PreviewServer = {
     fs: virtualFs({ "a.ts": "const a = ;\n" }),
+    adapter: undefined,
     status,
     source: () => undefined,
     respond: () => Promise.resolve({ status: 404, headers: {}, body: "" }),
