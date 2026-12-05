@@ -305,7 +305,8 @@ export default function ContractSurface() {
           <ResizablePanel id="page" defaultSize={72}>
             <SymbolPage
               title={opened()}
-              badges={["Module", "Chain 0"]}
+              icon={<Box />}
+              meta={["Module", "Chain 0", "free namespace"]}
               facts={[
                 {
                   id: "hash",
@@ -319,7 +320,7 @@ export default function ContractSurface() {
                 {
                   id: "capabilities",
                   label: "Capabilities",
-                  members: [{ id: "GAS", name: "GAS", signature: "()", badges: ["Unmanaged"] }],
+                  members: [{ id: "GAS", name: "GAS", signature: "()", description: "unmanaged" }],
                 },
               ]}
               defaultSection="functions"

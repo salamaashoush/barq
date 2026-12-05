@@ -1,7 +1,16 @@
-import { type Child, For, Show, createSignal, untrack } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Show,
+  children,
+  createSignal,
+  getOwner,
+  isBlock,
+  untrack,
+} from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import type { Key } from "@barqjs/aria/collections";
-import { Badge } from "@barqjs/ui/badge";
+import { on } from "@barqjs/ui/conditions";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@barqjs/ui/resizable";
 
 import {
@@ -17,8 +26,19 @@ import {
   parts,
 } from "@barqjs/arc";
 import { useArcMessages } from "@barqjs/arc";
-import { arcLayer as arc, edge, fg, gap, layout, space, truncate, type } from "@barqjs/arc/style";
+import {
+  arcLayer as arc,
+  edge,
+  fg,
+  gap,
+  glyph,
+  layout,
+  space,
+  truncate,
+  type,
+} from "@barqjs/arc/style";
 import * as english from "@barqjs/arc/english";
+import { centeredEmptyState } from "./panel-empty.ts";
 
 const WORDS = {
   symbolOverview: english.symbolOverview,
@@ -35,8 +55,8 @@ export interface SymbolMember {
   /** Quieter, after the signature: a type that was inferred. */
   detail?: string;
   doc?: string;
-  /** At the row's end: `managed`, `event`. */
-  badges?: readonly string[];
+  /** Muted, at the row's end: what it counts, `12 rows`, `k=7, 2 findings`. */
+  description?: string;
   /** At the row's end: Show in the code, Watch. */
   actions?: Child;
   /** What the member shows once chosen, beside the list: a call form, a table's rows. */
@@ -58,27 +78,49 @@ export interface SymbolSection {
 export const symbolPageStyles = variants({
   slots: {
     root: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
-    header: arc(layout.column, layout.noShrink, gap[1.5], edge.bottom, {
-      paddingInline: space.x3,
-      paddingBlock: space.x2,
+    header: arc(layout.column, layout.noShrink, gap[2], edge.bottom, {
+      paddingInline: space.x4,
+      paddingBlock: space.x3,
     }),
-    heading: arc(layout.row, gap[2], layout.minZero),
-    title: arc(type.mono, truncate, layout.minZero, {
+    heading: arc(layout.row, gap[3], layout.minZero),
+    icon: arc(layout.inlineCentre, layout.noShrink, glyph.lg, fg.muted),
+    names: arc(layout.column, layout.grow, layout.minZero, gap[0.5]),
+    title: arc(truncate, layout.minZero, {
       margin: "0px",
-      fontSize: "var(--text-sm)",
+      fontSize: "var(--text-base)",
+      lineHeight: "var(--text-base--line-height)",
       fontWeight: "var(--font-weight-semibold)",
     }),
-    meta: arc(type.meta, type.numeric, fg.muted, truncate),
+    meta: arc(type.meta, type.numeric, truncate, layout.minZero, { margin: "0px" }),
+    // The line's separators, between the parts that draw.
+    metaPart: arc({ "& + &::before": { content: '" · "' } }),
+    description: arc(type.body, fg.muted, { margin: "0px" }),
     actions: arc(layout.row, gap[1], layout.noShrink, layout.pushEnd),
     tabs: arc(layout.grow, layout.minZeroBlock),
     panel: arc(layout.column, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
+    // A tab's own content and the aside's column at its end.
+    page: arc(layout.row, layout.minZero, { blockSize: "100%", minBlockSize: "0px" }),
+    main: arc(layout.column, layout.grow, layout.minZero, { minBlockSize: "0px" }),
+    aside: arc(layout.column, layout.noShrink, gap[4], layout.scrollBlock, edge.start, {
+      inlineSize: "16rem",
+      maxInlineSize: "40%",
+      padding: space.x3,
+      "&:empty": { display: "none" },
+    }),
     scroll: arc(layout.grow, layout.minZeroBlock, layout.scrollBlock),
     facts: arc({ padding: space.x3 }),
-    signature: arc(type.mono, type.meta),
-    detail: arc(type.mono, type.meta, fg.muted),
-    doc: arc(type.meta, fg.muted),
-    badges: arc(layout.row, gap[1]),
-    empty: arc({ padding: space.x3 }),
+    // The Overview's terms in one narrow column, as a details editor sets them.
+    fact: arc({
+      gridTemplateColumns: "7.5rem minmax(0, 1fr) auto",
+      [on.cqBelowSm]: { gridTemplateColumns: "7.5rem minmax(0, 1fr) auto" },
+    }),
+    name: arc(type.mono),
+    signature: arc(truncate, layout.minZero, { display: "block" }),
+    code: arc(type.mono, type.meta, fg.default),
+    detail: arc(type.mono, type.meta),
+    doc: arc(type.meta),
+    count: arc(type.meta, type.numeric, layout.nowrap),
+    empty: arc(layout.grow, layout.centre, { padding: space.x3 }),
   },
 });
 
@@ -93,10 +135,12 @@ export interface SymbolPageEmpty {
 export interface SymbolPageProps extends Customisable<Slots> {
   /** The symbol's name: `coin`, `counter`. */
   title: string;
-  /** Beside the title: `Module`, `Chain 0`. */
-  badges?: readonly string[];
-  /** Quiet text after them: when it was read. */
-  meta?: string;
+  /** Before the title: the kind's glyph. Hidden from assistive tech. */
+  icon?: Child;
+  /** Plain facts on one muted line under the title, joined by " · ": `Module`, `Chain 0`. */
+  meta?: readonly Child[];
+  /** A sentence under the header's line: what the symbol is for. */
+  description?: Child;
   /** At the header's end. */
   actions?: Child;
   /** Values kept in view over every tab: reads that are watched. */
@@ -110,6 +154,11 @@ export interface SymbolPageProps extends Customisable<Slots> {
   /** The member chosen in a section whose members have a `body`. @default the first */
   member?: string;
   onMemberChange?: (id: string) => void;
+  /**
+   * A column at the end of a tab, by the tab's id (`overview` for the
+   * Overview): an analysis, the last runs. Drawn while it returns something.
+   */
+  aside?: (section: string) => Child | undefined;
   /** Where the split between a list and its member is kept. */
   storageKey?: string;
   /** In place of the tabs while there is nothing to show: being read, or not found. */
@@ -120,15 +169,18 @@ const OVERVIEW = "overview";
 
 /**
  * A page of one symbol of a network or a program: a module, a contract,
- * an interface. Its header names it with its badges and actions, its facts
- * open first, and each section is a tab of members (each with its
- * signature, docs and badges, the chosen one's `body` beside the list) or of
- * content the app draws: the code, a comparison.
+ * an interface, laid out as an editor's details page. Its header names it
+ * with its glyph, a muted line of plain facts and its actions, its facts
+ * open first, and each section is a tab of members (each a name over its
+ * signature, a count at its end, the chosen one's `body` beside the list)
+ * or of content the app draws: the code, a comparison. `aside` adds a
+ * column at a tab's end.
  *
  * ```tsx
  * <SymbolPage
  *   title="coin"
- *   badges={["Module", "Chain 0"]}
+ *   icon={<Box />}
+ *   meta={["Module", "Chain 0"]}
  *   facts={[{ term: "Hash", details: hash }]}
  *   sections={[
  *     { id: "code", label: "Code", content: () => <MonacoEditor value={code} readOnly /> },
@@ -204,11 +256,11 @@ export function SymbolPage(props: SymbolPageProps) {
         {(member: SymbolMember) => (
           <ListItem
             size="sm"
-            title={<span class={type.mono}>{member.name}</span>}
+            title={<span class={c.name}>{member.name}</span>}
             description={
-              <span>
+              <span class={c.signature} title={memberLine(member)}>
                 <Show when={member.signature}>
-                  {(signature: () => string) => <span class={c.signature}>{signature()}</span>}
+                  {(signature: () => string) => <span class={c.code}>{signature()}</span>}
                 </Show>
                 <Show when={member.detail}>
                   {(detail: () => string) => <span class={c.detail}>{` ${detail()}`}</span>}
@@ -219,13 +271,9 @@ export function SymbolPage(props: SymbolPageProps) {
               </span>
             }
             meta={
-              (member.badges?.length ?? 0) > 0 ? (
-                <span class={c.badges}>
-                  <For each={member.badges ?? []}>
-                    {(badge: string) => <Badge variant="outline">{badge}</Badge>}
-                  </For>
-                </span>
-              ) : undefined
+              member.description === undefined ? undefined : (
+                <span class={c.count}>{member.description}</span>
+              )
             }
             actions={member.actions}
           />
@@ -274,23 +322,70 @@ export function SymbolPage(props: SymbolPageProps) {
     );
   }
 
+  /**
+   * The meta line's parts that draw. A list holding a part chosen by a plain
+   * value reaches here as one Block; opening it builds nothing, since each
+   * JSX part in the list is a Block of its own, built in its span.
+   */
+  function metaParts(): Child[] {
+    const given: unknown = props.meta;
+    const list = isBlock(given) ? (given as (scope: unknown) => unknown)(getOwner()) : given;
+    if (!Array.isArray(list)) return [];
+    return (list as Child[]).filter((part) => !children(() => part).isEmpty());
+  }
+
+  /**
+   * A tab's content, with the aside's column at its end. The column is built
+   * whether or not the aside draws, and hides while it is empty, since asking
+   * the caller's function would build what it returns.
+   */
+  function withAside(id: string, content: () => Child): Child {
+    const aside = props.aside;
+    if (aside === undefined) return content();
+    return (
+      <div class={cls().page}>
+        <div class={cls().main}>{content()}</div>
+        <aside class={cls().aside} data-slot="symbol-page-aside">
+          {aside(id)}
+        </aside>
+      </div>
+    );
+  }
+
   return (
     <div class={arc(cls().root, props.class, props.className)} data-slot="symbol-page">
       <header class={cls().header} data-slot="symbol-page-header">
         <div class={cls().heading}>
-          <h2 class={cls().title} title={props.title}>
-            {props.title}
-          </h2>
-          <For each={props.badges ?? []}>
-            {(badge: string) => <Badge variant="secondary">{badge}</Badge>}
-          </For>
-          <Show when={props.meta}>
-            {(meta: () => string) => <span class={cls().meta}>{meta()}</span>}
-          </Show>
+          <Given part={props.icon}>
+            {(icon) => (
+              <span class={cls().icon} data-slot="symbol-page-icon" aria-hidden="true">
+                {icon()}
+              </span>
+            )}
+          </Given>
+          <div class={cls().names}>
+            <h2 class={cls().title} title={props.title}>
+              {props.title}
+            </h2>
+            <Show when={metaParts().length > 0}>
+              <p class={cls().meta} data-slot="symbol-page-meta">
+                <For each={metaParts()}>
+                  {(part: Child) => <span class={cls().metaPart}>{part}</span>}
+                </For>
+              </p>
+            </Show>
+          </div>
           <Given part={props.actions}>
             {(actions) => <span class={cls().actions}>{actions()}</span>}
           </Given>
         </div>
+        <Given part={props.description}>
+          {(description) => (
+            <p class={cls().description} data-slot="symbol-page-description">
+              {description()}
+            </p>
+          )}
+        </Given>
         <Show when={(props.pinned?.length ?? 0) > 0}>
           <DescriptionList
             aria-label={messages().symbolPinned}
@@ -305,6 +400,7 @@ export function SymbolPage(props: SymbolPageProps) {
           <div class={cls().empty}>
             <EmptyState
               placement="section"
+              classes={centeredEmptyState}
               heading={props.empty?.heading ?? ""}
               description={props.empty?.description}
             />
@@ -322,24 +418,26 @@ export function SymbolPage(props: SymbolPageProps) {
         >
           {(tab: TabItem) => {
             if (tab.id === OVERVIEW) {
-              return (
+              return withAside(OVERVIEW, () => (
                 <div class={cls().scroll}>
                   <div class={cls().facts}>
                     <DescriptionList
                       aria-label={messages().symbolOverview}
+                      layout="inline"
                       density="compact"
+                      classes={{ row: cls().fact }}
                       items={props.facts ?? []}
                     />
                   </div>
                 </div>
-              );
+              ));
             }
             function section(): SymbolSection | undefined {
               return props.sections.find((one) => one.id === tab.id);
             }
             return (
               <Show when={section() !== undefined}>
-                {sectionPanel(() => section() as SymbolSection)}
+                {withAside(tab.id, () => sectionPanel(() => section() as SymbolSection))}
               </Show>
             );
           }}
@@ -347,4 +445,10 @@ export function SymbolPage(props: SymbolPageProps) {
       </Show>
     </div>
   );
+}
+
+function memberLine(member: SymbolMember): string {
+  return [member.signature, member.detail, member.doc]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
 }
