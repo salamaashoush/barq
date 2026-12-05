@@ -9,6 +9,7 @@ const SPECS = {
   references: {
     label: "Reference counts",
     description: "Above each definition.",
+    group: "Editor",
     type: "boolean",
     default: true,
     commands: { on: "Show reference counts", off: "Hide reference counts" },
@@ -50,6 +51,14 @@ describe("defineSettings", () => {
     settings.reset();
     await settle();
     expect(localStorage.getItem("arc-settings:toy")).toBe("{}");
+    dispose();
+  });
+
+  test("a group names where a setting is listed and is no value of it", () => {
+    const { settings, dispose } = made();
+    expect(settings.specs.references.group).toBe("Editor");
+    expect(settings.specs.hints).not.toHaveProperty("group");
+    expect(Object.keys(settings.values())).toEqual(["references", "hints", "target"]);
     dispose();
   });
 

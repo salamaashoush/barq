@@ -12,6 +12,8 @@ import { SettingRow } from "./setting-row.tsx";
 interface SettingCommon {
   label: string;
   description?: string;
+  /** The heading it is listed under where settings are grouped: `Editor`, `Network`. */
+  group?: string;
 }
 
 /** The palette's words for turning a switch on and off: "Show reference counts". */

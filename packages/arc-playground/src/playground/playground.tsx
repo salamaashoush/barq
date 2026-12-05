@@ -15,11 +15,11 @@ import {
   IconButton,
   ShareDialog,
   type SettingSpecs,
-  SettingsView,
   type Settings,
   type SourceLocation,
   ThemeToggle,
   ToolbarSeparator,
+  keysText,
   quickPick,
   toast,
   useCommands,
@@ -103,6 +103,7 @@ import type { NpmOptions } from "../npm/index.ts";
 import { ProjectsDialog, type ProjectsTab, type ProjectTemplate } from "../projects/dialog.tsx";
 import { type ProjectStore, projectId, projectStore } from "../projects/store.ts";
 import { downloadProject } from "../projects/zip.ts";
+import { SETTINGS_DOCUMENT, SettingsEditor } from "./settings-editor.tsx";
 import { type PreviewTests, previewTests } from "../tests/preview-tests.ts";
 import { type TestProvider, type WorkspaceTests, workspaceTests } from "../tests/workspace.ts";
 
@@ -232,6 +233,10 @@ export interface PlaygroundMessages {
   search: string;
   tests: string;
   settings: string;
+  openSettings: string;
+  searchSettings: string;
+  generalSettings: string;
+  settingsContents: string;
   console: string;
   repl: string;
   problems: string;
@@ -280,6 +285,10 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   search: "Search",
   tests: "Tests",
   settings: "Settings",
+  openSettings: "Open Settings",
+  searchSettings: "Search settings",
+  generalSettings: "General",
+  settingsContents: "Setting groups",
   console: "Console",
   repl: "REPL",
   problems: "Problems",
@@ -338,7 +347,7 @@ export interface PlaygroundOptions {
   /** Tests besides the workspace's TypeScript ones, which run in the preview. */
   tests?: readonly TestProvider[];
   preview?: PlaygroundPreview;
-  /** A Settings view and its palette commands. */
+  /** A Settings tab, opened from the activity bar's gear and Mod+,, and the settings' palette commands. */
   settings?: Settings<SettingSpecs>;
   /** A project came in front: after its files loaded, for the app's own state. */
   onOpen?: (project: PlaygroundOpened) => void;
@@ -370,7 +379,7 @@ export interface PlaygroundAppProps {
   "aria-label": string;
   /** `parent` for a playground embedded in a page that gives it a height. @default "viewport" */
   fill?: WorkbenchFill;
-  /** The app's own views, after Explorer, Search and Tests and before Settings. */
+  /** The app's own views, after Explorer, Search and Tests. */
   views?: readonly WorkbenchView[];
   /** The app's own panels, after Console, REPL, Problems and Output. */
   panels?: readonly WorkbenchPanel[];
@@ -421,6 +430,8 @@ export interface Playground {
   uriOf(path: string): string;
   /** Shows a document: a workspace path, or an id an app's editor takes. */
   show(id: string, options?: OpenOptions): void;
+  /** Opens the Settings tab. */
+  showSettings(): void;
   /** Shows the place a problem, a test or a stack names, with the caret on it. */
   goTo(location: SourceLocation): void;
   /** Saves the project in this browser, giving an unsaved one an id. */
@@ -508,7 +519,7 @@ function defaultPresent(fs: VirtualFs): boolean {
 
 /**
  * A playground for a language and a chain, composed from barq's parts: the
- * workbench with Explorer, Search, Tests and Settings, the editor of
+ * workbench with Explorer, Search and Tests and Settings as an editor tab, the editor of
  * workspace files on Monaco with the language server, the REPL, Console,
  * Problems and Output, the preview beside the editor, projects kept in this
  * browser, sharing, and the standard commands. The app adds its language,
@@ -581,6 +592,10 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     const document = (options.documentOf ?? pathOf)(id);
     if (fs.entry(document)?.kind === "folder") return;
     documents.open(document, how);
+  }
+
+  function showSettings(): void {
+    if (options.settings !== undefined) documents.open(SETTINGS_DOCUMENT);
   }
 
   function goTo(location: SourceLocation): void {
@@ -889,6 +904,9 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     {
       heading: messages.view,
       actions: [
+        ...(options.settings === undefined
+          ? []
+          : [{ label: messages.openSettings, keys: "mod+,", onSelect: showSettings }]),
         ...(options.settings?.commands() ?? []),
         ...(options.repl === undefined
           ? []
@@ -905,6 +923,27 @@ export function createPlayground(options: PlaygroundOptions): Playground {
       ],
     },
   ]);
+
+  const settings = options.settings;
+
+  function settingsEditor(own: Settings<SettingSpecs>): DocumentEditor {
+    return {
+      id: "settings",
+      matches: (id) => id === SETTINGS_DOCUMENT,
+      label: () => ({ label: messages.settings, icon: <SettingsIcon /> }),
+      render: () => (
+        <SettingsEditor
+          settings={own}
+          words={{
+            settings: messages.settings,
+            search: messages.searchSettings,
+            general: messages.generalSettings,
+            contents: messages.settingsContents,
+          }}
+        />
+      ),
+    };
+  }
 
   function fileEditor(slot: PlaygroundEditorSlot | undefined): DocumentEditor {
     return {
@@ -1018,21 +1057,6 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           ),
         },
         ...(props.views ?? []),
-        ...(options.settings === undefined
-          ? []
-          : [
-              {
-                id: "settings",
-                label: messages.settings,
-                icon: <SettingsIcon />,
-                keys: "mod+,",
-                content: () => (
-                  <Pane title={messages.settings}>
-                    <SettingsView settings={options.settings!} />
-                  </Pane>
-                ),
-              },
-            ]),
       ];
     }
 
@@ -1161,7 +1185,11 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     }
 
     function documentEditors(): DocumentEditor[] {
-      return [...(props.editors ?? []), fileEditor(props.editor)];
+      return [
+        ...(settings === undefined ? [] : [settingsEditor(settings)]),
+        ...(props.editors ?? []),
+        fileEditor(props.editor),
+      ];
     }
 
     function languageName(): string | undefined {
@@ -1272,6 +1300,20 @@ export function createPlayground(options: PlaygroundOptions): Playground {
             />
           }
           views={views()}
+          activityEnd={
+            settings === undefined ? undefined : (
+              <IconButton
+                label={messages.settings}
+                shortcut={keysText("mod+,")}
+                tooltipSide="right"
+                slot="playground-settings-gear"
+                isPressed={documents.active() === SETTINGS_DOCUMENT}
+                onPress={showSettings}
+              >
+                <SettingsIcon />
+              </IconButton>
+            )
+          }
           panels={panels()}
           aside={
             !present()
@@ -1351,6 +1393,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     pathOf,
     uriOf,
     show,
+    showSettings,
     goTo,
     save,
     openExample,
