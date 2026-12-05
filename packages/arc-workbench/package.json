@@ -41,6 +41,11 @@
       "barq": "./src/index.ts",
       "bun": "./src/index.ts"
     },
+    "./fs": {
+      "types": "./src/virtual-fs.ts",
+      "barq": "./src/virtual-fs.ts",
+      "bun": "./src/virtual-fs.ts"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {

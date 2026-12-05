@@ -129,6 +129,12 @@ export interface FileExplorerProps extends Customisable<Slots> {
   readOnly?: boolean;
   /** Ask before deleting. @default true */
   confirmDelete?: boolean;
+  /**
+   * The entries listed, as an editor's `files.exclude` hides `.git`: a
+   * folder left out takes everything in it. They stay in `fs`.
+   * @default every entry
+   */
+  include?: (path: string) => boolean;
   /** Each entry's icon. @default a file, or a folder open or closed */
   icon?: (entry: VirtualFsEntry, expanded: boolean) => Child;
   /** Something was made, after it is in `fs`. */
@@ -319,7 +325,11 @@ export function FileExplorer(props: FileExplorerProps) {
   }
 
   function level(folder: string, open: ReadonlySet<string>): TreeNode[] {
-    const rows = props.fs.list(folder).map((entry) => node(entry, open));
+    const include = props.include;
+    const rows = props.fs
+      .list(folder)
+      .filter((entry) => include === undefined || include(entry.path))
+      .map((entry) => node(entry, open));
     const pending = draft();
     if (pending !== null && pending.folder === folder) {
       const icon = pending.kind === "folder" ? draftFolderIcon : draftFileIcon;

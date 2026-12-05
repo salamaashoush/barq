@@ -91,6 +91,20 @@ describe("FileExplorer", () => {
     expect(await ariaViolations(document.body)).toEqual([]);
   });
 
+  test("leaves out what include refuses, a folder with all it holds, as files.exclude does", () => {
+    const fs = workspace();
+    fs.write(".playground/lock.json", "{}");
+    fs.write("src/.cache", "");
+    render(() => (
+      <Explorer
+        fs={fs}
+        activePath="src/main.toy"
+        include={(path) => path !== ".playground" && !path.endsWith(".cache")}
+      />
+    ));
+    expect(rows()).toEqual(["docs", "src", "lib", "main.toy", "util.toy", "README.md"]);
+  });
+
   test("a press previews a file, Enter or a double press keeps it; a folder opens and closes", async () => {
     const log: Log = { events: [] };
     render(() => <Explorer fs={workspace()} log={log} />);
