@@ -11,12 +11,18 @@ export interface Loop {
 }
 
 /**
+ * A frame at 60 Hz. A budget with less than this left asks for the next frame
+ * directly, since a timer would wake no sooner than the frame does.
+ */
+const FRAME_MS = 1000 / 60;
+
+/**
  * An animation-frame loop that stops with its owner.
  *
- * `callback` receives the frame timestamp. With `fps` set, frames are dropped
- * to hold that rate: the loop still runs every frame, because that is the only
- * way to stay aligned with the display, but the callback is called only when
- * the budget has elapsed.
+ * `callback` receives the frame timestamp. With `fps` set, the loop holds that
+ * rate by sleeping on a timer until the budget is nearly spent and only then
+ * asking for a frame, so a 20 fps loop wakes about 20 times a second rather
+ * than at every vsync, and each call still lands on a frame.
  *
  * The loop does not start on its own — call `start`, which keeps a hidden tab
  * from queueing work nobody asked for.
@@ -31,19 +37,38 @@ export function raf(callback: (timestamp: number) => void, rate?: MaybeAccessor<
   // readable back until the next flush, and the two are called back to back.
   let active = false;
   let id = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let previous = 0;
 
-  function frame(timestamp: number): void {
+  function request(): void {
+    timer = undefined;
     id = requestAnimationFrame(frame);
+  }
+
+  function next(remaining: number): void {
+    if (remaining > FRAME_MS) timer = setTimeout(request, remaining);
+    else request();
+  }
+
+  function frame(timestamp: number): void {
+    id = 0;
     const limit = rate === undefined ? undefined : access(rate);
-    if (limit !== undefined && limit > 0) {
-      const budget = 1000 / limit;
-      // Carrying the remainder rather than resetting to `timestamp` keeps the
-      // long-run rate honest; resetting loses the overshoot on every frame and
-      // drifts slow.
-      if (timestamp - previous < budget) return;
-      previous = timestamp - ((timestamp - previous) % budget);
+    if (limit === undefined || limit <= 0) {
+      request();
+      callback(timestamp);
+      return;
     }
+    const budget = 1000 / limit;
+    const elapsed = timestamp - previous;
+    if (elapsed < budget) {
+      next(budget - elapsed);
+      return;
+    }
+    // Carrying the remainder rather than resetting to `timestamp` keeps the
+    // long-run rate honest; resetting loses the overshoot on every frame and
+    // drifts slow.
+    previous = timestamp - (elapsed % budget);
+    next(budget - (timestamp - previous));
     callback(timestamp);
   }
 
@@ -52,7 +77,7 @@ export function raf(callback: (timestamp: number) => void, rate?: MaybeAccessor<
     active = true;
     setRunning(true);
     previous = performance.now();
-    id = requestAnimationFrame(frame);
+    request();
   }
 
   function stop(): void {
@@ -60,7 +85,9 @@ export function raf(callback: (timestamp: number) => void, rate?: MaybeAccessor<
     active = false;
     setRunning(false);
     cancelAnimationFrame(id);
+    clearTimeout(timer);
     id = 0;
+    timer = undefined;
   }
 
   tryCleanup(stop);
