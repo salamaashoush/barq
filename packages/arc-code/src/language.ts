@@ -1,6 +1,7 @@
 import type * as lsp from "vscode-languageserver-protocol";
 
 export type * as lsp from "vscode-languageserver-protocol";
+export { type MessagePortLike, portTransport } from "./lsp-transport.ts";
 
 /** A kind of string literal: where it opens and closes, and how a quote inside is escaped. */
 export interface StringRule {

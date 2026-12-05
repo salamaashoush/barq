@@ -29,6 +29,7 @@ export {
   type DocComments,
   type LanguageDefinition,
   type LanguageFiles,
+  type MessagePortLike,
   type ProgressTask,
   type PublishedDiagnostics,
   type ServerMessage,
@@ -38,6 +39,7 @@ export {
   SERVER_STOPPED,
   languageLabel,
   languageOfPath,
+  portTransport,
   registerLanguageFiles,
 } from "./language.ts";
 export {
@@ -80,7 +82,6 @@ export {
 } from "./lsp-navigation.ts";
 export { type SemanticTokenClasses, semanticTokenClasses } from "./lsp-semantic.ts";
 export { type SymbolOutlineNode, symbolNodes } from "./lsp-symbols.ts";
-export { type MessagePortLike, portTransport } from "./lsp-transport.ts";
 export { type ExtensionSource } from "./options.ts";
 export {
   TerminalBlock,
