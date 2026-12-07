@@ -76,7 +76,7 @@ export function monacoChord(m: typeof monaco, combo: string, apple: boolean): nu
   return code === undefined ? undefined : modifiers | code;
 }
 
-let yielding = false;
+const yielded = new WeakSet<typeof monaco>();
 
 /**
  * Leaves the page's command keys to the page inside every Monaco editor.
@@ -90,8 +90,8 @@ let yielding = false;
  * and go.
  */
 export function yieldCommandKeys(m: typeof monaco): void {
-  if (yielding) return;
-  yielding = true;
+  if (yielded.has(m)) return;
+  yielded.add(m);
   createRoot(() => {
     createEffect(commandKeys, (combos) => {
       const apple = isAppleDevice();

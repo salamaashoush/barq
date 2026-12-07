@@ -58,6 +58,10 @@ export default defineConfig({
     previewOrigin(),
     barq({
       ssr: true,
+      // Serve modules on demand in dev: eagerly bundling all 39 routes plus
+      // monaco-editor and arc-playground in Vite 8's experimental bundledDev
+      // exhausts memory and stalls SSR on CI runners.
+      bundledDev: false,
       // The `bun` condition takes every `@barqjs/*` package to its `src`, on
       // both environments, so the gallery shows the code as it is now rather
       // than the last root build.

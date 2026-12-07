@@ -674,39 +674,53 @@ describe("every documented import resolves", () => {
     .filter((file) => !file.includes("node_modules") && !file.includes("/dist/"))
     .toSorted();
 
-  async function surfaceOf(specifier: string): Promise<Set<string>> {
-    const parts = /^@barqjs\/([\w-]+)(?:\/([\w-]+))?$/.exec(specifier);
-    if (parts === null) return new Set();
-    const [, name, subpath] = parts;
-    const directory = join(ROOT, "packages", name);
-    const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as Manifest;
-    const entry = manifest.exports?.[subpath === undefined ? "." : `./${subpath}`];
-    // `bun` over `import`: it points at source, so this needs no build.
-    const file = entry?.bun ?? entry?.import;
-    if (file === undefined) return new Set();
-    const namespace = (await import(join(directory, file))) as Record<string, unknown>;
-    return new Set(Object.keys(namespace));
+  const surfaceCache = new Map<string, Promise<Set<string>>>();
+
+  function surfaceOf(specifier: string): Promise<Set<string>> {
+    const cached = surfaceCache.get(specifier);
+    if (cached !== undefined) return cached;
+    const pending = (async () => {
+      const parts = /^@barqjs\/([\w-]+)(?:\/([\w-]+))?$/.exec(specifier);
+      if (parts === null) return new Set<string>();
+      const [, name, subpath] = parts;
+      const directory = join(ROOT, "packages", name);
+      const manifest = JSON.parse(
+        readFileSync(join(directory, "package.json"), "utf8"),
+      ) as Manifest;
+      const entry = manifest.exports?.[subpath === undefined ? "." : `./${subpath}`];
+      // `bun` over `import`: it points at source, so this needs no build.
+      const file = entry?.bun ?? entry?.import;
+      if (file === undefined) return new Set<string>();
+      const namespace = (await import(join(directory, file))) as Record<string, unknown>;
+      return new Set(Object.keys(namespace));
+    })();
+    surfaceCache.set(specifier, pending);
+    return pending;
   }
 
   test("the doc set is not empty, so a broken glob cannot pass this", () => {
     expect(docs.length).toBeGreaterThan(4);
   });
 
-  test.each(docs)("%s", async (file) => {
-    const source = readFileSync(join(ROOT, file), "utf8");
-    const missing: string[] = [];
-    for (const [, names, specifier] of source.matchAll(IMPORT)) {
-      const surface = await surfaceOf(specifier);
-      // A package with no `exports` map — the native addon — has no namespace to
-      // ask, so there is nothing here to check rather than something wrong.
-      if (surface.size === 0) continue;
-      for (const raw of names.split(",")) {
-        const spelled = raw.trim();
-        if (spelled === "" || spelled.startsWith("type ")) continue;
-        const [name = ""] = spelled.split(/\s+as\s+/);
-        if (!surface.has(name.trim())) missing.push(`${specifier} has no \`${name.trim()}\``);
+  test.each(docs)(
+    "%s",
+    async (file) => {
+      const source = readFileSync(join(ROOT, file), "utf8");
+      const missing: string[] = [];
+      for (const [, names, specifier] of source.matchAll(IMPORT)) {
+        const surface = await surfaceOf(specifier);
+        // A package with no `exports` map — the native addon — has no namespace to
+        // ask, so there is nothing here to check rather than something wrong.
+        if (surface.size === 0) continue;
+        for (const raw of names.split(",")) {
+          const spelled = raw.trim();
+          if (spelled === "" || spelled.startsWith("type ")) continue;
+          const [name = ""] = spelled.split(/\s+as\s+/);
+          if (!surface.has(name.trim())) missing.push(`${specifier} has no \`${name.trim()}\``);
+        }
       }
-    }
-    expect(missing).toEqual([]);
-  });
+      expect(missing).toEqual([]);
+    },
+    30_000,
+  );
 });

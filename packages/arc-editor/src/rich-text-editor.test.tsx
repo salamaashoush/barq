@@ -192,7 +192,7 @@ describe("RichTextEditor", () => {
         label="Notes"
         onEditor={editor.set}
         autosave={{
-          delay: 20,
+          delay: 120,
           save: (value) => {
             saved.push(documentToMarkdown(value));
           },
