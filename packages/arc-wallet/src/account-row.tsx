@@ -41,7 +41,10 @@ export const accountRowStyles = variants({
     address: arc(type.mono),
     end: arc(layout.inlineRow, layout.noShrink, { gap: "inherit" }),
     balance: arc(fg.muted),
-    check: arc(layout.inlineCentre, fg.primary, glyph.md),
+    check: arc(layout.inlineCentre, fg.primary, glyph.md, {
+      inlineSize: "1rem",
+      blockSize: "1rem",
+    }),
   },
   variants: {
     density: {
@@ -62,6 +65,8 @@ export interface AccountRowProps extends Customisable<Slots> {
   density?: "roomy" | "snug";
   /** At the row's end in place of the balance and the check: a state, a tag. */
   end?: Child;
+  /** Keep the check mark's width on inactive rows too, so balances line up in a column. @default false */
+  reserveCheck?: boolean;
 }
 
 /**
@@ -118,9 +123,13 @@ export function AccountRow(props: AccountRowProps) {
             compact
           />
         </Show>
-        <Show when={end.isEmpty() && props.account.active === true}>
+        <Show
+          when={end.isEmpty() && (props.account.active === true || props.reserveCheck === true)}
+        >
           <span class={cls().check} aria-hidden="true">
-            <Check />
+            <Show when={props.account.active === true}>
+              <Check />
+            </Show>
           </span>
         </Show>
       </span>

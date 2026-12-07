@@ -1,6 +1,6 @@
 import { createMemo } from "@barqjs/core";
 
-import { type QrMatrix, encodeQrMatrix } from "./qr-encode.ts";
+import { type QrErrorCorrectionLevel, type QrMatrix, encodeQrMatrix } from "./qr-encode.ts";
 
 function qrPath(matrix: QrMatrix, quietZone: number): string {
   const partsOut: string[] = [];
@@ -18,12 +18,13 @@ export interface QrSvgProps {
   value: string;
   quietZone: number;
   size: number;
+  level?: QrErrorCorrectionLevel;
   class: string;
 }
 
 /** The code itself, which the encoder's module draws once it has loaded. */
 export function QrSvg(props: QrSvgProps) {
-  const encoded = createMemo((): QrMatrix => encodeQrMatrix(props.value));
+  const encoded = createMemo((): QrMatrix => encodeQrMatrix(props.value, props.level));
   const path = createMemo(() => qrPath(encoded(), props.quietZone));
   function viewBox(): string {
     const dim = encoded().size + props.quietZone * 2;

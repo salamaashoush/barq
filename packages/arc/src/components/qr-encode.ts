@@ -1,4 +1,6 @@
-// --- Pure ISO/IEC 18004 Byte-mode QR encoder (EC Level M, Versions 1..10) ---
+// --- Pure ISO/IEC 18004 Byte-mode QR encoder (EC Levels M & H, Versions 1..14) ---
+
+export type QrErrorCorrectionLevel = "M" | "H";
 
 interface QrVersionSpec {
   readonly version: number;
@@ -12,8 +14,8 @@ interface QrVersionSpec {
   readonly alignments: readonly number[];
 }
 
-// EC Level M specifications for QR Versions 1–10 (supports up to 213 UTF-8 bytes).
-const QR_VERSIONS: readonly QrVersionSpec[] = [
+// EC Level M specifications for QR Versions 1–14 (supports up to 362 UTF-8 bytes).
+const QR_VERSIONS_M: readonly QrVersionSpec[] = [
   {
     version: 1,
     size: 21,
@@ -173,6 +175,164 @@ const QR_VERSIONS: readonly QrVersionSpec[] = [
 /** Maximum UTF-8 byte capacity encoded at EC Level M (QR Version 14). */
 export const QR_MAX_BYTES = 362;
 
+// EC Level H specifications for QR Versions 1–14 (30% recovery, up to 194 UTF-8 bytes).
+const QR_VERSIONS_H: readonly QrVersionSpec[] = [
+  {
+    version: 1,
+    size: 21,
+    dataCodewords: 9,
+    ecPerBlock: 17,
+    blocks1: 1,
+    data1: 9,
+    blocks2: 0,
+    data2: 0,
+    alignments: [],
+  },
+  {
+    version: 2,
+    size: 25,
+    dataCodewords: 16,
+    ecPerBlock: 28,
+    blocks1: 1,
+    data1: 16,
+    blocks2: 0,
+    data2: 0,
+    alignments: [6, 18],
+  },
+  {
+    version: 3,
+    size: 29,
+    dataCodewords: 26,
+    ecPerBlock: 22,
+    blocks1: 2,
+    data1: 13,
+    blocks2: 0,
+    data2: 0,
+    alignments: [6, 22],
+  },
+  {
+    version: 4,
+    size: 33,
+    dataCodewords: 36,
+    ecPerBlock: 16,
+    blocks1: 4,
+    data1: 9,
+    blocks2: 0,
+    data2: 0,
+    alignments: [6, 26],
+  },
+  {
+    version: 5,
+    size: 37,
+    dataCodewords: 46,
+    ecPerBlock: 22,
+    blocks1: 2,
+    data1: 11,
+    blocks2: 2,
+    data2: 12,
+    alignments: [6, 30],
+  },
+  {
+    version: 6,
+    size: 41,
+    dataCodewords: 60,
+    ecPerBlock: 28,
+    blocks1: 4,
+    data1: 15,
+    blocks2: 0,
+    data2: 0,
+    alignments: [6, 34],
+  },
+  {
+    version: 7,
+    size: 45,
+    dataCodewords: 66,
+    ecPerBlock: 26,
+    blocks1: 4,
+    data1: 13,
+    blocks2: 1,
+    data2: 14,
+    alignments: [6, 22, 38],
+  },
+  {
+    version: 8,
+    size: 49,
+    dataCodewords: 86,
+    ecPerBlock: 26,
+    blocks1: 4,
+    data1: 14,
+    blocks2: 2,
+    data2: 15,
+    alignments: [6, 24, 42],
+  },
+  {
+    version: 9,
+    size: 53,
+    dataCodewords: 100,
+    ecPerBlock: 24,
+    blocks1: 4,
+    data1: 12,
+    blocks2: 4,
+    data2: 13,
+    alignments: [6, 26, 46],
+  },
+  {
+    version: 10,
+    size: 57,
+    dataCodewords: 122,
+    ecPerBlock: 28,
+    blocks1: 6,
+    data1: 15,
+    blocks2: 2,
+    data2: 16,
+    alignments: [6, 28, 50],
+  },
+  {
+    version: 11,
+    size: 61,
+    dataCodewords: 140,
+    ecPerBlock: 24,
+    blocks1: 3,
+    data1: 12,
+    blocks2: 8,
+    data2: 13,
+    alignments: [6, 30, 54],
+  },
+  {
+    version: 12,
+    size: 65,
+    dataCodewords: 158,
+    ecPerBlock: 28,
+    blocks1: 7,
+    data1: 14,
+    blocks2: 4,
+    data2: 15,
+    alignments: [6, 32, 58],
+  },
+  {
+    version: 13,
+    size: 69,
+    dataCodewords: 180,
+    ecPerBlock: 22,
+    blocks1: 12,
+    data1: 11,
+    blocks2: 4,
+    data2: 12,
+    alignments: [6, 34, 62],
+  },
+  {
+    version: 14,
+    size: 73,
+    dataCodewords: 197,
+    ecPerBlock: 24,
+    blocks1: 11,
+    data1: 12,
+    blocks2: 5,
+    data2: 13,
+    alignments: [6, 26, 46, 66],
+  },
+];
+
 const GF_EXP = new Uint8Array(512);
 const GF_LOG = new Uint8Array(256);
 {
@@ -224,9 +384,10 @@ function rsRemainder(data: Uint8Array, ecCount: number): Uint8Array {
   return rem;
 }
 
-function bchFormatBits(mask: number): number {
-  // EC Level M = 00 in 2-bit format indicator
-  const data = mask & 0x07;
+function bchFormatBits(mask: number, level: QrErrorCorrectionLevel): number {
+  // 2-bit EC level indicator: M = 00, H = 10
+  const ec = level === "H" ? 0b10 : 0b00;
+  const data = (ec << 3) | (mask & 0x07);
   let rem = data << 10;
   for (let i = 4; i >= 0; i -= 1) {
     if ((rem & (1 << (i + 10))) !== 0) {
@@ -320,17 +481,24 @@ export interface QrMatrix {
 }
 
 /**
- * Encodes a UTF-8 string into an ISO/IEC 18004 QR code module matrix (EC Level M,
- * Versions 1–10). Pure TypeScript with zero runtime dependencies.
+ * Encodes a UTF-8 string into an ISO/IEC 18004 QR code module matrix (EC Level M or H,
+ * Versions 1–14). When `level` is `"H"` and the payload exceeds Version 14 Level H
+ * capacity, it automatically falls back to Level M instead of truncating.
  */
-export function encodeQrMatrix(text: string): QrMatrix {
+export function encodeQrMatrix(text: string, level: QrErrorCorrectionLevel = "M"): QrMatrix {
   const bytes = new TextEncoder().encode(text);
-  const spec =
-    QR_VERSIONS.find((v) => {
-      const countBits = v.version <= 9 ? 8 : 16;
-      const totalBits = 4 + countBits + bytes.length * 8;
-      return Math.ceil(totalBits / 8) <= v.dataCodewords;
-    }) ?? QR_VERSIONS[QR_VERSIONS.length - 1]!;
+  function fits(v: QrVersionSpec): boolean {
+    const countBits = v.version <= 9 ? 8 : 16;
+    const totalBits = 4 + countBits + bytes.length * 8;
+    return Math.ceil(totalBits / 8) <= v.dataCodewords;
+  }
+  let activeLevel: QrErrorCorrectionLevel = level;
+  let spec = (level === "H" ? QR_VERSIONS_H : QR_VERSIONS_M).find(fits);
+  if (!spec && level === "H") {
+    activeLevel = "M";
+    spec = QR_VERSIONS_M.find(fits);
+  }
+  spec ??= QR_VERSIONS_M[QR_VERSIONS_M.length - 1]!;
 
   const maxBytes = spec.dataCodewords - (spec.version <= 9 ? 2 : 3);
   const payload = bytes.length > maxBytes ? bytes.subarray(0, maxBytes) : bytes;
@@ -414,10 +582,11 @@ export function encodeQrMatrix(text: string): QrMatrix {
     setFixed(i, 6, i % 2 === 0);
   }
 
-  // Alignment patterns
+  // Alignment patterns (skip only the three corners occupied by finder patterns;
+  // row 6 / col 6 centres on Version >= 7 coincide with timing patterns and must be drawn).
   for (const r of spec.alignments) {
     for (const c of spec.alignments) {
-      if (reserved[r * size + c] === 1) continue;
+      if ((r < 9 && c < 9) || (r < 9 && c > size - 9) || (r > size - 9 && c < 9)) continue;
       for (let dr = -2; dr <= 2; dr += 1) {
         for (let dc = -2; dc <= 2; dc += 1) {
           const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
@@ -470,7 +639,7 @@ export function encodeQrMatrix(text: string): QrMatrix {
   }
 
   function applyFormat(grid: Uint8Array, mask: number): void {
-    const fmt = bchFormatBits(mask);
+    const fmt = bchFormatBits(mask, activeLevel);
     const coords1: readonly (readonly [number, number])[] = [
       [8, 0],
       [8, 1],

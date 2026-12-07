@@ -31,6 +31,7 @@ import {
 import { isServer } from "@barqjs/web";
 import {
   addEvent,
+  composedParentElement,
   contains,
   isScrollable,
   isShadowRoot,
@@ -1112,10 +1113,10 @@ function establishesContainingBlock(style: CSSStyleDeclaration): boolean {
 function containingBlock(element: Element): Element | null {
   const view = ownerWindow(element);
   const doc = ownerDocument(element);
-  let node = element.parentElement;
+  let node = composedParentElement(element);
   while (node !== null && node !== doc.documentElement) {
     if (establishesContainingBlock(view.getComputedStyle(node))) return node;
-    node = node.parentElement;
+    node = composedParentElement(node);
   }
   return null;
 }

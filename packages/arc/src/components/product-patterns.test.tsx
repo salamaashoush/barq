@@ -241,6 +241,22 @@ describe("extracted product patterns", () => {
     expect(largeMat.size).toBeGreaterThanOrEqual(65);
     expect(largeMat.modules[0]).toBe(1);
 
+    // EC Level H produces a denser symbol than M and preserves row-6/col-6 alignment
+    // patterns on Version >= 7 (e.g. V7 centre at (6, 22) has dark border (4, 22) and
+    // light inner ring (5, 22)).
+    const v7H = encodeQrMatrix("x".repeat(62), "H");
+    expect(v7H.size).toBe(45);
+    expect(v7H.modules[4 * v7H.size + 22]).toBe(1);
+    expect(v7H.modules[5 * v7H.size + 22]).toBe(0);
+    expect(v7H.modules[6 * v7H.size + 22]).toBe(1);
+    expect(v7H.modules[22 * v7H.size + 4]).toBe(1);
+    expect(v7H.modules[22 * v7H.size + 5]).toBe(0);
+    expect(v7H.modules[22 * v7H.size + 6]).toBe(1);
+
+    // Over-capacity Level H payloads fall back to Level M instead of truncating.
+    const fallback = encodeQrMatrix(`https://example.com/pair?p=${"a".repeat(210)}`, "H");
+    expect(fallback.size).toBe(61);
+
     const screen = render(() => (
       <div>
         <QrCode value="https://barq.dev" size={160} />

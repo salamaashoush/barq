@@ -109,6 +109,7 @@ describe("ConnectDialog", () => {
     ));
     await settle();
     expect(screen.getByRole("dialog", { name: "Connect a wallet" })).toBeDefined();
+    expect(document.querySelector('[data-slot="dialog-footer"]')).toBeNull();
     expect(rowNames()).toEqual(["summit", "builtin", "orbit"]);
     expect(screen.getByText("Recent")).toBeDefined();
     expect(screen.getByText("Installed")).toBeDefined();

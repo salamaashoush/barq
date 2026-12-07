@@ -65,6 +65,14 @@ export const addressChipStyles = variants({
           justifyContent: "space-between",
           gap: space.x3,
           textAlign: "start",
+          [on.hover]: {
+            "&[data-hovered]": {
+              backgroundColor: "color-mix(in oklab, var(--foreground) 4%, transparent)",
+            },
+          },
+          "&[data-pressed]": {
+            backgroundColor: "color-mix(in oklab, var(--foreground) 7%, transparent)",
+          },
         }),
         icon: arc({ fontSize: "1rem" }),
       },

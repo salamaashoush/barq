@@ -25,6 +25,7 @@ import {
   type,
 } from "../style/index.ts";
 import { CopyButton } from "./copy-button.tsx";
+import type { QrErrorCorrectionLevel } from "./qr-encode.ts";
 
 // The encoder is the bulk of this module and a page shows a code only at a
 // pairing or an enrolment step, so it arrives with the first code drawn; the
@@ -49,6 +50,8 @@ export interface QrCodeProps extends Customisable<QrCodeSlots> {
   size?: number;
   /** Quiet zone modules around the code. @default 2 */
   quietZone?: number;
+  /** Error correction level (`"H"` tolerates a centred brand mark). @default "M" */
+  level?: QrErrorCorrectionLevel;
   /** Accessible label describing what scanning the QR code does. */
   label?: string;
   id?: string;
@@ -86,7 +89,13 @@ export function QrCode(props: QrCodeProps) {
           </svg>
         }
       >
-        <QrSvg value={props.value} quietZone={quiet()} size={px()} class={cls().svg} />
+        <QrSvg
+          value={props.value}
+          quietZone={quiet()}
+          size={px()}
+          level={props.level}
+          class={cls().svg}
+        />
       </Loading>
     </div>
   );

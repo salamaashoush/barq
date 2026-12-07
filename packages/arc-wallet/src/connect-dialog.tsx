@@ -1,4 +1,13 @@
-import { type Child, For, Match, Show, Switch, createEffect, createSignal } from "@barqjs/core";
+import {
+  type Child,
+  For,
+  Match,
+  Show,
+  Switch,
+  children,
+  createEffect,
+  createSignal,
+} from "@barqjs/core";
 import { keyframes, variants } from "@barqjs/css";
 import { ArrowLeft } from "@barqjs/lucide/icons/arrow-left";
 import { ArrowUpRight } from "@barqjs/lucide/icons/arrow-up-right";
@@ -16,7 +25,6 @@ import { Spinner } from "@barqjs/ui/spinner";
 import {
   CopyButton,
   type Customisable,
-  Given,
   IconButton,
   List,
   QrCode,
@@ -177,6 +185,11 @@ export const connectDialogStyles = variants({
     detail: kit.detail,
     tag: kit.tag,
     accent: kit.tagAccent,
+    connected: arc(kit.tag, tone.success, fg.tone, bg.tone, layout.inlineRow, gap[1]),
+    connectedDot: arc(rounded.full, bg.toneSolid, {
+      inlineSize: "0.375rem",
+      blockSize: "0.375rem",
+    }),
     chevron: arc(layout.inlineCentre, layout.noShrink, fg.faint, glyph.md),
     section: arc(kit.section, { paddingBlockStart: space.x2, paddingInline: space.x1 }),
     more: arc(layout.column, { gap: space.x0_5 }),
@@ -228,7 +241,7 @@ export const connectDialogStyles = variants({
       blockSize: "100%",
       overflow: "visible",
       fill: "none",
-      strokeWidth: "2.5",
+      strokeWidth: "2.6",
       strokeLinecap: "round",
       "& > rect:first-child": { stroke: "var(--border)" },
       "& > rect:last-child": {
@@ -239,7 +252,9 @@ export const connectDialogStyles = variants({
         animationTimingFunction: "linear",
         animationIterationCount: "infinite",
         [on.reducedMotion]: { animationName: "none" },
-        [on.reducedMotionRoot]: { animationName: "none" },
+      },
+      '[data-motion="reduced"] & > rect:last-child': {
+        animationName: "none",
       },
       "[data-state=failed] > & > rect:last-child, [data-state=rejected] > & > rect:last-child, [data-state=done] > & > rect:last-child":
         {
@@ -254,8 +269,8 @@ export const connectDialogStyles = variants({
       insetBlockEnd: "-2px",
       inlineSize: space.x6,
       blockSize: space.x6,
-      boxShadow: "0 0 0 3px var(--arc-surface, var(--background))",
-      "& > svg": { inlineSize: "62%", blockSize: "62%", strokeWidth: "3" },
+      boxShadow: "0 0 0 3px var(--popover, var(--background))",
+      "& > svg": { inlineSize: "58%", blockSize: "58%", strokeWidth: "2.35" },
     }),
     words: arc(layout.columnCentre, gap[1], { maxInlineSize: "20rem" }),
     title: arc(type.subheading, type.strong, { textWrap: "balance" }),
@@ -274,7 +289,7 @@ export const connectDialogStyles = variants({
       inlineSize: "fit-content",
       blockSize: "fit-content",
       borderRadius: "28%",
-      boxShadow: "0 0 0 5px #ffffff",
+      boxShadow: "0 0 0 3px #ffffff",
     }),
     status: arc(layout.inlineRow, gap[2], type.meta),
     foot: arc(layout.rowStart, gap[2], type.meta, layout.fill, glyph.sm, {
@@ -369,6 +384,7 @@ export function ConnectDialog(props: ConnectDialogProps) {
   const [held, setHeld] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   let closing: ReturnType<typeof setTimeout> | undefined;
   let body: HTMLElement | undefined;
+  const foot = children(() => props.footer);
 
   function cls(): Slots {
     return parts(connectDialogStyles(), props.classes);
@@ -426,7 +442,9 @@ export function ConnectDialog(props: ConnectDialogProps) {
     if (wallet === undefined || !wallet.available || running() !== undefined) return;
     setFailed(undefined);
     setDone(false);
-    if (chosen() === undefined) setHeld(body?.offsetHeight);
+    if (chosen() === undefined && body !== undefined) {
+      setHeld(Math.min(body.offsetHeight, 340));
+    }
     setChosen(id);
     if (wallet.accounts !== undefined) {
       setListing(true);
@@ -522,7 +540,12 @@ export function ConnectDialog(props: ConnectDialogProps) {
 
   function tagOf(wallet: WalletOption): Child {
     if (wallet.connected === true) {
-      return <span class={arc(cls().tag, cls().accent)}>{messages().walletConnected}</span>;
+      return (
+        <span class={cls().connected}>
+          <span class={cls().connectedDot} aria-hidden="true" />
+          {messages().walletConnected}
+        </span>
+      );
     }
     if (wallet.recent === true) {
       return <span class={arc(cls().tag, cls().accent)}>{messages().walletRecent}</span>;
@@ -673,7 +696,10 @@ export function ConnectDialog(props: ConnectDialogProps) {
               account={account}
               end={
                 account.active === true ? (
-                  <span class={arc(cls().tag, cls().accent)}>{messages().walletConnected}</span>
+                  <span class={cls().connected}>
+                    <span class={cls().connectedDot} aria-hidden="true" />
+                    {messages().walletConnected}
+                  </span>
                 ) : undefined
               }
             />
@@ -691,8 +717,8 @@ export function ConnectDialog(props: ConnectDialogProps) {
           fallback={
             <div class={cls().ringed} data-state={state()}>
               <svg class={cls().ring} viewBox="0 0 100 100" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="97" height="97" rx="30" pathLength={100} />
-                <rect x="1.5" y="1.5" width="97" height="97" rx="30" pathLength={100} />
+                <rect x="2" y="2" width="96" height="96" rx="32" pathLength={100} />
+                <rect x="2" y="2" width="96" height="96" rx="32" pathLength={100} />
               </svg>
               <WalletIcon name={wallet().name} icon={wallet().icon} size="xl" />
               <Show when={state() !== "opening"}>
@@ -718,11 +744,12 @@ export function ConnectDialog(props: ConnectDialogProps) {
               <QrCode
                 value={pairing().uri}
                 size={196}
+                level="H"
                 label={messages().walletScan(wallet().name)}
                 classes={{ frame: cls().codeFrame }}
               />
               <span class={cls().codeMark}>
-                <WalletIcon name={wallet().name} icon={wallet().icon} />
+                <WalletIcon name={wallet().name} icon={wallet().icon} size="sm" />
               </span>
             </div>
           )}
@@ -800,7 +827,7 @@ export function ConnectDialog(props: ConnectDialogProps) {
       heading={heading()}
       leading={
         find(chosen()) === undefined || done() ? undefined : (
-          <IconButton label={messages().goBack} variant="ghost" size="sm" onPress={back}>
+          <IconButton label={messages().goBack} variant="ghost" size="xs" onPress={back}>
             <ArrowLeft />
           </IconButton>
         )
@@ -808,8 +835,8 @@ export function ConnectDialog(props: ConnectDialogProps) {
       description={description()}
       class={arc(props.class, props.className)}
       footer={
-        find(chosen()) === undefined ? (
-          <Given part={props.footer}>{(footer) => <div class={cls().foot}>{footer()}</div>}</Given>
+        find(chosen()) === undefined && !foot.isEmpty() ? (
+          <div class={cls().foot}>{foot()}</div>
         ) : undefined
       }
     >

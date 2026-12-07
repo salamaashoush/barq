@@ -32,7 +32,7 @@ export function ConnectNote(props: ConnectNoteProps) {
           {(href: () => string) => (
             <>
               {" "}
-              <Link href={href()} external>
+              <Link href={href()} external color="inherit">
                 {props.linkLabel ?? "Learn more"}
               </Link>
             </>

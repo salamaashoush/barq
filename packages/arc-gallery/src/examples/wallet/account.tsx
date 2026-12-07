@@ -104,6 +104,7 @@ export default function AccountDemo() {
                 value: "7420.5",
                 cap: "10000",
                 detail: "Refilling",
+                minimumFractionDigits: 2,
               },
               { id: "usdm", label: "USDM", tag: "Shielded", value: "250.75" },
             ]}

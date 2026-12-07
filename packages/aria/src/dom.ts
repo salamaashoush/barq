@@ -545,13 +545,20 @@ export function isScrollable(node: Element | null, checkForOverflow?: boolean): 
   return scrollable;
 }
 
+/** The parent element, stepping out across a shadow root to its host. */
+export function composedParentElement(node: Element): Element | null {
+  if (node.parentElement !== null) return node.parentElement;
+  const root = node.parentNode;
+  return root !== null && isShadowRoot(root) ? root.host : null;
+}
+
 /** Every scrollable ancestor, nearest first. */
 export function scrollParents(node: Element, checkForOverflow?: boolean): Element[] {
   const parents: Element[] = [];
   let at: Element | null = node;
   while (at !== null) {
     if (isScrollable(at, checkForOverflow)) parents.push(at);
-    at = at.parentElement;
+    at = composedParentElement(at);
   }
   return parents;
 }

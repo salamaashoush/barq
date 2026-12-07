@@ -58,8 +58,12 @@ export const responsiveOverlayStyles = variants({
         columnGap: space.x1,
       },
     }),
-    // An icon button's glyph on the edge the title starts from without one.
-    leading: arc(layout.inlineRow, { marginInlineStart: `calc(${space.x1_5} * -1)` }),
+    // An icon button's glyph on the edge the title starts from without one,
+    // centred on the title and the corner close button beside it.
+    leading: arc(layout.inlineRow, {
+      marginInlineStart: `calc(${space.x1_5} * -1)`,
+      marginBlock: "-4px",
+    }),
     title: arc({}),
     description: arc({ gridColumn: "1 / -1" }),
     body: arc(layout.column, layout.minZeroBlock, gap[3], { overflowY: "auto" }),
@@ -76,7 +80,7 @@ export const responsiveOverlayStyles = variants({
       popover: {
         root: arc(layout.column, gap[3], {
           width: "min(22rem, calc(100vw - 2rem))",
-          maxBlockSize: "min(32rem, calc(100dvh - 4rem))",
+          maxBlockSize: "min(36rem, calc(100dvh - 3rem))",
         }),
       },
       sheet: { body: arc({ paddingInline: space.x4 }) },

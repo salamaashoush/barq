@@ -39,6 +39,7 @@ export {
   contains,
   type CaretRect,
   caretRect,
+  composedParentElement,
   enableShadowDOM,
   eventTarget,
   focusWithoutScrolling,

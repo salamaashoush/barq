@@ -152,12 +152,14 @@ export const approvalReviewStyles = variants({
       alignItems: "baseline",
     }),
     groupChoice: arc(layout.row, gap[2], layout.minZero, layout.grow),
+    groupChoiceLabel: arc(layout.row, gap[2], layout.minZero, layout.grow, { cursor: "pointer" }),
     refused: arc({ opacity: "0.72" }),
     groupTitle: arc(type.label),
     groupSubtitle: arc(type.meta),
     candidateSelect: arc({ width: "auto", minWidth: "10rem" }),
     itemList: arc(plainList, grouped.card),
     item: arc(grouped.row),
+    itemSelectable: arc(grouped.row, { cursor: "pointer" }),
     itemLead: arc(layout.row, gap[2], layout.minZero, layout.grow),
     itemLabel: arc(type.sm, layout.minZero),
     itemMono: arc(type.mono, type.xs, layout.minZero, { overflowWrap: "anywhere" }),
@@ -311,28 +313,42 @@ export function ApprovalReview(props: ApprovalReviewProps) {
             }
             return (
               <div
-                class={arc(cls().group, refusal.isEmpty() ? undefined : cls().refused)}
+                class={cls().group}
                 data-slot="approval-review-group"
                 data-refused={refusal.isEmpty() ? undefined : ""}
               >
-                <div class={cls().groupHeader}>
-                  <div class={cls().groupChoice}>
-                    <Show when={choosable()}>
+                <div class={arc(cls().groupHeader, refusal.isEmpty() ? undefined : cls().refused)}>
+                  <Show
+                    when={choosable()}
+                    fallback={
+                      <div class={cls().groupChoice}>
+                        <div class={cls().groupTitleWrap}>
+                          <span id={titleId} class={cls().groupTitle}>
+                            {group.title}
+                          </span>
+                          <Show when={group.subtitle !== undefined}>
+                            <span class={cls().groupSubtitle}>{group.subtitle}</span>
+                          </Show>
+                        </div>
+                      </div>
+                    }
+                  >
+                    <label class={cls().groupChoiceLabel}>
                       <Checkbox
                         aria-labelledby={titleId}
                         isSelected={group.selected === true}
                         onChange={(on: boolean) => group.onSelectedChange?.(on)}
                       />
-                    </Show>
-                    <div class={cls().groupTitleWrap}>
-                      <span id={titleId} class={cls().groupTitle}>
-                        {group.title}
-                      </span>
-                      <Show when={group.subtitle !== undefined}>
-                        <span class={cls().groupSubtitle}>{group.subtitle}</span>
-                      </Show>
-                    </div>
-                  </div>
+                      <div class={cls().groupTitleWrap}>
+                        <span id={titleId} class={cls().groupTitle}>
+                          {group.title}
+                        </span>
+                        <Show when={group.subtitle !== undefined}>
+                          <span class={cls().groupSubtitle}>{group.subtitle}</span>
+                        </Show>
+                      </div>
+                    </label>
+                  </Show>
                   <Show
                     when={
                       (group.candidates?.length ?? 0) > 1 && group.onSelectCandidate !== undefined
@@ -365,7 +381,14 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                 </Show>
 
                 <Show when={(group.facts?.length ?? 0) > 0}>
-                  <dl class={arc(cls().facts, layout.flush)} aria-label={group.title}>
+                  <dl
+                    class={arc(
+                      cls().facts,
+                      layout.flush,
+                      refusal.isEmpty() ? undefined : cls().refused,
+                    )}
+                    aria-label={group.title}
+                  >
                     <For each={group.facts ?? []}>
                       {(fact) => (
                         <div class={cls().fact}>
@@ -381,32 +404,52 @@ export function ApprovalReview(props: ApprovalReviewProps) {
                 </Show>
 
                 <Show when={group.items.length > 0}>
-                  <ul class={cls().itemList}>
+                  <ul class={arc(cls().itemList, refusal.isEmpty() ? undefined : cls().refused)}>
                     <For each={group.items}>
                       {(item) => {
                         const labelId = createUniqueId();
                         return (
-                          <li class={cls().item}>
-                            <span class={cls().itemLead}>
-                              <Show when={item.onSelectedChange !== undefined}>
-                                <Checkbox
-                                  aria-labelledby={labelId}
-                                  isSelected={item.selected === true}
-                                  onChange={(on: boolean) => item.onSelectedChange?.(on)}
-                                />
-                              </Show>
-                              {item.media}
-                              <span
-                                id={labelId}
-                                class={item.mono === true ? cls().itemMono : cls().itemLabel}
-                              >
-                                {item.label}
-                              </span>
-                            </span>
-                            <Given part={item.detail}>
-                              {(detail) => <span class={cls().itemDetail}>{detail()}</span>}
-                            </Given>
-                          </li>
+                          <Show
+                            when={item.onSelectedChange !== undefined}
+                            fallback={
+                              <li class={cls().item}>
+                                <span class={cls().itemLead}>
+                                  {item.media}
+                                  <span
+                                    id={labelId}
+                                    class={item.mono === true ? cls().itemMono : cls().itemLabel}
+                                  >
+                                    {item.label}
+                                  </span>
+                                </span>
+                                <Given part={item.detail}>
+                                  {(detail) => <span class={cls().itemDetail}>{detail()}</span>}
+                                </Given>
+                              </li>
+                            }
+                          >
+                            <li>
+                              <label class={cls().itemSelectable}>
+                                <span class={cls().itemLead}>
+                                  <Checkbox
+                                    aria-labelledby={labelId}
+                                    isSelected={item.selected === true}
+                                    onChange={(on: boolean) => item.onSelectedChange?.(on)}
+                                  />
+                                  {item.media}
+                                  <span
+                                    id={labelId}
+                                    class={item.mono === true ? cls().itemMono : cls().itemLabel}
+                                  >
+                                    {item.label}
+                                  </span>
+                                </span>
+                                <Given part={item.detail}>
+                                  {(detail) => <span class={cls().itemDetail}>{detail()}</span>}
+                                </Given>
+                              </label>
+                            </li>
+                          </Show>
                         );
                       }}
                     </For>

@@ -145,7 +145,35 @@ export const accountMenuStyles = variants({
     }),
     // The overlay is named by the account for a screen reader; the panel draws the name itself.
     named: srOnly,
-    overlay: arc({ inlineSize: "min(22rem, calc(100vw - 1rem))" }),
+    overlay: arc({
+      '&[data-presentation="popover"]': {
+        inlineSize: "min(22rem, calc(100vw - 1rem))",
+        gap: "0px",
+      },
+      '&[data-presentation="sheet"]': {
+        gap: "0px",
+      },
+      '&[data-presentation="sheet"] [data-slot="responsive-overlay-body"]': {
+        paddingBlockStart: space.x3,
+        paddingBlockEnd: space.x4,
+      },
+      '&[data-presentation="sheet"]:not(:has([data-slot="drawer-footer"])) [data-slot="responsive-overlay-body"]':
+        {
+          paddingBlockEnd: "max(calc(var(--spacing) * 5), env(safe-area-inset-bottom))",
+        },
+    }),
+    overlayFooter: arc({
+      padding: "0px",
+      marginTop: "0px",
+      '[data-presentation="popover"] &': {
+        paddingBlockStart: space.x3,
+      },
+      '[data-presentation="sheet"] &': {
+        paddingInline: space.x4,
+        paddingBlockStart: "0px",
+        paddingBlockEnd: "max(calc(var(--spacing) * 4), env(safe-area-inset-bottom))",
+      },
+    }),
     panel: arc(layout.column, gap[4]),
     identity: arc(layout.row, gap[3], layout.minZero),
     avatar: arc(layout.inlineCentre, layout.noShrink, layout.relative, {
@@ -237,8 +265,9 @@ export const accountMenuStyles = variants({
       },
     }),
     foot: arc(layout.row, layout.between, gap[2], edge.top, {
-      paddingBlockStart: space.x3,
-      marginBlockStart: `calc(${space.x1} * -1)`,
+      paddingBlockStart: space.x2_5,
+      "& > button:first-child": { marginInlineStart: `calc(${space.x2_5} * -1)` },
+      "& > button:last-child": { marginInlineEnd: `calc(${space.x2_5} * -1)` },
     }),
     leave: arc(fg.danger),
   },
@@ -441,7 +470,17 @@ export function AccountPanel(props: AccountPanelProps) {
           />
           <Show when={one.cap}>
             {(cap: () => string) => (
-              <span class={cls().gauge} aria-hidden="true">
+              <span
+                class={cls().gauge}
+                role="progressbar"
+                aria-label={`${one.label} capacity`}
+                aria-valuenow={Number(one.value ?? "0")}
+                aria-valuemin={0}
+                aria-valuemax={Number(cap())}
+                title={
+                  hidden() ? undefined : `${one.value ?? "0"} / ${cap()} ${one.unit ?? one.label}`
+                }
+              >
                 <span
                   class={cls().gaugeFill}
                   style={{ "inline-size": share(one.value, cap()), display: "block" }}
@@ -579,7 +618,11 @@ export function AccountPanel(props: AccountPanelProps) {
                     current(account) ? undefined : () => props.onSelectAccount?.(account.id),
                   )}
                 >
-                  <AccountRow account={{ ...account, active: current(account) }} density="snug" />
+                  <AccountRow
+                    account={{ ...account, active: current(account) }}
+                    density="snug"
+                    reserveCheck
+                  />
                 </AriaButton>
               )}
             </For>
@@ -715,7 +758,40 @@ export function AccountMenu(props: AccountMenuProps) {
       }
       heading={name()}
       class={arc(cls().overlay, props.class, props.className)}
-      classes={{ header: cls().named }}
+      classes={{ header: cls().named, footer: cls().overlayFooter }}
+      footer={
+        props.onSwitchWallet !== undefined || props.onDisconnect !== undefined ? (
+          <div class={cls().foot} data-slot="account-menu-foot">
+            <Show when={props.onSwitchWallet !== undefined} fallback={<span />}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  setOpen(false);
+                  props.onSwitchWallet?.();
+                }}
+              >
+                <ArrowLeftRight aria-hidden="true" />
+                {messages().walletSwitch}
+              </Button>
+            </Show>
+            <Show when={props.onDisconnect !== undefined}>
+              <Button
+                variant="ghost"
+                size="sm"
+                class={cls().leave}
+                onPress={() => {
+                  setOpen(false);
+                  props.onDisconnect?.();
+                }}
+              >
+                <LogOut aria-hidden="true" />
+                {messages().walletDisconnect}
+              </Button>
+            </Show>
+          </div>
+        ) : undefined
+      }
     >
       <AccountPanel
         account={props.account}
@@ -728,8 +804,6 @@ export function AccountMenu(props: AccountMenuProps) {
         onSelectAccount={props.onSelectAccount}
         actions={props.actions}
         onRefresh={props.onRefresh}
-        onSwitchWallet={props.onSwitchWallet}
-        onDisconnect={props.onDisconnect}
         classes={props.classes}
         hidden={hidden()}
         onHiddenChange={setHidden}

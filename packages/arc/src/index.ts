@@ -1569,7 +1569,12 @@ export {
   qrCodeStyles,
   qrVerificationStyles,
 } from "./components/qr-code.tsx";
-export { QR_MAX_BYTES, type QrMatrix, encodeQrMatrix } from "./components/qr-encode.ts";
+export {
+  QR_MAX_BYTES,
+  type QrErrorCorrectionLevel,
+  type QrMatrix,
+  encodeQrMatrix,
+} from "./components/qr-encode.ts";
 export {
   type PasskeyItem,
   PasskeyManager,

@@ -740,6 +740,27 @@ describe("flipping and capping", () => {
     expect(px(style.left)).toBe(250);
   });
 
+  test("is placed relative to a containing block outside its shadow root", () => {
+    const shell = document.createElement("main");
+    shell.style.position = "relative";
+    box(shell, { top: 40, left: 256, width: 800, height: 600 });
+    const host = document.createElement("div");
+    shell.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const slot = document.createElement("div");
+    shadow.append(slot);
+    document.body.append(shell);
+    placed.push(shell);
+
+    const { style } = placeAt(
+      { top: 200, left: 500, width: 80, height: 30 },
+      { width: 100, height: 50 },
+      { placement: "bottom start", container: slot },
+    );
+    expect(px(style.top)).toBe(190);
+    expect(px(style.left)).toBe(244);
+  });
+
   test("an arrow stays clear of the overlay's ends by arrowBoundaryOffset", () => {
     // The trigger's centre is 10, which is 2px left of where the overlay was
     // shifted to; the arrow keeps 8px clear of the overlay's corner instead.
