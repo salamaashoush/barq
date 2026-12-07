@@ -1,5 +1,23 @@
 # @barqjs/compiler
 
+## 0.2.0-next.5
+
+### Minor Changes
+
+- 61a35bc: Four design rules an application turns on in `checks` (or `barq check`'s `levels`): BARQ036 for a `style` attribute holding only fixed values, BARQ037 for a font size written as a length, BARQ038 for a colour written as a literal, and BARQ039 for a `<button>`, `<input>`, `<select>` or `<textarea>` drawn by hand. They are off until named, since a design system's own packages are made of what they report, and `defaultCategory` and `strictCss` do not reach them. `diagnosticCodes()` lists them at level `off`.
+- 644f73c: `@barqjs/compiler` gives a Block whose body chooses (`x ? <b /> : undefined`, `x && <b />`, a list of such parts) a presence probe, and `@barqjs/core`'s `children().isEmpty()` answers from it without building the part. A wrapper chosen from the answer is therefore built before the part, in the order a hydrating page claims the server's nodes, so `Given` and `isEmpty()` work in server-rendered components and not only in overlays.
+
+  Components across `@barqjs/arc`, `@barqjs/arc-workbench`, `@barqjs/arc-chat`, `@barqjs/arc-charts` and `@barqjs/arc-editor` that tested a part against `undefined` now ask whether it draws, so a part given conditionally and absent no longer leaves an empty header, footer, actions row or slot, and a default label or empty state shows in its place.
+
+### Patch Changes
+
+- 2056317: BARQ014 says why when a `css` block is interpolated where a declaration goes (`` css`${base}; padding: 4px` ``): a block is a class name, so the classes join on the element or the shared properties move to `atoms`. It used to report only the parser's "expect token `:`".
+- c3d7f1f: A part passed by name as a choice, `actions={x() ? <b /> : undefined}`, follows its condition when the component draws it with `{props.actions}`; it was built once and kept its first arm. Named parts are now compiled the way children are.
+
+  `ContentEditable` writes its `serverContent` in any server render, including one run in a process with a DOM, so the page hydrating it agrees with what was written.
+
+  `ResponsiveOverlay` takes `size` (`sm` to `xl`) and hands it to its dialog; a popover and a sheet keep their own widths.
+
 ## 0.2.0-next.4
 
 ### Minor Changes

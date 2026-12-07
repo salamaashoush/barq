@@ -1,5 +1,46 @@
 # @barqjs/arc-terminal
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [7b606f1]
+- Updated dependencies [70f2bb2]
+- Updated dependencies [91d10e2]
+- Updated dependencies [977ee39]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [91595ca]
+- Updated dependencies [8a86ee1]
+- Updated dependencies [62a71e5]
+- Updated dependencies [ff120c7]
+- Updated dependencies [e20e096]
+- Updated dependencies [42a98b6]
+- Updated dependencies [aa9e93c]
+- Updated dependencies [c3d7f1f]
+- Updated dependencies [644f73c]
+- Updated dependencies [d01eac6]
+- Updated dependencies [8854bf6]
+- Updated dependencies [45a9f2a]
+- Updated dependencies [ca20266]
+- Updated dependencies [06b3118]
+- Updated dependencies [09a4957]
+- Updated dependencies [db9a5e7]
+- Updated dependencies [41b9864]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [518f488]
+- Updated dependencies [8e3e207]
+- Updated dependencies [858e6ec]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [154b2ac]
+- Updated dependencies [f0cdc1e]
+- Updated dependencies [df5a619]
+- Updated dependencies [e198d5f]
+  - @barqjs/arc@0.2.0-next.5
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/css@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

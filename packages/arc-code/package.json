@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-code",
-  "version": "0.2.0-next.4",
+  "version": "0.2.0-next.5",
   "description": "Code blocks, CodeMirror 6 editors, diffs, tabs, terminal transcripts, and LSP client/worker tooling for @barqjs/arc",
   "keywords": [
     "arc",
@@ -105,13 +105,13 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.4",
-    "@barqjs/aria": ">=0.2.0-next.4",
-    "@barqjs/core": ">=0.2.0-next.4",
-    "@barqjs/css": ">=0.2.0-next.4",
-    "@barqjs/lucide": ">=0.2.0-next.4",
-    "@barqjs/ui": ">=0.2.0-next.4",
-    "@barqjs/web": ">=0.2.0-next.4"
+    "@barqjs/arc": ">=0.2.0-next.5",
+    "@barqjs/aria": ">=0.2.0-next.5",
+    "@barqjs/core": ">=0.2.0-next.5",
+    "@barqjs/css": ">=0.2.0-next.5",
+    "@barqjs/lucide": ">=0.2.0-next.5",
+    "@barqjs/ui": ">=0.2.0-next.5",
+    "@barqjs/web": ">=0.2.0-next.5"
   },
   "engines": {
     "bun": ">=1.1.0"

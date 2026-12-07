@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-terminal",
-  "version": "0.2.0-next.4",
+  "version": "0.2.0-next.5",
   "description": "Terminal emulator, virtual POSIX shell, and optional unkernel browser VM runtime for @barqjs/arc",
   "keywords": [
     "arc",
@@ -71,10 +71,10 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.4",
-    "@barqjs/core": ">=0.2.0-next.4",
-    "@barqjs/css": ">=0.2.0-next.4",
-    "@barqjs/web": ">=0.2.0-next.4",
+    "@barqjs/arc": ">=0.2.0-next.5",
+    "@barqjs/core": ">=0.2.0-next.5",
+    "@barqjs/css": ">=0.2.0-next.5",
+    "@barqjs/web": ">=0.2.0-next.5",
     "unkernel": ">=0.3.0"
   },
   "peerDependenciesMeta": {

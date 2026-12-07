@@ -1,5 +1,13 @@
 # @barqjs/diagnostics
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+  - @barqjs/core@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Patch Changes

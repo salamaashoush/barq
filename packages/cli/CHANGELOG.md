@@ -1,5 +1,15 @@
 # @barqjs/cli
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [2056317]
+- Updated dependencies [61a35bc]
+- Updated dependencies [c3d7f1f]
+- Updated dependencies [644f73c]
+  - @barqjs/compiler@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Patch Changes

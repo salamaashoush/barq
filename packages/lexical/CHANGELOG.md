@@ -1,5 +1,23 @@
 # @barqjs/lexical
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- c3d7f1f: A part passed by name as a choice, `actions={x() ? <b /> : undefined}`, follows its condition when the component draws it with `{props.actions}`; it was built once and kept its first arm. Named parts are now compiled the way children are.
+
+  `ContentEditable` writes its `serverContent` in any server render, including one run in a process with a DOM, so the page hydrating it agrees with what was written.
+
+  `ResponsiveOverlay` takes `size` (`sm` to `xl`) and hands it to its dialog; a popover and a sheet keep their own widths.
+
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

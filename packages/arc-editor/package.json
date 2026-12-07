@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-editor",
-  "version": "0.2.0-next.4",
+  "version": "0.2.0-next.5",
   "description": "Lexical rich text editor, block editor, document renderer, DOCX import, and Yjs collaboration for @barqjs/arc",
   "keywords": [
     "arc",
@@ -97,17 +97,17 @@
     "yjs": "^13.6.33"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.4",
-    "@barqjs/arc-code": ">=0.2.0-next.4",
-    "@barqjs/aria": ">=0.2.0-next.4",
-    "@barqjs/core": ">=0.2.0-next.4",
-    "@barqjs/css": ">=0.2.0-next.4",
-    "@barqjs/lexical": ">=0.2.0-next.4",
-    "@barqjs/lucide": ">=0.2.0-next.4",
-    "@barqjs/primitives": ">=0.2.0-next.4",
-    "@barqjs/server": ">=0.2.0-next.4",
-    "@barqjs/ui": ">=0.2.0-next.4",
-    "@barqjs/web": ">=0.2.0-next.4",
+    "@barqjs/arc": ">=0.2.0-next.5",
+    "@barqjs/arc-code": ">=0.2.0-next.5",
+    "@barqjs/aria": ">=0.2.0-next.5",
+    "@barqjs/core": ">=0.2.0-next.5",
+    "@barqjs/css": ">=0.2.0-next.5",
+    "@barqjs/lexical": ">=0.2.0-next.5",
+    "@barqjs/lucide": ">=0.2.0-next.5",
+    "@barqjs/primitives": ">=0.2.0-next.5",
+    "@barqjs/server": ">=0.2.0-next.5",
+    "@barqjs/ui": ">=0.2.0-next.5",
+    "@barqjs/web": ">=0.2.0-next.5",
     "yjs": ">=13.5.37"
   },
   "peerDependenciesMeta": {
