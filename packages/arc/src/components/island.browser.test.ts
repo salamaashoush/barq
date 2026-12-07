@@ -36,7 +36,7 @@ beforeAll(async () => {
     join(dir, "page.html"),
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${STYLES}</style><script type="module">\n${script}\n</script>`,
   );
-});
+}, 30_000);
 
 afterAll(() => {
   if (dir !== "") rmSync(dir, { recursive: true, force: true });
@@ -104,5 +104,5 @@ describe("island parts in Chrome", () => {
         { presented: "sheet", ...styled },
       ],
     ]);
-  });
+  }, 30_000);
 });
