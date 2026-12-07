@@ -13,10 +13,10 @@ import { withChrome } from "../../../compiler/test/chrome.ts";
 import { barqPlugin } from "../compile-setup.ts";
 
 const STYLES = `
-#wallet::part(dialog), #outer::part(dialog) { outline: 3px solid rgb(1, 2, 3); }
-#wallet::part(footer), #outer::part(footer) { outline: 3px solid rgb(4, 5, 6); }
-#wallet::part(trigger), #outer::part(trigger) { outline: 3px solid rgb(7, 8, 9); }
-#wallet::part(popover), #outer::part(popover) { outline: 3px solid rgb(10, 11, 12); }
+#wallet::part(dialog), #outer::part(dialog) { outline: 3px solid rgb(1, 2, 3); transition: none; }
+#wallet::part(footer), #outer::part(footer) { outline: 3px solid rgb(4, 5, 6); transition: none; }
+#wallet::part(trigger), #outer::part(trigger) { outline: 3px solid rgb(7, 8, 9); transition: none; }
+#wallet::part(popover), #outer::part(popover) { outline: 3px solid rgb(10, 11, 12); transition: none; }
 `;
 
 let dir = "";
