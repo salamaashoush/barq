@@ -1,5 +1,87 @@
 # @barqjs/ui
 
+## 0.2.0-next.5
+
+### Minor Changes
+
+- b82ec80: `@barqjs/aria`'s `drawerDrag` and `toastSwipe` sit on `pan`. `drawerDrag`'s `start`, `move` and `end` take pan events and `end` reads the pan's release velocity; `toastSwipe` returns `swipeProps` for the toast's element, and `track` and `release` are gone, along with `start`, `move`, `end` and `cancel`, since the pan owns the pointer and its cleanup. It takes `isDisabled` and `now`. Speeds are in px/s: the drawer's `velocity` default 0.4 px/ms is 400 px/s and the toast's 0.11 is 110.
+
+  `@barqjs/ui`'s `Drawer`, `Toast` and `Toaster` follow a pointer once it has moved 3px with a mouse, 6 with a pen or 10 with a finger, measured from where it went down. A drag that starts on a button inside a drawer now moves it, as Vaul's does, while a tap on the button is still the button's, and the click after a drag is swallowed.
+
+- 42a98b6: What stops under `prefers-reduced-motion: reduce` also stops under `data-motion="reduced"` on the root element, so a page with no system setting to read (a kiosk) can turn motion off. ui adds the condition `on.reducedMotionRoot` beside `on.reducedMotion`; a style of an app's own that stops motion writes both.
+- 45a9f2a: `@barqjs/arc-workbench`'s `Repl` takes `commands` (with `:help` and `:clear` built in), `complete` with suggestions, their docs and the call's signature at the caret, `starters`, `context` and `closePairs`; `languageCompletion` makes `complete` from a language server. It adds `RunLog` with `runLogStore` (IndexedDB per project), `TraceView`, `WorkspaceSearch` with replace, `ansiStyle`, and `StatusBarItem` `tone`. `workspaceProblems` gives each problem its path in the workspace. A workbench no longer builds its panels and views again when the lists of them change, and its title bar measures each part of an end, so widening it after it narrowed gives its columns back.
+
+  `@barqjs/arc` adds `ContextPicker`, `quickPick` and `commandKeys`, and `ValueInspector` shows `bytes`, reads plain JSON through `inspectJson` and `inspectJsonText`, and marks a change against `compare`.
+
+  `@barqjs/arc-monaco` leaves the page's command keys to the page inside its editors, so Mod+K opens the palette from an editor; `editorCommands` formats on Shift+Alt+F and leaves Mod+S to the app. `@barqjs/arc-code`'s `LanguageDefinition` gains macros, doc comments, calls, members, declarations and type names, which both `defineLanguage` and `defineMonacoLanguage` draw.
+
+  `@barqjs/aria`'s `triggerTypeahead` takes a `suggest` that may answer later and opens on Ctrl+Space (`triggerPattern` builds the old pattern form), `caretRect` measures a field's caret, and a command group lays its items in `columns`. `@barqjs/ui`'s `CommandGroup` passes `columns`. `@barqjs/primitives` adds `indexedKeyValueStore` and `memoryKeyValueStore`, and a shortcut with Alt reads the key it was pressed on, so macOS's Option letters match.
+
+- db9a5e7: `SchemaValueField` holds a list between its `minItems` and `maxItems`, so a fixed-length vector offers no Add or Remove, and builds a `prefixItems` tuple with a field of its own type at each position. `JsonSchema` types the 2020-12 keywords it reads, `items` may be `false`, and a bound may be a `bigint`.
+
+  `InvokeForm` checks `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern` and item counts before the call, comparing numbers as exact decimals, shows each refusal on its field and focuses the first.
+
+  `DialogContent` takes `size` (`sm` to `xl`, 24 to 56rem) and stays 1rem inside the screen; `DialogBody` scrolls between a header and a footer that stay put.
+
+  `Text lines={1}` cuts as a block, so a span inside a description list's value is cut too. `DescriptionList layout="inline"` under its container's `sm` step gives the term 35% of the list rather than at least 8rem, so a 22rem popover keeps room for the values. `PipelineSteps` never cuts a cost, and below 32rem moves a step's detail and cost under its name.
+
+- 95c41e6: `@barqjs/ui`'s `Drawer`, `Toast` and `Toaster` settle back after a drag that fell short on a spring written with `springEasing` and seeded by the release velocity, instead of a fixed 300ms ease-out, 500ms curve or 400ms `ease`, so a flick that was not enough slows into place rather than restarting from rest. Under reduced motion each keeps its own rule. `@barqjs/aria`'s `toastSwipe` reports that release through `onSettle(velocity, distance)`.
+- 518f488: Breaking: `base`, `accent` and `chart` take a theme object, not a name, in `installTheme`, `themeCss`, `themeValues`, `installArcTheme`, `arcThemeCss`, `arcThemeValues`, `ArcProvider`'s `theme` and `ThemePreview`, so a page bundles only the palettes it names. Import the theme by its own export (`{ base: neutralTheme, accent: blueTheme }`); a name held as data, such as a stored setting, becomes an object through `findTheme("neutral")`, which returns `undefined` for a name it does not know where the string form threw.
+- 19fdc87: Under a coarse pointer a control reaches `--touch-target`, 44px unless a theme sets it, where the 44px was a literal: `touch.target` and `touch.hitArea` read the token, so a panel read at arm's length raises every target with one value.
+- 108290b: A pressed Button moves down by `--press-nudge`, 1px unless a theme, a region or the button sets it, so a key that draws its own press sets `--press-nudge: 0` rather than overriding `translate` under `:active`.
+
+### Patch Changes
+
+- 70f2bb2: `@barqjs/arc-wallet` is new: the wallet parts of an app, redrawn. `ConnectDialog` lists the wallets on this device with the one used last first, turns to the wallet chosen and shows its answer in place (connected, declined, wrong network, locked), lists a wallet's accounts and shows a pairing code to scan. `ConnectButton` and `AccountMenu` are the button before and after: the connected account opens `AccountPanel`, with its balance large, things to do, what else it holds, its addresses, other accounts and the way out, and says when the wallet is on another network than the app. `TokenAmount`, `AddressChip`, `shortAddress`, `WalletIcon`, `AccountRow`, `TransferSummary`, `ConnectNote`, `connectFailureKind` and `walletIsland` with `WalletTheme` are the pieces.
+
+  `@barqjs/arc` loses `ProviderPicker` and `AccountCard`, which `ConnectDialog` and `AccountPanel` replace. `ApprovalReview` is redrawn as a payment sheet: who asks, a `title`, a `hero`, the facts in one card, groups of short rows, a group's `content` folded behind `contentLabel`, and two answers of one width. `ResponsiveOverlay` takes `leading`, drawn before its heading, and `align` for its popover. `grouped` joins the style treatments.
+
+  An island with a stylesheet of its own now registers that sheet's `@property` rules with the document, which a browser never reads from a shadow root: on a page with none of barq's styles its borders and rings were missing. A theme under a `scope` declares again the tokens written in terms of the ones it sets (`--radius-xl` from `--radius`), in `@barqjs/ui`'s `themeCss` and arc's: an island's own radius reached its buttons and not its dialogs.
+
+- 8854bf6: `@barqjs/core`'s `children()` carries `isEmpty()`: whether the resolved parts draw nothing, which a conditional JSX prop compiled to a Block cannot say through `!== undefined`.
+
+  `@barqjs/arc` adds `Given`, which draws a wrapper around a part only while it has content, resolved where it is drawn; `ContextPicker`, `DetailSheet`, `ResponsiveOverlay`, `FormDialog`, `FormSheet`, `Tearsheet` and `Coachmark` use it. `confirm()` text fields take `secret` for a password. `CommandMenu` opens on F1 as well as Mod+K. `Meter` fills the line it sits in.
+
+  `@barqjs/arc-workbench`'s `ReplCommand.args` also receives a `ReplArgument`, the index of the argument typed and the ones before it. Enter runs a REPL command typed in full. A view's or panel's Show command moves focus into it.
+
+  `@barqjs/arc-monaco` leaves F1 to the page's palette. `@barqjs/arc-code`'s gutter paints the surface colour, `--code-surface`, so scrolled code does not show through it.
+
+  `@barqjs/ui` draws page-wide hosts in the first `<Hosts />` only, and `@barqjs/aria`'s `ariaHideOutside` keeps a target's shadow hosts visible, so a second provider in a shadow root no longer locks the page.
+
+- 1cbd474: Every corner reads ui's radius tokens (`--radius-sm`, `--radius-md`, `--radius-xl`, `--radius-2xl`, `--radius-4xl`) rather than its own multiple of `--radius`, so a scale that sets the tokens sets every corner; the values are unchanged. A small button's and a small toggle's text is `--text-xs` rather than 12.8px, and `Toggle`, `ToggleGroup` and `NativeSelect` take `size="xs"`, 24px, for an editor's bars.
+- fbe1adb: Button, Badge, Toggle, Tabs, Switch, Progress, Accordion, Sidebar's rail, NavigationMenu's links and InputOTP's slots transition the properties they change (colours, border, shadow, opacity, translate, and `transform` for Progress's fill) rather than `all`, so a press no longer runs a paint transition on every property that differs.
+- e198d5f: `@barqjs/arc-workbench`'s `Workbench` takes its parts as data: `views` (an activity bar and a side bar), `panels` (tabs under the editor with maximise and close), an `aside` beside the editor, the standard title bar (`brand`, `project`, `palette`, `barStart`, `barEnd`), a `WorkbenchHandle`, the View commands with F6 between parts, and `storageKey` for the layout. `ActivityBar` is exported on its own. `DocumentArea` and `openDocuments` hold open documents as editor tabs, each shown by the `DocumentEditor` that matches its id, following moves and removals in the workspace. `PaneHeader` and `PaneSection` draw no surface of their own, and `StatusBar` sits on the sunken chrome colour.
+
+  `@barqjs/arc` adds `scale: "ide"` to the theme (13px interface text on an 18px line, `data-scale` for a region), `ResponsiveTabs` `variant="editor"`, and `keysText`.
+
+  `@barqjs/arc-code`'s `EditorTabs` draws its editor look through `ResponsiveTabs`' `editor` variant.
+
+  `@barqjs/ui`'s resize handle sits over the panel after it, so its whole grab area takes the pointer.
+
+- Updated dependencies [c028ed9]
+- Updated dependencies [cfd6f02]
+- Updated dependencies [b82ec80]
+- Updated dependencies [b924f3c]
+- Updated dependencies [d070715]
+- Updated dependencies [aa9e93c]
+- Updated dependencies [644f73c]
+- Updated dependencies [8a715d2]
+- Updated dependencies [8854bf6]
+- Updated dependencies [45a9f2a]
+- Updated dependencies [ca20266]
+- Updated dependencies [05dd31d]
+- Updated dependencies [95c41e6]
+- Updated dependencies [0a1b953]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/aria@0.2.0-next.5
+  - @barqjs/primitives@0.2.0-next.5
+  - @barqjs/lucide@0.2.0-next.5
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+  - @barqjs/css@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/diagram",
-  "version": "0.2.0-next.4",
+  "version": "0.2.0-next.5",
   "description": "Whiteboard diagrams for barq on Excalidraw's element model: scene data, canvas and SVG rendering, export, a read-only viewer that renders on the server, and an editor",
   "keywords": [
     "barq",
@@ -105,15 +105,15 @@
     "yjs": "^13.6.33"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.4",
-    "@barqjs/aria": ">=0.2.0-next.4",
-    "@barqjs/core": ">=0.2.0-next.4",
-    "@barqjs/css": ">=0.2.0-next.4",
-    "@barqjs/lucide": ">=0.2.0-next.4",
-    "@barqjs/primitives": ">=0.2.0-next.4",
-    "@barqjs/server": ">=0.2.0-next.4",
-    "@barqjs/ui": ">=0.2.0-next.4",
-    "@barqjs/web": ">=0.2.0-next.4",
+    "@barqjs/arc": ">=0.2.0-next.5",
+    "@barqjs/aria": ">=0.2.0-next.5",
+    "@barqjs/core": ">=0.2.0-next.5",
+    "@barqjs/css": ">=0.2.0-next.5",
+    "@barqjs/lucide": ">=0.2.0-next.5",
+    "@barqjs/primitives": ">=0.2.0-next.5",
+    "@barqjs/server": ">=0.2.0-next.5",
+    "@barqjs/ui": ">=0.2.0-next.5",
+    "@barqjs/web": ">=0.2.0-next.5",
     "@excalidraw/mermaid-to-excalidraw": ">=3.6.0",
     "yjs": ">=13.5.37"
   },

@@ -1,5 +1,21 @@
 # @barqjs/lucide
 
+## 0.2.0-next.5
+
+### Minor Changes
+
+- d070715: Icons take `fill`, `"none"` unless given, so a solid play or pause glyph is `<Play fill="currentColor" />` rather than a class overriding the drawn attribute.
+
+### Patch Changes
+
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Patch Changes

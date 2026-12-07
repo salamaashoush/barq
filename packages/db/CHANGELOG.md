@@ -1,5 +1,16 @@
 # @barqjs/db
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

@@ -1,5 +1,43 @@
 # @barqjs/primitives
 
+## 0.2.0-next.5
+
+### Minor Changes
+
+- cfd6f02: `@barqjs/primitives`' `clearUrlState` takes the state under a key out of the page's address, keeping the hash's other parameters, so a reload no longer opens a link the reader has moved on from.
+- aa9e93c: `prefersReducedMotion()` reads the root's `data-motion="reduced"` as well as the system setting, and follows it, so `tween`, `spring`, `CountUp`, `Tour` and the sheet's scroll stop with the same switch the CSS does.
+- 8a715d2: `@barqjs/primitives`' `spring` takes physical units: `stiffness` (default 170) in s^-2, `damping` (default 26) in s^-1 and a `mass` (default 1), solved in closed form, the units motion, react-spring and SwiftUI use. A per-frame pair such as `{ stiffness: 0.15, damping: 0.8 }` no longer means what it did; `{ stiffness: 600, damping: 13 }` is close to the old default feel. `createSpring` drives a spring by hand (`jump` under a finger, `to` with a release velocity in units per second, `velocity`, `moving`), and `springEasing` writes the same spring as a CSS `linear()` easing and its duration, seeded by a release velocity when given one.
+- 45a9f2a: `@barqjs/arc-workbench`'s `Repl` takes `commands` (with `:help` and `:clear` built in), `complete` with suggestions, their docs and the call's signature at the caret, `starters`, `context` and `closePairs`; `languageCompletion` makes `complete` from a language server. It adds `RunLog` with `runLogStore` (IndexedDB per project), `TraceView`, `WorkspaceSearch` with replace, `ansiStyle`, and `StatusBarItem` `tone`. `workspaceProblems` gives each problem its path in the workspace. A workbench no longer builds its panels and views again when the lists of them change, and its title bar measures each part of an end, so widening it after it narrowed gives its columns back.
+
+  `@barqjs/arc` adds `ContextPicker`, `quickPick` and `commandKeys`, and `ValueInspector` shows `bytes`, reads plain JSON through `inspectJson` and `inspectJsonText`, and marks a change against `compare`.
+
+  `@barqjs/arc-monaco` leaves the page's command keys to the page inside its editors, so Mod+K opens the palette from an editor; `editorCommands` formats on Shift+Alt+F and leaves Mod+S to the app. `@barqjs/arc-code`'s `LanguageDefinition` gains macros, doc comments, calls, members, declarations and type names, which both `defineLanguage` and `defineMonacoLanguage` draw.
+
+  `@barqjs/aria`'s `triggerTypeahead` takes a `suggest` that may answer later and opens on Ctrl+Space (`triggerPattern` builds the old pattern form), `caretRect` measures a field's caret, and a command group lays its items in `columns`. `@barqjs/ui`'s `CommandGroup` passes `columns`. `@barqjs/primitives` adds `indexedKeyValueStore` and `memoryKeyValueStore`, and a shortcut with Alt reads the key it was pressed on, so macOS's Option letters match.
+
+- ca20266: `@barqjs/arc-code` has a CodeMirror-free `./language` entry holding what both language clients and the workbench share: `LanguageDefinition` (now with `label`, `extensions` and `filenames`), `ClientStatus`, `ProgressTask`, `PublishedDiagnostics`, `ServerMessage`, `Transport`, `TransportSource`, `SERVER_STOPPED`, and `languageOfPath` and `languageLabel` with `registerLanguageFiles`. arc-monaco no longer defines its own copies of these types. `./worker` adds `serveWasmLanguageServer`, a WebAssembly language server's whole worker.
+
+  `@barqjs/arc-monaco` adds `defineMonacoLanguage`, which takes the same `LanguageDefinition` as `defineLanguage`, registers TOML when Monaco loads, adds `editorCommands` for the palette, and `MonacoEditor` takes a `reveal` and infers its language from `uri` when `language` is left out. It now peers on `@barqjs/arc-code`.
+
+  `@barqjs/arc-workbench` adds `syncDocuments` and `workspaceProblems` over a `DocumentSync` both clients satisfy, `StatusBar`'s `server`, `serverName` and `onServerClick`, `openDocuments` `open(id, { at, focus, preview })` with `keep`, `preview` and `revealed`, and `OpenDocument.reveal`. The `Workbench` title bar narrows its palette trigger and then puts its end and start items behind a More button instead of drawing them over each other, and a workbench with `storageKey` keeps the record `@barqjs/vite`'s boot draws from. `@barqjs/arc-code` is now a required peer.
+
+  `@barqjs/arc` adds `defineSettings` and `SettingsView`, `TabItem.preview` with `ResponsiveTabs` `onKeep`, and keeps a kept tab's panel when its name or marks change.
+
+  `@barqjs/primitives` adds the `./worker` entry: `workerSession`, `serveSession` and `SessionStopped`.
+
+  `@barqjs/vite` adds `boot`, a client-rendered workbench's first frame with the colour scheme and a skeleton of its parts, and `linked`, which serves a linked barq checkout and loads each shared package once.
+
+### Patch Changes
+
+- 05dd31d: `raf(callback, rate)` sleeps on a timer between calls and asks for a frame only when the budget is nearly spent, so a 20 fps loop wakes about 20 times a second rather than at every vsync. The long-run rate is unchanged, and `stop` cancels a loop that is sleeping.
+- 0a1b953: `shortcut` leaves bare keys to an element with an EditContext, such as Monaco's input in Chrome, as it does to a text field. A sequence like `g c` no longer swallows every `g` typed into the editor.
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

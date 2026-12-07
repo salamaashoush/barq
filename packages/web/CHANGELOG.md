@@ -1,5 +1,15 @@
 # @barqjs/web
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- dbb72bb: A custom property in a JSX `style` object accepts `undefined`, which the runtime already treats as unset, so `style={{ "--glyph": props.tint }}` type-checks with an optional prop. `stroke-dasharray` and `strokeDasharray` accept a number, as `stroke-dashoffset` already did.
+- df5a619: `@barqjs/web`'s property and style writers no longer survive tree shaking in a bundle that only imports `listen`, so `@barqjs/primitives` imported whole is about 5 KB smaller.
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+  - @barqjs/core@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Patch Changes

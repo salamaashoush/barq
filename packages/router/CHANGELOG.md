@@ -1,5 +1,19 @@
 # @barqjs/router
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- d3d0939: A server-rendered page hydrates its `<head>` in place in development. `<HeadContent />` took the server's `#barq-css` by id rather than claiming it, and left out the `#barq-css-atoms` element `@barqjs/css` empties in dev, so the next tag met a `<style>` and every page was rendered again in the browser.
+- Updated dependencies [644f73c]
+- Updated dependencies [8854bf6]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/start@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Patch Changes

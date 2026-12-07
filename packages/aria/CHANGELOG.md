@@ -1,5 +1,54 @@
 # @barqjs/aria
 
+## 0.2.0-next.5
+
+### Minor Changes
+
+- c028ed9: `@barqjs/aria` adds `pan`, a drag recognised past a slop (3px for a mouse, 6 for a pen, 10 for touch) along an axis, that captures the pointer from recognition, cancels a `press` or `longPress` underneath, swallows the click after it and reports a release velocity in px/s fitted over the last 100ms. It starts in the capture phase, so a drag may begin on a button, and it never takes a pointer a `move` has. `PressEvent` carries the `pointerId` of a pointer press, and `longPress`'s `pointercancel` carries it too.
+- b82ec80: `@barqjs/aria`'s `drawerDrag` and `toastSwipe` sit on `pan`. `drawerDrag`'s `start`, `move` and `end` take pan events and `end` reads the pan's release velocity; `toastSwipe` returns `swipeProps` for the toast's element, and `track` and `release` are gone, along with `start`, `move`, `end` and `cancel`, since the pan owns the pointer and its cleanup. It takes `isDisabled` and `now`. Speeds are in px/s: the drawer's `velocity` default 0.4 px/ms is 400 px/s and the toast's 0.11 is 110.
+
+  `@barqjs/ui`'s `Drawer`, `Toast` and `Toaster` follow a pointer once it has moved 3px with a mouse, 6 with a pen or 10 with a finger, measured from where it went down. A drag that starts on a button inside a drawer now moves it, as Vaul's does, while a tap on the button is still the button's, and the click after a drag is swallowed.
+
+- 45a9f2a: `@barqjs/arc-workbench`'s `Repl` takes `commands` (with `:help` and `:clear` built in), `complete` with suggestions, their docs and the call's signature at the caret, `starters`, `context` and `closePairs`; `languageCompletion` makes `complete` from a language server. It adds `RunLog` with `runLogStore` (IndexedDB per project), `TraceView`, `WorkspaceSearch` with replace, `ansiStyle`, and `StatusBarItem` `tone`. `workspaceProblems` gives each problem its path in the workspace. A workbench no longer builds its panels and views again when the lists of them change, and its title bar measures each part of an end, so widening it after it narrowed gives its columns back.
+
+  `@barqjs/arc` adds `ContextPicker`, `quickPick` and `commandKeys`, and `ValueInspector` shows `bytes`, reads plain JSON through `inspectJson` and `inspectJsonText`, and marks a change against `compare`.
+
+  `@barqjs/arc-monaco` leaves the page's command keys to the page inside its editors, so Mod+K opens the palette from an editor; `editorCommands` formats on Shift+Alt+F and leaves Mod+S to the app. `@barqjs/arc-code`'s `LanguageDefinition` gains macros, doc comments, calls, members, declarations and type names, which both `defineLanguage` and `defineMonacoLanguage` draw.
+
+  `@barqjs/aria`'s `triggerTypeahead` takes a `suggest` that may answer later and opens on Ctrl+Space (`triggerPattern` builds the old pattern form), `caretRect` measures a field's caret, and a command group lays its items in `columns`. `@barqjs/ui`'s `CommandGroup` passes `columns`. `@barqjs/primitives` adds `indexedKeyValueStore` and `memoryKeyValueStore`, and a shortcut with Alt reads the key it was pressed on, so macOS's Option letters match.
+
+- 95c41e6: `@barqjs/ui`'s `Drawer`, `Toast` and `Toaster` settle back after a drag that fell short on a spring written with `springEasing` and seeded by the release velocity, instead of a fixed 300ms ease-out, 500ms curve or 400ms `ease`, so a flick that was not enough slows into place rather than restarting from rest. Under reduced motion each keeps its own rule. `@barqjs/aria`'s `toastSwipe` reports that release through `onSettle(velocity, distance)`.
+
+### Patch Changes
+
+- b924f3c: A dialog opened by a command palette's command, such as `confirm()` or `quickPick()` from arc's `CommandMenu`, gives focus back to what opened the palette when it closes, rather than to `<body>`. A focus scope that outlives the scope it opened from stays the active one, and a scope opened while another is closing takes that one's restore target instead of an element on its way out.
+- aa9e93c: `prefersReducedMotion()` reads the root's `data-motion="reduced"` as well as the system setting, and follows it, so `tween`, `spring`, `CountUp`, `Tour` and the sheet's scroll stop with the same switch the CSS does.
+- 8854bf6: `@barqjs/core`'s `children()` carries `isEmpty()`: whether the resolved parts draw nothing, which a conditional JSX prop compiled to a Block cannot say through `!== undefined`.
+
+  `@barqjs/arc` adds `Given`, which draws a wrapper around a part only while it has content, resolved where it is drawn; `ContextPicker`, `DetailSheet`, `ResponsiveOverlay`, `FormDialog`, `FormSheet`, `Tearsheet` and `Coachmark` use it. `confirm()` text fields take `secret` for a password. `CommandMenu` opens on F1 as well as Mod+K. `Meter` fills the line it sits in.
+
+  `@barqjs/arc-workbench`'s `ReplCommand.args` also receives a `ReplArgument`, the index of the argument typed and the ones before it. Enter runs a REPL command typed in full. A view's or panel's Show command moves focus into it.
+
+  `@barqjs/arc-monaco` leaves F1 to the page's palette. `@barqjs/arc-code`'s gutter paints the surface colour, `--code-surface`, so scrolled code does not show through it.
+
+  `@barqjs/ui` draws page-wide hosts in the first `<Hosts />` only, and `@barqjs/aria`'s `ariaHideOutside` keeps a target's shadow hosts visible, so a second provider in a shadow root no longer locks the page.
+
+- Updated dependencies [cfd6f02]
+- Updated dependencies [aa9e93c]
+- Updated dependencies [644f73c]
+- Updated dependencies [8a715d2]
+- Updated dependencies [8854bf6]
+- Updated dependencies [45a9f2a]
+- Updated dependencies [ca20266]
+- Updated dependencies [05dd31d]
+- Updated dependencies [0a1b953]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [df5a619]
+  - @barqjs/primitives@0.2.0-next.5
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes

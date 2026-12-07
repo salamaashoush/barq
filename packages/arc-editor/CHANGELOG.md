@@ -1,5 +1,72 @@
 # @barqjs/arc-editor
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- 644f73c: `@barqjs/compiler` gives a Block whose body chooses (`x ? <b /> : undefined`, `x && <b />`, a list of such parts) a presence probe, and `@barqjs/core`'s `children().isEmpty()` answers from it without building the part. A wrapper chosen from the answer is therefore built before the part, in the order a hydrating page claims the server's nodes, so `Given` and `isEmpty()` work in server-rendered components and not only in overlays.
+
+  Components across `@barqjs/arc`, `@barqjs/arc-workbench`, `@barqjs/arc-chat`, `@barqjs/arc-charts` and `@barqjs/arc-editor` that tested a part against `undefined` now ask whether it draws, so a part given conditionally and absent no longer leaves an empty header, footer, actions row or slot, and a default label or empty state shows in its place.
+
+- Updated dependencies [7b606f1]
+- Updated dependencies [70f2bb2]
+- Updated dependencies [c028ed9]
+- Updated dependencies [cfd6f02]
+- Updated dependencies [b82ec80]
+- Updated dependencies [b924f3c]
+- Updated dependencies [91d10e2]
+- Updated dependencies [977ee39]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [91595ca]
+- Updated dependencies [8a86ee1]
+- Updated dependencies [d070715]
+- Updated dependencies [62a71e5]
+- Updated dependencies [ff120c7]
+- Updated dependencies [e20e096]
+- Updated dependencies [42a98b6]
+- Updated dependencies [aa9e93c]
+- Updated dependencies [c3d7f1f]
+- Updated dependencies [644f73c]
+- Updated dependencies [8a715d2]
+- Updated dependencies [adb8883]
+- Updated dependencies [d01eac6]
+- Updated dependencies [8854bf6]
+- Updated dependencies [45a9f2a]
+- Updated dependencies [ca20266]
+- Updated dependencies [06b3118]
+- Updated dependencies [09a4957]
+- Updated dependencies [05dd31d]
+- Updated dependencies [db9a5e7]
+- Updated dependencies [41b9864]
+- Updated dependencies [95c41e6]
+- Updated dependencies [0a1b953]
+- Updated dependencies [9f0db14]
+- Updated dependencies [dbb72bb]
+- Updated dependencies [518f488]
+- Updated dependencies [8e3e207]
+- Updated dependencies [19fdc87]
+- Updated dependencies [858e6ec]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [1cbd474]
+- Updated dependencies [fbe1adb]
+- Updated dependencies [108290b]
+- Updated dependencies [6e7c0ef]
+- Updated dependencies [154b2ac]
+- Updated dependencies [f0cdc1e]
+- Updated dependencies [df5a619]
+- Updated dependencies [e198d5f]
+  - @barqjs/arc@0.2.0-next.5
+  - @barqjs/ui@0.2.0-next.5
+  - @barqjs/aria@0.2.0-next.5
+  - @barqjs/primitives@0.2.0-next.5
+  - @barqjs/lucide@0.2.0-next.5
+  - @barqjs/lexical@0.2.0-next.5
+  - @barqjs/core@0.2.0-next.5
+  - @barqjs/arc-code@0.2.0-next.5
+  - @barqjs/web@0.2.0-next.5
+  - @barqjs/server@0.2.0-next.5
+  - @barqjs/css@0.2.0-next.5
+
 ## 0.2.0-next.4
 
 ### Minor Changes
