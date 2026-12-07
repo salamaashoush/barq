@@ -1,0 +1,15 @@
+{
+  "$schema": "https://github.com/salamaashoush/barq/schema/registry-item.json",
+  "name": "derived",
+  "type": "registry:theme",
+  "title": "Derived",
+  "dependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "theme/derived.ts",
+      "type": "registry:theme",
+      "content": "import type { ThemeTokens } from \"./themes.ts\";\n\n/**\n * The scale's tokens that are written in terms of another token, as\n * `base.ts` declares them at the root.\n *\n * A custom property takes its value where it is declared: `--radius-xl`\n * declared at the root is the ROOT's radius times 1.4 for everything under\n * it, whatever radius a scope further down sets. A scoped theme therefore\n * declares these again at its own scope, where they read its own values.\n */\nexport const DERIVED_TOKENS: ThemeTokens = {\n  \"radius-xs\": \"min(calc(var(--radius) * 0.3), 4px)\",\n  \"radius-sm\": \"calc(var(--radius) * 0.6)\",\n  \"radius-md\": \"calc(var(--radius) * 0.8)\",\n  \"radius-xl\": \"calc(var(--radius) * 1.4)\",\n  \"radius-2xl\": \"calc(var(--radius) * 1.8)\",\n  \"radius-4xl\": \"calc(var(--radius) * 2.6)\",\n  \"default-font-family\": \"var(--font-sans)\",\n  \"default-mono-font-family\": \"var(--font-mono)\",\n  \"color-border\": \"var(--border)\",\n  \"card-spacing\": \"calc(var(--spacing) * 4)\",\n};\n"
+    }
+  ]
+}

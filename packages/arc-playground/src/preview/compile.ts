@@ -279,7 +279,9 @@ export async function compileModule(
       logLevel: "silent",
       ...(context.tsconfig === undefined ? {} : { tsconfigRaw: context.tsconfig }),
       ...(jsxSet ? {} : { jsx: "automatic" as const }),
-      ...(context.env === undefined ? {} : { define: { "import.meta.env": JSON.stringify(context.env) } }),
+      ...(context.env === undefined
+        ? {}
+        : { define: { "import.meta.env": JSON.stringify(context.env) } }),
       plugins: [resolverPlugin(path, context, packages, files)],
     });
     code = result.outputFiles?.[0]?.text ?? "";
@@ -477,6 +479,8 @@ export function importMetaEnv(
     if (text !== undefined) Object.assign(vars, parseEnvFile(text));
   }
   Object.assign(vars, given);
-  const exposed = Object.fromEntries(Object.entries(vars).filter(([key]) => key.startsWith("VITE_")));
+  const exposed = Object.fromEntries(
+    Object.entries(vars).filter(([key]) => key.startsWith("VITE_")),
+  );
   return { ...exposed, MODE: "development", DEV: true, PROD: false, SSR: false, BASE_URL: "/" };
 }

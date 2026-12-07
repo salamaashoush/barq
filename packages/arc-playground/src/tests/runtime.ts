@@ -477,7 +477,7 @@ function usedProps(fn: (...args: never[]) => unknown): readonly string[] | undef
   const names: string[] = [];
   let depth = 0;
   let entry = "";
-  const take = (): boolean => {
+  function take(): boolean {
     const text = entry.trim();
     entry = "";
     if (text === "") return true;
@@ -485,7 +485,7 @@ function usedProps(fn: (...args: never[]) => unknown): readonly string[] | undef
     const name = /^([A-Za-z_$][\w$]*)/.exec(text)?.[1];
     if (name !== undefined) names.push(name);
     return true;
-  };
+  }
   for (const char of pattern) {
     if (char === "{" || char === "(" || char === "[") depth++;
     else if (char === "}" || char === ")" || char === "]") depth--;
@@ -532,7 +532,9 @@ async function runCase(spec: Case, running: Running, ancestors: readonly string[
     const found = spec.fixtures.get(name);
     if (found === undefined) return Promise.resolve(context[name]);
     if (chain.includes(name)) {
-      return Promise.reject(new Error(`Fixture "${name}" depends on itself: ${[...chain, name].join(" -> ")}`));
+      return Promise.reject(
+        new Error(`Fixture "${name}" depends on itself: ${[...chain, name].join(" -> ")}`),
+      );
     }
     const made = (async (): Promise<unknown> => {
       if (found.setup === undefined) return found.value;
@@ -667,6 +669,14 @@ function bridge(): PreviewBridge | undefined {
   ];
 }
 
+interface ProcessEnvShim {
+  env: Record<string, string | undefined>;
+}
+
+interface GlobalProcessScope {
+  process?: ProcessEnvShim;
+}
+
 /** Imports the test file, runs what it registered and reports each test as it goes. */
 async function runFile(order: RunMessage): Promise<void> {
   const reached = bridge();
@@ -680,7 +690,7 @@ async function runFile(order: RunMessage): Promise<void> {
   used.clear();
   injected = order.provided ?? {};
   if (order.env !== undefined) {
-    const scope = globalThis as unknown as { process?: { env: Record<string, string | undefined> } };
+    const scope = globalThis as unknown as GlobalProcessScope;
     scope.process ??= { env: {} };
     Object.assign(scope.process.env, order.env);
   }

@@ -264,8 +264,7 @@ Both retarget mid-flight, both stop their loop once they arrive, and both jump
 straight to the target when the user has asked for reduced motion (the system
 setting, or `data-motion="reduced"` on the root element).
 
-A spring is in physical units, solved in closed form: `stiffness` (default
-170) in s^-2 and `damping` (default 26) in s^-1 at a `mass` of 1, the units
+A spring is in physical units, solved in closed form: `stiffness` (default 170) in s^-2 and `damping` (default 26) in s^-1 at a `mass` of 1, the units
 motion, react-spring and SwiftUI use, so a value copied from any of them means
 the same here. The defaults are critically damped and take about 700ms.
 Velocity is in the animated units per second, px/s for a position. A retarget
@@ -278,9 +277,9 @@ a position in pixels wants 0.5.
 
 ```ts
 const offset = createSpring(0, { stiffness: 300, damping: 30, precision: 0.5 });
-offset.jump(dragged);              // held where the pointer is, no motion
-offset.to(0, releaseVelocity);     // let go, from the speed the pointer had
-offset.value();                    // where it is now; a read tracks
+offset.jump(dragged); // held where the pointer is, no motion
+offset.to(0, releaseVelocity); // let go, from the speed the pointer had
+offset.value(); // where it is now; a read tracks
 ```
 
 `options` may be an accessor, so the physics can follow a setting. Under

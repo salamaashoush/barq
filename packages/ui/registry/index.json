@@ -19,6 +19,16 @@
       ]
     },
     {
+      "name": "derived",
+      "type": "registry:theme",
+      "title": "Derived",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        "theme/derived.ts"
+      ]
+    },
+    {
       "name": "layers",
       "type": "registry:theme",
       "title": "Layers",

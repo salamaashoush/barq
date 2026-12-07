@@ -488,7 +488,10 @@ test("gives import.meta.env the workspace's VITE_ variables, as Vite's dev serve
       '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
     ".env": 'VITE_NETWORK=undeployed\nVITE_TITLE="My dApp"\nSECRET=hidden\n',
     ".env.local": "VITE_TITLE=Local\n",
-    src: { "main.ts": "console.log(import.meta.env.VITE_NETWORK, import.meta.env.VITE_TITLE, import.meta.env);\n" },
+    src: {
+      "main.ts":
+        "console.log(import.meta.env.VITE_NETWORK, import.meta.env.VITE_TITLE, import.meta.env);\n",
+    },
   });
   const [network, setNetwork] = createRoot(() => createSignal<string | undefined>(undefined));
   const server = serve(fs, 20, {

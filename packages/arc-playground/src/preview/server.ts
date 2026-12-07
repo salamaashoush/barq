@@ -737,7 +737,10 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     const testProblems: Problem[] = [...setupProblems];
     const isTest = options.tests;
     if (isTest !== undefined) {
-      await reach([...read.paths.filter(isTest), ...testSetup.map((url) => splitUrl(url).path)], testProblems);
+      await reach(
+        [...read.paths.filter(isTest), ...testSetup.map((url) => splitUrl(url).path)],
+        testProblems,
+      );
     }
     // A file the pages no longer reach keeps the module it last compiled to,
     // so a build does not count it as changed for having been left out.
