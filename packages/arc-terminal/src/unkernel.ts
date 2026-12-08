@@ -1,13 +1,13 @@
 import { ansi } from "./ansi.ts";
+import { bytesToBase64, wrapBase64 } from "./base64.ts";
 import type {
   TerminalBackend,
   TerminalIO,
   UnkernelBackendOptions,
   UnkernelDistroPreset,
-  UnkernelExecOptions,
   UnkernelExecResult,
   UnkernelFetchRoute,
-  UnkernelHostCommand,
+  UnkernelKernelHandle,
   UnkernelMountConfig,
   UnkernelSessionHandle,
   UnkernelSupport,
@@ -61,36 +61,6 @@ interface UnkernelConsoleRouter {
   flush(): void;
 }
 
-interface UnkernelExitInfo {
-  code: number;
-  kind: string;
-  reason?: string;
-}
-
-interface UnkernelStopOptions {
-  code?: number;
-  reason?: string;
-}
-
-interface UnkernelStopResult {
-  code: number;
-  kind: string;
-}
-
-interface UnkernelVm {
-  readonly exited: Promise<UnkernelExitInfo>;
-  write(input: string | Uint8Array): void;
-  onOutput(listener: (bytes: Uint8Array) => void): () => void;
-  resize(cols: number, rows: number): void;
-  exec(
-    file: string,
-    args?: readonly string[],
-    opts?: UnkernelExecOptions,
-  ): Promise<UnkernelExecResult>;
-  addCommand(name: string, handler: UnkernelHostCommand): Promise<void>;
-  stop(res?: UnkernelStopOptions): Promise<UnkernelStopResult>;
-}
-
 interface UnkernelSupportCheck {
   ok: boolean;
   problems: string[];
@@ -129,10 +99,17 @@ interface KernelBootProgress {
   total?: number;
 }
 
+interface AtomicWriteEntry {
+  readonly relPath: string;
+  readonly bytes: Uint8Array;
+}
+
+const TEXT_ENCODER = new TextEncoder();
+
 /** Minimal structural type for the dynamically imported `unkernel/web` module. */
 export interface UnkernelWebRuntime {
   checkSupport(): Promise<UnkernelSupportCheck>;
-  createKernel(options: Record<string, unknown>): Promise<UnkernelVm>;
+  createKernel(options: Record<string, unknown>): Promise<UnkernelKernelHandle>;
   MemoryFs: new () => UnkernelMemoryFs;
   ConsoleRouter: new (opts?: UnkernelConsoleRouterOptions) => UnkernelConsoleRouter;
   wispBackend(servers: string | readonly string[], opts?: UnkernelLogOptions): unknown;
@@ -207,6 +184,89 @@ function normalizeGuestPath(relPath: string): string {
   return relPath.startsWith("/") ? relPath : `/${relPath}`;
 }
 
+function normalizeMountRoot(mountPath: string | undefined): string {
+  const raw = (mountPath ?? "/workspace").replace(/\/+$/, "");
+  if (raw === "") return "/workspace";
+  return raw.startsWith("/") ? raw : `/${raw}`;
+}
+
+function normalizeSyncRelPath(rawPath: string): string {
+  const stripped = rawPath.replace(/^\/+/, "");
+  const parts = stripped.split("/").filter((part) => part.length > 0 && part !== ".");
+  if (parts.length === 0) {
+    throw new Error(`Invalid workspace file path: "${rawPath}"`);
+  }
+  for (const part of parts) {
+    if (part === "..") {
+      throw new Error(`Workspace file path must stay within mount root: "${rawPath}"`);
+    }
+  }
+  return parts.join("/");
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function toUint8Array(content: string | Uint8Array): Uint8Array {
+  if (content instanceof Uint8Array) {
+    return new Uint8Array(content);
+  }
+  return TEXT_ENCODER.encode(content);
+}
+
+function bytesEqual(a: Uint8Array | undefined, b: Uint8Array): boolean {
+  if (a === undefined || a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.byteLength; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function buildAtomicSyncScript(
+  mountRoot: string,
+  batchId: number,
+  writes: readonly AtomicWriteEntry[],
+  removals: readonly string[],
+): string {
+  const lines: string[] = [];
+  const dirs = new Set<string>();
+  if (writes.length > 0) {
+    dirs.add(mountRoot);
+  }
+  for (const entry of writes) {
+    const dest = `${mountRoot}/${entry.relPath}`;
+    const lastSlash = dest.lastIndexOf("/");
+    if (lastSlash > 0) {
+      dirs.add(dest.slice(0, lastSlash));
+    }
+  }
+  if (dirs.size > 0) {
+    const quotedDirs = Array.from(dirs, (dir) => shellQuote(dir)).join(" ");
+    lines.push(`mkdir -p ${quotedDirs}`);
+  }
+  for (let idx = 0; idx < writes.length; idx++) {
+    const entry = writes[idx]!;
+    const dest = `${mountRoot}/${entry.relPath}`;
+    const lastSlash = dest.lastIndexOf("/");
+    const parentDir = lastSlash > 0 ? dest.slice(0, lastSlash) : "/";
+    const tmp = `${parentDir}/.arc-sync-${batchId}-${idx}.tmp`;
+    if (entry.bytes.byteLength === 0) {
+      lines.push(`: > ${shellQuote(tmp)}`);
+    } else {
+      const encoded = wrapBase64(bytesToBase64(entry.bytes));
+      lines.push(`base64 -d > ${shellQuote(tmp)} <<'__ARC_SYNC_EOF__'`);
+      lines.push(encoded);
+      lines.push("__ARC_SYNC_EOF__");
+    }
+    lines.push(`mv -f ${shellQuote(tmp)} ${shellQuote(dest)}`);
+  }
+  for (const relPath of removals) {
+    lines.push(`rm -rf -- ${shellQuote(`${mountRoot}/${relPath}`)}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 /**
  * Creates a full Linux-in-WebAssembly `TerminalBackend` powered by `pithings/unkernel`.
  *
@@ -219,7 +279,7 @@ function normalizeGuestPath(relPath: string): string {
  * - Clean `ConsoleRouter` boot progress line that hands off seamlessly to the Linux login shell
  */
 export function createUnkernelBackend(options: UnkernelBackendConfig = {}): TerminalBackend {
-  let vm: UnkernelVm | undefined;
+  let vm: UnkernelKernelHandle | undefined;
   let unsubData: (() => void) | undefined;
   let unsubBinary: (() => void) | undefined;
   let unsubOutput: (() => void) | undefined;
@@ -309,12 +369,16 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
 
       writeBootStatus(`[linux] Booting ${distroLabel} (aarch64 Linux in WebAssembly)...`);
 
-      // Build bidirectional workspace MemoryFs (if requested).
+      // Build bidirectional workspace MemoryFs when using `"mount"` sync mode.
+      const workspaceCfg = options.workspace;
+      const workspaceSyncMode = workspaceCfg?.syncMode ?? "mount";
+      const workspaceMountRoot = normalizeMountRoot(workspaceCfg?.mountPath);
       let workspaceMem: UnkernelMemoryFs | undefined;
+      let suppressWorkspaceEvents = 0;
       const hostMounts: Record<string, unknown> = {};
 
-      if (options.workspace) {
-        const { fs: hostFs, mountPath = "/workspace", onGuestChange } = options.workspace;
+      if (workspaceCfg && workspaceSyncMode === "mount") {
+        const { fs: hostFs, onGuestChange } = workspaceCfg;
         workspaceMem = new mod.MemoryFs();
         for (const filePath of hostFs.files()) {
           const content = hostFs.read(filePath);
@@ -323,7 +387,7 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
           }
         }
         unsubWorkspace = workspaceMem.onChange((change) => {
-          if (isStale()) return;
+          if (isStale() || suppressWorkspaceEvents > 0) return;
           const rel = normalizeRelPath(change.path);
           if (!rel) return;
           if (change.type === "create" || change.type === "write" || change.type === "truncate") {
@@ -346,7 +410,7 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
             onGuestChange?.({ type: "rename", from: fromRel, path: rel });
           }
         });
-        hostMounts[mountPath] = workspaceMem;
+        hostMounts[workspaceMountRoot] = workspaceMem;
       }
 
       if (options.mounts) {
@@ -379,8 +443,8 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
         }
       }
 
-      // Configure persistent IndexedDB ext4 data disk (`kwdata`) when IndexedDB is available.
-      const disks: Record<string, unknown>[] = [];
+      // Configure persistent IndexedDB ext4 data disk (`kwdata`) plus any custom extra disks.
+      const disks: unknown[] = [];
       const persist = options.persist ?? true;
       if (persist && typeof indexedDB !== "undefined") {
         disks.push({
@@ -389,6 +453,9 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
           name: options.dataDiskName ?? "kwdata",
           ...(options.dataDiskSizeBytes ? { size: options.dataDiskSizeBytes } : {}),
         });
+      }
+      if (options.disks && options.disks.length > 0) {
+        disks.push(...options.disks);
       }
 
       const dims = io.getDimensions();
@@ -426,15 +493,148 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
         }
         vm = instance;
 
+        const lastSyncedBytes = new Map<string, Uint8Array>();
+        let atomicBatchSeq = 0;
+        let workspaceInitialized = false;
+        let syncQueue: Promise<void> = Promise.resolve();
+
+        function enqueueSync(task: () => Promise<void>): Promise<void> {
+          const next = syncQueue.then(task, task);
+          syncQueue = next.catch(() => {});
+          return next;
+        }
+
+        function runAtomicSync(files?: ReadonlyMap<string, string | Uint8Array>): Promise<void> {
+          return enqueueSync(async () => {
+            if (isStale()) return;
+
+            const writes: AtomicWriteEntry[] = [];
+            const removals: string[] = [];
+
+            if (files !== undefined) {
+              for (const [rawPath, content] of files) {
+                const relPath = normalizeSyncRelPath(rawPath);
+                const bytes = toUint8Array(content);
+                writes.push({ relPath, bytes });
+              }
+            } else if (workspaceCfg) {
+              const currentRelPaths = new Set<string>();
+              for (const filePath of workspaceCfg.fs.files()) {
+                const content = workspaceCfg.fs.read(filePath);
+                if (content === undefined) continue;
+                const relPath = normalizeSyncRelPath(filePath);
+                currentRelPaths.add(relPath);
+                const bytes = toUint8Array(content);
+                if (!bytesEqual(lastSyncedBytes.get(relPath), bytes)) {
+                  writes.push({ relPath, bytes });
+                }
+              }
+              for (const prevRel of lastSyncedBytes.keys()) {
+                if (!currentRelPaths.has(prevRel)) {
+                  removals.push(prevRel);
+                }
+              }
+            }
+
+            if (writes.length === 0 && removals.length === 0) {
+              if (!workspaceInitialized && workspaceSyncMode === "atomic" && workspaceCfg) {
+                const initRes = await instance.exec("/bin/sh", ["-e"], {
+                  input: `mkdir -p ${shellQuote(workspaceMountRoot)}\n`,
+                });
+                if (initRes.exitCode !== 0) {
+                  const detail = (initRes.stderr || initRes.stdout).trim();
+                  throw new Error(
+                    `Atomic workspace init failed (exit ${initRes.exitCode})${detail ? `: ${detail}` : ""}`,
+                  );
+                }
+                workspaceInitialized = true;
+              }
+              return;
+            }
+
+            const script = buildAtomicSyncScript(
+              workspaceMountRoot,
+              ++atomicBatchSeq,
+              writes,
+              removals,
+            );
+
+            suppressWorkspaceEvents++;
+            let res: UnkernelExecResult;
+            try {
+              res = await instance.exec("/bin/sh", ["-e"], { input: script });
+            } finally {
+              suppressWorkspaceEvents--;
+            }
+
+            if (res.exitCode !== 0) {
+              const detail = (res.stderr || res.stdout).trim();
+              throw new Error(
+                `Atomic workspace sync failed (exit ${res.exitCode})${detail ? `: ${detail}` : ""}`,
+              );
+            }
+
+            workspaceInitialized = true;
+            for (const entry of writes) {
+              lastSyncedBytes.set(entry.relPath, entry.bytes);
+            }
+            for (const relPath of removals) {
+              lastSyncedBytes.delete(relPath);
+            }
+          });
+        }
+
+        function removeAtomicFile(path: string): Promise<void> {
+          return enqueueSync(async () => {
+            if (isStale()) return;
+            const relPath = normalizeSyncRelPath(path);
+            const script = `rm -rf -- ${shellQuote(`${workspaceMountRoot}/${relPath}`)}\n`;
+            const res = await instance.exec("/bin/sh", ["-e"], { input: script });
+            if (res.exitCode !== 0) {
+              const detail = (res.stderr || res.stdout).trim();
+              throw new Error(
+                `Atomic workspace remove failed (exit ${res.exitCode})${detail ? `: ${detail}` : ""}`,
+              );
+            }
+            lastSyncedBytes.delete(relPath);
+            const prefix = `${relPath}/`;
+            for (const key of Array.from(lastSyncedBytes.keys())) {
+              if (key.startsWith(prefix)) {
+                lastSyncedBytes.delete(key);
+              }
+            }
+          });
+        }
+
         const handle: UnkernelSessionHandle = {
+          kernel: instance,
           exec(file, args = [], opts) {
             return instance.exec(file, args, opts);
           },
+          spawn(file, args, opts) {
+            if (typeof instance.spawn !== "function") {
+              return Promise.reject(
+                new Error("The active unkernel runtime does not expose spawn()."),
+              );
+            }
+            return instance.spawn(file, args, opts);
+          },
           syncWorkspaceFile(path, content) {
-            workspaceMem?.writeFile(normalizeGuestPath(path), content);
+            if (workspaceMem) {
+              workspaceMem.writeFile(normalizeGuestPath(path), content);
+            } else {
+              void runAtomicSync(new Map([[path, content]])).catch(() => {});
+            }
           },
           removeWorkspaceFile(path) {
-            workspaceMem?.rm(normalizeGuestPath(path), { recursive: true, force: true });
+            if (workspaceMem) {
+              workspaceMem.rm(normalizeGuestPath(path), { recursive: true, force: true });
+            } else {
+              void removeAtomicFile(path).catch(() => {});
+            }
+          },
+          syncFiles(files) {
+            return runAtomicSync(files);
           },
           addCommand(name, handler) {
             return instance.addCommand(name, handler);
@@ -472,6 +672,18 @@ export function createUnkernelBackend(options: UnkernelBackendConfig = {}): Term
             void (async () => {
               // Wait for kwtty + all 9p mounts & host commands to settle before running init hooks.
               await instance.exec("/bin/true").catch(() => {});
+              if (isStale()) return;
+              if (workspaceCfg && workspaceSyncMode === "atomic") {
+                try {
+                  await runAtomicSync();
+                } catch (err) {
+                  if (isStale()) return;
+                  const msg = err instanceof Error ? err.message : String(err);
+                  options.onStatus?.("error", msg);
+                  io.writeln(ansi.red(`[unkernel] ${msg}`));
+                  return;
+                }
+              }
               if (isStale()) return;
               await Promise.resolve(options.onReady?.(handle)).catch(() => {});
               if (isStale()) return;

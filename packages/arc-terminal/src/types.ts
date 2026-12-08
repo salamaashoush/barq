@@ -235,11 +235,22 @@ export interface UnkernelWorkspaceChange {
   readonly from?: string;
 }
 
+/** How host workspace files are synchronized into the Linux guest. */
+export type UnkernelWorkspaceSyncMode = "mount" | "atomic";
+
 export interface UnkernelWorkspaceOptions {
   /** Guest path where the workspace is mounted. @default "/workspace" */
   readonly mountPath?: string;
   /** Host virtual filesystem kept in bidirectional sync with the Linux guest. */
   readonly fs: ShellFS;
+  /**
+   * Workspace sync strategy:
+   * - `"mount"` (default): 9p `MemoryFs` bidirectional host mount.
+   * - `"atomic"`: writes changed/snapshot files directly into the guest path via `exec`
+   *   base64 staging + `mkdir -p` + atomic `mv`, bypassing 9p guest dcache staleness.
+   * @default "mount"
+   */
+  readonly syncMode?: UnkernelWorkspaceSyncMode;
   /** Optional callback fired whenever the Linux guest mutates a file in the workspace. */
   readonly onGuestChange?: (change: UnkernelWorkspaceChange) => void;
 }
@@ -258,18 +269,111 @@ export interface UnkernelExecResult {
   signal: string | null;
 }
 
+export interface UnkernelSpawnOptions {
+  readonly cwd?: string;
+  readonly env?: Record<string, string>;
+  readonly user?: string;
+  readonly pty?: boolean;
+  readonly cols?: number;
+  readonly rows?: number;
+  readonly term?: string;
+}
+
+export interface UnkernelExitInfo {
+  readonly code: number;
+  readonly kind: string;
+  readonly reason?: string;
+}
+
+export interface UnkernelStopOptions {
+  readonly code?: number;
+  readonly reason?: string;
+}
+
+export interface UnkernelStopResult {
+  readonly code: number;
+  readonly kind: string;
+}
+
+/** Structural subset of `unkernel`'s booted `KernelHandle` exposed for shared-VM hosts. */
+export interface UnkernelKernelHandle {
+  readonly exited: Promise<UnkernelExitInfo>;
+  write(input: string | Uint8Array): void;
+  onOutput(listener: (bytes: Uint8Array) => void): () => void;
+  resize(cols: number, rows: number): void;
+  exec(
+    file: string,
+    args?: readonly string[],
+    opts?: UnkernelExecOptions,
+  ): Promise<UnkernelExecResult>;
+  spawn?(file?: string, args?: readonly string[], opts?: UnkernelSpawnOptions): Promise<unknown>;
+  addCommand(name: string, handler: UnkernelHostCommand): Promise<void>;
+  stop(res?: UnkernelStopOptions): Promise<UnkernelStopResult>;
+}
+
+/** Common fields shared across `unkernel` disk specs. */
+export interface UnkernelDiskSpecCommon {
+  readonly v?: number;
+  readonly optional?: boolean;
+}
+
+/** HTTP Range-served block device image (e.g. a read-only toolchain ext4/erofs disk). */
+export interface UnkernelHttpDiskSpec extends UnkernelDiskSpecCommon {
+  readonly kind: "http";
+  readonly url: string;
+  readonly chunkSize?: number;
+  readonly persist?: string;
+  readonly readOnly?: boolean;
+  readonly prefetch?: number | false;
+}
+
+/** Host file block device image (Node/Bun environments). */
+export interface UnkernelFileDiskSpec extends UnkernelDiskSpecCommon {
+  readonly kind: "file";
+  readonly path: string;
+  readonly readOnly?: boolean;
+  readonly snapshot?: boolean;
+}
+
+/** Persistent IndexedDB / OPFS data disk spec. */
+export interface UnkernelDataDiskSpec extends UnkernelDiskSpecCommon {
+  readonly kind: "data";
+  readonly template: Uint8Array | "bundled";
+  readonly mode?: "persistent" | "snapshot";
+  readonly backend?: "idb" | "opfs";
+  readonly name?: string;
+  readonly version?: string;
+  readonly snapshotLimit?: number;
+  readonly size?: number;
+}
+
+export type UnkernelDiskSpec = UnkernelHttpDiskSpec | UnkernelFileDiskSpec | UnkernelDataDiskSpec;
+
+/** Either a declarative `unkernel` `DiskSpec` or a pre-built `BlockDevice` object. */
+export type UnkernelDiskInput = UnkernelDiskSpec | object;
+
 /** Imperative handle for a running `unkernel` Linux VM session. */
 export interface UnkernelSessionHandle {
+  /** Underlying booted `unkernel` `KernelHandle`, enabling multiple IDE services to share one VM. */
+  readonly kernel: UnkernelKernelHandle;
   /** Execute a command inside the running Linux guest and capture stdout/stderr/exitCode. */
   exec(
     file: string,
     args?: readonly string[],
     opts?: UnkernelExecOptions,
   ): Promise<UnkernelExecResult>;
+  /** Spawn a streaming PTY or piped subprocess inside the running Linux guest. */
+  spawn(file?: string, args?: readonly string[], opts?: UnkernelSpawnOptions): Promise<unknown>;
   /** Push a host-side workspace file edit into the mounted guest filesystem. */
   syncWorkspaceFile(path: string, content: string): void;
   /** Remove a workspace file from the mounted guest filesystem. */
   removeWorkspaceFile(path: string): void;
+  /**
+   * Atomically flush workspace files (or an explicit binary-safe map of relative paths to
+   * UTF-8 text or raw bytes) directly into the guest via `exec` base64 staging + `mkdir -p`
+   * + atomic `mv`, bypassing 9p guest dcache staleness.
+   */
+  syncFiles(files?: ReadonlyMap<string, string | Uint8Array>): Promise<void>;
   /** Register an additional host command at `/run/kw/bin/<name>`. */
   addCommand(name: string, handler: UnkernelHostCommand): Promise<void>;
   /** Send raw text/bytes directly to the Linux console. */
@@ -299,6 +403,11 @@ export interface UnkernelBackendOptions {
   readonly dataDiskName?: string;
   /** Persistent data disk size in bytes (e.g. `512 * 1024 * 1024`). */
   readonly dataDiskSizeBytes?: number;
+  /**
+   * Additional block devices (`DiskSpec` or pre-built `BlockDevice`) attached to the Linux VM,
+   * such as read-only HTTP toolchain ext4/erofs images so an IDE toolchain and terminal share one VM.
+   */
+  readonly disks?: readonly UnkernelDiskInput[];
   /**
    * Enable Linux TCP/IP networking via Wisp + CORS mirrors (`true` for defaults,
    * `false` for offline, or custom `UnkernelNetOptions`). @default true
