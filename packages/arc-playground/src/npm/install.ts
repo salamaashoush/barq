@@ -306,13 +306,19 @@ export class Install {
       if ("file" in swapped) return this.#inPackage(from, findFile(index, swapped.file), wanted);
       wanted = swapped.specifier;
     }
-    if (isBuiltin(wanted)) {
-      if (from === "") {
-        throw new InstallError(`"${wanted}" is a Node module, which does not run in a browser`);
-      }
-      return { empty: true };
-    }
     const parsed = parseSpecifier(wanted);
+    if (isBuiltin(wanted)) {
+      const provided =
+        parsed !== undefined &&
+        (this.#hosted.has(parsed.name) ||
+          (from === "" && this.rootRange(parsed.name) !== undefined));
+      if (!provided) {
+        if (from === "") {
+          throw new InstallError(`"${wanted}" is a Node module, which does not run in a browser`);
+        }
+        return { empty: true };
+      }
+    }
     if (parsed === undefined) {
       throw new InstallError(`"${wanted}" is not a package name`);
     }

@@ -70,7 +70,9 @@ export {
   previewServer,
 } from "./preview/server.ts";
 export {
+  type BuildSrcdocOptions,
   SRCDOC_SANDBOX,
+  SRCDOC_VIRTUAL_ORIGIN,
   type SrcdocHostOptions,
   buildSrcdocHtml,
   createSrcdocToken,
@@ -78,6 +80,7 @@ export {
   hostSrcdocPreview,
   rewriteSrcdocSpecifiers,
 } from "./preview/srcdoc.ts";
+export { NODE_SHIM_PREFIX, type NodeBuiltinShim, nodeBuiltinShim } from "./preview/node-shims.ts";
 export {
   PREVIEW_ENGLISH,
   PREVIEW_WIDTHS,
@@ -115,6 +118,13 @@ export {
   type PreviewTestsOptions,
   previewTests,
 } from "./tests/preview-tests.ts";
+export {
+  type SrcdocTestProviderOptions,
+  type SrcdocTestRunOptions,
+  buildSrcdocTestHtml,
+  runSrcdocTests,
+  srcdocTestProvider,
+} from "./tests/srcdoc.ts";
 export {
   type TestProvider,
   type TestRun,

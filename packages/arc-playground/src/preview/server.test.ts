@@ -749,3 +749,179 @@ describe("modern framework & tsconfig support", () => {
     expect(html).toContain("@tailwindcss/browser@4");
   });
 });
+
+interface EventEmitterInstance {
+  on(event: string, fn: (...args: unknown[]) => void): unknown;
+  once(event: string, fn: (...args: unknown[]) => void): unknown;
+  off(event: string, fn: (...args: unknown[]) => void): unknown;
+  emit(event: string, ...args: unknown[]): boolean;
+  listenerCount(event: string): number;
+}
+
+interface EventsShimModule {
+  EventEmitter: new () => EventEmitterInstance;
+}
+
+interface PathShimModule {
+  join(...parts: string[]): string;
+  resolve(...parts: string[]): string;
+  dirname(p: string): string;
+  basename(p: string, ext?: string): string;
+  extname(p: string): string;
+  normalize(p: string): string;
+}
+
+interface ProcessShimModule {
+  env: Record<string, string | undefined>;
+  platform: string;
+  cwd(): string;
+  nextTick(fn: () => void): void;
+}
+
+interface BufferShimInstance extends Uint8Array {
+  toString(encoding?: string): string;
+  equals(other: Uint8Array): boolean;
+}
+
+interface BufferStatic {
+  from(value: string | Uint8Array, encoding?: string): BufferShimInstance;
+  alloc(size: number, fill?: number | string): BufferShimInstance;
+  concat(list: readonly Uint8Array[]): BufferShimInstance;
+  isBuffer(value: unknown): boolean;
+}
+
+interface BufferShimModule {
+  Buffer: BufferStatic;
+}
+
+async function importModuleCode<T>(code: string): Promise<T> {
+  const url = `data:text/javascript;base64,${Buffer.from(code, "utf8").toString("base64")}`;
+  return (await import(url)) as T;
+}
+
+describe("Node builtin browser shims", () => {
+  test("provides fallback shims for node:events, node:path, node:process, and node:buffer", async () => {
+    const fs = virtualFs({
+      "index.html":
+        '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
+      src: {
+        "main.ts": [
+          'import { EventEmitter } from "node:events";',
+          'import path from "node:path";',
+          'import process from "node:process";',
+          'import { Buffer } from "node:buffer";',
+          "console.log(EventEmitter, path, process, Buffer);",
+          "",
+        ].join("\n"),
+      },
+    });
+    const server = serve(fs);
+    const status = await server.build();
+    expect(status.state).toBe("ready");
+    expect(status.problems).toEqual([]);
+
+    const main = await text(server, "/src/main.ts", "script");
+    expect(main).toContain('from "/@shim/events.js"');
+    expect(main).toContain('from "/@shim/path.js"');
+    expect(main).toContain('from "/@shim/process.js"');
+    expect(main).toContain('from "/@shim/buffer.js"');
+
+    const eventsMod = await importModuleCode<EventsShimModule>(
+      await text(server, "/@shim/events.js", "script"),
+    );
+    const emitter = new eventsMod.EventEmitter();
+    const seen: unknown[] = [];
+    function onPing(val: unknown): void {
+      seen.push(val);
+    }
+    emitter.on("ping", onPing);
+    emitter.once("ping", (val) => seen.push(`once:${String(val)}`));
+    expect(emitter.listenerCount("ping")).toBe(2);
+    expect(emitter.emit("ping", 1)).toBe(true);
+    expect(emitter.listenerCount("ping")).toBe(1);
+    emitter.off("ping", onPing);
+    expect(emitter.emit("ping", 2)).toBe(false);
+    expect(seen).toEqual([1, "once:1"]);
+
+    const pathMod = await importModuleCode<PathShimModule>(
+      await text(server, "/@shim/path.js", "script"),
+    );
+    expect(pathMod.join("/a", "b", "../c.ts")).toBe("/a/c.ts");
+    expect(pathMod.resolve("/a/b", "../c")).toBe("/a/c");
+    expect(pathMod.dirname("/a/b/c.ts")).toBe("/a/b");
+    expect(pathMod.basename("/a/b/c.ts", ".ts")).toBe("c");
+    expect(pathMod.extname("/a/b/c.ts")).toBe(".ts");
+    expect(pathMod.normalize("a/./b/../c/")).toBe("a/c/");
+
+    const processMod = await importModuleCode<ProcessShimModule>(
+      await text(server, "/@shim/process.js", "script"),
+    );
+    expect(processMod.cwd()).toBe("/");
+    expect(typeof processMod.env.NODE_ENV).toBe("string");
+    let ticked = false;
+    await new Promise<void>((resolve) => {
+      processMod.nextTick(() => {
+        ticked = true;
+        resolve();
+      });
+    });
+    expect(ticked).toBe(true);
+
+    const bufferMod = await importModuleCode<BufferShimModule>(
+      await text(server, "/@shim/buffer.js", "script"),
+    );
+    const hello = bufferMod.Buffer.from("hello", "utf8");
+    expect(bufferMod.Buffer.isBuffer(hello)).toBe(true);
+    expect(hello.toString("hex")).toBe("68656c6c6f");
+    expect(hello.toString("base64")).toBe("aGVsbG8=");
+    expect(bufferMod.Buffer.from("68656c6c6f", "hex").toString("utf8")).toBe("hello");
+    expect(bufferMod.Buffer.from("aGVsbG8=", "base64").toString("utf8")).toBe("hello");
+    const joined = bufferMod.Buffer.concat([hello, bufferMod.Buffer.from("!")]);
+    expect(joined.toString("utf8")).toBe("hello!");
+  });
+
+  test("only uses Node shims as fallback when imports, workspace aliases, and npm do not provide them", async () => {
+    const encoder = new TextEncoder();
+    const customBuffer = new Map<string, Uint8Array>([
+      [
+        "package.json",
+        encoder.encode('{ "name": "buffer", "version": "6.0.3", "module": "index.js" }'),
+      ],
+      ["index.js", encoder.encode('export const Buffer = { custom: "npm" };\n')],
+    ]);
+    const fs = virtualFs({
+      "package.json": '{ "name": "app", "dependencies": { "buffer": "6.0.3" } }',
+      "tsconfig.json": '{ "compilerOptions": { "paths": { "path": ["./src/my-path.ts"] } } }',
+      "index.html":
+        '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
+      src: {
+        "my-path.ts": 'export const join = () => "workspace";\n',
+        "main.ts": [
+          'import { EventEmitter } from "events";',
+          'import { join } from "path";',
+          'import { Buffer } from "buffer";',
+          'import process from "process";',
+          "console.log(EventEmitter, join, Buffer, process);",
+          "",
+        ].join("\n"),
+      },
+    });
+    const server = previewServer({
+      fs,
+      idleMs: 20,
+      imports: { events: "https://esm.sh/events@3.3.0" },
+      npm: { packages: { buffer: customBuffer } },
+    });
+    servers.push(server);
+    const status = await server.build();
+    expect(status.state).toBe("ready");
+    expect(status.problems).toEqual([]);
+
+    const main = await text(server, "/src/main.ts", "script");
+    expect(main).toContain('from "https://esm.sh/events@3.3.0"');
+    expect(main).toContain('from "/src/my-path.ts"');
+    expect(main).toContain('from "/@deps/buffer@6.0.3/index.js"');
+    // Unprovided `process` still falls back to built-in shim
+    expect(main).toContain('from "/@shim/process.js"');
+  });
+});

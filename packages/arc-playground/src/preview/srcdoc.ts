@@ -14,7 +14,7 @@
  *   `MessageChannel` port validated against a per-mount random token and `iframe.contentWindow`.
  */
 
-import { type PreviewService, answerRoute, routeOf } from "./adapter.ts";
+import { type PreviewService, routeOf } from "./adapter.ts";
 import { extensionOf, splitUrl } from "./files.ts";
 import type { PreviewNetworkEvent } from "./host.ts";
 import { PREVIEW_BRIDGE_KEY, type PreviewRequest, type PreviewResponse } from "./protocol.ts";
@@ -26,10 +26,13 @@ export const SRCDOC_SANDBOX = ["allow-scripts", "allow-forms", "allow-modals", "
   " ",
 );
 
+export const SRCDOC_VIRTUAL_ORIGIN = "https://preview.barq.invalid";
 const SPECIFIER_PREFIX = "__barq__";
-const VIRTUAL_ORIGIN = "https://preview.barq.invalid";
+const VIRTUAL_ORIGIN = SRCDOC_VIRTUAL_ORIGIN;
 const TAILWIND_BROWSER_SCRIPT =
   '<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>';
+const NO_BODY_METHODS = new Set(["GET", "HEAD"]);
+const EVENT_STREAM_TYPE = /(?:^|[;\s,])text\/event-stream\b/i;
 
 const encoder = new TextEncoder();
 
@@ -155,6 +158,22 @@ function extractHtmlEntries(
   return { cleanedHtml: cleaned, entries, inlineModules };
 }
 
+/** Optional overrides for `buildSrcdocHtml` (used by isolated `srcdoc` test runs). */
+export interface BuildSrcdocOptions {
+  /** Extra virtual modules added to the iframe's import map, keyed by URL path (`"/preview-tests.js"`). */
+  extraModules?: Readonly<Record<string, string>>;
+  /** Extra bare specifier mappings (`"vitest" -> "/preview-tests.js"`). */
+  extraImports?: Readonly<Record<string, string>>;
+  /** Override HTML document instead of the snapshot's `index.html`. */
+  html?: string;
+  /** Override entry module specifiers imported on boot. */
+  entries?: readonly string[];
+  /** Override inline module scripts executed on boot. */
+  inlineModules?: readonly string[];
+  /** Skip loading adapter providers. @default false */
+  skipProviders?: boolean;
+}
+
 /**
  * Compiles a `PreviewBuildSnapshot` into a self-contained `srcdoc` HTML string
  * ready to mount inside `<iframe sandbox={SRCDOC_SANDBOX} srcdoc={...} />`.
@@ -163,8 +182,10 @@ export function buildSrcdocHtml(
   snapshot: PreviewBuildSnapshot,
   token: string,
   startPath = "/",
+  options?: BuildSrcdocOptions,
 ): string {
   const indexHtml =
+    options?.html ??
     snapshot.files.get("index.html")?.text ??
     '<!doctype html><html><head><meta charset="utf-8"><title>Preview</title></head><body><div id="root"></div></body></html>';
 
@@ -177,17 +198,41 @@ export function buildSrcdocHtml(
         `const id=${JSON.stringify(path)};let el=document.querySelector('style[data-barq-css='+JSON.stringify(id)+']');if(!el){el=document.createElement('style');el.setAttribute('data-barq-css',id);document.head.appendChild(el);}el.textContent=${JSON.stringify(served.text)};export default ${JSON.stringify(served.text)};`;
     }
   }
+  if (options?.extraModules !== undefined) {
+    for (const [path, code] of Object.entries(options.extraModules)) {
+      const normalized = path.startsWith("/") ? path : `/${path}`;
+      modules[normalized] = rewriteSrcdocSpecifiers(code);
+    }
+  }
 
   const imports: Record<string, string> = {};
   for (const [spec, target] of Object.entries(snapshot.imports)) {
     imports[spec] = target.startsWith("/") ? `${SPECIFIER_PREFIX}${stripQuery(target)}` : target;
   }
+  if (options?.extraImports !== undefined) {
+    for (const [spec, target] of Object.entries(options.extraImports)) {
+      imports[spec] = target.startsWith("/") ? `${SPECIFIER_PREFIX}${stripQuery(target)}` : target;
+    }
+  }
 
-  const providers = snapshot.providers.map((url) =>
-    url.startsWith("/") ? `${SPECIFIER_PREFIX}${stripQuery(url)}` : url,
-  );
+  const providers =
+    options?.skipProviders === true
+      ? []
+      : snapshot.providers.map((url) =>
+          url.startsWith("/") ? `${SPECIFIER_PREFIX}${stripQuery(url)}` : url,
+        );
 
-  const { cleanedHtml, entries, inlineModules } = extractHtmlEntries(indexHtml, snapshot.files);
+  const extracted = extractHtmlEntries(indexHtml, snapshot.files);
+  const entries =
+    options?.entries === undefined
+      ? extracted.entries
+      : options.entries.map((entry) =>
+          entry.startsWith("/") ? `${SPECIFIER_PREFIX}${stripQuery(entry)}` : entry,
+        );
+  const inlineModules =
+    options?.inlineModules === undefined
+      ? extracted.inlineModules
+      : options.inlineModules.map(rewriteSrcdocSpecifiers);
 
   const payload: SrcdocPayload = {
     token,
@@ -201,17 +246,18 @@ export function buildSrcdocHtml(
   };
 
   const bootstrap = buildBootstrapScript(payload);
-  const tailwindTag = snapshot.tailwind ? TAILWIND_BROWSER_SCRIPT : "";
+  const tailwindTag =
+    snapshot.tailwind && options?.html === undefined ? TAILWIND_BROWSER_SCRIPT : "";
   const injected = `${tailwindTag}<script>${bootstrap}</script>`;
 
   for (const tag of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
-    const found = tag.exec(cleanedHtml);
+    const found = tag.exec(extracted.cleanedHtml);
     if (found !== null) {
       const end = found.index + found[0].length;
-      return cleanedHtml.slice(0, end) + injected + cleanedHtml.slice(end);
+      return extracted.cleanedHtml.slice(0, end) + injected + extracted.cleanedHtml.slice(end);
     }
   }
-  return injected + cleanedHtml;
+  return injected + extracted.cleanedHtml;
 }
 
 function buildBootstrapScript(payload: SrcdocPayload): string {
@@ -286,6 +332,7 @@ try{
 // 4. Connect fetch port + console/service port to host via MessageChannel.
 var fetchPort=null;
 var pendingFetch=new Map();
+var activeStreams=new Map();
 var nextReqId=1;
 var fetchQueue=[];
 var consolePort=null;
@@ -395,17 +442,16 @@ window.fetch=function(input,init){
       headers:hdrs,
       body:buf&&buf.byteLength>0?buf:undefined
     });
-  }).then(function(res){
-    return new Response(res.body,{status:res.status,headers:res.headers});
   });
 };
 
-// Lightweight EventSource shim for relative SSE routes (e.g. /dev/events).
+// Lightweight EventSource shim for relative SSE routes (streaming and long-poll).
 var OrigEventSource=window.EventSource;
 window.EventSource=function(url,init){
   var rel=toRelativeUrl(url);
   if(rel===null)return new OrigEventSource(url,init);
   var closed=false;
+  var activeReader=null;
   var listeners=Object.create(null);
   var es={
     url:rel,readyState:0,withCredentials:false,
@@ -415,7 +461,14 @@ window.EventSource=function(url,init){
       var list=listeners[t];if(!list)return;
       var i=list.indexOf(fn);if(i!==-1)list.splice(i,1);
     },
-    close:function(){closed=true;es.readyState=2;}
+    close:function(){
+      closed=true;
+      es.readyState=2;
+      if(activeReader){
+        try{activeReader.cancel().catch(function(){});}catch(_){}
+        activeReader=null;
+      }
+    }
   };
   function emit(t,ev){
     if(t==="open"&&es.onopen)es.onopen(ev);
@@ -424,30 +477,62 @@ window.EventSource=function(url,init){
     var list=listeners[t]||[];
     for(var i=0;i<list.length;i++){try{list[i](ev);}catch(_){}}
   }
+  function dispatchBlock(block){
+    var lines=block.split(/\\r?\\n/);
+    var evName="message";
+    var dataLines=[];
+    for(var k=0;k<lines.length;k++){
+      var ln=lines[k];
+      if(ln.indexOf("event:")===0)evName=ln.slice(6).trim();
+      else if(ln.indexOf("data:")===0)dataLines.push(ln.slice(5).trim());
+    }
+    if(dataLines.length>0){
+      emit(evName,new MessageEvent(evName,{data:dataLines.join("\\n")}));
+    }
+  }
   function poll(){
     if(closed)return;
     window.fetch(rel,{headers:{accept:"text/event-stream"}}).then(function(r){
-      if(closed)return;
-      if(es.readyState===0){es.readyState=1;emit("open",new Event("open"));}
-      return r.text();
-    }).then(function(text){
-      if(closed||typeof text!=="string")return;
-      var blocks=text.split(/\\r?\\n\\r?\\n/);
-      for(var b=0;b<blocks.length;b++){
-        var lines=blocks[b].split(/\\r?\\n/);
-        var evName="message";
-        var dataLines=[];
-        for(var k=0;k<lines.length;k++){
-          var ln=lines[k];
-          if(ln.indexOf("event:")===0)evName=ln.slice(6).trim();
-          else if(ln.indexOf("data:")===0)dataLines.push(ln.slice(5).trim());
-        }
-        if(dataLines.length>0){
-          emit(evName,new MessageEvent(evName,{data:dataLines.join("\\n")}));
-        }
+      if(closed){
+        if(r.body&&r.body.cancel)r.body.cancel().catch(function(){});
+        return;
       }
-      if(!closed)setTimeout(poll,50);
+      if(!r.ok)throw new Error("SSE HTTP "+r.status);
+      if(es.readyState===0){es.readyState=1;emit("open",new Event("open"));}
+      if(r.body&&typeof r.body.getReader==="function"){
+        var reader=r.body.getReader();
+        activeReader=reader;
+        var dec=new TextDecoder();
+        var buf="";
+        function pump(){
+          return reader.read().then(function(res){
+            if(closed){activeReader=null;return;}
+            if(res.value){
+              buf+=dec.decode(res.value,{stream:true});
+              var parts=buf.split(/\\r?\\n\\r?\\n/);
+              buf=parts.pop()||"";
+              for(var bi=0;bi<parts.length;bi++)dispatchBlock(parts[bi]);
+            }
+            if(res.done){
+              activeReader=null;
+              buf+=dec.decode();
+              if(buf.trim()!=="")dispatchBlock(buf);
+              if(!closed)setTimeout(poll,50);
+              return;
+            }
+            return pump();
+          });
+        }
+        return pump();
+      }
+      return r.text().then(function(text){
+        if(closed||typeof text!=="string")return;
+        var blocks=text.split(/\\r?\\n\\r?\\n/);
+        for(var b=0;b<blocks.length;b++)dispatchBlock(blocks[b]);
+        if(!closed)setTimeout(poll,50);
+      });
     }).catch(function(){
+      activeReader=null;
       if(!closed){emit("error",new Event("error"));setTimeout(poll,1500);}
     });
   }
@@ -461,7 +546,9 @@ var importMap={imports:{}};
 var paths=Object.keys(P.modules);
 for(var i=0;i<paths.length;i++){
   var p=paths[i];
-  var blobUrl=OrigURL.createObjectURL(new Blob([P.modules[p]],{type:"text/javascript; charset=utf-8"}));
+  var srcCode=P.modules[p];
+  if(srcCode.indexOf("//# sourceURL=")===-1)srcCode=srcCode+"\\n//# sourceURL="+VIRTUAL_ORIGIN+p+"\\n";
+  var blobUrl=OrigURL.createObjectURL(new Blob([srcCode],{type:"text/javascript; charset=utf-8"}));
   blobUrls[p]=blobUrl;
   importMap.imports[${JSON.stringify(SPECIFIER_PREFIX)}+p]=blobUrl;
 }
@@ -485,11 +572,50 @@ window.addEventListener("message",function(ev){
     consolePort=ev.ports[1];
     fetchPort.onmessage=function(me){
       var m=me.data;
-      if(!m||m.type!=="response")return;
-      var slot=pendingFetch.get(m.id);
-      if(!slot)return;
-      pendingFetch.delete(m.id);
-      slot.resolve(m.response);
+      if(!m)return;
+      if(m.type==="response"){
+        var slot=pendingFetch.get(m.id);
+        if(!slot)return;
+        pendingFetch.delete(m.id);
+        slot.resolve(new Response(m.response.body,{status:m.response.status,headers:m.response.headers}));
+        return;
+      }
+      if(m.type==="stream-start"){
+        var slot2=pendingFetch.get(m.id);
+        if(!slot2)return;
+        pendingFetch.delete(m.id);
+        var enc=new TextEncoder();
+        var ctrl=null;
+        var streamId=m.id;
+        var stream=new ReadableStream({
+          start:function(c){ctrl=c;},
+          cancel:function(){
+            activeStreams.delete(streamId);
+            if(fetchPort)fetchPort.postMessage({type:"stream-cancel",id:streamId});
+          }
+        });
+        activeStreams.set(streamId,{controller:ctrl,encoder:enc});
+        slot2.resolve(new Response(stream,{status:m.status,headers:m.headers}));
+        return;
+      }
+      if(m.type==="stream-chunk"){
+        var st=activeStreams.get(m.id);
+        if(!st)return;
+        try{
+          var bytes=typeof m.chunk==="string"?st.encoder.encode(m.chunk):new Uint8Array(m.chunk);
+          st.controller.enqueue(bytes);
+        }catch(_){}
+        return;
+      }
+      if(m.type==="stream-end"){
+        var st2=activeStreams.get(m.id);
+        if(!st2)return;
+        activeStreams.delete(m.id);
+        try{
+          if(m.error)st2.controller.error(new Error(m.error));
+          else st2.controller.close();
+        }catch(_){}
+      }
     };
     fetchPort.start();
     for(var fq=0;fq<fetchQueue.length;fq++){
@@ -588,9 +714,14 @@ export interface SrcdocHostOptions {
 export function hostSrcdocPreview(options: SrcdocHostOptions): () => void {
   let activeFetchPort: MessagePort | undefined;
   let activeSession: PreviewSession | undefined;
+  const activeStreams = new Map<number, ReadableStreamDefaultReader<Uint8Array>>();
   let requests = 0;
 
   function closeActive(): void {
+    for (const reader of activeStreams.values()) {
+      void reader.cancel().catch(() => {});
+    }
+    activeStreams.clear();
     activeFetchPort?.close();
     activeFetchPort = undefined;
     activeSession?.close();
@@ -600,6 +731,14 @@ export function hostSrcdocPreview(options: SrcdocHostOptions): () => void {
   function serveFetch(port: MessagePort): void {
     port.addEventListener("message", (event: MessageEvent<unknown>) => {
       const data = event.data as SrcdocFetchMessage | null;
+      if (data?.type === "stream-cancel" && data.id !== undefined) {
+        const reader = activeStreams.get(data.id);
+        if (reader !== undefined) {
+          activeStreams.delete(data.id);
+          void reader.cancel().catch(() => {});
+        }
+        return;
+      }
       if (data?.type !== "request" || data.id === undefined || data.request === undefined) return;
       const id = data.id;
       const request = data.request;
@@ -628,11 +767,87 @@ export function hostSrcdocPreview(options: SrcdocHostOptions): () => void {
         });
       }
 
-      const answered =
-        route === undefined
-          ? options.server.respond(request)
-          : answerRoute(route, VIRTUAL_ORIGIN, request);
-      answered.then(send, (error: unknown) =>
+      if (route !== undefined) {
+        const routeReq = new Request(new URL(request.url, VIRTUAL_ORIGIN), {
+          method: request.method,
+          headers: request.headers,
+          ...(NO_BODY_METHODS.has(request.method) || request.body === undefined
+            ? {}
+            : { body: request.body }),
+        });
+        void Promise.resolve(route.handle(routeReq)).then(
+          async (response) => {
+            const headers = Object.fromEntries(response.headers);
+            const contentTypeHeader = response.headers.get("content-type") ?? "";
+            if (EVENT_STREAM_TYPE.test(contentTypeHeader) && response.body !== null) {
+              port.postMessage({
+                type: "stream-start",
+                id,
+                status: response.status,
+                headers,
+              });
+              options.onNetwork?.({
+                id: ++requests,
+                method: request.method,
+                url: request.url,
+                destination: request.destination,
+                status: response.status,
+                start,
+                duration: Date.now() - start,
+                size: 0,
+                source: "route",
+              });
+              const reader = response.body.getReader();
+              activeStreams.set(id, reader);
+              const streamDecoder = new TextDecoder();
+              try {
+                for (;;) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  if (value !== undefined && value.byteLength > 0) {
+                    const chunk = streamDecoder.decode(value, { stream: true });
+                    if (chunk !== "") {
+                      port.postMessage({ type: "stream-chunk", id, chunk });
+                    }
+                  }
+                }
+                const tail = streamDecoder.decode();
+                if (tail !== "") {
+                  port.postMessage({ type: "stream-chunk", id, chunk: tail });
+                }
+                if (activeStreams.has(id)) {
+                  port.postMessage({ type: "stream-end", id });
+                }
+              } catch (error) {
+                if (activeStreams.has(id)) {
+                  port.postMessage({
+                    type: "stream-end",
+                    id,
+                    error: error instanceof Error ? error.message : String(error),
+                  });
+                }
+              } finally {
+                activeStreams.delete(id);
+              }
+              return;
+            }
+            send({
+              status: response.status,
+              headers,
+              body: await response.arrayBuffer(),
+            });
+          },
+          (error: unknown) =>
+            send({
+              status: 500,
+              headers: { "content-type": "text/plain; charset=utf-8" },
+              body: error instanceof Error ? error.message : String(error),
+            }),
+        );
+        return;
+      }
+
+      options.server.respond(request).then(send, (error: unknown) =>
         send({
           status: 500,
           headers: { "content-type": "text/plain; charset=utf-8" },

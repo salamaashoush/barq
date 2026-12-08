@@ -74,7 +74,73 @@ interface Disposable {
 }
 
 interface Rpc {
+  id?: number;
   method?: string;
+  params?: Record<string, unknown>;
+}
+
+interface MockLspHandle {
+  transport: Transport;
+  sent: string[];
+  closed: () => number;
+  notify: (method: string, params: unknown) => void;
+}
+
+function mockLsp(
+  onRequest?: (method: string, params: Record<string, unknown> | undefined) => unknown,
+): MockLspHandle {
+  const listeners = new Set<(message: string) => void>();
+  const sent: string[] = [];
+  let closed = 0;
+
+  function emit(payload: unknown): void {
+    const raw = JSON.stringify(payload);
+    for (const listener of listeners) listener(raw);
+  }
+
+  const transport: Transport = {
+    send(message) {
+      const parsed = JSON.parse(message) as Rpc;
+      sent.push(parsed.method ?? "");
+      if (parsed.id !== undefined) {
+        if (parsed.method === "initialize") {
+          queueMicrotask(() =>
+            emit({
+              jsonrpc: "2.0",
+              id: parsed.id,
+              result: {
+                capabilities: {
+                  textDocumentSync: 1,
+                  documentSymbolProvider: true,
+                },
+              },
+            }),
+          );
+          return;
+        }
+        const answer = onRequest?.(parsed.method ?? "", parsed.params);
+        queueMicrotask(() => emit({ jsonrpc: "2.0", id: parsed.id, result: answer ?? null }));
+      }
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+    },
+    unsubscribe(listener) {
+      listeners.delete(listener);
+    },
+    close() {
+      closed += 1;
+    },
+  };
+
+  return {
+    transport,
+    sent,
+    closed: () => closed,
+    notify(method, params) {
+      emit({ jsonrpc: "2.0", method, params });
+    },
+  };
 }
 
 beforeAll(() => {
@@ -148,6 +214,144 @@ describe("createPlayground's language", () => {
     await waitFor(() => {
       if (closed !== 1) throw new Error("still open");
     });
+  });
+
+  test("supports multiple languages, aggregates diagnostics, and exposes clients by id", async () => {
+    const alpha = mockLsp();
+    const beta = mockLsp();
+    const monacoApi = fakeMonaco();
+    let playground: Playground | undefined;
+    const dispose = createRoot((done) => {
+      playground = createPlayground({
+        id: "playground-test-multi-lsp",
+        examples: [
+          {
+            id: "multi",
+            title: "Multi",
+            files: { "a.alpha": "alpha\n", "b.beta": "beta\n" },
+          },
+        ],
+        languages: [
+          {
+            monaco: monacoApi,
+            id: "alpha",
+            matches: (path) => path.endsWith(".alpha"),
+            transport: alpha.transport,
+          },
+          {
+            monaco: monacoApi,
+            id: "beta",
+            matches: (path) => path.endsWith(".beta"),
+            transport: beta.transport,
+          },
+        ],
+      });
+      return done;
+    });
+
+    await waitFor(() => {
+      if (!alpha.sent.includes("initialize") || !beta.sent.includes("initialize")) {
+        throw new Error("not initialized");
+      }
+    });
+
+    expect(playground?.client).toBe(playground?.clients.alpha);
+    expect(Object.keys(playground?.clients ?? {})).toEqual(["alpha", "beta"]);
+
+    alpha.notify("textDocument/publishDiagnostics", {
+      uri: "file:///workspace/a.alpha",
+      diagnostics: [
+        {
+          severity: 1,
+          message: "alpha error",
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
+        },
+      ],
+    });
+    beta.notify("textDocument/publishDiagnostics", {
+      uri: "file:///workspace/b.beta",
+      diagnostics: [
+        {
+          severity: 2,
+          message: "beta warning",
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+        },
+      ],
+    });
+
+    await waitFor(() => {
+      const msgs = playground?.problems().map((p) => p.message) ?? [];
+      if (!msgs.includes("alpha error") || !msgs.includes("beta warning")) {
+        throw new Error(`missing diagnostics: ${msgs.join(", ")}`);
+      }
+    });
+
+    dispose();
+    await waitFor(() => {
+      if (alpha.closed() !== 1 || beta.closed() !== 1) throw new Error("still open");
+    });
+  });
+
+  test("Mod+Shift+O opens Go to symbol in file and jumps to the selected symbol line", async () => {
+    const lspServer = mockLsp((method) => {
+      if (method === "textDocument/documentSymbol") {
+        return [
+          {
+            name: "initVault",
+            kind: 12,
+            detail: "(owner: string)",
+            range: { start: { line: 0, character: 0 }, end: { line: 2, character: 1 } },
+            selectionRange: { start: { line: 0, character: 9 }, end: { line: 0, character: 18 } },
+          },
+          {
+            name: "transfer",
+            kind: 12,
+            range: { start: { line: 4, character: 0 }, end: { line: 7, character: 1 } },
+            selectionRange: { start: { line: 4, character: 9 }, end: { line: 4, character: 17 } },
+          },
+        ];
+      }
+      return null;
+    });
+
+    const playground = await mount({
+      examples: [
+        {
+          id: "sym",
+          title: "Symbols",
+          files: { "main.toy": "function initVault() {}\n\n\n\nfunction transfer() {}\n" },
+        },
+      ],
+      languages: [
+        {
+          monaco: fakeMonaco(),
+          id: "toy",
+          matches: (path) => path.endsWith(".toy"),
+          transport: lspServer.transport,
+        },
+      ],
+    });
+
+    await waitFor(() => {
+      if (!lspServer.sent.includes("initialize")) throw new Error("not initialized");
+    });
+
+    playground.show("main.toy");
+    await settle();
+
+    user.keyDown("O", { ctrlKey: true, shiftKey: true, target: document.body });
+    const option = await screen.findByRole("option", { name: /transfer/ });
+    user.click(option);
+    await waitFor(() => {
+      if (screen.queryByRole("dialog", { name: "Go to symbol in file" }) !== null) {
+        throw new Error("quickPick still open");
+      }
+    });
+    await settle();
+
+    const revealed = playground.documents.revealed("main.toy");
+    expect(revealed?.at?.line).toBe(5);
+    expect(revealed?.at?.column).toBe(10);
   });
 });
 

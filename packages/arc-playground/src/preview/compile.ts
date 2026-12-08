@@ -41,6 +41,12 @@ export interface CompileContext {
   /** A bare import `imports` has no URL for, as the URL of its npm package. Throws why it has none. */
   resolvePackage?: ((specifier: string) => Promise<string>) | undefined;
   /**
+   * Last-resort fallback URL (such as built-in browser shims for Node builtins)
+   * tried only when no workspace file, import map entry, `tsconfig.json` alias,
+   * or installed npm package provides `specifier`.
+   */
+  fallbackImport?: ((specifier: string) => string | undefined) | undefined;
+  /**
    * React Fast Refresh's registration for a module that renders JSX: its
    * components registered and each one's hooks signed, so that an edit
    * re-renders them in place. Resolves to `undefined` when the module
@@ -55,6 +61,8 @@ export interface CompiledCode {
   code: string;
   /** The bare imports `resolvePackage` gave a URL, and the URL. */
   packages?: Readonly<Record<string, string>>;
+  /** The specifiers `fallbackImport` resolved (e.g. Node builtin shims), and their URLs. */
+  shims?: Readonly<Record<string, string>>;
   /** The workspace files it imports, by path. */
   files?: readonly string[];
   /**
@@ -274,7 +282,10 @@ export function resolveImport(
   // Before the URL test, as an import map is: `virtual:app/network` is a URL to the browser.
   const mapped = relative ? undefined : mapBare(bare, context.imports);
   if (mapped !== undefined) return { url: mapped + query };
-  if (/^[a-z][a-z\d+.-]*:/i.test(bare) || bare.startsWith("//")) return { url: specifier };
+  const isNodeFallback = bare.startsWith("node:") && context.fallbackImport?.(bare) !== undefined;
+  if (!isNodeFallback && (/^[a-z][a-z\d+.-]*:/i.test(bare) || bare.startsWith("//"))) {
+    return { url: specifier };
+  }
   if (relative) {
     const found = findFile(resolveSpecifier(importer, bare), importer, context);
     if (found === undefined) return { error: `Could not resolve "${specifier}"` };
@@ -317,6 +328,7 @@ function resolverPlugin(
   path: string,
   context: CompileContext,
   packages: Record<string, string>,
+  shims: Record<string, string>,
   files: Set<string>,
 ): Esbuild.Plugin {
   return {
@@ -335,23 +347,36 @@ function resolverPlugin(
           }
           return { path: resolved.url, external: true };
         }
-        if (context.resolvePackage === undefined || !isBare(args.path)) {
-          return { errors: [{ text: resolved.error }] };
+        const at = args.path.indexOf("?");
+        const bare = at === -1 ? args.path : args.path.slice(0, at);
+        const query = at === -1 ? "" : args.path.slice(at);
+        if (context.resolvePackage !== undefined && isBare(args.path)) {
+          try {
+            const url = await context.resolvePackage(args.path);
+            packages[args.path] = url;
+            return { path: url, external: true };
+          } catch (error) {
+            const fallback = context.fallbackImport?.(bare);
+            if (fallback !== undefined) {
+              shims[bare] = fallback;
+              return { path: fallback + query, external: true };
+            }
+            return {
+              errors: [
+                {
+                  text: `Could not resolve "${args.path}": ${error instanceof Error ? error.message : String(error)}`,
+                  detail: NPM_PROBLEM,
+                },
+              ],
+            };
+          }
         }
-        try {
-          const url = await context.resolvePackage(args.path);
-          packages[args.path] = url;
-          return { path: url, external: true };
-        } catch (error) {
-          return {
-            errors: [
-              {
-                text: `Could not resolve "${args.path}": ${error instanceof Error ? error.message : String(error)}`,
-                detail: NPM_PROBLEM,
-              },
-            ],
-          };
+        const fallback = context.fallbackImport?.(bare);
+        if (fallback !== undefined) {
+          shims[bare] = fallback;
+          return { path: fallback + query, external: true };
         }
+        return { errors: [{ text: resolved.error }] };
       });
     },
   };
@@ -392,6 +417,7 @@ export async function compileModule(
   if (loader === undefined) throw new Error(`not a code file: ${path}`);
   const jsxSet = context.tsconfig !== undefined && /"jsx"\s*:/.test(context.tsconfig);
   const packages: Record<string, string> = {};
+  const shims: Record<string, string> = {};
   const files = new Set<string>();
   let code: string;
   try {
@@ -411,7 +437,7 @@ export async function compileModule(
       ...(context.env === undefined
         ? {}
         : { define: { "import.meta.env": JSON.stringify(context.env) } }),
-      plugins: [resolverPlugin(path, context, packages, files)],
+      plugins: [resolverPlugin(path, context, packages, shims, files)],
     });
     code = result.outputFiles?.[0]?.text ?? "";
   } catch (error) {
@@ -428,6 +454,7 @@ export async function compileModule(
   return {
     code,
     ...(Object.keys(packages).length === 0 ? {} : { packages }),
+    ...(Object.keys(shims).length === 0 ? {} : { shims }),
     ...(files.size === 0 ? {} : { files: [...files].toSorted() }),
     ...(references.length === 0 ? {} : { references }),
   };

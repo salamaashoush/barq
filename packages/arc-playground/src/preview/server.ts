@@ -39,6 +39,7 @@ import {
   type PreviewResponse,
   type PreviewUpdate,
 } from "./protocol.ts";
+import { NODE_SHIM_PREFIX, nodeBuiltinShim } from "./node-shims.ts";
 import { refreshTransform } from "./refresh.ts";
 
 export interface PreviewServerOptions {
@@ -548,7 +549,11 @@ function maybeClassic(request: PreviewRequest, code: string): boolean {
 }
 
 function isWorkspace(path: string): boolean {
-  return !path.startsWith(PACKAGE_FILES) && !path.startsWith(PREBUNDLED);
+  return (
+    !path.startsWith(PACKAGE_FILES) &&
+    !path.startsWith(PREBUNDLED) &&
+    !path.startsWith(NODE_SHIM_PREFIX)
+  );
 }
 
 /** Each module of a build, and the modules importing it. */
@@ -655,14 +660,29 @@ function problemLine(problem: Problem): string {
  * another version recompiles the modules importing it, and only those.
  */
 async function resolvesAsBefore(compiled: Compiled, context: CompileContext): Promise<boolean> {
-  if (compiled.problems !== undefined || compiled.packages === undefined) return true;
-  const resolve = context.resolvePackage;
-  if (resolve === undefined) return false;
-  for (const [specifier, url] of Object.entries(compiled.packages)) {
-    try {
-      if ((await resolve(specifier)) !== url) return false;
-    } catch {
-      return false;
+  if (compiled.problems !== undefined) return true;
+  if (compiled.packages !== undefined) {
+    const resolve = context.resolvePackage;
+    if (resolve === undefined) return false;
+    for (const [specifier, url] of Object.entries(compiled.packages)) {
+      try {
+        if ((await resolve(specifier)) !== url) return false;
+      } catch {
+        return false;
+      }
+    }
+  }
+  if (compiled.shims !== undefined) {
+    for (const specifier of Object.keys(compiled.shims)) {
+      if (!("error" in resolveImport("index.html", specifier, context))) return false;
+      if (context.resolvePackage !== undefined && !specifier.startsWith("node:")) {
+        try {
+          await context.resolvePackage(specifier);
+          return false;
+        } catch {
+          // Still unresolved by npm, so the shim remains the fallback.
+        }
+      }
     }
   }
   return true;
@@ -812,12 +832,17 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       runnerImports,
     );
     const syntheticImports = synthetic?.extraImports ?? {};
+    const usedShims = new Map<string, string>();
     const context: CompileContext = {
       isFile: (path) => known.has(path),
       imports: { ...syntheticImports, ...runnerImports, ...envImports, ...imports },
       tsconfig: read.tsconfig,
       env: read.env,
       resolvePackage: session?.importUrl,
+      fallbackImport: (specifier) => {
+        const shim = nodeBuiltinShim(specifier);
+        return shim === undefined ? undefined : `/${shim.path}`;
+      },
       refresh: refreshes ? refresh : undefined,
     };
     const problems: Problem[] = [];
@@ -883,6 +908,12 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
             } else if (result !== undefined) {
               served.module = result.code;
               if (result.files !== undefined) served.imports = result.files;
+              if (result.shims !== undefined) {
+                for (const specifier of Object.keys(result.shims)) {
+                  const shim = nodeBuiltinShim(specifier);
+                  if (shim !== undefined) usedShims.set(shim.path, shim.code);
+                }
+              }
               next.push(...(result.files ?? []), ...(result.references ?? []));
             }
           }),
@@ -911,7 +942,16 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       ) {
         served.module = kept.compiled.code;
         if (kept.compiled.files !== undefined) served.imports = kept.compiled.files;
+        if (kept.compiled.shims !== undefined) {
+          for (const specifier of Object.keys(kept.compiled.shims)) {
+            const shim = nodeBuiltinShim(specifier);
+            if (shim !== undefined) usedShims.set(shim.path, shim.code);
+          }
+        }
       }
+    }
+    for (const [shimPath, shimCode] of usedShims) {
+      files.set(shimPath, { text: shimCode, module: shimCode });
     }
     let pageImports: Readonly<Record<string, string>> = {
       ...syntheticImports,

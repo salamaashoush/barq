@@ -6,12 +6,13 @@ import { type PreviewServer, previewServer } from "../preview/server.ts";
 import { type PackageCache, memoryPackageCache } from "./cache.ts";
 import {
   FIXTURE_PACKAGES,
+  type FixturePackage,
   type FixtureResponse,
   fixtureRegistry,
   packTarball,
 } from "./fixtures/registry.ts";
 import { LOCK_FILE, formatLock, parseLock } from "./lock.ts";
-import type { NpmOptions } from "./index.ts";
+import { type NpmOptions, typesPackageName } from "./index.ts";
 import { type Packument, pickVersion, registryClient } from "./registry.ts";
 import { unpackTarball } from "./tar.ts";
 
@@ -656,5 +657,170 @@ describe("tarballs", () => {
       "build/modern/useQuery.js",
       "package.json",
     ]);
+  });
+});
+
+function customNetwork(extra: readonly FixturePackage[]): Network {
+  const registry = fixtureRegistry(REGISTRY, [...FIXTURE_PACKAGES, ...extra]);
+  const state: Network = {
+    requests: [],
+    failures: new Map(),
+    offline: false,
+    fetch: async (url) => {
+      state.requests.push(url);
+      const path = new URL(url).pathname;
+      const queued = state.failures.get(path)?.shift();
+      if (state.offline || queued === "offline") throw new TypeError("Failed to fetch");
+      const answer = queued ?? registry(path);
+      return new Response(answer.body.slice(), { status: answer.status, headers: answer.headers });
+    },
+  };
+  return state;
+}
+
+describe("declarations and @types auto-fetch", () => {
+  test("mangles scoped and unscoped package names to @types/*", () => {
+    expect(typesPackageName("lodash")).toBe("@types/lodash");
+    expect(typesPackageName("@scope/pkg")).toBe("@types/scope__pkg");
+  });
+
+  test("auto-fetches @types/* for untyped packages, skips typed/hosted ones, and caches 404 misses", async () => {
+    const extra: FixturePackage[] = [
+      {
+        name: "plain-lib",
+        version: "1.0.0",
+        files: {
+          "package.json": JSON.stringify({
+            name: "plain-lib",
+            version: "1.0.0",
+            type: "module",
+            main: "index.js",
+          }),
+          "index.js": "export const answer = 42;\n",
+        },
+      },
+      {
+        name: "@types/plain-lib",
+        version: "1.0.2",
+        files: {
+          "package.json": JSON.stringify({
+            name: "@types/plain-lib",
+            version: "1.0.2",
+            types: "index.d.ts",
+          }),
+          "index.d.ts": "export declare const answer: number;\n",
+        },
+      },
+      {
+        name: "@acme/untyped",
+        version: "2.0.0",
+        files: {
+          "package.json": JSON.stringify({
+            name: "@acme/untyped",
+            version: "2.0.0",
+            type: "module",
+            main: "index.js",
+          }),
+          "index.js": "export const greet = (x) => x;\n",
+        },
+      },
+      {
+        name: "@types/acme__untyped",
+        version: "2.0.1",
+        files: {
+          "package.json": JSON.stringify({
+            name: "@types/acme__untyped",
+            version: "2.0.1",
+            types: "index.d.ts",
+          }),
+          "index.d.ts": "export declare function greet(x: string): string;\n",
+        },
+      },
+      {
+        name: "no-types-anywhere",
+        version: "1.0.0",
+        files: {
+          "package.json": JSON.stringify({
+            name: "no-types-anywhere",
+            version: "1.0.0",
+            type: "module",
+            main: "index.js",
+          }),
+          "index.js": "export const z = 0;\n",
+        },
+      },
+    ];
+    const net = customNetwork(extra);
+    const fs = app(
+      {
+        "plain-lib": "1.0.0",
+        "@acme/untyped": "2.0.0",
+        "no-types-anywhere": "1.0.0",
+        "@tanstack/react-query": "5.59.0",
+        react: "19.2.0",
+        "@host/sdk": "*",
+      },
+      [
+        'import { answer } from "plain-lib";',
+        'import { greet } from "@acme/untyped";',
+        'import { z } from "no-types-anywhere";',
+        'import { useQuery } from "@tanstack/react-query";',
+        'import { sdk } from "@host/sdk";',
+        "console.log(answer, greet, z, useQuery, sdk);",
+        "",
+      ].join("\n"),
+    );
+    const encoder = new TextEncoder();
+    const hostSdk = new Map<string, Uint8Array>([
+      [
+        "package.json",
+        encoder.encode('{ "name": "@host/sdk", "version": "0.1.0", "module": "index.js" }'),
+      ],
+      ["index.js", encoder.encode("export const sdk = 1;\n")],
+    ]);
+    const server = previewServer({
+      fs,
+      idleMs: 20,
+      npm: {
+        registry: REGISTRY,
+        fetch: net.fetch,
+        cache: memoryPackageCache(),
+        packages: { "@host/sdk": hostSdk },
+      },
+    });
+    servers.push(server);
+    expect((await server.build()).problems).toEqual([]);
+
+    const decls = await server.declarations();
+    // Own declarations from tarball are preserved
+    expect(decls["node_modules/@tanstack/react-query/build/modern/index.d.ts"]).toContain(
+      "export {};",
+    );
+    // Auto-fetched @types/* for unscoped and scoped untyped packages
+    expect(decls["node_modules/@types/plain-lib/index.d.ts"]).toContain(
+      "export declare const answer: number;",
+    );
+    expect(decls["node_modules/@types/plain-lib/package.json"]).toContain("@types/plain-lib");
+    expect(decls["node_modules/@types/acme__untyped/index.d.ts"]).toContain(
+      "export declare function greet(x: string): string;",
+    );
+    // Did NOT look up @types for a package that already ships .d.ts or for a host package
+    expect(
+      net.requests.some(
+        (url) => url.includes("tanstack__react-query") || url.includes("host__sdk"),
+      ),
+    ).toBe(false);
+
+    // 404 miss for @types/no-types-anywhere was requested once, and cached for subsequent calls
+    const missesBefore = net.requests.filter((url) => url.includes("no-types-anywhere")).length;
+    const reqCountBefore = net.requests.length;
+    const declsAgain = await server.declarations();
+    expect(declsAgain["node_modules/@types/plain-lib/index.d.ts"]).toContain(
+      "export declare const answer: number;",
+    );
+    expect(net.requests.filter((url) => url.includes("no-types-anywhere")).length).toBe(
+      missesBefore,
+    );
+    expect(net.requests.length).toBe(reqCountBefore);
   });
 });

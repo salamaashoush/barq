@@ -13,7 +13,15 @@ import {
 } from "./install.ts";
 import { EMPTY_LOCK, type Lock, parseLock } from "./lock.ts";
 import { parseManifest } from "./package.ts";
-import { DEFAULT_REGISTRY, type Fetch, type Registry, registryClient } from "./registry.ts";
+import {
+  DEFAULT_REGISTRY,
+  type Fetch,
+  type Packument,
+  type Registry,
+  RegistryError,
+  pickVersion,
+  registryClient,
+} from "./registry.ts";
 import { type PackageSource, PackageStore } from "./store.ts";
 
 /** A prebundle as the cache keeps it: its modules, and the warnings resolving it gave. */
@@ -98,6 +106,13 @@ export function lineOf(packageJson: string | undefined, name: string | undefined
     new RegExp(`"${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}"\\s*:`),
   );
   return at === -1 ? 1 : packageJson.slice(0, at).split("\n").length;
+}
+
+const DECLARATION_EXT = /\.d\.[mc]?ts$/;
+
+/** Mangled DefinitelyTyped package name (`@scope/name` -> `@types/scope__name`). */
+export function typesPackageName(name: string): string {
+  return name.startsWith("@") ? `@types/${name.slice(1).replace("/", "__")}` : `@types/${name}`;
 }
 
 function hostedPackages(
@@ -259,6 +274,48 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
   }
 
   const textDecoder = new TextDecoder();
+  /** Cached `@types/*` lookups: `null` records a 404 miss so we never refetch nonexistent packages. */
+  const typeLookups = new Map<string, Promise<Readonly<Record<string, string>> | null>>();
+
+  function fetchTypesPackage(typesName: string): Promise<Readonly<Record<string, string>> | null> {
+    const existing = typeLookups.get(typesName);
+    if (existing !== undefined) return existing;
+    const pending = (async (): Promise<Readonly<Record<string, string>> | null> => {
+      let packument: Packument;
+      try {
+        packument = await registry.packument(typesName);
+      } catch (error) {
+        if (error instanceof RegistryError && error.status === 404) {
+          return null;
+        }
+        typeLookups.delete(typesName);
+        return null;
+      }
+      const version = pickVersion(packument, "latest") ?? pickVersion(packument, "*");
+      const picked = version === undefined ? undefined : packument.versions[version];
+      if (version === undefined || picked === undefined) return null;
+      const source: PackageSource = {
+        name: typesName,
+        version,
+        resolved: picked.dist.tarball,
+        ...(picked.dist.integrity === undefined ? {} : { integrity: picked.dist.integrity }),
+        ...(picked.dist.shasum === undefined ? {} : { shasum: picked.dist.shasum }),
+      };
+      try {
+        const files = await store.declarationFiles(source);
+        const record: Record<string, string> = {};
+        for (const [filePath, bytes] of files) {
+          record[`node_modules/${typesName}/${filePath}`] = textDecoder.decode(bytes);
+        }
+        return record;
+      } catch {
+        typeLookups.delete(typesName);
+        return null;
+      }
+    })();
+    typeLookups.set(typesName, pending);
+    return pending;
+  }
 
   async function declarations(): Promise<Readonly<Record<string, string>>> {
     const out: Record<string, string> = {};
@@ -280,24 +337,35 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
         ...(locked.integrity === undefined ? {} : { integrity: locked.integrity }),
       });
     }
+    const needTypes: string[] = [];
     await Promise.all(
       [...collected.entries()].map(async ([name, source]) => {
         try {
-          const files = await store.files(source);
+          const files = await store.declarationFiles(source);
+          let hasOwnTypes = false;
           for (const [filePath, bytes] of files) {
-            if (
-              filePath === "package.json" ||
-              filePath.endsWith("/package.json") ||
-              /\.d\.[mc]?ts$/.test(filePath)
-            ) {
-              out[`node_modules/${name}/${filePath}`] = textDecoder.decode(bytes);
-            }
+            if (DECLARATION_EXT.test(filePath)) hasOwnTypes = true;
+            out[`node_modules/${name}/${filePath}`] = textDecoder.decode(bytes);
+          }
+          if (!hasOwnTypes && !name.startsWith("@types/") && !hosted.has(name)) {
+            needTypes.push(name);
           }
         } catch {
           // Best-effort: skip packages whose tarball could not be read.
         }
       }),
     );
+    if (needTypes.length > 0) {
+      const wanted = [...new Set(needTypes.map(typesPackageName))].filter(
+        (typesName) => !collected.has(typesName),
+      );
+      await Promise.all(
+        wanted.map(async (typesName) => {
+          const record = await fetchTypesPackage(typesName);
+          if (record !== null) Object.assign(out, record);
+        }),
+      );
+    }
     return out;
   }
 

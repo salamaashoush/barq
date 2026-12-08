@@ -4,6 +4,15 @@ const BLOCK = 512;
 const UNUSED =
   /(\.d\.[cm]?ts|\.map|\.md|\.markdown|\.flow)$|(^|\/)(LICEN[CS]E|CHANGELOG|HISTORY)[^/]*$/i;
 
+/** Same filter when unpacking declaration files (`*.d.ts`, `*.d.mts`, `*.d.cts`). */
+const UNUSED_KEEP_TYPES =
+  /(\.map|\.md|\.markdown|\.flow)$|(^|\/)(LICEN[CS]E|CHANGELOG|HISTORY)[^/]*$/i;
+
+export interface UnpackOptions {
+  /** Keep `*.d.ts`, `*.d.mts`, and `*.d.cts` declaration files. @default false */
+  includeTypes?: boolean;
+}
+
 function text(bytes: Uint8Array, start: number, length: number): string {
   let end = start;
   while (end < start + length && bytes[end] !== 0) end++;
@@ -37,7 +46,8 @@ function paxPath(data: Uint8Array): string | undefined {
  * in an npm tarball) taken off. Folders, links and files a preview never loads
  * are left out.
  */
-export function untar(archive: Uint8Array): Map<string, Uint8Array> {
+export function untar(archive: Uint8Array, options?: UnpackOptions): Map<string, Uint8Array> {
+  const skip = options?.includeTypes === true ? UNUSED_KEEP_TYPES : UNUSED;
   const files = new Map<string, Uint8Array>();
   let at = 0;
   let longName: string | undefined;
@@ -63,14 +73,17 @@ export function untar(archive: Uint8Array): Map<string, Uint8Array> {
     if (kind !== "0" && kind !== "\0") continue;
     const slash = path.indexOf("/");
     const inner = slash === -1 ? path : path.slice(slash + 1);
-    if (inner === "" || UNUSED.test(inner)) continue;
+    if (inner === "" || skip.test(inner)) continue;
     files.set(inner, data.slice());
   }
   return files;
 }
 
 /** A gzipped tarball's files, as `untar` gives them. */
-export async function unpackTarball(tarball: Uint8Array): Promise<Map<string, Uint8Array>> {
+export async function unpackTarball(
+  tarball: Uint8Array,
+  options?: UnpackOptions,
+): Promise<Map<string, Uint8Array>> {
   const stream = new Blob([tarball.slice()]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return untar(new Uint8Array(await new Response(stream).arrayBuffer()));
+  return untar(new Uint8Array(await new Response(stream).arrayBuffer()), options);
 }

@@ -26,11 +26,15 @@ import {
 } from "@barqjs/arc";
 import {
   arcLayer as arc,
+  fg,
+  focus,
   type as typography,
   gap,
+  interaction,
   layout as arrange,
   panel,
   place,
+  rounded,
   space,
   surface,
 } from "@barqjs/arc/style";
@@ -53,7 +57,10 @@ import {
   FileExplorer,
   type LogEntry,
   type OpenOptions,
+  type OutlineNode,
+  OutlineView,
   Pane,
+  PaneSection,
   type Problem,
   ProblemsPanel,
   type CoverageNode,
@@ -112,6 +119,7 @@ import { type ProjectStore, projectId, projectStore } from "../projects/store.ts
 import { downloadProject } from "../projects/zip.ts";
 import { SETTINGS_DOCUMENT, SettingsEditor } from "./settings-editor.tsx";
 import { type PreviewTests, previewTests } from "../tests/preview-tests.ts";
+import { srcdocTestProvider } from "../tests/srcdoc.ts";
 import { type TestProvider, type WorkspaceTests, workspaceTests } from "../tests/workspace.ts";
 
 /** The language server the editor and the REPL's completion talk to. */
@@ -342,6 +350,8 @@ export interface PlaygroundMessages {
   shareProject: string;
   newFile: string;
   goToFile: string;
+  goToSymbol: string;
+  outline: string;
   openExample: string;
   runAllTests: string;
   rerunFailedTests: string;
@@ -406,6 +416,8 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   shareProject: "Share project",
   newFile: "New file",
   goToFile: "Go to file",
+  goToSymbol: "Go to symbol in file",
+  outline: "Outline",
   openExample: "Open example",
   runAllTests: "Run all tests",
   rerunFailedTests: "Rerun failed tests",
@@ -420,7 +432,10 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
 export interface PlaygroundOptions {
   /** Where everything is kept: projects, layout, settings' neighbours. `pact-playground`. */
   id: string;
+  /** Primary language server for the workspace. */
   language?: PlaygroundLanguage;
+  /** Multiple language servers for the workspace (combined with `language` when both are given). */
+  languages?: readonly PlaygroundLanguage[];
   /** Workspace files live under this URI for the language server. @default "file:///workspace/" */
   root?: string;
   examples?: readonly PlaygroundExample[];
@@ -502,7 +517,10 @@ export interface Playground {
   readonly fs: VirtualFs;
   readonly documents: Documents;
   readonly projects: ProjectStore;
+  /** Primary language server client (first configured language), if any. */
   readonly client: MonacoLanguageClient | undefined;
+  /** All configured language server clients keyed by their language `id`. */
+  readonly clients: Readonly<Record<string, MonacoLanguageClient>>;
   readonly tests: WorkspaceTests;
   readonly messages: PlaygroundMessages;
   /** Reactive. */
@@ -555,6 +573,130 @@ const IMAGE_TYPES: Readonly<Record<string, string>> = {
   avif: "image/avif",
   ico: "image/x-icon",
   bmp: "image/bmp",
+};
+
+type LspDocumentSymbol = NonNullable<ReturnType<MonacoLanguageClient["symbols"]>>[number];
+
+interface ClientEntry {
+  language: PlaygroundLanguage;
+  client: MonacoLanguageClient;
+}
+
+interface LspPositionLike {
+  line: number;
+  character: number;
+}
+
+interface LspRangeLike {
+  start: LspPositionLike;
+}
+
+interface LspSymbolLocationLike {
+  range: LspRangeLike;
+}
+
+interface LspSymbolLike {
+  name: string;
+  detail?: string;
+  kind?: number;
+  range?: LspRangeLike;
+  selectionRange?: LspRangeLike;
+  location?: LspSymbolLocationLike;
+  children?: readonly LspSymbolLike[];
+}
+
+interface FlatSymbol {
+  id: string;
+  name: string;
+  detail?: string;
+  kind?: number;
+  line: number;
+  column: number;
+}
+
+const SYMBOL_KINDS: Readonly<Record<number, string>> = {
+  1: "File",
+  2: "Module",
+  3: "Namespace",
+  4: "Package",
+  5: "Class",
+  6: "Method",
+  7: "Property",
+  8: "Field",
+  9: "Constructor",
+  10: "Enum",
+  11: "Interface",
+  12: "Function",
+  13: "Variable",
+  14: "Constant",
+  15: "String",
+  16: "Number",
+  17: "Boolean",
+  18: "Array",
+  19: "Object",
+  20: "Key",
+  21: "Null",
+  22: "EnumMember",
+  23: "Struct",
+  24: "Event",
+  25: "Operator",
+  26: "TypeParameter",
+};
+
+function flattenSymbols(symbols: readonly LspSymbolLike[], parent = ""): FlatSymbol[] {
+  const out: FlatSymbol[] = [];
+  symbols.forEach((sym, index) => {
+    const start = sym.selectionRange?.start ?? sym.range?.start ?? sym.location?.range.start;
+    const line = (start?.line ?? 0) + 1;
+    const column = (start?.character ?? 0) + 1;
+    const id = `${parent}${String(index)}:${sym.name}:${String(line)}:${String(column)}`;
+    out.push({
+      id,
+      name: sym.name,
+      ...(sym.detail === undefined ? {} : { detail: sym.detail }),
+      ...(sym.kind === undefined ? {} : { kind: sym.kind }),
+      line,
+      column,
+    });
+    if (sym.children !== undefined && sym.children.length > 0) {
+      out.push(...flattenSymbols(sym.children, `${id}/`));
+    }
+  });
+  return out;
+}
+
+function countSymbols(symbols: readonly LspDocumentSymbol[]): number {
+  let total = 0;
+  for (const sym of symbols) {
+    total += 1;
+    if (sym.children !== undefined && sym.children.length > 0) {
+      total += countSymbols(sym.children);
+    }
+  }
+  return total;
+}
+
+const explorerStyles = {
+  root: arc(arrange.column, arrange.minZero, arrange.minZeroBlock, place.fill),
+  files: arc(arrange.grow, arrange.minZero, arrange.minZeroBlock),
+  symbolButton: arc(
+    arrange.inlineRow,
+    gap[1.5],
+    typography.sm,
+    interaction.hover,
+    rounded.sm,
+    focus.visible,
+    {
+      background: "transparent",
+      border: "none",
+      padding: `1px ${space.x1}`,
+      color: "inherit",
+      cursor: "pointer",
+      textAlign: "start",
+      maxWidth: "100%",
+    },
+  ),
+  symbolDetail: arc(typography.meta, fg.muted),
 };
 
 const binaryStyles = {
@@ -711,59 +853,81 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     show(uri, { at, focus: !peek, ...(peek ? { preview: true } : {}) });
   }
 
-  const language = options.language;
-  const client =
-    language === undefined
-      ? undefined
-      : monacoLanguageClient({
-          monaco: language.monaco,
-          transport: language.transport,
-          rootUri: root,
-          languageId: language.id,
-          onNavigate: (uri) => {
-            if (language.onNavigate?.(uri) === true) return;
-            show(uri);
-          },
-          onEdit: (uri, text) => {
-            if (uri.startsWith(root)) fs.write(pathOf(uri), text);
-          },
-          onMessage: (message) => {
-            log(
-              messages.problems,
-              message.type === "error" ? "error" : message.type === "warning" ? "warn" : "info",
-              message.message,
-            );
-            if (message.type === "error") toast(message.message);
-          },
-          ...(language.onCommand === undefined ? {} : { onCommand: language.onCommand }),
-          initializationOptions: language.initializationOptions,
-          ...(language.configuration === undefined
-            ? {}
-            : { configuration: language.configuration }),
-        });
-  if (client !== undefined && language !== undefined) {
-    syncDocuments(client, fs, { root, languages: { [language.id]: language.matches } });
-    onCleanup(() => client.dispose());
+  const configuredLanguages: readonly PlaygroundLanguage[] = [
+    ...(options.language === undefined ? [] : [options.language]),
+    ...(options.languages ?? []),
+  ];
+  const clientEntries: ClientEntry[] = [];
+  const clientMap: Record<string, MonacoLanguageClient> = {};
+  const seenMonaco = new Set<typeof monaco>();
+  for (const lang of configuredLanguages) {
+    if (clientMap[lang.id] !== undefined) continue;
+    const skipEditorOpener = seenMonaco.has(lang.monaco);
+    seenMonaco.add(lang.monaco);
+    const made = monacoLanguageClient({
+      monaco: lang.monaco,
+      transport: lang.transport,
+      rootUri: root,
+      languageId: lang.id,
+      skipEditorOpener,
+      onNavigate: (uri) => {
+        for (const candidate of configuredLanguages) {
+          if (candidate.onNavigate?.(uri) === true) return;
+        }
+        show(uri);
+      },
+      onEdit: (uri, text) => {
+        if (uri.startsWith(root)) fs.write(pathOf(uri), text);
+      },
+      onMessage: (message) => {
+        log(
+          messages.problems,
+          message.type === "error" ? "error" : message.type === "warning" ? "warn" : "info",
+          message.message,
+        );
+        if (message.type === "error") toast(message.message);
+      },
+      ...(lang.onCommand === undefined ? {} : { onCommand: lang.onCommand }),
+      initializationOptions: lang.initializationOptions,
+      ...(lang.configuration === undefined ? {} : { configuration: lang.configuration }),
+    });
+    untrack(() => syncDocuments(made, fs, { root, languages: { [lang.id]: lang.matches } }));
+    onCleanup(() => made.dispose());
+    clientEntries.push({ language: lang, client: made });
+    clientMap[lang.id] = made;
   }
+  const client = clientEntries[0]?.client;
+  const clients: Readonly<Record<string, MonacoLanguageClient>> = clientMap;
+
+  function clientForPath(path: string): ClientEntry | undefined {
+    return clientEntries.find((entry) => entry.language.matches(path));
+  }
+
   editorCommands(() => editors().get(documents.active() ?? ""));
-  const languageProblems = client === undefined ? () => [] : workspaceProblems(client, { root });
+  const languageProblemSources = clientEntries.map((entry) =>
+    workspaceProblems(entry.client, { root }),
+  );
   const [monacoProblems, setMonacoProblems] = createSignal<readonly Problem[]>([]);
+  const primaryMonaco = clientEntries[0]?.language.monaco;
   if (
-    language?.monaco !== undefined &&
-    typeof language.monaco.editor?.onDidChangeMarkers === "function" &&
-    typeof language.monaco.editor?.getModelMarkers === "function"
+    primaryMonaco !== undefined &&
+    typeof primaryMonaco.editor?.onDidChangeMarkers === "function" &&
+    typeof primaryMonaco.editor?.getModelMarkers === "function"
   ) {
-    const monacoApi = language.monaco;
-    const lspOwner = language.id;
-    const matchesLanguage = language.matches;
+    const monacoApi = primaryMonaco;
+    const lspOwners = new Set<string>();
+    for (const entry of clientEntries) {
+      lspOwners.add(entry.language.id);
+      lspOwners.add(`lsp:${entry.language.id}`);
+    }
     function syncMarkers(): void {
       const next: Problem[] = [];
       for (const marker of monacoApi.editor.getModelMarkers({})) {
-        if (marker.owner === lspOwner || marker.owner === `lsp:${lspOwner}`) continue;
+        if (lspOwners.has(marker.owner)) continue;
         const uri = marker.resource.toString();
         if (!uri.startsWith(root)) continue;
         const path = pathOf(uri);
-        if (matchesLanguage(path)) continue;
+        if (clientEntries.some((entry) => entry.language.matches(path))) continue;
         const severity: Problem["severity"] =
           marker.severity >= monacoApi.MarkerSeverity.Error
             ? "error"
@@ -789,7 +953,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   }
   const [built, setBuilt] = createSignal<readonly Problem[]>([]);
   const found = createMemo<Problem[]>(() => [
-    ...languageProblems(),
+    ...languageProblemSources.flatMap((source) => source()),
     ...monacoProblems(),
     ...built(),
     ...(preview()?.server.status().problems ?? []),
@@ -861,7 +1025,6 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     if (!has || previewOptions === undefined) return;
     if (untrack(preview) !== undefined || starting) return;
     const crossOrigin = hasCrossOriginPreview(previewOptions.origin);
-    if (!crossOrigin && !present()) return;
     starting = true;
     const origin = crossOrigin ? previewOptions.origin! : "https://preview.barq.invalid";
     const wasmURL =
@@ -887,21 +1050,25 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           void server.build().then(pushDecls);
         }
         const console = previewConsole({ server, origin });
-        if (crossOrigin) {
-          const runner = previewTests({
-            server,
-            origin,
-            console,
-            ...(previewOptions.testServices === undefined
-              ? {}
-              : { services: previewOptions.testServices }),
-          });
-          previewRunner = runner;
-          setPreview({ server, console, tests: runner });
-          void tests.refresh();
-        } else {
-          setPreview({ server, console });
-        }
+        const runner = crossOrigin
+          ? previewTests({
+              server,
+              origin,
+              console,
+              ...(previewOptions.testServices === undefined
+                ? {}
+                : { services: previewOptions.testServices }),
+            })
+          : srcdocTestProvider({
+              server,
+              console,
+              ...(previewOptions.testServices === undefined
+                ? {}
+                : { services: previewOptions.testServices }),
+            });
+        previewRunner = runner;
+        setPreview({ server, console, tests: runner });
+        void tests.refresh();
       })
       .catch((error: unknown) => {
         log(messages.preview, "error", error instanceof Error ? error.message : String(error));
@@ -1088,6 +1255,54 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     if (chosen !== undefined) show(chosen);
   }
 
+  async function chooseSymbol(): Promise<void> {
+    const active = untrack(() => documents.active());
+    if (active === undefined) return;
+    const entry = clientForPath(active);
+    if (entry === undefined) return;
+    const uri = uriOf(active);
+    let raw: readonly LspSymbolLike[] | undefined = untrack(() => entry.client.symbols(uri));
+    if (raw === undefined || raw.length === 0) {
+      try {
+        const fetched = await entry.client.request<readonly LspSymbolLike[] | null>(
+          "textDocument/documentSymbol",
+          { textDocument: { uri } },
+        );
+        raw = Array.isArray(fetched) ? fetched : undefined;
+      } catch {
+        raw = undefined;
+      }
+    }
+    const flat = flattenSymbols(raw ?? []);
+    if (flat.length === 0) return;
+    const chosen = await quickPick({
+      title: messages.goToSymbol,
+      groups: [
+        {
+          id: "symbols",
+          label: nameOf(active),
+          options: flat.map((sym) => {
+            const parts = [
+              sym.kind === undefined ? undefined : SYMBOL_KINDS[sym.kind],
+              sym.detail,
+              `:${String(sym.line)}`,
+            ].filter((part): part is string => part !== undefined && part !== "");
+            return {
+              id: sym.id,
+              label: sym.name,
+              description: parts.join(" · "),
+            };
+          }),
+        },
+      ],
+    });
+    if (chosen === undefined) return;
+    const picked = flat.find((sym) => sym.id === chosen);
+    if (picked !== undefined) {
+      goTo({ uri: active, line: picked.line, column: picked.column });
+    }
+  }
+
   async function chooseExample(): Promise<void> {
     const id = await quickPick({
       title: messages.openExample,
@@ -1134,6 +1349,15 @@ export function createPlayground(options: PlaygroundOptions): Playground {
         { label: messages.shareProject, keys: "mod+shift+s", onSelect: () => setSharing(true) },
         { label: messages.newFile, keys: "mod+alt+n", onSelect: newFile },
         { label: messages.goToFile, keys: "mod+p", onSelect: () => void chooseFile() },
+        ...(clientEntries.length === 0
+          ? []
+          : [
+              {
+                label: messages.goToSymbol,
+                keys: "mod+shift+o",
+                onSelect: () => void chooseSymbol(),
+              },
+            ]),
         ...(examples.length === 0
           ? []
           : [{ label: messages.openExample, onSelect: () => void chooseExample() }]),
@@ -1238,7 +1462,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
             label={nameOf(doc.id)}
             uri={uriOf(doc.id)}
             reveal={doc.reveal()}
-            lsp={language?.matches(doc.id) === true ? client : undefined}
+            lsp={clientForPath(doc.id)?.client}
             value={fs.read(doc.id) ?? ""}
             inlineAnnotations={slot?.annotations?.(doc.id)}
             coverage={slot?.coverage?.(doc.id)}
@@ -1274,6 +1498,45 @@ export function createPlayground(options: PlaygroundOptions): Playground {
       return { tree: fs.toJSON(), active: documents.active() ?? "" };
     });
 
+    function activeSymbols(): readonly LspDocumentSymbol[] {
+      const active = documents.active();
+      if (active === undefined) return [];
+      const entry = clientForPath(active);
+      if (entry === undefined) return [];
+      return entry.client.symbols(uriOf(active)) ?? [];
+    }
+
+    function outlineNodesOf(
+      path: string,
+      symbols: readonly LspDocumentSymbol[],
+      parent = "",
+    ): OutlineNode[] {
+      return symbols.map((sym, index) => {
+        const start = sym.selectionRange?.start ?? sym.range?.start;
+        const line = (start?.line ?? 0) + 1;
+        const column = (start?.character ?? 0) + 1;
+        const nodeId = `${parent}${String(index)}:${sym.name}:${String(line)}`;
+        return {
+          id: nodeId,
+          label: (
+            <button
+              type="button"
+              class={explorerStyles.symbolButton}
+              onClick={() => goTo({ uri: path, line, column })}
+            >
+              <span>{sym.name}</span>
+              <Show when={sym.detail !== undefined && sym.detail !== ""}>
+                <span class={explorerStyles.symbolDetail}>{sym.detail}</span>
+              </Show>
+            </button>
+          ),
+          ...(sym.children !== undefined && sym.children.length > 0
+            ? { children: outlineNodesOf(path, sym.children, `${nodeId}/`) }
+            : {}),
+        };
+      });
+    }
+
     function views(): WorkbenchView[] {
       return [
         {
@@ -1282,14 +1545,33 @@ export function createPlayground(options: PlaygroundOptions): Playground {
           icon: <Files />,
           keys: "mod+shift+e",
           content: () => (
-            <FileExplorer
-              fs={fs}
-              title={messages.explorer}
-              include={listed}
-              {...(props.fileIcon === undefined ? {} : { icon: props.fileIcon })}
-              activePath={documents.active()}
-              onOpen={show}
-            />
+            <div class={explorerStyles.root}>
+              <FileExplorer
+                fs={fs}
+                title={messages.explorer}
+                include={listed}
+                {...(props.fileIcon === undefined ? {} : { icon: props.fileIcon })}
+                activePath={documents.active()}
+                onOpen={show}
+                class={explorerStyles.files}
+              />
+              <Show when={activeSymbols().length > 0}>
+                <PaneSection
+                  title={messages.outline}
+                  count={countSymbols(activeSymbols())}
+                  defaultOpen
+                  bodyPadding="padded"
+                  maxBodyHeight="14rem"
+                >
+                  <OutlineView
+                    aria-label={messages.outline}
+                    nodes={outlineNodesOf(documents.active() ?? "", activeSymbols())}
+                    guides
+                    ordered={false}
+                  />
+                </PaneSection>
+              </Show>
+            </div>
           ),
         },
         {
@@ -1496,6 +1778,11 @@ export function createPlayground(options: PlaygroundOptions): Playground {
       return props.languageOf?.(active) ?? languageLabel(languageOfPath(active));
     }
 
+    function activeClientEntry(): ClientEntry | undefined {
+      const active = documents.active();
+      return (active === undefined ? undefined : clientForPath(active)) ?? clientEntries[0];
+    }
+
     return (
       <>
         <ProjectsDialog
@@ -1583,8 +1870,8 @@ export function createPlayground(options: PlaygroundOptions): Playground {
               start={props.statusStart}
               end={props.statusEnd}
               language={languageName()}
-              {...(client === undefined ? {} : { server: client })}
-              serverName={language?.serverName}
+              server={activeClientEntry()?.client}
+              serverName={activeClientEntry()?.language.serverName}
               cursor={cursor()}
               problems={problemCounts(problems())}
               onProblemsClick={() => layout()?.showPanel("problems")}
@@ -1672,6 +1959,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     documents,
     projects,
     client,
+    clients,
     tests,
     messages,
     project,

@@ -51,6 +51,18 @@ function storedIndex(files: PackageFiles): StoredIndex {
   return { paths: [...files.keys()], packageJsons };
 }
 
+function isDeclarationFile(path: string): boolean {
+  return path === "package.json" || path.endsWith("/package.json") || /\.d\.[mc]?ts$/.test(path);
+}
+
+function filterDeclarations(files: PackageFiles): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  for (const [path, bytes] of files) {
+    if (isDeclarationFile(path)) out.set(path, bytes);
+  }
+  return out;
+}
+
 /**
  * Packages by `name@version`: their index, from the cache when it has one, and
  * their files, unpacked from the cached tarball or fetched from the registry.
@@ -60,6 +72,7 @@ export class PackageStore {
   readonly #registry: Registry;
   readonly #cache: PackageCache;
   readonly #files = new Map<string, Promise<PackageFiles>>();
+  readonly #declarations = new Map<string, Promise<PackageFiles>>();
   readonly #indexes = new Map<string, Promise<PackageIndex>>();
   /** The last source each `name@version` was asked for with, for files requested later by URL. */
   readonly sources = new Map<string, PackageSource>();
@@ -81,6 +94,19 @@ export class PackageStore {
       found = this.#load(source);
       this.#files.set(id, found);
       found.catch(() => this.#files.delete(id));
+    }
+    return found;
+  }
+
+  /** Unpacks only `package.json` and `*.d.[mc]?ts` files for IntelliSense without polluting `sources`. */
+  declarationFiles(source: PackageSource): Promise<PackageFiles> {
+    if (source.files !== undefined) return Promise.resolve(filterDeclarations(source.files));
+    const id = `${source.name}@${source.version}`;
+    let found = this.#declarations.get(id);
+    if (found === undefined) {
+      found = this.#loadDeclarations(source);
+      this.#declarations.set(id, found);
+      found.catch(() => this.#declarations.delete(id));
     }
     return found;
   }
@@ -107,8 +133,7 @@ export class PackageStore {
     return indexOf(stored);
   }
 
-  async #load(source: PackageSource): Promise<PackageFiles> {
-    if (source.files !== undefined) return source.files;
+  async #loadTarball(source: PackageSource): Promise<Uint8Array> {
     if (source.resolved === undefined) {
       throw new Error(`${source.name}@${source.version} has no tarball to fetch`);
     }
@@ -118,10 +143,20 @@ export class PackageStore {
       tarball = await this.#registry.tarball(source.resolved, source.integrity, source.shasum);
       await this.#cache.set(key, tarball).catch(() => {});
     }
-    const files = await unpackTarball(tarball);
+    return tarball;
+  }
+
+  async #load(source: PackageSource): Promise<PackageFiles> {
+    if (source.files !== undefined) return source.files;
+    const files = await unpackTarball(await this.#loadTarball(source));
     if (!files.has("package.json")) {
       throw new Error(`The tarball of ${source.name}@${source.version} has no package.json`);
     }
     return files;
+  }
+
+  async #loadDeclarations(source: PackageSource): Promise<PackageFiles> {
+    const files = await unpackTarball(await this.#loadTarball(source), { includeTypes: true });
+    return filterDeclarations(files);
   }
 }
