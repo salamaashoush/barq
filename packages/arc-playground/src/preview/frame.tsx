@@ -1,4 +1,4 @@
-import { Show, createSignal, onCleanup, untrack } from "@barqjs/core";
+import { Show, createEffect, createSignal, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type Customisable, IconButton, type SourceLocation, Status, parts } from "@barqjs/arc";
 import {
@@ -28,6 +28,13 @@ import { PREVIEW_SANDBOX, hostPreview } from "./host.ts";
 import { PreviewOverlay, type PreviewOverlayMessages } from "./overlay.tsx";
 import type { NavigateMessage } from "./protocol.ts";
 import type { PreviewServer } from "./server.ts";
+import {
+  SRCDOC_SANDBOX,
+  buildSrcdocHtml,
+  createSrcdocToken,
+  hasCrossOriginPreview,
+  hostSrcdocPreview,
+} from "./srcdoc.ts";
 
 export interface PreviewMessages {
   preview: string;
@@ -106,8 +113,13 @@ type Slots = ReturnType<typeof previewFrameStyles>;
 
 export interface PreviewFrameProps extends Customisable<Slots> {
   server: PreviewServer;
-  /** The preview origin, which serves `@barqjs/arc-playground/origin`'s files: `http://127.0.0.1:4701`. */
-  origin: string;
+  /**
+   * Optional dedicated preview origin serving `@barqjs/arc-playground/origin`
+   * (`http://127.0.0.1:4701`, `https://preview.example.com`). When omitted,
+   * empty, or same-origin, falls back automatically to strict opaque-origin
+   * `srcdoc` sandboxing so previews work out of the box on static hosts.
+   */
+  origin?: string;
   /** Where the preview starts. @default "/" */
   path?: string;
   /** The preview's address changed. */
@@ -156,7 +168,9 @@ export function PreviewFrame(props: PreviewFrameProps) {
   function messages(): PreviewMessages {
     return { ...PREVIEW_ENGLISH, ...props.messages };
   }
-  const origin = untrack(() => new URL(props.origin).origin);
+  const rawOrigin = untrack(() => props.origin);
+  const crossOrigin = hasCrossOriginPreview(rawOrigin);
+  const origin = crossOrigin ? new URL(rawOrigin!).origin : "https://preview.barq.invalid";
   const start = untrack(() => props.path ?? "/");
   const [address, setAddress] = createSignal(start);
   const [draft, setDraft] = createSignal<string | undefined>(undefined);
@@ -164,6 +178,8 @@ export function PreviewFrame(props: PreviewFrameProps) {
   const [hiddenProblems, setHiddenProblems] = createSignal<readonly Problem[] | undefined>(
     undefined,
   );
+  const [srcdoc, setSrcdoc] = createSignal<string>("");
+  let srcdocToken = createSrcdocToken();
   let frame: HTMLIFrameElement | undefined;
   /** The tabs this frame opened, which its host answers beside the frame. */
   const tabs = new Set<Window>();
@@ -172,7 +188,22 @@ export function PreviewFrame(props: PreviewFrameProps) {
     return parts(previewFrameStyles(), props.classes);
   }
 
+  function refreshSrcdoc(): void {
+    const snap = untrack(() => props.server.snapshot());
+    if (snap === undefined) return;
+    srcdocToken = createSrcdocToken();
+    setSrcdoc(buildSrcdocHtml(snap, srcdocToken, untrack(address)));
+  }
+
   function tell(message: NavigateMessage): void {
+    if (!crossOrigin) {
+      if (message.action === "reload") {
+        refreshSrcdoc();
+        return;
+      }
+      frame?.contentWindow?.postMessage({ ...message, token: srcdocToken }, "*");
+      return;
+    }
     frame?.contentWindow?.postMessage(message, origin);
   }
 
@@ -186,33 +217,62 @@ export function PreviewFrame(props: PreviewFrameProps) {
   }
 
   if (!isServer) {
-    onCleanup(
-      hostPreview({
-        server: untrack(() => props.server),
-        origin,
-        owns(page) {
-          for (const tab of tabs) if (tab.closed) tabs.delete(tab);
-          return page === frame?.contentWindow || tabs.has(page);
+    if (crossOrigin) {
+      onCleanup(
+        hostPreview({
+          server: untrack(() => props.server),
+          origin,
+          owns(page) {
+            for (const tab of tabs) if (tab.closed) tabs.delete(tab);
+            return page === frame?.contentWindow || tabs.has(page);
+          },
+          onSession(session) {
+            const shown = session.page === frame?.contentWindow ? "frame" : "tab";
+            untrack(sink)?.attach(session, shown);
+            if (shown === "frame") {
+              session.listen((event) => {
+                if (event.type === "hot" && event.status === "updated") untrack(sink)?.dismiss();
+              });
+            }
+          },
+          onNetwork(event) {
+            untrack(sink)?.record(event);
+          },
+          onLocation(url, _kind, page) {
+            if (page !== frame?.contentWindow) return;
+            setAddress(url);
+            props.onLocation?.(url);
+          },
+        }),
+      );
+    } else {
+      onCleanup(
+        hostSrcdocPreview({
+          server: untrack(() => props.server),
+          getFrame: () => frame,
+          getToken: () => srcdocToken,
+          onSession(session) {
+            untrack(sink)?.attach(session, "frame");
+          },
+          onNetwork(event) {
+            untrack(sink)?.record(event);
+          },
+          onLocation(url) {
+            setAddress(url);
+            props.onLocation?.(url);
+          },
+        }),
+      );
+      createEffect(
+        () => props.server.status().revision,
+        (rev) => {
+          if (rev > 0) refreshSrcdoc();
         },
-        onSession(session) {
-          const shown = session.page === frame?.contentWindow ? "frame" : "tab";
-          untrack(sink)?.attach(session, shown);
-          if (shown === "frame") {
-            session.listen((event) => {
-              if (event.type === "hot" && event.status === "updated") untrack(sink)?.dismiss();
-            });
-          }
-        },
-        onNetwork(event) {
-          untrack(sink)?.record(event);
-        },
-        onLocation(url, _kind, page) {
-          if (page !== frame?.contentWindow) return;
-          setAddress(url);
-          props.onLocation?.(url);
-        },
-      }),
-    );
+      );
+      if (untrack(() => props.server.snapshot()) !== undefined) {
+        refreshSrcdoc();
+      }
+    }
   }
 
   function go(path: string): void {
@@ -311,33 +371,52 @@ export function PreviewFrame(props: PreviewFrameProps) {
         <span class={cls().status} data-slot="preview-status" role="status">
           {status()}
         </span>
-        <IconButton
-          label={messages().openInNewTab}
-          size="xs"
-          onPress={() => {
-            const tab = window.open(origin + address(), "_blank");
-            if (tab !== null) tabs.add(tab);
-          }}
-        >
-          <ExternalLink />
-        </IconButton>
+        <Show when={crossOrigin}>
+          <IconButton
+            label={messages().openInNewTab}
+            size="xs"
+            onPress={() => {
+              const tab = window.open(origin + address(), "_blank");
+              if (tab !== null) tabs.add(tab);
+            }}
+          >
+            <ExternalLink />
+          </IconButton>
+        </Show>
       </div>
       <div class={cls().stage}>
         <Show when={!isServer}>
-          <iframe
-            ref={(element: HTMLIFrameElement) => {
-              frame = element;
-            }}
-            class={cls().frame}
-            data-slot="preview-page"
-            title={messages().preview}
-            src={origin + start}
-            sandbox={PREVIEW_SANDBOX}
-            allow="clipboard-write"
-            style={
-              width() === undefined ? undefined : { "--preview-width": `${String(width())}px` }
-            }
-          />
+          {crossOrigin ? (
+            <iframe
+              ref={(element: HTMLIFrameElement) => {
+                frame = element;
+              }}
+              class={cls().frame}
+              data-slot="preview-page"
+              title={messages().preview}
+              src={origin + start}
+              sandbox={PREVIEW_SANDBOX}
+              allow="clipboard-write"
+              style={
+                width() === undefined ? undefined : { "--preview-width": `${String(width())}px` }
+              }
+            />
+          ) : (
+            <iframe
+              ref={(element: HTMLIFrameElement) => {
+                frame = element;
+              }}
+              class={cls().frame}
+              data-slot="preview-page"
+              title={messages().preview}
+              srcdoc={srcdoc()}
+              sandbox={SRCDOC_SANDBOX}
+              allow="clipboard-write"
+              style={
+                width() === undefined ? undefined : { "--preview-width": `${String(width())}px` }
+              }
+            />
+          )}
         </Show>
         <Show when={props.overlay !== false && sink() !== undefined}>
           <PreviewOverlay

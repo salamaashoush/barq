@@ -59,6 +59,7 @@ export { type PackageCache, indexedDbPackageCache, memoryPackageCache } from "./
 export { type NpmOptions } from "./npm/index.ts";
 export { LOCK_FILE } from "./npm/lock.ts";
 export {
+  type PreviewBuildSnapshot,
   type PreviewServer,
   type PreviewServerOptions,
   type PreviewState,
@@ -68,6 +69,15 @@ export {
   isTestFile,
   previewServer,
 } from "./preview/server.ts";
+export {
+  SRCDOC_SANDBOX,
+  type SrcdocHostOptions,
+  buildSrcdocHtml,
+  createSrcdocToken,
+  hasCrossOriginPreview,
+  hostSrcdocPreview,
+  rewriteSrcdocSpecifiers,
+} from "./preview/srcdoc.ts";
 export {
   PREVIEW_ENGLISH,
   PREVIEW_WIDTHS,
@@ -129,5 +139,6 @@ export {
   type PlaygroundProject,
   type PlaygroundRepl,
   type PlaygroundTemplate,
+  type PlaygroundTerminal,
   createPlayground,
 } from "./playground/playground.tsx";

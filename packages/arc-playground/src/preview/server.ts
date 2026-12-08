@@ -124,6 +124,24 @@ export interface PreviewStatus {
   tests: readonly Problem[];
 }
 
+/** One compiled file entry exposed in `PreviewBuildSnapshot`. */
+export interface PreviewSnapshotFile {
+  readonly text?: string;
+  readonly bytes?: Uint8Array;
+  readonly module?: string;
+  readonly imports?: readonly string[];
+}
+
+/** Read-only compiled build snapshot exposed for zero-infra `srcdoc` previews. */
+export interface PreviewBuildSnapshot {
+  readonly revision: number;
+  readonly files: ReadonlyMap<string, PreviewSnapshotFile>;
+  readonly imports: Readonly<Record<string, string>>;
+  readonly providers: readonly string[];
+  readonly refresh: boolean;
+  readonly tailwind: boolean;
+}
+
 export interface PreviewServer {
   /** The workspace it serves. */
   readonly fs: VirtualFs;
@@ -146,6 +164,10 @@ export interface PreviewServer {
    * back to the workspace, through the version of the module the page runs.
    */
   source(url: string): string | undefined;
+  /** Current compiled build snapshot, once at least one build has succeeded. */
+  snapshot(): PreviewBuildSnapshot | undefined;
+  /** Unpacked `*.d.ts` and `package.json` declarations from npm/host packages. */
+  declarations(): Promise<Readonly<Record<string, string>>>;
   /**
    * Hears each build served after another: the files it changed and the
    * modules above them, which a preview page takes as a hot update. Returns
@@ -186,6 +208,8 @@ interface Snapshot {
   imports: Readonly<Record<string, string>>;
   /** Whether pages load React's refresh runtime before the app. */
   refresh: boolean;
+  /** Whether pages load Tailwind CSS v4 browser runtime. */
+  tailwind: boolean;
   /** The adapter's providers, by the URLs pages load them from. */
   providers: readonly string[];
   /** The test runner's setup files, by the URLs a test's worker imports them from. */
@@ -197,6 +221,8 @@ interface PageHead {
   revision: number;
   /** Load React's refresh runtime, through the import map, before any script of the page's own. */
   refresh?: boolean;
+  /** Load Tailwind CSS v4 browser runtime when the project uses Tailwind. */
+  tailwind?: boolean;
   /** Modules to load after React's refresh runtime and before any script of the page's own. */
   providers?: readonly string[];
 }
@@ -269,7 +295,11 @@ export function injectHead(
   const providers = (page?.providers ?? [])
     .map((url) => `<script type="module" src="${escapeHtml(url)}"></script>`)
     .join("");
-  const head = `${client}${map}${page?.refresh === true ? REFRESH_PREAMBLE : ""}${providers}`;
+  const TAILWIND_BROWSER_SCRIPT =
+    '<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>';
+
+  const tailwind = page?.tailwind === true ? TAILWIND_BROWSER_SCRIPT : "";
+  const head = `${client}${map}${tailwind}${page?.refresh === true ? REFRESH_PREAMBLE : ""}${providers}`;
   for (const tag of [/<head\b[^>]*>/i, /<html\b[^>]*>/i, /<!doctype[^>]*>/i]) {
     const found = tag.exec(html);
     if (found !== null) {
@@ -298,26 +328,45 @@ function sameFiles(a: ReadonlyMap<string, Served>, b: ReadonlyMap<string, Served
 
 const RSBUILD_CONFIG = /^rsbuild\.config\.[mc]?[jt]s$/;
 const RSBUILD_ENTRY = /^src\/index\.[mc]?[jt]sx?$/;
+const NEXT_PAGE = /^(?:src\/)?app\/page\.[mc]?[jt]sx?$/;
+const NEXT_LAYOUT = /^(?:src\/)?app\/layout\.[mc]?[jt]sx?$/;
+const NEXT_ENTRY_PATH = "@next/entry.tsx";
 
-/**
- * Whether a workspace of these files has a page the preview serves: its own
- * `index.html`, or the one Rsbuild writes for a config and its entry.
- */
-export function hasPage(paths: readonly string[]): boolean {
-  return paths.includes("index.html") || bundlerPage(paths) !== undefined;
+interface SyntheticEntry {
+  html: string;
+  extraFiles?: readonly Source[];
+  extraImports?: Readonly<Record<string, string>>;
+}
+
+function usesTailwind(packageJson: string | undefined, sources: readonly Source[]): boolean {
+  if (packageJson !== undefined && /"tailwindcss"\s*:/.test(packageJson)) return true;
+  return sources.some(
+    (one) =>
+      one.path.endsWith(".css") &&
+      one.content.text !== undefined &&
+      /@import\s+["']tailwindcss["']|@tailwind\s+/.test(one.content.text),
+  );
 }
 
 /**
- * The page a bundler writes for a project that has no `index.html` of its
- * own: Rsbuild's default template, its `#root` and its entry,
- * `src/index.(ts|tsx|js|jsx)`, as `rsbuild dev` serves them.
+ * Whether a workspace of these files has a page the preview serves: its own
+ * `index.html`, an Rsbuild entry, or a Next.js App Router `app/page.*` entry.
  */
-function bundlerPage(paths: readonly string[]): string | undefined {
-  if (paths.includes("index.html") || !paths.some((path) => RSBUILD_CONFIG.test(path)))
-    return undefined;
-  const entry = paths.find((path) => RSBUILD_ENTRY.test(path));
-  if (entry === undefined) return undefined;
-  return `<!doctype html>
+export function hasPage(paths: readonly string[]): boolean {
+  return paths.includes("index.html") || bundlerSynthetic(paths) !== undefined;
+}
+
+/**
+ * Synthesizes an `index.html` (and optional virtual mount entry) for projects
+ * without a root `index.html` (Rsbuild and Next.js App Router).
+ */
+function bundlerSynthetic(paths: readonly string[]): SyntheticEntry | undefined {
+  if (paths.includes("index.html")) return undefined;
+  if (paths.some((path) => RSBUILD_CONFIG.test(path))) {
+    const entry = paths.find((path) => RSBUILD_ENTRY.test(path));
+    if (entry !== undefined) {
+      return {
+        html: `<!doctype html>
 <html>
   <head>
     <meta charset="UTF-8" />
@@ -329,7 +378,109 @@ function bundlerPage(paths: readonly string[]): string | undefined {
     <div id="root"></div>
   </body>
 </html>
+`,
+      };
+    }
+  }
+  const nextPage = paths.find((path) => NEXT_PAGE.test(path));
+  if (nextPage !== undefined) {
+    const nextLayout = paths.find((path) => NEXT_LAYOUT.test(path));
+    const mountSource =
+      nextLayout === undefined
+        ? `import React from "react";
+import { createRoot } from "react-dom/client";
+import Page from "/${nextPage}";
+createRoot(document.getElementById("root")!).render(React.createElement(Page));
+`
+        : `import React from "react";
+import { createRoot } from "react-dom/client";
+import Layout from "/${nextLayout}";
+import Page from "/${nextPage}";
+function mount() {
+  const tree = React.createElement(Layout, null, React.createElement(Page));
+  createRoot(document.getElementById("root")!).render(tree);
+}
+mount();
 `;
+    const nextLinkPath = "@next/link.tsx";
+    const nextNavPath = "@next/navigation.ts";
+    const nextImagePath = "@next/image.tsx";
+    return {
+      html: `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Next.js App</title>
+    <script type="module" src="/${NEXT_ENTRY_PATH}"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+`,
+      extraFiles: [
+        { path: NEXT_ENTRY_PATH, content: { text: mountSource } },
+        {
+          path: nextLinkPath,
+          content: {
+            text: `import React from "react";
+export default function Link({ href, children, ...rest }: any) {
+  const url = typeof href === "string" ? href : (href?.pathname ?? "/");
+  return React.createElement("a", {
+    ...rest,
+    href: url,
+    onClick: (e: any) => {
+      rest.onClick?.(e);
+      if (!e.defaultPrevented && url.startsWith("/")) {
+        e.preventDefault();
+        history.pushState({}, "", url);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+    },
+  }, children);
+}
+`,
+          },
+        },
+        {
+          path: nextNavPath,
+          content: {
+            text: `export function usePathname() { return location.pathname; }
+export function useSearchParams() { return new URLSearchParams(location.search); }
+export function useParams() { return {}; }
+export function useRouter() {
+  return {
+    push: (url: string) => { history.pushState({}, "", url); window.dispatchEvent(new PopStateEvent("popstate")); },
+    replace: (url: string) => { history.replaceState({}, "", url); window.dispatchEvent(new PopStateEvent("popstate")); },
+    back: () => history.back(),
+    forward: () => history.forward(),
+    refresh: () => location.reload(),
+    prefetch: () => {},
+  };
+}
+`,
+          },
+        },
+        {
+          path: nextImagePath,
+          content: {
+            text: `import React from "react";
+export default function Image({ src, alt = "", ...rest }: any) {
+  return React.createElement("img", { src: typeof src === "string" ? src : src?.src ?? "", alt, ...rest });
+}
+`,
+          },
+        },
+      ],
+      extraImports: {
+        "next/link": urlOf(nextLinkPath),
+        "next/navigation": urlOf(nextNavPath),
+        "next/image": urlOf(nextImagePath),
+      },
+    };
+  }
+  return undefined;
 }
 
 function messagePage(title: string, lines: readonly string[]): string {
@@ -631,10 +782,15 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       ([specifier, text]) => ({ specifier, path: envPath(specifier), text }),
     );
     const envImports = Object.fromEntries(env.map((one) => [one.specifier, urlOf(one.path)]));
-    const page = bundlerPage(read.paths);
+    const synthetic = bundlerSynthetic(read.paths);
     const sources: Source[] = [
       ...read.paths.map((path, index) => ({ path, content: read.contents[index] ?? {} })),
-      ...(page === undefined ? [] : [{ path: "index.html", content: { text: page } }]),
+      ...(synthetic === undefined
+        ? []
+        : [
+            { path: "index.html", content: { text: synthetic.html } },
+            ...(synthetic.extraFiles ?? []),
+          ]),
       ...env.map((one) => ({ path: one.path, content: { text: one.text } })),
     ];
     const nextLayout = sources.map((one) => one.path).join("\n");
@@ -644,6 +800,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     const known = new Set(sources.map((one) => one.path));
     const refreshes = refresh !== undefined && hasReact(read.packageJson);
+    const tailwind = usesTailwind(read.packageJson, sources);
     const runnerImports: Record<string, string> =
       options.tests === undefined
         ? {}
@@ -654,9 +811,10 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       refreshes ? { "react-refresh": REFRESH_RANGE } : {},
       runnerImports,
     );
+    const syntheticImports = synthetic?.extraImports ?? {};
     const context: CompileContext = {
       isFile: (path) => known.has(path),
-      imports: { ...runnerImports, ...envImports, ...imports },
+      imports: { ...syntheticImports, ...runnerImports, ...envImports, ...imports },
       tsconfig: read.tsconfig,
       env: read.env,
       resolvePackage: session?.importUrl,
@@ -755,7 +913,11 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         if (kept.compiled.files !== undefined) served.imports = kept.compiled.files;
       }
     }
-    let pageImports: Readonly<Record<string, string>> = { ...envImports, ...imports };
+    let pageImports: Readonly<Record<string, string>> = {
+      ...syntheticImports,
+      ...envImports,
+      ...imports,
+    };
     let refreshing = false;
     if (session !== undefined && !problems.some(isError)) {
       if (refreshes) {
@@ -776,7 +938,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       for (const [path, code] of Object.entries(installed.files)) {
         files.set(path, { text: code, module: code });
       }
-      pageImports = { ...installed.imports, ...envImports, ...imports };
+      pageImports = { ...syntheticImports, ...installed.imports, ...envImports, ...imports };
       const { lock } = installed;
       const fresh = read.lock === undefined && lock === EMPTY_LOCK_TEXT;
       // A project with no package.json installs nothing of its own: only the
@@ -802,6 +964,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
       !sameFiles(snapshot.files, files) ||
       !sameImports(snapshot.imports, pageImports) ||
       snapshot.refresh !== refreshing ||
+      snapshot.tailwind !== tailwind ||
       !sameList(snapshot.providers, providers) ||
       !sameList(snapshot.testSetup, testSetup);
     const failed = problems.some(isError);
@@ -815,7 +978,14 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         };
     const before = snapshot;
     if (!failed && changed) {
-      snapshot = { files, imports: pageImports, refresh: refreshing, providers, testSetup };
+      snapshot = {
+        files,
+        imports: pageImports,
+        refresh: refreshing,
+        tailwind,
+        providers,
+        testSetup,
+      };
     }
     setStatus(next);
     if (!failed && changed && snapshot !== undefined) {
@@ -914,6 +1084,14 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     }
     let path = url.path === "" || url.path.endsWith("/") ? `${url.path}index.html` : url.path;
     let file = current.files.get(path);
+    if (file === undefined && !path.startsWith("public/")) {
+      const publicPath = `public/${path}`;
+      const publicFile = current.files.get(publicPath);
+      if (publicFile !== undefined) {
+        path = publicPath;
+        file = publicFile;
+      }
+    }
     if (file === undefined && page && ["", "html"].includes(extensionOf(path))) {
       path = "index.html";
       file = current.files.get(path);
@@ -977,6 +1155,7 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
         injectHead(file.text ?? "", snapshot?.imports ?? imports, {
           revision: untrack(status).revision,
           refresh: snapshot?.refresh === true,
+          tailwind: snapshot?.tailwind === true,
           providers: snapshot?.providers ?? [],
         }),
       );
@@ -1041,6 +1220,21 @@ export function previewServer(options: PreviewServerOptions): PreviewServer {
     build,
     source(url) {
       return answered.get(url) ?? snapshot?.files.get(splitUrl(url).path)?.module;
+    },
+    snapshot() {
+      if (snapshot === undefined) return undefined;
+      return {
+        revision: untrack(status).revision,
+        files: snapshot.files,
+        imports: snapshot.imports,
+        providers: snapshot.providers,
+        refresh: snapshot.refresh,
+        tailwind: snapshot.tailwind,
+      };
+    },
+    async declarations() {
+      if (dependencies === undefined) return {};
+      return dependencies.declarations();
     },
     onUpdate(listener) {
       listeners.add(listener);

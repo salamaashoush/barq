@@ -130,10 +130,137 @@ function mapBare(specifier: string, imports: Readonly<Record<string, string>>): 
   return best === undefined ? undefined : imports[best] + specifier.slice(best.length);
 }
 
+interface TsconfigPaths {
+  baseUrl: string;
+  paths: Readonly<Record<string, readonly string[]>>;
+}
+
+const parsedTsconfigs = new Map<string, TsconfigPaths | null>();
+
+function stripJsonComments(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i] ?? "";
+    const next = text[i + 1] ?? "";
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      i += 2;
+      while (i < text.length && text[i] !== "\n") i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out.replace(/,\s*([}\]])/g, "$1");
+}
+
+interface RawTsconfigCompilerOptions {
+  baseUrl?: unknown;
+  paths?: unknown;
+}
+
+interface RawTsconfig {
+  compilerOptions?: RawTsconfigCompilerOptions;
+}
+
+function parseTsconfigPaths(tsconfig: string | undefined): TsconfigPaths | undefined {
+  if (tsconfig === undefined || tsconfig.trim() === "") return undefined;
+  const cached = parsedTsconfigs.get(tsconfig);
+  if (cached !== undefined) return cached ?? undefined;
+  try {
+    const parsed = JSON.parse(stripJsonComments(tsconfig)) as RawTsconfig;
+    const opts = parsed.compilerOptions;
+    const rawBase =
+      typeof opts?.baseUrl === "string"
+        ? opts.baseUrl.replace(/^\.?\//, "").replace(/\/+$/, "")
+        : "";
+    const baseUrl = rawBase === "." ? "" : rawBase;
+    const rawPaths = opts?.paths;
+    const paths: Record<string, string[]> = {};
+    if (rawPaths !== null && typeof rawPaths === "object") {
+      for (const [pattern, targets] of Object.entries(rawPaths as Record<string, unknown>)) {
+        if (Array.isArray(targets)) {
+          const valid = targets.filter((t): t is string => typeof t === "string");
+          if (valid.length > 0) paths[pattern] = valid;
+        }
+      }
+    }
+    const result: TsconfigPaths | null =
+      Object.keys(paths).length > 0 || baseUrl !== "" ? { baseUrl, paths } : null;
+    if (parsedTsconfigs.size > 32) parsedTsconfigs.clear();
+    parsedTsconfigs.set(tsconfig, result);
+    return result ?? undefined;
+  } catch {
+    parsedTsconfigs.set(tsconfig, null);
+    return undefined;
+  }
+}
+
+function resolveTsconfigPath(
+  specifier: string,
+  importer: string,
+  context: CompileContext,
+): string | undefined {
+  const config = parseTsconfigPaths(context.tsconfig);
+  if (config === undefined) return undefined;
+  const prefix = config.baseUrl === "" ? "" : `${config.baseUrl}/`;
+  for (const [pattern, targets] of Object.entries(config.paths)) {
+    const star = pattern.indexOf("*");
+    let wildcard: string | undefined;
+    if (star === -1) {
+      if (specifier !== pattern) continue;
+      wildcard = "";
+    } else {
+      const before = pattern.slice(0, star);
+      const after = pattern.slice(star + 1);
+      if (
+        !specifier.startsWith(before) ||
+        !specifier.endsWith(after) ||
+        specifier.length < before.length + after.length
+      ) {
+        continue;
+      }
+      wildcard = specifier.slice(before.length, specifier.length - after.length);
+    }
+    for (const target of targets) {
+      const substituted = target.includes("*") ? target.replace("*", wildcard) : target;
+      const normalized = `${prefix}${substituted.replace(/^\.\//, "").replace(/^\//, "")}`;
+      const found = findFile(normalized, importer, context);
+      if (found !== undefined) return found;
+    }
+  }
+  if (config.baseUrl !== "") {
+    return findFile(`${prefix}${specifier}`, importer, context);
+  }
+  return undefined;
+}
+
 /**
  * Where an import in `importer` points on the preview origin: a workspace file
  * by its URL, with any `?raw` or `?url` kept, a bare specifier through
- * `imports`, and a URL as it is.
+ * `imports` or `tsconfig.json` `paths`, and a URL as it is.
  */
 export function resolveImport(
   importer: string,
@@ -153,6 +280,8 @@ export function resolveImport(
     if (found === undefined) return { error: `Could not resolve "${specifier}"` };
     return { url: urlOf(found) + query };
   }
+  const alias = resolveTsconfigPath(bare, importer, context);
+  if (alias !== undefined) return { url: urlOf(alias) + query };
   return { error: `"${bare}" is not a workspace file and the preview has no URL for it` };
 }
 

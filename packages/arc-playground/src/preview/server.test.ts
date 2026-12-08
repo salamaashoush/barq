@@ -660,3 +660,92 @@ describe("injectHead", () => {
     );
   });
 });
+
+describe("modern framework & tsconfig support", () => {
+  test("resolves tsconfig.json JSONC paths aliases and baseUrl", async () => {
+    const fs = virtualFs({
+      "index.html":
+        '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>',
+      "tsconfig.json": [
+        "{",
+        "  // Path alias for src/",
+        '  "compilerOptions": {',
+        '    "baseUrl": ".",',
+        '    "paths": {',
+        '      "@/*": ["./src/*"],',
+        "    },",
+        "  },",
+        "}",
+      ].join("\n"),
+      src: {
+        "main.ts": 'import { value } from "@/lib/answer";\nconsole.log(value);\n',
+        lib: {
+          "answer.ts": "export const value = 42;\n",
+        },
+      },
+    });
+    const server = serve(fs);
+    const status = await server.build();
+    expect(status.state).toBe("ready");
+    expect(status.problems).toEqual([]);
+    const compiled = await text(server, "/src/main.ts", "script");
+    expect(compiled).toContain("/src/lib/answer.ts");
+  });
+
+  test("serves files from public/ at the root URL", async () => {
+    const fs = virtualFs({
+      "index.html": "<!doctype html><html><body>hi</body></html>",
+      public: {
+        "favicon.svg": '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+      },
+    });
+    const server = serve(fs);
+    await server.build();
+    const res = await server.respond(get("/favicon.svg"));
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/svg+xml");
+  });
+
+  test("synthesizes a preview page for Next.js App Router projects and shims next/link", async () => {
+    expect(hasPage(["next.config.mjs", "src/app/page.tsx"])).toBe(true);
+    const fs = virtualFs({
+      "next.config.mjs": "export default {};\n",
+      "tsconfig.json":
+        '{ "compilerOptions": { "jsx": "react-jsx", "paths": { "@/*": ["./src/*"] } } }',
+      src: {
+        app: {
+          "layout.tsx":
+            "export default function RootLayout({ children }: { children: any }) { return <main>{children}</main>; }\n",
+          "page.tsx":
+            'import Link from "next/link";\nexport default function Home() { return <Link href="/about">About</Link>; }\n',
+        },
+      },
+    });
+    const server = serve(fs);
+    const status = await server.build();
+    expect(status.state).toBe("ready");
+    expect(status.problems).toEqual([]);
+    const html = await text(server, "/", "iframe");
+    expect(html).toContain("/@next/entry.tsx");
+    expect(html).toContain('"next/link":"/%40next/link.tsx"');
+    const pageJs = await text(server, "/src/app/page.tsx");
+    expect(pageJs).toContain("next/link");
+  });
+
+  test("injects Tailwind CSS v4 browser runtime when CSS uses @import tailwindcss", async () => {
+    const fs = virtualFs({
+      "index.html":
+        '<!doctype html><html><head></head><body><script type="module" src="/src/main.ts"></script></body></html>',
+      src: {
+        "main.ts": 'import "./index.css";\n',
+        "index.css": '@import "tailwindcss";\n',
+      },
+    });
+    const server = serve(fs);
+    const status = await server.build();
+    expect(status.state).toBe("ready");
+    expect(server.snapshot()?.tailwind).toBe(true);
+    const html = await text(server, "/", "iframe");
+    expect(html).toContain("@tailwindcss/browser@4");
+  });
+});

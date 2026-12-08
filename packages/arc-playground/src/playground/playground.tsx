@@ -104,6 +104,7 @@ import { PreviewConsoleView } from "../preview/console-view.tsx";
 import { PreviewFrame } from "../preview/frame.tsx";
 import { PREVIEW_COMPILER, PREVIEW_REFRESH } from "../preview/protocol.ts";
 import { type PreviewServer, hasPage, isTestFile, previewServer } from "../preview/server.ts";
+import { hasCrossOriginPreview } from "../preview/srcdoc.ts";
 import type { NpmOptions } from "../npm/index.ts";
 import { LOCK_FILE } from "../npm/lock.ts";
 import { ProjectsDialog, type ProjectsTab, type ProjectTemplate } from "../projects/dialog.tsx";
@@ -160,7 +161,7 @@ export interface PlaygroundPreviewRunning {
 }
 
 interface Running extends PlaygroundPreviewRunning {
-  tests: PreviewTests;
+  tests?: PreviewTests;
 }
 
 /** What a shared link carries. */
@@ -208,13 +209,24 @@ export interface PlaygroundBuild {
 }
 
 export interface PlaygroundPreview {
-  /** The preview origin; the preview is off while it is empty. */
-  origin: string;
+  /**
+   * Optional dedicated preview origin (`http://127.0.0.1:4701`,
+   * `https://preview.example.com`). When omitted, empty, or same-origin,
+   * the preview automatically runs in strict opaque-origin `srcdoc` mode
+   * so static hosts such as GitHub Pages work out of the box.
+   */
+  origin?: string;
+  /**
+   * Explicit URL for `esbuild.wasm` when running in single-origin `srcdoc`
+   * mode. Defaults to the origin's `/esbuild.wasm` in cross-origin mode, or
+   * jsDelivr's `esbuild-wasm@0.28.2/esbuild.wasm` fallback.
+   */
+  wasmURL?: string;
   /**
    * Reactive: whether the project has a page to preview, which opens the
-   * pane. The preview origin starts for a page, or for the TypeScript tests
-   * it runs, whichever comes first. @default the page `previewServer` serves:
-   * an `index.html`, or an Rsbuild config with its entry
+   * pane. The preview starts for a page, or for the TypeScript tests it runs,
+   * whichever comes first. @default the page `previewServer` serves: an
+   * `index.html`, an Rsbuild entry, or a Next.js App Router `app/page.*`
    */
   present?: (fs: VirtualFs) => boolean;
   adapter?: PreviewAdapter;
@@ -222,6 +234,23 @@ export interface PlaygroundPreview {
   npm?: () => Promise<NpmOptions> | NpmOptions;
   /** Services only the workspace's TypeScript tests call. */
   testServices?: Readonly<Record<string, PreviewService>>;
+  /**
+   * Called whenever installed/hosted npm packages produce updated `*.d.ts`
+   * declarations so the host can feed them into TypeScript IntelliSense.
+   */
+  onDeclarations?: (declarations: Readonly<Record<string, string>>) => void;
+}
+
+/** Integrated terminal panel (for `@barqjs/arc-terminal` virtual shell, `unkernel`, or remote PTY). */
+export interface PlaygroundTerminal {
+  /** Panel tab label. @default "Terminal" */
+  label?: string;
+  /** Renders the terminal view inside the bottom panel. */
+  content: () => Child;
+  /** Optional buttons in the terminal tab strip. */
+  actions?: () => Child;
+  /** Called when the user focuses the terminal via `Focus Terminal` command. */
+  onFocus?: () => void;
 }
 
 export interface PlaygroundRepl {
@@ -274,6 +303,7 @@ export interface PlaygroundMessages {
   settingsContents: string;
   console: string;
   repl: string;
+  terminal: string;
   problems: string;
   output: string;
   preview: string;
@@ -311,11 +341,13 @@ export interface PlaygroundMessages {
   saveProject: string;
   shareProject: string;
   newFile: string;
+  goToFile: string;
   openExample: string;
   runAllTests: string;
   rerunFailedTests: string;
   view: string;
   focusRepl: string;
+  focusTerminal: string;
   togglePreview: string;
   sharedName: string;
   importedName: string;
@@ -332,6 +364,7 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   settingsContents: "Setting groups",
   console: "Console",
   repl: "REPL",
+  terminal: "Terminal",
   problems: "Problems",
   output: "Output",
   preview: "Preview",
@@ -372,11 +405,13 @@ export const PLAYGROUND_ENGLISH: PlaygroundMessages = {
   saveProject: "Save project",
   shareProject: "Share project",
   newFile: "New file",
+  goToFile: "Go to file",
   openExample: "Open example",
   runAllTests: "Run all tests",
   rerunFailedTests: "Rerun failed tests",
   view: "View",
   focusRepl: "Focus REPL",
+  focusTerminal: "Focus Terminal",
   togglePreview: "Toggle preview",
   sharedName: "Shared project",
   importedName: "imported",
@@ -392,6 +427,8 @@ export interface PlaygroundOptions {
   templates?: readonly PlaygroundTemplate[];
   /** The REPL panel, talking to the language's own session. */
   repl?: PlaygroundRepl;
+  /** An integrated terminal panel (`@barqjs/arc-terminal` virtual shell, `unkernel`, or remote PTY). */
+  terminal?: PlaygroundTerminal;
   /** Tests besides the workspace's TypeScript ones, which run in the preview. */
   tests?: readonly TestProvider[];
   preview?: PlaygroundPreview;
@@ -710,9 +747,50 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   }
   editorCommands(() => editors().get(documents.active() ?? ""));
   const languageProblems = client === undefined ? () => [] : workspaceProblems(client, { root });
+  const [monacoProblems, setMonacoProblems] = createSignal<readonly Problem[]>([]);
+  if (
+    language?.monaco !== undefined &&
+    typeof language.monaco.editor?.onDidChangeMarkers === "function" &&
+    typeof language.monaco.editor?.getModelMarkers === "function"
+  ) {
+    const monacoApi = language.monaco;
+    const lspOwner = language.id;
+    const matchesLanguage = language.matches;
+    function syncMarkers(): void {
+      const next: Problem[] = [];
+      for (const marker of monacoApi.editor.getModelMarkers({})) {
+        if (marker.owner === lspOwner || marker.owner === `lsp:${lspOwner}`) continue;
+        const uri = marker.resource.toString();
+        if (!uri.startsWith(root)) continue;
+        const path = pathOf(uri);
+        if (matchesLanguage(path)) continue;
+        const severity: Problem["severity"] =
+          marker.severity >= monacoApi.MarkerSeverity.Error
+            ? "error"
+            : marker.severity >= monacoApi.MarkerSeverity.Warning
+              ? "warning"
+              : "info";
+        next.push({
+          severity,
+          message: marker.message,
+          location: {
+            uri: path,
+            line: marker.startLineNumber,
+            column: marker.startColumn,
+          },
+          source: marker.owner || "editor",
+        });
+      }
+      setMonacoProblems(next);
+    }
+    const disposable = monacoApi.editor.onDidChangeMarkers(syncMarkers);
+    syncMarkers();
+    onCleanup(() => disposable.dispose());
+  }
   const [built, setBuilt] = createSignal<readonly Problem[]>([]);
   const found = createMemo<Problem[]>(() => [
     ...languageProblems(),
+    ...monacoProblems(),
     ...built(),
     ...(preview()?.server.status().problems ?? []),
   ]);
@@ -777,34 +855,53 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   );
   // The origin runs the workspace's TypeScript tests too, so they start it without a page.
   const needed = createMemo(() => present() || fs.files().some(isTestFile));
+  const DEFAULT_ESBUILD_WASM = "https://cdn.jsdelivr.net/npm/esbuild-wasm@0.28.2/esbuild.wasm";
   let starting = false;
   createEffect(needed, (has) => {
-    if (!has || previewOptions === undefined || previewOptions.origin === "") return;
+    if (!has || previewOptions === undefined) return;
     if (untrack(preview) !== undefined || starting) return;
+    const crossOrigin = hasCrossOriginPreview(previewOptions.origin);
+    if (!crossOrigin && !present()) return;
     starting = true;
-    const origin = previewOptions.origin;
+    const origin = crossOrigin ? previewOptions.origin! : "https://preview.barq.invalid";
+    const wasmURL =
+      previewOptions.wasmURL ?? (crossOrigin ? origin + PREVIEW_COMPILER : DEFAULT_ESBUILD_WASM);
     void Promise.resolve(previewOptions.npm?.() ?? {})
       .then((npm) => {
         const server = previewServer({
           fs,
-          wasmURL: origin + PREVIEW_COMPILER,
-          refreshURL: origin + PREVIEW_REFRESH,
+          wasmURL,
+          ...(crossOrigin ? { refreshURL: origin + PREVIEW_REFRESH } : {}),
           npm,
           tests: isTestFile,
           ...(previewOptions.adapter === undefined ? {} : { adapter: previewOptions.adapter }),
         });
+        if (previewOptions.onDeclarations !== undefined) {
+          const notifyDecls = previewOptions.onDeclarations;
+          function pushDecls(): void {
+            void server.declarations().then((decls) => {
+              if (Object.keys(decls).length > 0) notifyDecls(decls);
+            });
+          }
+          server.onUpdate(pushDecls);
+          void server.build().then(pushDecls);
+        }
         const console = previewConsole({ server, origin });
-        const runner = previewTests({
-          server,
-          origin,
-          console,
-          ...(previewOptions.testServices === undefined
-            ? {}
-            : { services: previewOptions.testServices }),
-        });
-        previewRunner = runner;
-        setPreview({ server, console, tests: runner });
-        void tests.refresh();
+        if (crossOrigin) {
+          const runner = previewTests({
+            server,
+            origin,
+            console,
+            ...(previewOptions.testServices === undefined
+              ? {}
+              : { services: previewOptions.testServices }),
+          });
+          previewRunner = runner;
+          setPreview({ server, console, tests: runner });
+          void tests.refresh();
+        } else {
+          setPreview({ server, console });
+        }
       })
       .catch((error: unknown) => {
         log(messages.preview, "error", error instanceof Error ? error.message : String(error));
@@ -815,7 +912,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
   });
   onCleanup(() => {
     const running = untrack(preview);
-    running?.tests.dispose();
+    running?.tests?.dispose();
     running?.console.dispose();
     running?.server.dispose();
   });
@@ -969,6 +1066,28 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     show(path);
   }
 
+  async function chooseFile(): Promise<void> {
+    const files = fs.files().filter(listed);
+    if (files.length === 0) return;
+    const active = untrack(() => documents.active());
+    const chosen = await quickPick({
+      title: messages.goToFile,
+      ...(active !== undefined && files.includes(active) ? { value: active } : {}),
+      groups: [
+        {
+          id: "files",
+          label: messages.explorer,
+          options: files.map((path) => ({
+            id: path,
+            label: nameOf(path),
+            description: path,
+          })),
+        },
+      ],
+    });
+    if (chosen !== undefined) show(chosen);
+  }
+
   async function chooseExample(): Promise<void> {
     const id = await quickPick({
       title: messages.openExample,
@@ -1014,6 +1133,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
         },
         { label: messages.shareProject, keys: "mod+shift+s", onSelect: () => setSharing(true) },
         { label: messages.newFile, keys: "mod+alt+n", onSelect: newFile },
+        { label: messages.goToFile, keys: "mod+p", onSelect: () => void chooseFile() },
         ...(examples.length === 0
           ? []
           : [{ label: messages.openExample, onSelect: () => void chooseExample() }]),
@@ -1063,6 +1183,18 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                 onSelect: () => {
                   untrack(layout)?.showPanel("repl");
                   untrack(repl)?.focus();
+                },
+              },
+            ]),
+        ...(options.terminal === undefined
+          ? []
+          : [
+              {
+                label: messages.focusTerminal,
+                keys: options.repl === undefined ? "mod+`" : "mod+shift+`",
+                onSelect: () => {
+                  untrack(layout)?.showPanel("terminal");
+                  options.terminal?.onFocus?.();
                 },
               },
             ]),
@@ -1215,6 +1347,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
     function panels(): WorkbenchPanel[] {
       const running = preview();
       const own = options.repl;
+      const term = options.terminal;
       return [
         ...(running === undefined
           ? []
@@ -1232,6 +1365,17 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                     onOpenLocation={goTo}
                   />
                 ),
+              } satisfies WorkbenchPanel,
+            ]),
+        ...(term === undefined
+          ? []
+          : [
+              {
+                id: "terminal",
+                label: term.label ?? messages.terminal,
+                keys: "g t",
+                ...(term.actions === undefined ? {} : { actions: term.actions }),
+                content: term.content,
               } satisfies WorkbenchPanel,
             ]),
         ...(own === undefined
@@ -1484,19 +1628,9 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                           <EmptyState
                             placement="section"
                             icon={<Globe />}
-                            heading={
-                              previewOptions.origin === ""
-                                ? messages.previewOff
-                                : !present()
-                                  ? messages.noPage
-                                  : messages.previewStarting
-                            }
+                            heading={!present() ? messages.noPage : messages.previewStarting}
                             description={
-                              previewOptions.origin === ""
-                                ? messages.previewOffHint
-                                : !present()
-                                  ? messages.noPageHint
-                                  : messages.previewStartingHint
+                              !present() ? messages.noPageHint : messages.previewStartingHint
                             }
                           />
                         </div>
@@ -1505,7 +1639,7 @@ export function createPlayground(options: PlaygroundOptions): Playground {
                       {(running: PlaygroundPreviewRunning) => (
                         <PreviewFrame
                           server={running.server}
-                          origin={previewOptions.origin}
+                          origin={previewOptions.origin ?? ""}
                           console={running.console}
                           onOpenLocation={goTo}
                         />

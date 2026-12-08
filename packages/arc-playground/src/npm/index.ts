@@ -77,6 +77,11 @@ export interface Dependencies {
   ): DependencySession;
   /** A file of a package by its path on the preview origin (`@npm/katex@0.16.0/dist/katex.css`). */
   file(path: string): Promise<Uint8Array | undefined>;
+  /**
+   * Type declarations (`*.d.ts`, `*.d.mts`, `*.d.cts`, and `package.json`) from
+   * every currently installed or hosted package, keyed as `node_modules/<pkg>/<file>`.
+   */
+  declarations(): Promise<Readonly<Record<string, string>>>;
 }
 
 const encoder = new TextEncoder();
@@ -253,6 +258,49 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
     };
   }
 
+  const textDecoder = new TextDecoder();
+
+  async function declarations(): Promise<Readonly<Record<string, string>>> {
+    const out: Record<string, string> = {};
+    const collected = new Map<string, PackageSource>();
+    for (const [name, entry] of hosted) {
+      collected.set(name, entry.source);
+    }
+    for (const [id, source] of store.sources) {
+      const name = nameOfId(id);
+      if (!collected.has(name)) collected.set(name, source);
+    }
+    for (const [id, locked] of Object.entries(latestLock.packages)) {
+      const name = nameOfId(id);
+      if (collected.has(name) || locked.resolved === undefined) continue;
+      collected.set(name, {
+        name,
+        version: id.slice(name.length + 1),
+        resolved: locked.resolved,
+        ...(locked.integrity === undefined ? {} : { integrity: locked.integrity }),
+      });
+    }
+    await Promise.all(
+      [...collected.entries()].map(async ([name, source]) => {
+        try {
+          const files = await store.files(source);
+          for (const [filePath, bytes] of files) {
+            if (
+              filePath === "package.json" ||
+              filePath.endsWith("/package.json") ||
+              /\.d\.[mc]?ts$/.test(filePath)
+            ) {
+              out[`node_modules/${name}/${filePath}`] = textDecoder.decode(bytes);
+            }
+          }
+        } catch {
+          // Best-effort: skip packages whose tarball could not be read.
+        }
+      }),
+    );
+    return out;
+  }
+
   return {
     session,
     async file(path) {
@@ -271,5 +319,6 @@ export function npmDependencies(options: NpmOptions = {}): Dependencies {
       if (source === undefined) return undefined;
       return (await store.files(source)).get(file);
     },
+    declarations,
   };
 }

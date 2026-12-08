@@ -7,6 +7,7 @@ import { PreviewFrame } from "./frame.tsx";
 import { PREVIEW_SANDBOX } from "./host.ts";
 import type { ContextEvent, NavigateMessage } from "./protocol.ts";
 import type { PreviewServer, PreviewStatus } from "./server.ts";
+import { SRCDOC_SANDBOX } from "./srcdoc.ts";
 
 const ORIGIN = "http://127.0.0.1:4701";
 
@@ -30,6 +31,8 @@ function fakeServer() {
     testSetup: () => [],
     status,
     source: () => undefined,
+    snapshot: () => undefined,
+    declarations: () => Promise.resolve({}),
     respond: () => Promise.resolve({ status: 404, headers: {}, body: "" }),
     build: () => Promise.resolve(status()),
     onUpdate: () => () => {},
@@ -219,5 +222,31 @@ describe("PreviewFrame", () => {
     width.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(frame.style.getPropertyValue("--preview-width")).toBe("");
+  });
+
+  test("falls back to opaque-origin srcdoc sandbox when no cross-origin preview origin is configured", async () => {
+    const { server, setStatus } = fakeServer();
+    server.snapshot = () => ({
+      revision: 1,
+      files: new Map([
+        [
+          "index.html",
+          { text: '<!doctype html><html><body><div id="root">hi</div></body></html>' },
+        ],
+      ]),
+      imports: {},
+      providers: [],
+      refresh: false,
+      tailwind: false,
+    });
+    setStatus({ state: "ready", revision: 1, problems: [], tests: [] });
+    render(() => <PreviewFrame server={server} />);
+    await settle();
+    const frame = document.querySelector<HTMLIFrameElement>('[data-slot="preview-page"]')!;
+    expect(frame.getAttribute("sandbox")).toBe(SRCDOC_SANDBOX);
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+    expect(frame.getAttribute("src")).toBeNull();
+    expect(frame.getAttribute("srcdoc")).toContain("barq-preview:srcdoc-ready");
+    expect(screen.queryByRole("link", { name: "Open in new tab" })).toBeNull();
   });
 });
