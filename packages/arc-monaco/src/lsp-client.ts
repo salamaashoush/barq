@@ -53,6 +53,13 @@ export interface MonacoLanguageClientOptions {
   initializationOptions?: unknown;
   /** Answers `workspace/configuration` requests for a section. */
   configuration?: (section: string) => unknown;
+  /**
+   * Skip registering a global `monaco.editor.registerEditorOpener` handler.
+   * Set to `true` when `createLanguageRegistry` owns a single centralized opener
+   * across multiple language clients.
+   * @default false
+   */
+  skipEditorOpener?: boolean;
 }
 
 export interface MonacoLanguageClient {
@@ -609,24 +616,26 @@ export function monacoLanguageClient(options: MonacoLanguageClientOptions): Mona
   );
 
   // Register cross-file editor opener so Cmd+Click / F12 across workspace files opens the right tab.
-  disposables.push(
-    m.editor.registerEditorOpener({
-      openCodeEditor(_source, resource, selectionOrPosition) {
-        const uri = resource.toString();
-        let range: lsp.Range | undefined;
-        if (selectionOrPosition) {
-          if ("startLineNumber" in selectionOrPosition) {
-            range = monacoToLspRange(selectionOrPosition);
-          } else {
-            const p = monacoToLspPosition(selectionOrPosition);
-            range = { start: p, end: p };
+  if (options.skipEditorOpener !== true) {
+    disposables.push(
+      m.editor.registerEditorOpener({
+        openCodeEditor(_source, resource, selectionOrPosition) {
+          const uri = resource.toString();
+          let range: lsp.Range | undefined;
+          if (selectionOrPosition) {
+            if ("startLineNumber" in selectionOrPosition) {
+              range = monacoToLspRange(selectionOrPosition);
+            } else {
+              const p = monacoToLspPosition(selectionOrPosition);
+              range = { start: p, end: p };
+            }
           }
-        }
-        navigate(uri, range);
-        return true;
-      },
-    }),
-  );
+          navigate(uri, range);
+          return true;
+        },
+      }),
+    );
+  }
 
   // 1. Hover
   disposables.push(

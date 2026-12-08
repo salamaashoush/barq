@@ -41,6 +41,16 @@
       "barq": "./src/index.ts",
       "bun": "./src/index.ts"
     },
+    "./typescript": {
+      "types": "./src/typescript.ts",
+      "barq": "./src/typescript.ts",
+      "bun": "./src/typescript.ts"
+    },
+    "./shiki": {
+      "types": "./src/shiki.ts",
+      "barq": "./src/shiki.ts",
+      "bun": "./src/shiki.ts"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
