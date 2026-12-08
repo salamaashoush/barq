@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, onCleanup, untrack } from "@barqjs/core";
+import { Show, createSignal, onCleanup, untrack } from "@barqjs/core";
 import { variants } from "@barqjs/css";
 import { type Customisable, IconButton, type SourceLocation, Status, parts } from "@barqjs/arc";
 import {
@@ -34,7 +34,9 @@ import {
   createSrcdocToken,
   hasCrossOriginPreview,
   hostSrcdocPreview,
+  rewriteSrcdocSpecifiers,
 } from "./srcdoc.ts";
+import { extensionOf, splitUrl } from "./files.ts";
 
 export interface PreviewMessages {
   preview: string;
@@ -67,6 +69,11 @@ export const PREVIEW_ENGLISH: PreviewMessages = {
   errors: (count) => (count === 1 ? "1 error" : `${String(count)} errors`),
   warnings: (count) => (count === 1 ? "1 warning" : `${String(count)} warnings`),
 };
+
+interface HotCssEntry {
+  path: string;
+  text: string;
+}
 
 /** The widths the preview can be drawn at besides the room it has. */
 export const PREVIEW_WIDTHS: readonly number[] = [390, 768, 1280];
@@ -179,6 +186,7 @@ export function PreviewFrame(props: PreviewFrameProps) {
     undefined,
   );
   const [srcdoc, setSrcdoc] = createSignal<string>("");
+  const previewStorage = new Map<string, string>();
   let srcdocToken = createSrcdocToken();
   let frame: HTMLIFrameElement | undefined;
   /** The tabs this frame opened, which its host answers beside the frame. */
@@ -192,7 +200,11 @@ export function PreviewFrame(props: PreviewFrameProps) {
     const snap = untrack(() => props.server.snapshot());
     if (snap === undefined) return;
     srcdocToken = createSrcdocToken();
-    setSrcdoc(buildSrcdocHtml(snap, srcdocToken, untrack(address)));
+    setSrcdoc(
+      buildSrcdocHtml(snap, srcdocToken, untrack(address), {
+        storage: Object.fromEntries(previewStorage),
+      }),
+    );
   }
 
   function tell(message: NavigateMessage): void {
@@ -261,13 +273,64 @@ export function PreviewFrame(props: PreviewFrameProps) {
             setAddress(url);
             props.onLocation?.(url);
           },
+          onStorage(op, key, value) {
+            if (op === "clear") previewStorage.clear();
+            else if (op === "remove" && key !== undefined) previewStorage.delete(key);
+            else if (op === "set" && key !== undefined && value !== undefined) {
+              previewStorage.set(key, value);
+            }
+          },
         }),
       );
-      createEffect(
-        () => props.server.status().revision,
-        (rev) => {
-          if (rev > 0) refreshSrcdoc();
-        },
+      onCleanup(
+        untrack(() => props.server).onUpdate((update) => {
+          const snap = untrack(() => props.server.snapshot());
+          if (snap === undefined) return;
+          if (untrack(srcdoc) === "" || update.reload !== undefined || update.files.length === 0) {
+            refreshSrcdoc();
+            return;
+          }
+          // Apply CSS and self-accepting provider modules (e.g. virtual:pactbox/wallet)
+          // in place without reloading the iframe or losing app/wallet state.
+          const hotCss: HotCssEntry[] = [];
+          const hotModules: string[] = [];
+          let canHotApply = true;
+          for (const url of update.files) {
+            const path = splitUrl(url).path;
+            const served = snap.files.get(path);
+            if (served === undefined) {
+              canHotApply = false;
+              break;
+            }
+            if (extensionOf(path) === "css" && served.text !== undefined) {
+              hotCss.push({ path, text: served.text });
+              continue;
+            }
+            const importers = update.importers[url] ?? [];
+            const selfAccepts =
+              served.module !== undefined &&
+              /import\.meta\.hot\??\.accept\(\s*\)/.test(served.module);
+            if (selfAccepts && importers.length === 0 && served.module !== undefined) {
+              hotModules.push(rewriteSrcdocSpecifiers(served.module, `/${path}`));
+              continue;
+            }
+            canHotApply = false;
+            break;
+          }
+          if (canHotApply && frame?.contentWindow !== null && frame?.contentWindow !== undefined) {
+            frame.contentWindow.postMessage(
+              {
+                type: "barq-preview:srcdoc-hot",
+                token: srcdocToken,
+                css: hotCss,
+                modules: hotModules,
+              },
+              "*",
+            );
+            return;
+          }
+          refreshSrcdoc();
+        }),
       );
       if (untrack(() => props.server.snapshot()) !== undefined) {
         refreshSrcdoc();

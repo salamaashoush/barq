@@ -643,6 +643,73 @@ function skipAll(group, report) {
   }
 }
 
+function setUpFixture(setup, context, until) {
+  let give = () => {};
+  let fail = () => {};
+  const value = new Promise((resolve, reject) => {
+    give = resolve;
+    fail = reject;
+  });
+  const done = Promise.resolve()
+    .then(() =>
+      setup(context, async (provided) => {
+        give(provided);
+        await until;
+      }),
+    )
+    .catch((error) => {
+      fail(error);
+      throw error;
+    });
+  return { value, done };
+}
+
+function closingBracket(source, open) {
+  let depth = 0;
+  for (let at = open; at < source.length; at++) {
+    const ch = source[at];
+    if (ch === '"' || ch === "'" || ch === "\`") {
+      for (at++; at < source.length && source[at] !== ch; at++) if (source[at] === "\\\\") at++;
+    } else if (ch === "{" || ch === "(" || ch === "[") depth++;
+    else if (ch === "}" || ch === ")" || ch === "]") {
+      depth--;
+      if (depth === 0) return at;
+    }
+  }
+  return source.length;
+}
+
+function usedProps(fn) {
+  const source = fn.toString();
+  const params = source.indexOf("(");
+  const arrow = source.indexOf("=>");
+  if (params === -1 || (arrow !== -1 && arrow < params)) return [];
+  const first = source.slice(params + 1).trimStart();
+  if (!first.startsWith("{")) return [];
+  const start = source.indexOf("{", params);
+  const pattern = source.slice(start + 1, closingBracket(source, start));
+  const names = [];
+  let depth = 0;
+  let entry = "";
+  function take() {
+    const text = entry.trim();
+    entry = "";
+    if (text === "") return true;
+    if (text.startsWith("...")) return false;
+    const m = /^([A-Za-z_$][\\w$]*)/.exec(text);
+    if (m) names.push(m[1]);
+    return true;
+  }
+  for (const ch of pattern) {
+    if (ch === "{" || ch === "(" || ch === "[") depth++;
+    else if (ch === "}" || ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) {
+      if (!take()) return undefined;
+    } else entry += ch;
+  }
+  return take() ? names : undefined;
+}
+
 async function runCase(spec, running, ancestors) {
   if (!running.chosen(spec.id, ancestors, spec.mode) || spec.mode === "skip" || spec.mode === "todo") {
     running.report({ type: "finished", id: spec.id, status: "skipped" });
@@ -650,8 +717,13 @@ async function runCase(spec, running, ancestors) {
   }
   running.report({ type: "started", id: spec.id });
   const start = performance.now();
+  let finish = () => {};
+  const over = new Promise((resolve) => {
+    finish = resolve;
+  });
   const finished = [];
   const cleanups = [];
+  const teardowns = [];
   const context = {
     task: { id: spec.id, name: spec.name },
     expect,
@@ -661,23 +733,73 @@ async function runCase(spec, running, ancestors) {
       if (cond === undefined || cond) throw new Skipped(note);
     },
   };
+  const ready = new Map();
+  function fixture(name, chain) {
+    const known = ready.get(name);
+    if (known !== undefined) return known;
+    const found = spec.fixtures.get(name);
+    if (found === undefined) return Promise.resolve(context[name]);
+    if (chain.includes(name)) {
+      return Promise.reject(new Error("Fixture " + JSON.stringify(name) + " depends on itself: " + [...chain, name].join(" -> ")));
+    }
+    const made = (async () => {
+      if (found.setup === undefined) return found.value;
+      const setup = found.setup;
+      await fixtures(usedProps(setup) ?? [], [...chain, name]);
+      if (found.scope !== "test") {
+        let shared = running.shared.get(name);
+        if (shared === undefined) {
+          let release = () => {};
+          const fileOver = new Promise((resolve) => { release = resolve; });
+          const done = setUpFixture(setup, context, fileOver);
+          shared = done.value;
+          running.shared.set(name, shared);
+          running.teardowns.push(async () => {
+            release();
+            await done.done;
+          });
+        }
+        return shared;
+      }
+      const done = setUpFixture(setup, context, over);
+      teardowns.push(done.done);
+      return done.value;
+    })().then((value) => {
+      context[name] = value;
+      return value;
+    });
+    ready.set(name, made);
+    return made;
+  }
+  async function fixtures(names, chain = []) {
+    for (const name of names) await fixture(name, chain);
+  }
+  function wanted(fn) {
+    return usedProps(fn) ?? [...spec.fixtures.keys()];
+  }
   let failure;
   let skipped = false;
   try {
+    await fixtures([...spec.fixtures].filter(([, one]) => one.auto).map(([name]) => name));
     const chain = [];
     for (let at = spec.parent; at !== undefined; at = at.parent) chain.unshift(at);
     try {
       for (const group of chain) {
         for (const hook of group.beforeEach) {
+          await fixtures(wanted(hook));
           const cleanup = await hook(context);
           if (typeof cleanup === "function") cleanups.push(cleanup);
         }
       }
       const body = spec.run;
+      if (body !== undefined) await fixtures(wanted(body));
       await withTimeout(Promise.resolve().then(() => body?.(context)), spec.timeout);
     } finally {
       for (const group of chain.slice().reverse()) {
-        for (const hook of group.afterEach) await hook(context);
+        for (const hook of group.afterEach) {
+          await fixtures(wanted(hook));
+          await hook(context);
+        }
       }
       for (const cleanup of cleanups.slice().reverse()) await cleanup();
       for (const hook of finished) await hook();
@@ -685,6 +807,11 @@ async function runCase(spec, running, ancestors) {
   } catch (error) {
     if (error instanceof Skipped) skipped = true;
     else failure = failureOf(error);
+  } finally {
+    finish();
+    for (const td of teardowns.slice().reverse()) {
+      try { await td; } catch (error) { if (failure === undefined) failure = failureOf(error); }
+    }
   }
   running.report({
     type: "finished",
@@ -755,6 +882,8 @@ export async function __runSrcdocOrder(order) {
   })(root);
   const running = {
     report,
+    shared: new Map(),
+    teardowns: [],
     chosen: (id, ancestors, mode) => {
       if (asked !== undefined) return asked.has(id) || ancestors.some((one) => asked.has(one));
       if (!focused) return true;
@@ -766,6 +895,10 @@ export async function __runSrcdocOrder(order) {
     await runSuite(root, running, []);
   } catch (thrown) {
     error = failureOf(thrown);
+  } finally {
+    for (const td of running.teardowns.slice().reverse()) {
+      try { await td(); } catch (thrown) { if (error === undefined) error = failureOf(thrown); }
+    }
   }
   report(error === undefined ? { type: "done" } : { type: "done", error });
   await Promise.all(pending);

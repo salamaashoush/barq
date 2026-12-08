@@ -924,6 +924,8 @@ export function createPlayground(options: PlaygroundOptions): Playground {
       const next: Problem[] = [];
       for (const marker of monacoApi.editor.getModelMarkers({})) {
         if (lspOwners.has(marker.owner)) continue;
+        // Skip Hint markers (e.g. deprecated strikethroughs) so Problems shows actionable diagnostics only.
+        if (marker.severity < monacoApi.MarkerSeverity.Info) continue;
         const uri = marker.resource.toString();
         if (!uri.startsWith(root)) continue;
         const path = pathOf(uri);

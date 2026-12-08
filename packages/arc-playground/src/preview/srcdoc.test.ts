@@ -45,6 +45,13 @@ describe("srcdoc preview helpers", () => {
     expect(output).toContain('import("__barq__/src/lazy.ts")');
     expect(output).toContain('from "https://cdn.example.com/x.js"');
     expect(output).toContain('from "react"');
+
+    const chunkOut = rewriteSrcdocSpecifiers(
+      'import { helper } from "./chunk-ABC.js";\nexport * from "../shared/util.js";\n',
+      "/@deps/@pactbox/react@0.1.0/index.js",
+    );
+    expect(chunkOut).toContain('from "__barq__/@deps/@pactbox/react@0.1.0/chunk-ABC.js"');
+    expect(chunkOut).toContain('from "__barq__/@deps/@pactbox/shared/util.js"');
   });
 
   test("buildSrcdocHtml bundles workspace modules, inlines local CSS, extracts entries, and injects Tailwind", async () => {

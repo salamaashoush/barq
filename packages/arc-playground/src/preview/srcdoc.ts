@@ -37,22 +37,34 @@ const EVENT_STREAM_TYPE = /(?:^|[;\s,])text\/event-stream\b/i;
 const encoder = new TextEncoder();
 
 /**
- * Rewrites root-relative ES module specifiers (`"/src/App.tsx"`, `"/@deps/..."`)
- * into bare `__barq__/...` specifiers so an opaque `about:srcdoc` importmap can
- * resolve every module cleanly across Chrome, Firefox, and Safari.
+ * Rewrites root-relative (`"/src/App.tsx"`, `"/@deps/..."`) and (when
+ * `modulePath` is provided) relative (`"./chunk.js"`, `"../util.js"`) ES module
+ * specifiers into bare `__barq__/...` specifiers so an opaque `about:srcdoc`
+ * importmap resolves every module cleanly across Chrome, Firefox, and Safari.
  */
-export function rewriteSrcdocSpecifiers(code: string): string {
-  // Static `from "/..."`, side-effect `import "/..."`, and dynamic `import("/...")`.
+export function rewriteSrcdocSpecifiers(code: string, modulePath?: string): string {
+  function resolveSpec(spec: string): string {
+    const clean = stripQuery(spec);
+    if (clean.startsWith("/")) return `${SPECIFIER_PREFIX}${clean}`;
+    if (modulePath !== undefined && (clean.startsWith("./") || clean.startsWith("../"))) {
+      const base = modulePath.startsWith("/") ? modulePath : `/${modulePath}`;
+      const resolved = new URL(clean, `${VIRTUAL_ORIGIN}${base}`).pathname;
+      return `${SPECIFIER_PREFIX}${resolved}`;
+    }
+    return spec;
+  }
+
+  // Static `from "..."`, side-effect `import "..."`, and dynamic `import("...")`.
   return code
     .replace(
-      /(\b(?:from|import)\s*)(["'])(\/[^"'\n]+)\2/g,
+      /(\b(?:from|import)\s*)(["'])((?:\/|\.\.?\/)[^"'\n]+)\2/g,
       (_m, lead: string, quote: string, spec: string) =>
-        `${lead}${quote}${SPECIFIER_PREFIX}${stripQuery(spec)}${quote}`,
+        `${lead}${quote}${resolveSpec(spec)}${quote}`,
     )
     .replace(
-      /(\bimport\s*\(\s*)(["'])(\/[^"'\n]+)\2(\s*\))/g,
+      /(\bimport\s*\(\s*)(["'])((?:\/|\.\.?\/)[^"'\n]+)\2(\s*\))/g,
       (_m, open: string, quote: string, spec: string, close: string) =>
-        `${open}${quote}${SPECIFIER_PREFIX}${stripQuery(spec)}${quote}${close}`,
+        `${open}${quote}${resolveSpec(spec)}${quote}${close}`,
     );
 }
 
@@ -87,6 +99,7 @@ interface SrcdocPayload {
   token: string;
   revision: number;
   startPath: string;
+  storage?: Readonly<Record<string, string>>;
   modules: Record<string, string>;
   imports: Record<string, string>;
   providers: string[];
@@ -111,6 +124,9 @@ interface SrcdocWindowMessage {
   token?: string;
   url?: string;
   kind?: "load" | "push" | "replace" | "pop";
+  op?: "set" | "remove" | "clear";
+  key?: string;
+  value?: string;
 }
 
 function extractHtmlEntries(
@@ -172,6 +188,8 @@ export interface BuildSrcdocOptions {
   inlineModules?: readonly string[];
   /** Skip loading adapter providers. @default false */
   skipProviders?: boolean;
+  /** Per-preview isolated storage restored across `srcdoc` reloads. */
+  storage?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -191,17 +209,18 @@ export function buildSrcdocHtml(
 
   const modules: Record<string, string> = {};
   for (const [path, served] of snapshot.files) {
+    const abs = `/${path}`;
     if (served.module !== undefined) {
-      modules[`/${path}`] = rewriteSrcdocSpecifiers(served.module);
+      modules[abs] = rewriteSrcdocSpecifiers(served.module, abs);
     } else if (extensionOf(path) === "css" && served.text !== undefined) {
-      modules[`/${path}`] =
+      modules[abs] =
         `const id=${JSON.stringify(path)};let el=document.querySelector('style[data-barq-css='+JSON.stringify(id)+']');if(!el){el=document.createElement('style');el.setAttribute('data-barq-css',id);document.head.appendChild(el);}el.textContent=${JSON.stringify(served.text)};export default ${JSON.stringify(served.text)};`;
     }
   }
   if (options?.extraModules !== undefined) {
     for (const [path, code] of Object.entries(options.extraModules)) {
       const normalized = path.startsWith("/") ? path : `/${path}`;
-      modules[normalized] = rewriteSrcdocSpecifiers(code);
+      modules[normalized] = rewriteSrcdocSpecifiers(code, normalized);
     }
   }
 
@@ -232,12 +251,13 @@ export function buildSrcdocHtml(
   const inlineModules =
     options?.inlineModules === undefined
       ? extracted.inlineModules
-      : options.inlineModules.map(rewriteSrcdocSpecifiers);
+      : options.inlineModules.map((code) => rewriteSrcdocSpecifiers(code));
 
   const payload: SrcdocPayload = {
     token,
     revision: snapshot.revision,
     startPath,
+    ...(options?.storage === undefined ? {} : { storage: options.storage }),
     modules,
     imports,
     providers,
@@ -268,19 +288,34 @@ var VIRTUAL_ORIGIN=${JSON.stringify(VIRTUAL_ORIGIN)};
 var BRIDGE_KEY=Symbol.for(${JSON.stringify(PREVIEW_BRIDGE_KEY)});
 
 // 1. In-memory storage fallback for opaque null origin (avoids SecurityError in libraries).
-function memStorage(){
+function memStorage(initial, notify){
   var m=Object.create(null);
+  if(initial){
+    var ik=Object.keys(initial);
+    for(var ii=0;ii<ik.length;ii++)m[ik[ii]]=String(initial[ik[ii]]);
+  }
   return {
     get length(){return Object.keys(m).length;},
     key:function(i){return Object.keys(m)[i]??null;},
     getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},
-    setItem:function(k,v){m[String(k)]=String(v);},
-    removeItem:function(k){delete m[String(k)];},
-    clear:function(){m=Object.create(null);}
+    setItem:function(k,v){
+      var ks=String(k),vs=String(v);
+      m[ks]=vs;
+      if(notify)try{window.parent.postMessage({type:"barq-preview:srcdoc-storage",token:P.token,op:"set",key:ks,value:vs},"*");}catch(_){}
+    },
+    removeItem:function(k){
+      var ks=String(k);
+      delete m[ks];
+      if(notify)try{window.parent.postMessage({type:"barq-preview:srcdoc-storage",token:P.token,op:"remove",key:ks},"*");}catch(_){}
+    },
+    clear:function(){
+      m=Object.create(null);
+      if(notify)try{window.parent.postMessage({type:"barq-preview:srcdoc-storage",token:P.token,op:"clear"},"*");}catch(_){}
+    }
   };
 }
-try{void window.localStorage;}catch(_){try{Object.defineProperty(window,"localStorage",{value:memStorage(),configurable:true});}catch(_2){}}
-try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,"sessionStorage",{value:memStorage(),configurable:true});}catch(_2){}}
+try{void window.localStorage;}catch(_){try{Object.defineProperty(window,"localStorage",{value:memStorage(P.storage,true),configurable:true});}catch(_2){}}
+try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,"sessionStorage",{value:memStorage(null,false),configurable:true});}catch(_2){}}
 
 // 2. Patch URL constructor so \`new URL("/@npm/foo.wasm", import.meta.url)\` resolves cleanly
 //    when \`import.meta.url\` is an opaque \`blob:null/...\` URL.
@@ -541,6 +576,9 @@ window.EventSource=function(url,init){
 };
 
 // 7. Create in-iframe opaque-origin blob URLs and install dynamic <script type="importmap">.
+function encodeUrlPath(path){
+  return path.split("/").map(function(seg){return seg===""?"":encodeURIComponent(seg);}).join("/");
+}
 var blobUrls={};
 var importMap={imports:{}};
 var paths=Object.keys(P.modules);
@@ -551,12 +589,21 @@ for(var i=0;i<paths.length;i++){
   var blobUrl=OrigURL.createObjectURL(new Blob([srcCode],{type:"text/javascript; charset=utf-8"}));
   blobUrls[p]=blobUrl;
   importMap.imports[${JSON.stringify(SPECIFIER_PREFIX)}+p]=blobUrl;
+  var encodedP=encodeUrlPath(p);
+  if(encodedP!==p)importMap.imports[${JSON.stringify(SPECIFIER_PREFIX)}+encodedP]=blobUrl;
 }
 var bareKeys=Object.keys(P.imports);
 for(var bi=0;bi<bareKeys.length;bi++){
   var k=bareKeys[bi];
   var v=P.imports[k];
-  importMap.imports[k]=importMap.imports[v]||v;
+  var mapped=importMap.imports[v];
+  if(!mapped&&v.indexOf(${JSON.stringify(SPECIFIER_PREFIX)})===0){
+    try{
+      var dec=decodeURIComponent(v.slice(${JSON.stringify(SPECIFIER_PREFIX)}.length));
+      mapped=importMap.imports[${JSON.stringify(SPECIFIER_PREFIX)}+dec];
+    }catch(_){}
+  }
+  importMap.imports[k]=mapped||v;
 }
 var mapEl=document.createElement("script");
 mapEl.type="importmap";
@@ -567,6 +614,27 @@ document.head.appendChild(mapEl);
 window.addEventListener("message",function(ev){
   var d=ev.data;
   if(!d||typeof d!=="object"||d.token!==P.token)return;
+  if(d.type==="barq-preview:srcdoc-hot"){
+    if(Array.isArray(d.css)){
+      for(var ci=0;ci<d.css.length;ci++){
+        var ce=d.css[ci];
+        var sel='style[data-barq-css='+JSON.stringify(ce.path)+']';
+        var el=document.querySelector(sel);
+        if(!el){el=document.createElement("style");el.setAttribute("data-barq-css",ce.path);document.head.appendChild(el);}
+        el.textContent=ce.text;
+      }
+    }
+    if(Array.isArray(d.modules)){
+      for(var mi=0;mi<d.modules.length;mi++){
+        var mc=d.modules[mi];
+        var bu=OrigURL.createObjectURL(new Blob([mc],{type:"text/javascript; charset=utf-8"}));
+        import(bu).catch(function(err){
+          sendConsole({type:"exception",time:Date.now(),kind:"rejection",value:toRemote(err)});
+        });
+      }
+    }
+    return;
+  }
   if(d.type==="barq-preview:srcdoc-ports"&&ev.ports&&ev.ports.length>=2){
     fetchPort=ev.ports[0];
     consolePort=ev.ports[1];
@@ -702,6 +770,7 @@ export interface SrcdocHostOptions {
   onLocation?: (url: string, kind: "load" | "push" | "replace" | "pop") => void;
   onSession?: (session: PreviewSession) => void;
   onNetwork?: (event: PreviewNetworkEvent) => void;
+  onStorage?: (op: "set" | "remove" | "clear", key?: string, value?: string) => void;
   services?: Readonly<Record<string, PreviewService>>;
 }
 
@@ -892,6 +961,11 @@ export function hostSrcdocPreview(options: SrcdocHostOptions): () => void {
 
     if (data.type === "barq-preview:srcdoc-location" && data.url !== undefined) {
       options.onLocation?.(data.url, data.kind ?? "load");
+      return;
+    }
+
+    if (data.type === "barq-preview:srcdoc-storage" && data.op !== undefined) {
+      options.onStorage?.(data.op, data.key, data.value);
     }
   }
 
