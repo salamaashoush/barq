@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/vite",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "The barq Vite plugin: the compiler, file routes, compiled styles and the server build, from one call",
   "keywords": [
     "barq",
@@ -74,9 +74,9 @@
     "vite": "^8.3.8"
   },
   "peerDependencies": {
-    "@barqjs/primitives": ">=0.2.0-next.5",
-    "@barqjs/router": ">=0.2.0-next.5",
-    "@barqjs/start": ">=0.2.0-next.5",
+    "@barqjs/primitives": ">=0.2.0-next.6",
+    "@barqjs/router": ">=0.2.0-next.6",
+    "@barqjs/start": ">=0.2.0-next.6",
     "vite": ">=8.0.0"
   },
   "peerDependenciesMeta": {

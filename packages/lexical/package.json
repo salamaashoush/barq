@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/lexical",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "Lexical for barq: a composer over Lexical extensions, a content editable, decorator nodes rendered as barq components, typeahead and node menus, Yjs collaboration and editor-state signals",
   "keywords": [
     "barq",
@@ -82,9 +82,9 @@
     "yjs": "^13.6.33"
   },
   "peerDependencies": {
-    "@barqjs/core": ">=0.2.0-next.5",
-    "@barqjs/server": ">=0.2.0-next.5",
-    "@barqjs/web": ">=0.2.0-next.5",
+    "@barqjs/core": ">=0.2.0-next.6",
+    "@barqjs/server": ">=0.2.0-next.6",
+    "@barqjs/web": ">=0.2.0-next.6",
     "yjs": ">=13.5.37"
   },
   "peerDependenciesMeta": {

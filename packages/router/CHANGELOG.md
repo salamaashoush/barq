@@ -1,5 +1,14 @@
 # @barqjs/router
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- @barqjs/core@0.2.0-next.6
+  - @barqjs/server@0.2.0-next.6
+  - @barqjs/start@0.2.0-next.6
+  - @barqjs/web@0.2.0-next.6
+
 ## 0.2.0-next.5
 
 ### Patch Changes

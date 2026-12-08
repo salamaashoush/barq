@@ -1,5 +1,13 @@
 # @barqjs/rsbuild
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- @barqjs/compiler@0.2.0-next.6
+  - @barqjs/router@0.2.0-next.6
+  - @barqjs/start@0.2.0-next.6
+
 ## 0.2.0-next.5
 
 ### Patch Changes

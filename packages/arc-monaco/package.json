@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc-monaco",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "Monaco editor, diff viewer, Arc theme sync, and LSP client bridge for @barqjs/arc",
   "keywords": [
     "arc",
@@ -83,12 +83,12 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/arc": ">=0.2.0-next.5",
-    "@barqjs/arc-code": ">=0.2.0-next.5",
-    "@barqjs/core": ">=0.2.0-next.5",
-    "@barqjs/css": ">=0.2.0-next.5",
-    "@barqjs/ui": ">=0.2.0-next.5",
-    "@barqjs/web": ">=0.2.0-next.5"
+    "@barqjs/arc": ">=0.2.0-next.6",
+    "@barqjs/arc-code": ">=0.2.0-next.6",
+    "@barqjs/core": ">=0.2.0-next.6",
+    "@barqjs/css": ">=0.2.0-next.6",
+    "@barqjs/ui": ">=0.2.0-next.6",
+    "@barqjs/web": ">=0.2.0-next.6"
   },
   "engines": {
     "bun": ">=1.1.0"

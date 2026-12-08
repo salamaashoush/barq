@@ -1,6 +1,6 @@
 {
   "name": "create-barq",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "Create a barq project: a template, its add-ons, the install and the first commit",
   "keywords": [
     "barq",

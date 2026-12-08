@@ -1,5 +1,17 @@
 # @barqjs/ui
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- @barqjs/aria@0.2.0-next.6
+  - @barqjs/core@0.2.0-next.6
+  - @barqjs/css@0.2.0-next.6
+  - @barqjs/lucide@0.2.0-next.6
+  - @barqjs/primitives@0.2.0-next.6
+  - @barqjs/server@0.2.0-next.6
+  - @barqjs/web@0.2.0-next.6
+
 ## 0.2.0-next.5
 
 ### Minor Changes

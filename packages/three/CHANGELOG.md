@@ -1,5 +1,13 @@
 # @barqjs/three
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- @barqjs/core@0.2.0-next.6
+  - @barqjs/universal@0.2.0-next.6
+  - @barqjs/web@0.2.0-next.6
+
 ## 0.2.0-next.5
 
 ### Patch Changes

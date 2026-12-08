@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/primitives",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "Reactive primitives for barq: scheduling, events, observers, browser APIs, collections and animation",
   "keywords": [
     "barq",
@@ -218,7 +218,7 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/core": ">=0.2.0-next.5",
-    "@barqjs/web": ">=0.2.0-next.5"
+    "@barqjs/core": ">=0.2.0-next.6",
+    "@barqjs/web": ">=0.2.0-next.6"
   }
 }

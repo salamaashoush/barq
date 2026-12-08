@@ -1,5 +1,11 @@
 # @barqjs/cli
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- @barqjs/compiler@0.2.0-next.6
+
 ## 0.2.0-next.5
 
 ### Patch Changes

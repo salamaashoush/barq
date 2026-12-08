@@ -1,5 +1,9 @@
 # @barqjs/compiler-linux-arm64-gnu
 
+## 0.2.0-next.6
+
+No changes in this release.
+
 ## 0.2.0-next.5
 
 No changes in this release.

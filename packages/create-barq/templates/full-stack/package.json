@@ -12,18 +12,18 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@barqjs/core": "^0.2.0-next.5",
-    "@barqjs/css": "^0.2.0-next.5",
-    "@barqjs/router": "^0.2.0-next.5",
-    "@barqjs/server": "^0.2.0-next.5",
-    "@barqjs/start": "^0.2.0-next.5",
-    "@barqjs/web": "^0.2.0-next.5"
+    "@barqjs/core": "^0.2.0-next.6",
+    "@barqjs/css": "^0.2.0-next.6",
+    "@barqjs/router": "^0.2.0-next.6",
+    "@barqjs/server": "^0.2.0-next.6",
+    "@barqjs/start": "^0.2.0-next.6",
+    "@barqjs/web": "^0.2.0-next.6"
   },
   "devDependencies": {
-    "@barqjs/cli": "^0.2.0-next.5",
-    "@barqjs/diagnostics": "^0.2.0-next.5",
-    "@barqjs/testing": "^0.2.0-next.5",
-    "@barqjs/vite": "^0.2.0-next.5",
+    "@barqjs/cli": "^0.2.0-next.6",
+    "@barqjs/diagnostics": "^0.2.0-next.6",
+    "@barqjs/testing": "^0.2.0-next.6",
+    "@barqjs/vite": "^0.2.0-next.6",
     "@types/bun": "^1.4.4",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",

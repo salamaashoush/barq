@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/rsbuild",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "The barq Rsbuild plugin: the Rust compiler, file routes, compiled styles, SSR and full-stack start builds on Rspack",
   "keywords": [
     "barq",
@@ -62,8 +62,8 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/router": ">=0.2.0-next.5",
-    "@barqjs/start": ">=0.2.0-next.5",
+    "@barqjs/router": ">=0.2.0-next.6",
+    "@barqjs/start": ">=0.2.0-next.6",
     "@rsbuild/core": ">=1.0.0"
   },
   "peerDependenciesMeta": {

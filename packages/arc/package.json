@@ -1,6 +1,6 @@
 {
   "name": "@barqjs/arc",
-  "version": "0.2.0-next.5",
+  "version": "0.2.0-next.6",
   "description": "barq's design system: themes, app shell, pages, data tables, form fields and the patterns every product repeats, on @barqjs/ui's accessible components",
   "keywords": [
     "accessibility",
@@ -91,17 +91,17 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@barqjs/aria": ">=0.2.0-next.5",
-    "@barqjs/core": ">=0.2.0-next.5",
-    "@barqjs/css": ">=0.2.0-next.5",
-    "@barqjs/form": ">=0.2.0-next.5",
-    "@barqjs/lucide": ">=0.2.0-next.5",
-    "@barqjs/primitives": ">=0.2.0-next.5",
-    "@barqjs/router": ">=0.2.0-next.5",
-    "@barqjs/server": ">=0.2.0-next.5",
-    "@barqjs/table": ">=0.2.0-next.5",
-    "@barqjs/ui": ">=0.2.0-next.5",
-    "@barqjs/web": ">=0.2.0-next.5"
+    "@barqjs/aria": ">=0.2.0-next.6",
+    "@barqjs/core": ">=0.2.0-next.6",
+    "@barqjs/css": ">=0.2.0-next.6",
+    "@barqjs/form": ">=0.2.0-next.6",
+    "@barqjs/lucide": ">=0.2.0-next.6",
+    "@barqjs/primitives": ">=0.2.0-next.6",
+    "@barqjs/router": ">=0.2.0-next.6",
+    "@barqjs/server": ">=0.2.0-next.6",
+    "@barqjs/table": ">=0.2.0-next.6",
+    "@barqjs/ui": ">=0.2.0-next.6",
+    "@barqjs/web": ">=0.2.0-next.6"
   },
   "engines": {
     "bun": ">=1.1.0"
